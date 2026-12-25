@@ -58,6 +58,7 @@ func (s *session) sendLogs(ctx context.Context, request *pb.OpenStream, containe
 		if err != nil && !errors.Is(err, context.Canceled) {
 			last.Error = err.Error()
 		}
+		last.Complete = err == nil
 	}
 	// This also opens the stream when the workload wrote nothing.
 	err := stream.Send(last)

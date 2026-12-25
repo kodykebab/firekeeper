@@ -206,6 +206,8 @@ message SendStreamRequest {
   bool stderr = 3;
   // Set in the last message when the stream failed.
   string error = 4;
+  // Set in the last message when the output is complete. Without it, the agent was cut off.
+  bool complete = 5;
 }
 
 message SendStreamResponse {}

@@ -1762,7 +1762,9 @@ type SendStreamRequest struct {
 	Data     []byte                 `protobuf:"bytes,2,opt,name=data,proto3" json:"data,omitempty"`
 	Stderr   bool                   `protobuf:"varint,3,opt,name=stderr,proto3" json:"stderr,omitempty"`
 	// Set in the last message when the stream failed.
-	Error         string `protobuf:"bytes,4,opt,name=error,proto3" json:"error,omitempty"`
+	Error string `protobuf:"bytes,4,opt,name=error,proto3" json:"error,omitempty"`
+	// Set in the last message when the output is complete. Without it, the agent was cut off.
+	Complete      bool `protobuf:"varint,5,opt,name=complete,proto3" json:"complete,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1823,6 +1825,13 @@ func (x *SendStreamRequest) GetError() string {
 		return x.Error
 	}
 	return ""
+}
+
+func (x *SendStreamRequest) GetComplete() bool {
+	if x != nil {
+		return x.Complete
+	}
+	return false
 }
 
 type SendStreamResponse struct {
@@ -2231,12 +2240,13 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	"\x0eSetMaintenance\x12\x12\n" +
 	"\x04hold\x18\x01 \x01(\bR\x04hold\"*\n" +
 	"\vCloseStream\x12\x1b\n" +
-	"\tstream_id\x18\x01 \x01(\tR\bstreamId\"r\n" +
+	"\tstream_id\x18\x01 \x01(\tR\bstreamId\"\x8e\x01\n" +
 	"\x11SendStreamRequest\x12\x1b\n" +
 	"\tstream_id\x18\x01 \x01(\tR\bstreamId\x12\x12\n" +
 	"\x04data\x18\x02 \x01(\fR\x04data\x12\x16\n" +
 	"\x06stderr\x18\x03 \x01(\bR\x06stderr\x12\x14\n" +
-	"\x05error\x18\x04 \x01(\tR\x05error\"\x14\n" +
+	"\x05error\x18\x04 \x01(\tR\x05error\x12\x1a\n" +
+	"\bcomplete\x18\x05 \x01(\bR\bcomplete\"\x14\n" +
 	"\x12SendStreamResponse\"1\n" +
 	"\x10SendSavedIntents\x12\x1d\n" +
 	"\n" +

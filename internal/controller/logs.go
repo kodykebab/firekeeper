@@ -15,10 +15,8 @@ import (
 // logStream passes the output of one workload from an agent to one reader.
 type logStream struct {
 	nodeID string
-	data   chan *pb.SendStreamRequest
-	// failure is set before data closes when the agent broke the stream off.
-	failure error
-	ended   chan struct{} // closes when the reader is gone
+	data   chan *pb.SendStreamRequest // closes when the agent sends nothing more
+	ended  chan struct{}              // closes when the reader is gone
 }
 
 // StreamLogs asks the agent for a stream and forwards it. A slow reader slows the agent down.
@@ -48,10 +46,10 @@ func (s workloadService) StreamLogs(ctx context.Context, request *connect.Reques
 		case <-disconnected:
 			return connect.NewError(connect.CodeUnavailable, errNotConnected)
 		case part, more := <-open.data:
-			if !more && open.failure != nil {
+			if !more {
 				return connect.NewError(connect.CodeUnavailable, errors.New("the agent ended the stream"))
 			}
-			if !more {
+			if part.GetComplete() {
 				return nil
 			}
 			if part.GetError() != "" {
@@ -97,10 +95,7 @@ func (s agentService) SendStream(ctx context.Context, stream *connect.ClientStre
 			if open = s.fleet.takeLogs(stream.Msg().GetStreamId(), node.ID); open == nil {
 				return nil, connect.NewError(connect.CodeNotFound, errors.New("nobody reads this stream"))
 			}
-			defer func() {
-				open.failure = stream.Err()
-				close(open.data)
-			}()
+			defer close(open.data)
 		}
 		select {
 		case open.data <- stream.Msg():
