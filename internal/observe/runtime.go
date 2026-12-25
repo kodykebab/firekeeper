@@ -1,0 +1,187 @@
+// Package observe reads the state and the metrics of a host. Nothing in it can change a workload.
+package observe
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/containerd/errdefs"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/client"
+
+	"github.com/kodykebab/firekeeper/internal/model"
+)
+
+const (
+	labelAuthority      = "io.firekeeper.authority"
+	labelComposeProject = "com.docker.compose.project"
+	labelPodmanCompose  = "io.podman.compose.project"
+)
+
+var errReadOnly = errors.New("this client only reads")
+
+// Runtime reads one container runtime. Its type has no method that changes a container, and its
+// connection refuses every request that is not a read.
+type Runtime struct {
+	name string
+	// The interface hides the other methods of the client from this package.
+	client reader
+	close  func() error
+}
+
+type reader interface {
+	ContainerList(context.Context, client.ContainerListOptions) (client.ContainerListResult, error)
+	ContainerInspect(context.Context, string, client.ContainerInspectOptions) (client.ContainerInspectResult, error)
+	Events(context.Context, client.EventsListOptions) client.EventsResult
+}
+
+// NewRuntime returns a reader for the socket, such as unix:///run/docker.sock.
+func NewRuntime(socket string) (*Runtime, error) {
+	connection, err := client.New(client.WithHost(socket), client.WithHTTPRequestHook(refuseChanges))
+	if err != nil {
+		return nil, err
+	}
+	return &Runtime{name: strings.TrimPrefix(socket, "unix://"), client: connection, close: connection.Close}, nil
+}
+
+func refuseChanges(request *http.Request) error {
+	if request.Method != http.MethodGet && request.Method != http.MethodHead {
+		return fmt.Errorf("%w: %s %s", errReadOnly, request.Method, request.URL.Path)
+	}
+	return nil
+}
+
+// Close closes the idle connections.
+func (r *Runtime) Close() error { return r.close() }
+
+// found is a discovered workload with what the sampler needs.
+type found struct {
+	model.Discovered
+	processID   int
+	hostNetwork bool
+	domainUUID  string
+}
+
+// list returns the containers that do not belong to the authority.
+func (r *Runtime) list(ctx context.Context, authority string) ([]found, error) {
+	list, err := r.client.ContainerList(ctx, client.ContainerListOptions{All: true})
+	if err != nil {
+		return nil, err
+	}
+	var result []found
+	for _, item := range list.Items {
+		if item.Labels[labelAuthority] == authority {
+			continue
+		}
+		details, err := r.client.ContainerInspect(ctx, item.ID, client.ContainerInspectOptions{})
+		if errdefs.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, r.describe(item, details.Container))
+	}
+	return result, nil
+}
+
+func (r *Runtime) describe(item container.Summary, details container.InspectResponse) found {
+	name := strings.TrimPrefix(details.Name, "/")
+	result := found{Discovered: model.Discovered{
+		Key: model.DiscoveryKey(r.name, name), Kind: model.DiscoveredContainer, Runtime: r.name, Name: name, Image: item.Image,
+	}}
+	if details.State != nil {
+		result.State, result.RawState = observed(string(details.State.Status)), string(details.State.Status)
+		result.processID = details.State.Pid
+		if startedAt, err := time.Parse(time.RFC3339Nano, details.State.StartedAt); err == nil && startedAt.Year() > 1970 {
+			result.StartedAt = startedAt.UTC()
+		}
+	}
+	if details.Config != nil {
+		result.ComposeProject = details.Config.Labels[labelComposeProject]
+		if result.ComposeProject == "" {
+			result.ComposeProject = details.Config.Labels[labelPodmanCompose]
+		}
+		for _, variable := range details.Config.Env {
+			name, _, _ := strings.Cut(variable, "=")
+			result.EnvironmentNames = append(result.EnvironmentNames, name)
+		}
+		slices.Sort(result.EnvironmentNames)
+	}
+	if details.HostConfig != nil {
+		result.RestartPolicy, result.MemoryLimitBytes = string(details.HostConfig.RestartPolicy.Name), details.HostConfig.Memory
+		result.hostNetwork = details.HostConfig.NetworkMode.IsHost()
+	}
+	for _, mount := range details.Mounts {
+		source := mount.Source
+		if mount.Name != "" {
+			source = mount.Name
+		}
+		text := source + ":" + mount.Destination
+		if !mount.RW {
+			text += ":ro"
+		}
+		result.Mounts = append(result.Mounts, text)
+	}
+	slices.Sort(result.Mounts)
+	if details.NetworkSettings != nil {
+		for port, bindings := range details.NetworkSettings.Ports {
+			for _, binding := range bindings {
+				address := "*" // Podman leaves the address empty for all interfaces
+				if binding.HostIP.IsValid() {
+					address = binding.HostIP.String()
+				}
+				result.Ports = append(result.Ports, fmt.Sprintf("%s:%s->%s", address, binding.HostPort, port))
+			}
+		}
+		for network := range details.NetworkSettings.Networks {
+			result.Networks = append(result.Networks, network)
+		}
+		slices.Sort(result.Ports)
+		slices.Sort(result.Networks)
+	}
+	return result
+}
+
+func observed(state string) model.ObservedState {
+	switch state {
+	case "created", "configured", "initialized":
+		return model.ObservedCreated
+	case "running":
+		return model.ObservedRunning
+	case "paused":
+		return model.ObservedPaused
+	case "exited", "stopped":
+		return model.ObservedStopped
+	case "stopping", "removing", "restarting":
+		return model.ObservedStopping
+	}
+	return model.ObservedOther
+}
+
+// watch calls changed after each container event, until the stream breaks.
+func (r *Runtime) watch(ctx context.Context, changed func()) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	events := r.client.Events(ctx, client.EventsListOptions{Filters: client.Filters{}.Add("type", "container")})
+	for {
+		select {
+		case message := <-events.Messages:
+			// Health checks and `exec` create events all the time and change nothing here.
+			if action := string(message.Action); !strings.HasPrefix(action, "exec") && !strings.HasPrefix(action, "health") {
+				changed()
+			}
+		case err := <-events.Err:
+			if err == nil {
+				err = io.EOF
+			}
+			return err
+		}
+	}
+}
