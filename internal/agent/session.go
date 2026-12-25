@@ -32,6 +32,8 @@ type session struct {
 	received  chan *pb.SessionResponse
 	failed    chan error
 	challenge []byte
+	// unsaved means that the store refused the newest intent.
+	unsaved bool
 	// logs holds the open log streams.
 	logs      map[string]context.CancelFunc
 	logsEnded chan string
@@ -124,6 +126,7 @@ func (s *session) handle(ctx context.Context, message *pb.SessionResponse) error
 func (s *session) accept(ctx context.Context, message *pb.NodeIntent) error {
 	reply := &pb.IntentSaved{Sequence: message.GetSequence()}
 	err := s.store.Accept(ctx, wire.ToNodeIntent(message))
+	s.unsaved = err != nil
 	switch {
 	case err == nil:
 		s.engine.Wake()
@@ -168,6 +171,9 @@ func (s *session) report(ctx context.Context) error {
 		message.Workloads = append(message.Workloads, wire.FromStatus(status))
 	}
 	message.SampleAge = durationpb.New(age)
+	if s.unsaved && problem != model.ReasonStateUnwritable {
+		message.Reasons = append(message.Reasons, string(model.ReasonStateUnwritable))
+	}
 	if problem != model.ReasonNone {
 		message.Reasons = append(message.Reasons, string(problem))
 	}
