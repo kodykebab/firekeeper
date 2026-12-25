@@ -1,0 +1,193 @@
+package tunnel
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"net"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/kodykebab/firekeeper/internal/identity"
+)
+
+// fixture is a server on a real listener whose workload "w1" runs the service on port 80.
+type fixture struct {
+	*testing.T
+	controller, agent, device identity.Key
+	server                    *Server
+	address                   string
+}
+
+func newFixture(t *testing.T, service func(*net.TCPConn)) *fixture {
+	t.Helper()
+	f := &fixture{T: t}
+	for _, key := range []*identity.Key{&f.controller, &f.agent, &f.device} {
+		var err error
+		if *key, err = identity.NewKey(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	workload := f.listen()
+	go func() {
+		for {
+			connection, err := workload.Accept()
+			if err != nil {
+				return
+			}
+			go service(connection.(*net.TCPConn))
+		}
+	}()
+	var err error
+	f.server, err = NewServer(f.agent, f.controller.Public(), slog.New(slog.DiscardHandler), func(ctx context.Context, id string, port uint16) (net.Conn, error) {
+		if id != "w1" || port != 80 {
+			return nil, errors.New("no such workload")
+		}
+		return new(net.Dialer).DialContext(ctx, "tcp", workload.Addr().String())
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	listener := f.listen()
+	f.address = listener.Addr().String()
+	go f.server.Serve(t.Context(), listener)
+	return f
+}
+
+func (f *fixture) listen() net.Listener {
+	f.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Cleanup(func() { listener.Close() })
+	return listener
+}
+
+func (f *fixture) ticket(id string, port uint16) identity.SignedTicket {
+	f.Helper()
+	ticket, err := f.controller.SignTicket(identity.Ticket{Device: f.device.Public(), WorkloadID: id, Port: port, ExpiresAt: time.Now().Add(identity.TicketLifetime)})
+	if err != nil {
+		f.Fatal(err)
+	}
+	return ticket
+}
+
+func (f *fixture) open() net.Conn {
+	f.Helper()
+	connection, err := Open(f.Context(), f.device, f.agent.Public(), []string{f.address}, f.ticket("w1", 80))
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Cleanup(func() { connection.Close() })
+	connection.SetDeadline(time.Now().Add(10 * time.Second))
+	return connection
+}
+
+func (f *fixture) waitForSessions(count int) {
+	f.Helper()
+	for deadline := time.Now().Add(5 * time.Second); len(f.server.Sessions()) != count; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			f.Fatalf("%d tunnels are open, want %d", len(f.server.Sessions()), count)
+		}
+	}
+}
+
+// TestHalfClose checks that a workload can answer after the device sent everything.
+func TestHalfClose(t *testing.T) {
+	f := newFixture(t, func(connection *net.TCPConn) {
+		defer connection.Close()
+		content, _ := io.ReadAll(connection)
+		connection.Write([]byte(strings.ToUpper(string(content))))
+	})
+	connection := f.open()
+	sent := strings.Repeat("firekeeper ", 100_000)
+	go func() {
+		io.WriteString(connection, sent)
+		connection.(interface{ CloseWrite() error }).CloseWrite()
+	}()
+	if answer, err := io.ReadAll(connection); err != nil || string(answer) != strings.ToUpper(sent) {
+		t.Errorf("%d bytes, %v", len(answer), err)
+	}
+	f.waitForSessions(0)
+}
+
+func TestServerCloseEndsIdleTunnel(t *testing.T) {
+	ended := make(chan struct{})
+	f := newFixture(t, func(connection *net.TCPConn) {
+		io.Copy(io.Discard, connection)
+		close(ended)
+	})
+	connection := f.open()
+	f.waitForSessions(1)
+	session := f.server.Sessions()[0]
+	if !session.Device.Equal(f.device.Public()) || session.WorkloadID != "w1" {
+		t.Errorf("%+v", session)
+	}
+	// The half close leaves only the copy from the silent workload.
+	connection.(interface{ CloseWrite() error }).CloseWrite()
+	<-ended
+	f.server.Close(session.ID)
+	if _, err := connection.Read(make([]byte, 1)); err == nil {
+		t.Error("the tunnel is still open")
+	}
+	f.waitForSessions(0)
+}
+
+func TestRefusals(t *testing.T) {
+	f := newFixture(t, func(connection *net.TCPConn) { connection.Close() })
+	other, err := identity.NewKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, test := range map[string]struct {
+		device identity.Key
+		agent  identity.PublicKey
+		ticket identity.SignedTicket
+		want   error
+	}{
+		"another port":     {f.device, f.agent.Public(), f.ticket("w1", 81), ErrRefused},
+		"another workload": {f.device, f.agent.Public(), f.ticket("w2", 80), ErrRefused},
+		"another device":   {other, f.agent.Public(), f.ticket("w1", 80), ErrRefused},
+		"another agent":    {f.device, other.Public(), f.ticket("w1", 80), identity.ErrWrongKey},
+		"no ticket":        {f.device, f.agent.Public(), identity.SignedTicket{}, ErrRefused},
+	} {
+		if _, err := Open(t.Context(), test.device, test.agent, []string{f.address}, test.ticket); !errors.Is(err, test.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	f.waitForSessions(0)
+}
+
+// TestSilentConnections checks that connections without a ticket cannot use up the server.
+func TestSilentConnections(t *testing.T) {
+	f := newFixture(t, func(connection *net.TCPConn) { io.Copy(connection, connection) })
+	var silent []net.Conn
+	for range maximumTunnels {
+		connection, err := net.Dial("tcp", f.address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer connection.Close()
+		silent = append(silent, connection)
+	}
+	for deadline := time.Now().Add(5 * time.Second); len(f.server.slots) < maximumTunnels; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d connections", len(f.server.slots))
+		}
+	}
+	if _, err := Open(t.Context(), f.device, f.agent.Public(), []string{f.address}, f.ticket("w1", 80)); err == nil {
+		t.Error("the server exceeded its limit")
+	}
+	for _, connection := range silent {
+		connection.Close()
+	}
+	for deadline := time.Now().Add(5 * time.Second); len(f.server.slots) > 0; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the slots are not free again")
+		}
+	}
+	f.open()
+}

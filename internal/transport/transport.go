@@ -78,8 +78,8 @@ func NewClient(configuration *tls.Config, addresses []string) *http.Client {
 	transport := &http.Transport{
 		TLSClientConfig: configuration, TLSHandshakeTimeout: dialTimeout, Protocols: new(http.Protocols),
 		IdleConnTimeout: 2 * time.Minute,
-		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
-			return dial(ctx, network, addresses)
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return Dial(ctx, addresses)
 		},
 		HTTP2: &http.HTTP2Config{SendPingTimeout: PingInterval, PingTimeout: pingTimeout},
 	}
@@ -87,10 +87,11 @@ func NewClient(configuration *tls.Config, addresses []string) *http.Client {
 	return &http.Client{Transport: transport}
 }
 
-func dial(ctx context.Context, network string, addresses []string) (net.Conn, error) {
+// Dial connects to the first address that answers.
+func Dial(ctx context.Context, addresses []string) (net.Conn, error) {
 	failure := errors.New("no address is known")
 	for index, address := range addresses {
-		connection, err := (&net.Dialer{Timeout: dialTimeout / time.Duration(len(addresses))}).DialContext(ctx, network, address)
+		connection, err := (&net.Dialer{Timeout: dialTimeout / time.Duration(len(addresses))}).DialContext(ctx, "tcp", address)
 		if err == nil {
 			return connection, nil
 		}
