@@ -1,0 +1,56 @@
+package tests
+
+import (
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/runtime/fake"
+)
+
+// TestVMStack binds an existing VM, connects to it and gives it back.
+func TestVMStack(t *testing.T) {
+	const uuid = "f17e0000-0000-4000-8000-000000000001"
+	c := newCluster(t)
+	vms := fake.NewVMs()
+	vms.Define(uuid)
+	c.vms = vms
+	c.addNode("arch")
+	manifest := "apiVersion: firekeeper/v1\nkind: Stack\nname: lab\nnode: arch\nworkloads:\n  devbox:\n    vm: { domain: " + strings.ToUpper(uuid) + " }\n    ssh: { user: dev }\n"
+	if _, err := c.apply(c.admin, manifest); err != nil {
+		t.Fatal(err)
+	}
+	c.waitForSummary("lab", pb.Summary_SUMMARY_RUNNING)
+	workload := c.workload("lab")
+	if workload.GetSshUser() != "dev" || workload.GetSshPort() != 22 {
+		t.Errorf("ssh: %v", workload)
+	}
+	vms.Serve(uuid, answerWith(workload.GetId()))
+	c.echo(c.openTunnel(c.admin, workload.GetId()), workload.GetId())
+
+	vms.Set(uuid, model.ObservedPaused, "libvirt reports paused: a disk error")
+	c.waitForSummary("lab", pb.Summary_SUMMARY_BLOCKED)
+	if detail := c.workload("lab").GetStatus().GetDetail(); !strings.Contains(detail, "a disk error") {
+		t.Errorf("the reason is %q", detail)
+	}
+	vms.Set(uuid, model.ObservedRunning, "")
+	c.waitForSummary("lab", pb.Summary_SUMMARY_RUNNING)
+
+	stack, err := c.admin.stacks().Get(t.Context(), connect.NewRequest(&pb.StackServiceGetRequest{Name: "lab"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.admin.stacks().Remove(t.Context(), connect.NewRequest(&pb.RemoveRequest{Change: change(), Stack: "lab", Revision: stack.Msg.GetStack().GetRevision()})); err != nil {
+		t.Fatal(err)
+	}
+	c.waitFor("the stack is gone", func() bool {
+		_, err := c.admin.stacks().Get(t.Context(), connect.NewRequest(&pb.StackServiceGetRequest{Name: "lab"}))
+		return connect.CodeOf(err) == connect.CodeNotFound
+	})
+	if vm := vms.Of(uuid); vm.State != model.ObservedRunning || len(vms.Calls()) != 1 || len(vms.Violations()) != 0 {
+		t.Errorf("vm %+v, calls %q, violations %q", vm, vms.Calls(), vms.Violations())
+	}
+}
