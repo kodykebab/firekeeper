@@ -57,6 +57,7 @@ var rules = map[string]rule{
 	pbconnect.NodeServiceInviteProcedure:  {role: store.RoleAdmin},
 	pbconnect.NodeServiceApproveProcedure: {role: store.RoleAdmin},
 	pbconnect.NodeServiceRemoveProcedure:  {role: store.RoleAdmin},
+	pbconnect.NodeServiceSetHoldProcedure: {role: store.RoleAdmin},
 	pbconnect.NodeServiceGetProcedure:     {role: store.RoleViewer, scoped: true},
 	pbconnect.NodeServiceListProcedure:    {role: store.RoleViewer, scoped: true},
 
@@ -74,6 +75,8 @@ var rules = map[string]rule{
 	pbconnect.WorkloadServiceRestartProcedure: {role: store.RoleOperator, scoped: true},
 	pbconnect.WorkloadServiceRetryProcedure:   {role: store.RoleOperator, scoped: true},
 	pbconnect.WorkloadServiceResolveProcedure: {role: store.RoleAdmin, scoped: true},
+
+	pbconnect.WorkloadServiceStreamLogsProcedure: {role: store.RoleOperator, scoped: true},
 
 	pbconnect.JobServiceGetProcedure:        {role: store.RoleViewer, scoped: true},
 	pbconnect.JobServiceListProcedure:       {role: store.RoleViewer},

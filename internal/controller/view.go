@@ -15,8 +15,18 @@ func desiredState(desired model.DesiredState) pb.DesiredState {
 	return wire.Enum[pb.DesiredState](pb.DesiredState_value, "DESIRED_STATE_", desired)
 }
 
+// secretVersions returns the current version of each secret.
+func secretVersions(tx *store.Tx) (map[string]uint64, error) {
+	secrets, err := tx.Secrets()
+	versions := map[string]uint64{}
+	for _, secret := range secrets {
+		versions[secret.Name] = secret.Version
+	}
+	return versions, err
+}
+
 // workloadView joins the saved intent with the last observation.
-func (c *Controller) workloadView(node store.Node, workload store.Workload) *pb.Workload {
+func (c *Controller) workloadView(node store.Node, workload store.Workload, versions map[string]uint64) *pb.Workload {
 	intent := workload.Intent
 	view := &pb.Workload{
 		Id: intent.WorkloadID, Stack: intent.Stack, Name: intent.Name, Node: node.Name, Kind: pb.WorkloadKind_WORKLOAD_KIND_VM,
@@ -33,6 +43,11 @@ func (c *Controller) workloadView(node store.Node, workload store.Workload) *pb.
 	view.Fresh = fresh
 	if !at.IsZero() {
 		view.Status, view.Age = wire.FromStatus(status), durationpb.New(time.Since(at))
+	}
+	if intent.Desired == model.DesiredRunning {
+		for name, version := range status.Instance.Secrets {
+			view.SecretChanged = view.SecretChanged || versions[name] > version
+		}
 	}
 	view.Summary = summary(intent, status, fresh, c.fleet.node(node.ID).online())
 	if view.Summary == pb.Summary_SUMMARY_BLOCKED {

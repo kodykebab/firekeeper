@@ -2,6 +2,9 @@ package controller
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect"
@@ -10,8 +13,12 @@ import (
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
 	"github.com/kodykebab/firekeeper/internal/identity"
+	"github.com/kodykebab/firekeeper/internal/model"
 	"github.com/kodykebab/firekeeper/internal/wire"
 )
+
+// holdTimeout leaves the caller time to get the reply.
+const holdTimeout = 10 * time.Second
 
 type nodeService struct {
 	pbconnect.UnimplementedNodeServiceHandler
@@ -110,4 +117,42 @@ func (s nodeService) List(ctx context.Context, _ *connect.Request[pb.NodeService
 		return err
 	})
 	return connect.NewResponse(response), err
+}
+
+// SetHold asks the agent to change its maintenance hold and waits until a report confirms it.
+// A repeat has no extra effect, so no request record is needed.
+func (s nodeService) SetHold(ctx context.Context, request *connect.Request[pb.SetHoldRequest]) (*connect.Response[pb.SetHoldResponse], error) {
+	var node store.Node
+	if err := s.store.Read(ctx, func(tx *store.Tx) (err error) {
+		node, err = tx.Node(request.Msg.GetId())
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	hold := request.Msg.GetHold()
+	err := s.fleet.send(node.ID, &pb.SessionResponse{Message: &pb.SessionResponse_SetMaintenance{SetMaintenance: &pb.SetMaintenance{Hold: hold}}})
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%w. On the host, run: firekeeper-agent hold", err))
+	}
+	ctx, cancel := context.WithTimeout(ctx, holdTimeout)
+	defer cancel()
+	for {
+		changed := s.fleet.changed()
+		if slices.Contains(s.fleet.node(node.ID).reasons, string(model.ReasonMaintenance)) == hold {
+			break
+		}
+		select {
+		case <-changed:
+		case <-ctx.Done():
+			return nil, connect.NewError(connect.CodeUnavailable, errors.New("the agent did not confirm the change"))
+		}
+	}
+	message := "the maintenance hold ended"
+	if hold {
+		message = "the maintenance hold started, the agent only observes"
+	}
+	err = s.store.Write(ctx, callerOf(ctx).Name, func(tx *store.Tx) error {
+		return tx.AddEvent(store.Event{Kind: "node.hold", Node: node.Name, Message: message})
+	})
+	return connect.NewResponse(&pb.SetHoldResponse{}), err
 }

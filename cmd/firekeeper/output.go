@@ -86,6 +86,9 @@ func state(workload *pb.Workload) string {
 
 func reason(workload *pb.Workload) string {
 	status := workload.GetStatus()
+	if workload.GetSecretChanged() && status.GetReason() == "" {
+		return "a secret changed, restart needed"
+	}
 	if !workload.GetFresh() || status.GetReason() == "" {
 		return ""
 	}

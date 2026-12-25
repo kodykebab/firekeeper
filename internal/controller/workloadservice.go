@@ -38,7 +38,11 @@ func (s workloadService) Get(ctx context.Context, request *connect.Request[pb.Wo
 		if err != nil {
 			return err
 		}
-		response.Workload = s.workloadView(node, workload)
+		versions, err := secretVersions(tx)
+		if err != nil {
+			return err
+		}
+		response.Workload = s.workloadView(node, workload, versions)
 		text, err := manifest.Export(manifest.Stack{
 			Name: workload.Intent.Stack, Node: node.Name, Volumes: workload.Intent.Volumes, Workloads: []manifest.Workload{{Intent: workload.Intent}},
 		})
@@ -55,6 +59,10 @@ func (s workloadService) List(ctx context.Context, request *connect.Request[pb.W
 		if err != nil {
 			return err
 		}
+		versions, err := secretVersions(tx)
+		if err != nil {
+			return err
+		}
 		byID := map[string]store.Node{}
 		for _, node := range nodes {
 			byID[node.ID] = node
@@ -62,7 +70,7 @@ func (s workloadService) List(ctx context.Context, request *connect.Request[pb.W
 		workloads, err := tx.Workloads(request.Msg.GetStack())
 		for _, workload := range workloads {
 			if callerOf(ctx).can(store.RoleViewer, workload.NodeID, workload.Intent.Stack) {
-				response.Workloads = append(response.Workloads, s.workloadView(byID[workload.NodeID], workload))
+				response.Workloads = append(response.Workloads, s.workloadView(byID[workload.NodeID], workload, versions))
 			}
 		}
 		return err

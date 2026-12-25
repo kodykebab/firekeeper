@@ -20,12 +20,17 @@ const (
 	freshAge          = 45 * time.Second
 )
 
-var errSecondAgent = errors.New("another agent with the same key is connected")
+var (
+	errSecondAgent  = errors.New("another agent with the same key is connected")
+	errNotConnected = errors.New("the node is not connected")
+)
 
 // fleet is what the controller knows from the live sessions. A restart forgets it.
 type fleet struct {
 	mutex sync.Mutex
 	nodes map[string]*liveNode
+	// logs holds the open log streams by their random ID.
+	logs map[string]*logStream
 	// bell closes when anything changes. A new channel then takes its place.
 	bell chan struct{}
 }
@@ -56,7 +61,9 @@ type session struct {
 	intentChanged chan struct{}
 	outgoing      chan *pb.SessionResponse
 	// replaced closes when a newer session of the same agent takes over.
-	replaced   chan struct{}
+	replaced chan struct{}
+	// ended closes when the stream of this session is over.
+	ended      chan struct{}
 	challenges []challenge
 	// reported means that the agent sent its inventory at least once.
 	reported bool
@@ -67,7 +74,9 @@ type challenge struct {
 	sentAt time.Time
 }
 
-func newFleet() *fleet { return &fleet{nodes: map[string]*liveNode{}, bell: make(chan struct{})} }
+func newFleet() *fleet {
+	return &fleet{nodes: map[string]*liveNode{}, logs: map[string]*logStream{}, bell: make(chan struct{})}
+}
 
 // changed returns a channel that closes at the next change.
 func (f *fleet) changed() <-chan struct{} {
@@ -104,7 +113,7 @@ func (f *fleet) open(nodeID, processID string) (*session, error) {
 	}
 	node.session = &session{
 		nodeID: nodeID, processID: processID, intentChanged: make(chan struct{}, 1),
-		outgoing: make(chan *pb.SessionResponse, 8), replaced: make(chan struct{}),
+		outgoing: make(chan *pb.SessionResponse, 8), replaced: make(chan struct{}), ended: make(chan struct{}),
 	}
 	node.lastHeartbeat, node.reasons, node.sleepAnnounced = time.Now(), nil, time.Time{}
 	f.forgetSamples(node)
@@ -116,7 +125,8 @@ func (f *fleet) open(nodeID, processID string) (*session, error) {
 func (f *fleet) close(ended *session) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
-	if node := f.nodes[ended.nodeID]; node.session == ended {
+	close(ended.ended)
+	if node := f.nodes[ended.nodeID]; node != nil && node.session == ended {
 		node.session = nil
 		f.forgetSamples(node)
 		f.ringLocked()
@@ -148,7 +158,7 @@ func (f *fleet) report(from *session, value []byte, sampleAge time.Duration, sta
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 	node := f.nodes[from.nodeID]
-	if node.session != from {
+	if node == nil || node.session != from {
 		return nil // R13
 	}
 	node.lastHeartbeat, node.reasons, node.sleepAnnounced = time.Now(), reasons, time.Time{}
@@ -178,7 +188,7 @@ func (f *fleet) announceSleep(from *session) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 	node := f.nodes[from.nodeID]
-	if node.session != from {
+	if node == nil || node.session != from {
 		return
 	}
 	node.sleepAnnounced = time.Now()
@@ -207,6 +217,22 @@ func (f *fleet) disconnect(nodeID string) {
 		close(node.session.replaced)
 		delete(f.nodes, nodeID)
 		f.ringLocked()
+	}
+}
+
+// send queues a message for the agent of a node.
+func (f *fleet) send(nodeID string, message *pb.SessionResponse) error {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	node := f.nodes[nodeID]
+	if node == nil || node.session == nil {
+		return errNotConnected
+	}
+	select {
+	case node.session.outgoing <- message:
+		return nil
+	default:
+		return errors.New("the agent does not take more messages")
 	}
 }
 

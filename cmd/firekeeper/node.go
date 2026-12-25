@@ -11,7 +11,10 @@ import (
 
 func nodeCommand() *cobra.Command {
 	command := &cobra.Command{Use: "node", Short: "Manage nodes"}
-	command.AddCommand(nodeInviteCommand(), nodeListCommand(), nodeShowCommand(), nodeApproveCommand(), nodeRemoveCommand())
+	command.AddCommand(nodeInviteCommand(), nodeListCommand(), nodeShowCommand(), nodeApproveCommand(), nodeRemoveCommand(),
+		nodeHoldCommand("hold", "Stop all changes on a node. The agent only observes", true),
+		nodeHoldCommand("unhold", "End the maintenance hold", false),
+	)
 	return command
 }
 
@@ -115,6 +118,16 @@ func nodeRemoveCommand() *cobra.Command {
 			if err == nil {
 				fmt.Println("The node is removed.")
 			}
+			return err
+		}),
+	}
+}
+
+func nodeHoldCommand(use, summary string, hold bool) *cobra.Command {
+	return &cobra.Command{
+		Use: use + " NODE", Short: summary, Args: arguments(1, 1),
+		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
+			_, err := change(command.Context(), c, c.nodes.SetHold, &pb.SetHoldRequest{Id: given[0], Hold: hold})
 			return err
 		}),
 	}
