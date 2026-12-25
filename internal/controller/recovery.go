@@ -14,10 +14,46 @@ import (
 	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/tunnel"
 	"github.com/kodykebab/firekeeper/internal/wire"
 )
 
-const savedIntentsTimeout = 10 * time.Second
+const (
+	savedIntentsTimeout = 10 * time.Second
+	announceInterval    = 30 * time.Second
+)
+
+// announceMove tells the agents of a restored controller where it listens now, until it agrees
+// with each of them.
+func (c *Controller) announceMove(ctx context.Context) {
+	for ctx.Err() == nil {
+		var nodes []store.Node
+		err := c.store.Read(ctx, func(tx *store.Tx) (err error) {
+			nodes, err = tx.Nodes()
+			return err
+		})
+		if err != nil {
+			c.log.Error("cannot read the nodes", "error", err)
+		}
+		nodes = slices.DeleteFunc(nodes, func(node store.Node) bool { return node.Epoch >= c.epoch })
+		if err == nil && len(nodes) == 0 {
+			return
+		}
+		move := tunnel.Move{Epoch: c.epoch, Addresses: c.addresses()}
+		for _, node := range nodes {
+			if !node.Approved || c.fleet.node(node.ID).online() {
+				continue
+			}
+			if err := tunnel.Announce(ctx, c.key, node.Key, node.Information.Addresses, move); err != nil && ctx.Err() == nil {
+				c.log.Warn("cannot tell a node that the controller moved", "node", node.Name, "error", err)
+			}
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(announceInterval):
+		}
+	}
+}
 
 // difference is one workload on which a restored controller and an agent disagree.
 type difference struct {

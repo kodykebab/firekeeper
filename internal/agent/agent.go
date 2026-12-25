@@ -58,6 +58,8 @@ type Agent struct {
 	directory  string
 	snapshots  snapshot.Directory
 	access     *access
+	// moved gets a value when the controller has a new address.
+	moved chan struct{}
 }
 
 // Host describes the machine to the controller.
@@ -160,7 +162,7 @@ func Run(ctx context.Context, options Options) error {
 	agent := &Agent{
 		store: database, containers: containers, key: key, log: options.Log, host: options.Host,
 		processID: uuid.NewString(), published: make(chan struct{}, 1),
-		directory: options.Directory, snapshots: snapshotDirectory(options.Directory),
+		directory: options.Directory, snapshots: snapshotDirectory(options.Directory), moved: make(chan struct{}, 1),
 	}
 	agent.engine = engine.New(engine.Options{
 		Store: database, Containers: containers, VMs: options.VMs, Log: options.Log, CheckVolume: options.CheckVolume, Changed: agent.publish,
@@ -170,7 +172,7 @@ func Run(ctx context.Context, options Options) error {
 		controller, err := remote.Load(filepath.Join(options.Directory, controllerFile))
 		return controller.PublicKey, err
 	}
-	server, err := tunnel.NewServer(key, controllerKey, options.Log, agent.engine.Dial)
+	server, err := tunnel.NewServer(key, controllerKey, options.Log, agent.engine.Dial, agent.move)
 	if err != nil {
 		return err
 	}
@@ -224,6 +226,8 @@ func (a *Agent) connect(ctx context.Context) {
 		a.log.Warn("the session ended", "error", err, "retry_in", pause.Round(time.Millisecond).String())
 		select {
 		case <-ctx.Done():
+		case <-a.moved:
+			delay = time.Second
 		case <-time.After(pause):
 		}
 		delay = min(2*delay, maximumRetryDelay)
@@ -295,6 +299,26 @@ func SetHold(ctx context.Context, path string, hold bool) error {
 		return database.SetHold(ctx, model.ReasonMaintenance, "requested on the host")
 	}
 	return database.ClearHold(ctx, model.ReasonMaintenance)
+}
+
+// move follows a restored controller. The old one has the same key but a lower epoch.
+func (a *Agent) move(ctx context.Context, move tunnel.Move) error {
+	saved, err := a.store.Authority(ctx)
+	if err != nil {
+		return err
+	}
+	if move.Epoch <= saved.Epoch || len(move.Addresses) == 0 {
+		return errors.New("the node already follows this controller or a newer one")
+	}
+	if err := SetController(a.directory, move.Addresses); err != nil {
+		return err
+	}
+	a.log.Info("the controller moved", "addresses", move.Addresses)
+	select {
+	case a.moved <- struct{}{}:
+	default:
+	}
+	return nil
 }
 
 // SetController changes the addresses of the controller, also while the agent runs. Its key stays.

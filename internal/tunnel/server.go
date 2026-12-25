@@ -31,7 +31,9 @@ type Server struct {
 	security   *tls.Config
 	log        *slog.Logger
 	// dial connects to a port of a managed workload, and to nothing else.
-	dial  func(ctx context.Context, workloadID string, port uint16) (net.Conn, error)
+	dial func(ctx context.Context, workloadID string, port uint16) (net.Conn, error)
+	// moved takes the new addresses of the controller.
+	moved func(context.Context, Move) error
 	slots chan struct{}
 
 	mutex sync.Mutex
@@ -43,15 +45,17 @@ type openTunnel struct {
 	close context.CancelFunc
 }
 
-// NewServer returns a server that trusts the tickets of one controller.
-func NewServer(key identity.Key, controller func() (identity.PublicKey, error), log *slog.Logger, dial func(context.Context, string, uint16) (net.Conn, error)) (*Server, error) {
+// NewServer returns a server that trusts one controller.
+func NewServer(key identity.Key, controller func() (identity.PublicKey, error), log *slog.Logger,
+	dial func(context.Context, string, uint16) (net.Conn, error), moved func(context.Context, Move) error,
+) (*Server, error) {
 	security, err := key.ServerTLS()
 	if err != nil {
 		return nil, err
 	}
-	security.NextProtos = []string{protocol}
+	security.NextProtos = []string{protocol, moveProtocol}
 	return &Server{
-		controller: controller, security: security, log: log, dial: dial,
+		controller: controller, security: security, log: log, dial: dial, moved: moved,
 		slots: make(chan struct{}, maximumTunnels), open: map[string]openTunnel{},
 	}, nil
 }
@@ -111,8 +115,11 @@ func (s *Server) handle(ctx context.Context, socket net.Conn) {
 	socket.SetDeadline(time.Now().Add(openTimeout))
 	session, workload, err := s.accept(ctx, connection)
 	if err != nil {
-		s.log.Warn("refused a tunnel", "from", socket.RemoteAddr().String(), "error", err)
+		s.log.Warn("refused a connection", "from", socket.RemoteAddr().String(), "error", err)
 		return
+	}
+	if workload == nil {
+		return // the controller moved
 	}
 	socket.SetDeadline(time.Time{})
 	ctx, cancel := context.WithCancel(ctx)
@@ -144,6 +151,9 @@ func (s *Server) accept(ctx context.Context, connection *tls.Conn) (Session, net
 	device, err := identity.PeerKey(connection.ConnectionState())
 	if err != nil {
 		return Session{}, nil, err
+	}
+	if connection.ConnectionState().NegotiatedProtocol == moveProtocol {
+		return Session{}, nil, s.acceptMove(ctx, connection, device)
 	}
 	var signed identity.SignedTicket
 	if err := receive(connection, &signed); err != nil {

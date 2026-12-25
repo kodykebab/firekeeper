@@ -54,7 +54,8 @@ func (c *recoverable) snapshot() string {
 	return path
 }
 
-// restore replaces the controller with one from the snapshot, on another address.
+// restore replaces the controller with one from the snapshot. Its message tells the agent the
+// new address.
 func (c *recoverable) restore(path string) (oldConfiguration controller.Configuration) {
 	c.Helper()
 	c.stop()
@@ -75,9 +76,6 @@ func (c *recoverable) restore(path string) (oldConfiguration controller.Configur
 	}
 	c.admin = c.device(key)
 	c.startController()
-	if err := agent.SetController(c.agentDirectory, c.configuration.Listen); err != nil {
-		c.Fatal(err)
-	}
 	return oldConfiguration
 }
 

@@ -19,11 +19,12 @@ type fixture struct {
 	controller, agent, device identity.Key
 	server                    *Server
 	address                   string
+	moves                     chan Move
 }
 
 func newFixture(t *testing.T, service func(*net.TCPConn)) *fixture {
 	t.Helper()
-	f := &fixture{T: t}
+	f := &fixture{T: t, moves: make(chan Move, 1)}
 	for _, key := range []*identity.Key{&f.controller, &f.agent, &f.device} {
 		var err error
 		if *key, err = identity.NewKey(); err != nil {
@@ -46,6 +47,12 @@ func newFixture(t *testing.T, service func(*net.TCPConn)) *fixture {
 			return nil, errors.New("no such workload")
 		}
 		return new(net.Dialer).DialContext(ctx, "tcp", workload.Addr().String())
+	}, func(_ context.Context, move Move) error {
+		if move.Epoch < 2 {
+			return errors.New("an old controller")
+		}
+		f.moves <- move
+		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -205,5 +212,28 @@ func TestReplacedController(t *testing.T) {
 	trusted = f.agent.Public()
 	if _, _, err := f.server.connect(t.Context(), old, f.device.Public()); err == nil {
 		t.Error("a ticket of the replaced controller was accepted")
+	}
+}
+
+// TestMove checks that only the saved controller can send an agent to another address.
+func TestMove(t *testing.T) {
+	f := newFixture(t, func(connection *net.TCPConn) { connection.Close() })
+	announce := func(from identity.Key, epoch uint64) error {
+		return Announce(t.Context(), from, f.agent.Public(), []string{f.address}, Move{Epoch: epoch, Addresses: []string{"192.0.2.1:7443"}})
+	}
+	if err := announce(f.device, 2); err == nil {
+		t.Error("a device moved the agent")
+	}
+	if err := announce(f.controller, 1); !errors.Is(err, ErrRefused) {
+		t.Errorf("an old controller: %v", err)
+	}
+	if len(f.moves) != 0 {
+		t.Error("the agent followed a refused message")
+	}
+	if err := announce(f.controller, 2); err != nil {
+		t.Fatal(err)
+	}
+	if move := <-f.moves; move.Epoch != 2 || move.Addresses[0] != "192.0.2.1:7443" {
+		t.Errorf("%+v", move)
 	}
 }

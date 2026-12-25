@@ -90,6 +90,8 @@ func (s *session) run(ctx context.Context) error {
 			reportDue = nil
 			err = s.report(ctx)
 		case err = <-s.failed:
+		case <-s.moved:
+			err = errors.New("the controller moved")
 		case <-silence.C:
 			err = errors.New("the controller does not answer")
 		case <-ctx.Done():

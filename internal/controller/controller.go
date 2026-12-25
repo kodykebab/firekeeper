@@ -87,6 +87,7 @@ func (c *Controller) Run(ctx context.Context) error {
 	var workers sync.WaitGroup
 	workers.Go(func() { c.monitor(ctx) })
 	workers.Go(func() { c.keepSnapshots(ctx) })
+	workers.Go(func() { c.announceMove(ctx) })
 	// Nothing writes into the directory after Run returns.
 	defer workers.Wait()
 	defer cancel()

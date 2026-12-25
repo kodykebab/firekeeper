@@ -37,6 +37,10 @@ type reply struct {
 
 // Open connects a device to the workload and the port of its ticket.
 func Open(ctx context.Context, key identity.Key, agent identity.PublicKey, addresses []string, ticket identity.SignedTicket) (net.Conn, error) {
+	return connect(ctx, key, agent, addresses, protocol, ticket)
+}
+
+func connect(ctx context.Context, key identity.Key, agent identity.PublicKey, addresses []string, protocol string, message any) (net.Conn, error) {
 	configuration, err := key.ClientTLS(agent)
 	if err != nil {
 		return nil, err
@@ -49,20 +53,20 @@ func Open(ctx context.Context, key identity.Key, agent identity.PublicKey, addre
 		return nil, fmt.Errorf("the node does not answer: %w", err)
 	}
 	connection := tls.Client(socket, configuration)
-	if err := request(ctx, connection, ticket); err != nil {
+	if err := request(ctx, connection, message); err != nil {
 		socket.Close()
 		return nil, err
 	}
 	return connection, nil
 }
 
-func request(ctx context.Context, connection *tls.Conn, ticket identity.SignedTicket) error {
+func request(ctx context.Context, connection *tls.Conn, message any) error {
 	if err := connection.HandshakeContext(ctx); err != nil {
 		return err
 	}
 	deadline, _ := ctx.Deadline()
 	connection.SetDeadline(deadline)
-	if err := send(connection, ticket); err != nil {
+	if err := send(connection, message); err != nil {
 		return err
 	}
 	var answer reply
