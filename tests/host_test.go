@@ -41,7 +41,7 @@ func newHost(t *testing.T) *host {
 	t.Parallel()
 	h := &host{cluster: newCluster(t), directory: filepath.Join(t.TempDir(), "agent"), name: strings.ToLower(t.Name())}
 	h.enroll("arch", h.directory)
-	if err := os.WriteFile(h.directory+".yaml", fmt.Appendf(nil, "directory: %s\nruntime: %s\n", h.directory, socket), 0o600); err != nil {
+	if err := os.WriteFile(h.directory+".yaml", fmt.Appendf(nil, "directory: %s\nruntime: %s\nlisten: [\"127.0.0.1:0\"]\n", h.directory, socket), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	h.process = exec.Command(program, "-config", h.directory+".yaml", "run")
