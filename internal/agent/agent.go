@@ -211,16 +211,21 @@ func (a *Agent) connect(ctx context.Context) {
 }
 
 func (a *Agent) session(ctx context.Context) error {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
 	// A new client for each session never reuses a connection whose peer is gone.
 	client, err := a.controller.Client(a.key)
 	if err != nil {
 		return err
 	}
 	defer client.CloseIdleConnections()
+	ctx, cancel := context.WithCancel(ctx)
 	service := pbconnect.NewAgentServiceClient(client, remote.URL, connect.WithGRPC(), connect.WithReadMaxBytes(transport.MaximumMessage))
 	stream := service.Session(ctx)
+	defer func() {
+		cancel()
+		// Without these calls the HTTP/2 client keeps a cancelled stream open.
+		stream.CloseRequest()
+		stream.CloseResponse()
+	}()
 	register, err := a.register(ctx)
 	if err != nil {
 		return err
