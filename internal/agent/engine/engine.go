@@ -43,7 +43,10 @@ type Engine struct {
 	mutex    sync.Mutex
 	statuses map[string]model.WorkloadStatus
 	problem  model.Reason
-	changed  func()
+	// paused is set while the host goes to sleep or stops. pauses counts its changes.
+	paused  model.Reason
+	pauses  int
+	changed func()
 }
 
 // Options are the parts that an engine works with.

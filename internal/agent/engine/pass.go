@@ -38,6 +38,8 @@ func (e *Engine) pass(ctx context.Context) time.Duration {
 		decision := planner.Decide(inputs[index])
 		if action, busy := e.busy[id]; busy {
 			decision = planner.Decision{Action: action}
+		} else if e.outdated(observation) {
+			e.Wake()
 		} else if err := e.saveHealthy(ctx, &workload, inputs[index].Record); err != nil {
 			e.fail(ctx, "save the health of a workload", err)
 			return sweepInterval
@@ -65,12 +67,15 @@ func (e *Engine) saveHealthy(ctx context.Context, workload *store.Workload, reco
 type observation struct {
 	at         time.Time
 	problem    model.Reason
+	paused     model.Reason
+	pauses     int
 	containers map[string][]model.Instance
 	domains    map[string]domain
 }
 
 func (e *Engine) observe(ctx context.Context, workloads []store.Workload) observation {
 	result := observation{at: time.Now()}
+	result.paused, result.pauses = e.pause()
 	var err error
 	if result.domains, err = e.observeVMs(ctx, workloads); err != nil {
 		e.log.Warn("libvirt did not answer", "error", err)
@@ -110,6 +115,9 @@ func (e *Engine) inputs(ctx context.Context, workloads []store.Workload, holds m
 			if _, held := holds[reason]; held {
 				input.Hold = reason
 			}
+		}
+		if seen.paused != model.ReasonNone {
+			input.Hold = seen.paused
 		}
 		input.StoppingSince = e.trackStopping(input)
 		if input.Fresh {

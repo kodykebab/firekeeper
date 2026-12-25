@@ -17,6 +17,12 @@ const (
 	ObservedOther    ObservedState = "OTHER"
 )
 
+// Age returns the age of an observation. It also counts the time that the host slept: the
+// monotonic clock stops during sleep, and the wall clock can jump back.
+func Age(at time.Time) time.Duration {
+	return max(time.Since(at), time.Now().Round(0).Sub(at.Round(0)))
+}
+
 // Health is the result of the health checks of a workload.
 type Health string
 
@@ -52,6 +58,8 @@ const (
 	ReasonNone               Reason = ""
 	ReasonMaintenance        Reason = "MAINTENANCE"
 	ReasonRecoveryHold       Reason = "RECOVERY_HOLD"
+	ReasonHostSleeping       Reason = "HOST_SLEEPING"
+	ReasonHostStopping       Reason = "HOST_STOPPING"
 	ReasonNotObserved        Reason = "NOT_OBSERVED"
 	ReasonDependency         Reason = "DEPENDENCY"
 	ReasonVolumeNotReady     Reason = "VOLUME_NOT_READY"
