@@ -26,6 +26,7 @@ const (
 type Engine struct {
 	store      *store.Store
 	containers runtime.Containers
+	vms        runtime.VMs
 	log        *slog.Logger
 	// checkVolume returns why a volume is not ready, or "".
 	checkVolume func(model.Volume) string
@@ -47,8 +48,10 @@ type Engine struct {
 
 // Options are the parts that an engine works with.
 type Options struct {
-	Store       *store.Store
-	Containers  runtime.Containers
+	Store      *store.Store
+	Containers runtime.Containers
+	// VMs is nil on a host without libvirt.
+	VMs         runtime.VMs
 	Log         *slog.Logger
 	CheckVolume func(model.Volume) string
 	// Changed runs after each pass. It must not block.
@@ -58,7 +61,7 @@ type Options struct {
 // New returns an engine that does nothing until Run.
 func New(options Options) *Engine {
 	return &Engine{
-		store: options.Store, containers: options.Containers, log: options.Log,
+		store: options.Store, containers: options.Containers, vms: options.VMs, log: options.Log,
 		checkVolume: options.CheckVolume, changed: options.Changed,
 		wake: make(chan struct{}, 1), results: make(chan result, maximumChanges+maximumPulls),
 		busy: map[string]planner.Action{}, stoppingSince: map[string]time.Time{}, monitors: map[string]*monitor{}, statuses: map[string]model.WorkloadStatus{},
@@ -92,7 +95,10 @@ func (e *Engine) Run(ctx context.Context) error {
 	}
 	e.authority = authority.ID
 	defer e.drain()
-	e.workers.Go(func() { e.watch(ctx) })
+	e.workers.Go(func() { e.watch(ctx, e.containers.Watch) })
+	if e.vms != nil {
+		e.workers.Go(func() { e.watch(ctx, e.vms.Watch) })
+	}
 	for {
 		next := e.pass(ctx)
 		timer := time.NewTimer(next)
@@ -130,9 +136,9 @@ func (e *Engine) drain() {
 }
 
 // watch turns runtime events into passes. The sweep covers events that get lost.
-func (e *Engine) watch(ctx context.Context) {
+func (e *Engine) watch(ctx context.Context, events func(context.Context, func()) error) {
 	for ctx.Err() == nil {
-		if err := e.containers.Watch(ctx, e.Wake); err != nil && ctx.Err() == nil {
+		if err := events(ctx, e.Wake); err != nil && ctx.Err() == nil {
 			e.log.Warn("the event stream ended", "error", err)
 		}
 		e.Wake()

@@ -22,6 +22,7 @@ type node struct {
 	t       *testing.T
 	path    string
 	runtime *fake.Containers
+	vms     *fake.VMs
 	store   *store.Store
 	engine  *Engine
 	intents map[string]model.Intent
@@ -32,7 +33,7 @@ type node struct {
 }
 
 func newNode(t *testing.T) *node {
-	n := &node{t: t, path: filepath.Join(t.TempDir(), "agent.db"), runtime: fake.New(), intents: map[string]model.Intent{}}
+	n := &node{t: t, path: filepath.Join(t.TempDir(), "agent.db"), runtime: fake.New(), vms: fake.NewVMs(), intents: map[string]model.Intent{}}
 	database, err := store.Create(n.path, authority)
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +54,7 @@ func (n *node) start() {
 	ctx, cancel := context.WithCancel(context.Background())
 	n.store, n.cancel, n.done = database, cancel, make(chan struct{})
 	n.engine = New(Options{
-		Store: database, Containers: n.runtime, Log: slog.New(slog.NewTextHandler(n.t.Output(), nil)),
+		Store: database, Containers: n.runtime, VMs: n.vms, Log: slog.New(slog.NewTextHandler(n.t.Output(), nil)),
 		CheckVolume: func(model.Volume) string { return n.volumeProblem() },
 	})
 	go func(engine *Engine, done chan struct{}) {
@@ -131,7 +132,7 @@ func (n *node) checkRunning(name string) {
 
 func (n *node) checkRules() {
 	n.t.Helper()
-	if violations := n.runtime.Violations(); len(violations) > 0 {
+	if violations := append(n.runtime.Violations(), n.vms.Violations()...); len(violations) > 0 {
 		n.t.Fatalf("broken rules: %q", violations)
 	}
 }

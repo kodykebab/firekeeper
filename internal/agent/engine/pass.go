@@ -24,7 +24,7 @@ func (e *Engine) pass(ctx context.Context) time.Duration {
 		e.fail(ctx, "read the holds", err)
 		return sweepInterval
 	}
-	observation := e.observe(ctx)
+	observation := e.observe(ctx, workloads)
 	inputs := e.inputs(ctx, workloads, holds, observation)
 
 	next := sweepInterval
@@ -61,15 +61,21 @@ func (e *Engine) saveHealthy(ctx context.Context, workload *store.Workload, reco
 	return e.store.SaveRecord(ctx, workload.Intent, record)
 }
 
+// observation is the answer of each runtime. A map is nil when its runtime did not answer.
 type observation struct {
 	at         time.Time
-	fresh      bool
 	problem    model.Reason
 	containers map[string][]model.Instance
+	domains    map[string]domain
 }
 
-func (e *Engine) observe(ctx context.Context) observation {
-	result := observation{at: time.Now(), containers: map[string][]model.Instance{}}
+func (e *Engine) observe(ctx context.Context, workloads []store.Workload) observation {
+	result := observation{at: time.Now()}
+	var err error
+	if result.domains, err = e.observeVMs(ctx, workloads); err != nil {
+		e.log.Warn("libvirt did not answer", "error", err)
+		result.problem = model.ReasonRuntimeUnavailable
+	}
 	ctx, cancel := context.WithTimeout(ctx, listTimeout)
 	defer cancel()
 	instances, err := e.containers.List(ctx)
@@ -78,7 +84,7 @@ func (e *Engine) observe(ctx context.Context) observation {
 		result.problem = model.ReasonRuntimeUnavailable
 		return result
 	}
-	result.fresh = true
+	result.containers = map[string][]model.Instance{}
 	for _, instance := range instances {
 		if instance.Authority == e.authority {
 			result.containers[instance.WorkloadID] = append(result.containers[instance.WorkloadID], instance)
@@ -93,8 +99,12 @@ func (e *Engine) inputs(ctx context.Context, workloads []store.Workload, holds m
 	for index, workload := range workloads {
 		intent := workload.Intent
 		input := planner.Input{
-			Now: seen.at, Intent: intent, Record: workload.Record, Fresh: seen.fresh,
+			Now: seen.at, Intent: intent, Record: workload.Record, Fresh: seen.containers != nil,
 			Instances: seen.containers[intent.WorkloadID], ImageReady: workload.Digest != "" && !workload.ImageMissing,
+		}
+		if intent.IsVM() {
+			domain := seen.domains[intent.WorkloadID]
+			input.Fresh, input.Instances, input.DomainProblem = seen.domains != nil, domain.instances, domain.problem
 		}
 		for _, reason := range []model.Reason{model.ReasonRecoveryHold, model.ReasonMaintenance} {
 			if _, held := holds[reason]; held {
@@ -102,7 +112,7 @@ func (e *Engine) inputs(ctx context.Context, workloads []store.Workload, holds m
 			}
 		}
 		input.StoppingSince = e.trackStopping(input)
-		if seen.fresh {
+		if input.Fresh {
 			input.Health = e.health(ctx, intent, input.Instances)
 			input.Record = input.Record.SeenHealthy(input.Health, input.Instances, intent.Generation)
 		}

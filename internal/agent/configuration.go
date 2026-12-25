@@ -17,6 +17,8 @@ type Configuration struct {
 	Directory string `yaml:"directory"`
 	// Runtime is the socket for managed containers, such as unix:///run/docker.sock.
 	Runtime string `yaml:"runtime"`
+	// Libvirt is the socket for VMs, such as /run/libvirt/libvirt-sock. It is empty on a host without VMs.
+	Libvirt string `yaml:"libvirt,omitempty"`
 	// LANAddress is the address for ports with `bind: lan`. The default is the address of the main route.
 	LANAddress string `yaml:"lan_address,omitempty"`
 }

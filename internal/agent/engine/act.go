@@ -87,6 +87,9 @@ func (e *Engine) launch(ctx context.Context, workload store.Workload, decision p
 }
 
 func (e *Engine) call(ctx context.Context, workload store.Workload, decision planner.Decision) (string, error) {
+	if workload.Intent.IsVM() {
+		return "", e.callVM(ctx, decision)
+	}
 	switch decision.Action {
 	case planner.ActionPull:
 		if workload.Digest != "" {

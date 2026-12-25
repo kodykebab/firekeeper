@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -152,9 +151,7 @@ func (e *Engine) stopMonitor(workloadID string) {
 // dialer returns how the checks reach the workload.
 func (e *Engine) dialer(intent model.Intent) dialer {
 	if intent.IsVM() {
-		return func(context.Context, string, uint16) (net.Conn, error) {
-			return nil, errors.New("VMs are not supported yet")
-		}
+		return e.vms.Dial
 	}
 	return e.containers.Dial
 }

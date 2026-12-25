@@ -125,7 +125,9 @@ type Options struct {
 	Log           *slog.Logger
 	Host          Host
 	NewContainers func(authority string) (runtime.Containers, error)
-	CheckVolume   func(model.Volume) string
+	// VMs is nil on a host without libvirt.
+	VMs         runtime.VMs
+	CheckVolume func(model.Volume) string
 }
 
 // Run works until the context ends. Workloads keep running after it.
@@ -158,7 +160,7 @@ func Run(ctx context.Context, options Options) error {
 		directory: options.Directory, snapshots: snapshotDirectory(options.Directory),
 	}
 	agent.engine = engine.New(engine.Options{
-		Store: database, Containers: containers, Log: options.Log, CheckVolume: options.CheckVolume, Changed: agent.publish,
+		Store: database, Containers: containers, VMs: options.VMs, Log: options.Log, CheckVolume: options.CheckVolume, Changed: agent.publish,
 	})
 	return agent.run(ctx)
 }

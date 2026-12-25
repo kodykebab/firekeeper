@@ -17,6 +17,7 @@ import (
 	"github.com/kodykebab/firekeeper/internal/agent/volume"
 	"github.com/kodykebab/firekeeper/internal/runtime"
 	"github.com/kodykebab/firekeeper/internal/runtime/container"
+	"github.com/kodykebab/firekeeper/internal/runtime/libvirt"
 )
 
 const usage = `Usage:
@@ -121,9 +122,13 @@ func run(ctx context.Context, configuration agent.Configuration) error {
 	if address, err := configuration.Address(); err == nil {
 		host.Addresses = []string{address}
 	}
+	var vms runtime.VMs
+	if configuration.Libvirt != "" {
+		vms = libvirt.New(configuration.Libvirt)
+	}
 	return agent.Run(ctx, agent.Options{
 		Directory: configuration.Directory, Host: host, Log: slog.New(slog.NewTextHandler(os.Stderr, nil)),
-		CheckVolume: volume.Problem,
+		CheckVolume: volume.Problem, VMs: vms,
 		NewContainers: func(authority string) (runtime.Containers, error) {
 			return container.New(container.Options{
 				Socket: configuration.Runtime, Authority: authority,
