@@ -1,5 +1,5 @@
-// Package fake is a container runtime in memory. It can fail, delay, lose replies and change
-// state on its own. It records every violation of the safety rules.
+// Package fake holds a container runtime and a libvirt in memory. They can fail, delay, lose replies and change
+// state on their own. They record every violation of the safety rules.
 package fake
 
 import (
@@ -10,40 +10,21 @@ import (
 	"net"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/kodykebab/firekeeper/internal/model"
 	"github.com/kodykebab/firekeeper/internal/runtime"
 )
 
-// Outcome says how one call behaves.
-type Outcome struct {
-	Delay time.Duration
-	// Refuse makes the call fail without an effect.
-	Refuse bool
-	// LoseReply makes the call fail after its effect.
-	LoseReply bool
-}
-
 // Containers implements runtime.Containers.
 type Containers struct {
-	mutex      sync.Mutex
-	next       int
-	instances  map[string]*instance
-	names      map[string]string
-	changed    chan struct{}
-	inProgress map[string]bool
-	violations []string
-	calls      []string
-	dropEvents bool
-	images     map[string]bool
-	services   map[string]func(net.Conn)
+	recorder
+	next      int
+	instances map[string]*instance
+	names     map[string]string
+	images    map[string]bool
+	services  map[string]func(net.Conn)
 
-	// Plan chooses the outcome of each call. It runs under the lock. Before and After run around the effect of a
-	// call, without the lock.
-	Plan          func(call string) Outcome
-	Before, After func(call string)
 	// IgnoreStop makes containers of these workloads ignore the stop signal.
 	IgnoreStop map[string]bool
 	// AllowKill holds the workloads for which a forced stop was requested.
@@ -58,14 +39,12 @@ type instance struct {
 	foreign bool
 }
 
-var errLost = errors.New("connection lost")
-
 // New returns an empty runtime.
 func New() *Containers {
 	return &Containers{
-		instances: map[string]*instance{}, names: map[string]string{}, inProgress: map[string]bool{},
+		instances: map[string]*instance{}, names: map[string]string{},
 		images: map[string]bool{}, services: map[string]func(net.Conn){},
-		changed: make(chan struct{}, 1), IgnoreStop: map[string]bool{}, AllowKill: map[string]bool{},
+		recorder: newRecorder(), IgnoreStop: map[string]bool{}, AllowKill: map[string]bool{},
 	}
 }
 
@@ -213,80 +192,6 @@ func (c *Containers) Logs(ctx context.Context, id string, follow bool, tail int,
 	return ctx.Err()
 }
 
-// Watch implements runtime.Containers.
-func (c *Containers) Watch(ctx context.Context, changed func()) error {
-	for {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-c.changed:
-			changed()
-		}
-	}
-}
-
-// call runs one change with its planned outcome.
-func (c *Containers) call(ctx context.Context, name, workload string, effect func() error) error {
-	outcome := c.outcome(name)
-	if err := c.enter(name, workload); err != nil {
-		return err
-	}
-	defer c.leave(workload)
-	if c.Before != nil {
-		c.Before(name)
-	}
-	select {
-	case <-time.After(outcome.Delay):
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-	if outcome.Refuse {
-		return fmt.Errorf("%w: planned failure", runtime.ErrRefused)
-	}
-	c.mutex.Lock()
-	err := effect()
-	c.mutex.Unlock()
-	c.signal()
-	if c.After != nil {
-		c.After(name)
-	}
-	if err == nil && outcome.LoseReply {
-		return errLost
-	}
-	return err
-}
-
-func (c *Containers) outcome(name string) Outcome {
-	c.mutex.Lock()
-	defer c.mutex.Unlock()
-	if c.Plan == nil {
-		return Outcome{}
-	}
-	return c.Plan(name)
-}
-
-func (c *Containers) enter(name, workload string) error {
-	c.mutex.Lock()
-	defer c.mutex.Unlock()
-	if name != "pull" {
-		c.calls = append(c.calls, name)
-	}
-	if workload == "" {
-		return nil
-	}
-	if c.inProgress[workload] {
-		c.violate("%s of %s overlaps another call", name, workload)
-	}
-	c.inProgress[workload] = true
-	return nil
-}
-
-func (c *Containers) leave(workload string) {
-	c.mutex.Lock()
-	defer c.mutex.Unlock()
-	delete(c.inProgress, workload)
-}
-
 func (c *Containers) workload(id string) string {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
@@ -303,20 +208,4 @@ func (c *Containers) workload(id string) string {
 func (c *Containers) drop(id string) {
 	delete(c.names, c.instances[id].name)
 	delete(c.instances, id)
-}
-
-func (c *Containers) violate(format string, values ...any) {
-	c.violations = append(c.violations, fmt.Sprintf(format, values...))
-}
-
-func (c *Containers) signal() {
-	c.mutex.Lock()
-	defer c.mutex.Unlock()
-	if c.dropEvents {
-		return
-	}
-	select {
-	case c.changed <- struct{}{}:
-	default:
-	}
 }

@@ -71,20 +71,6 @@ func (c *Containers) Of(workload string) []model.Instance {
 	return result
 }
 
-// Violations returns every broken safety rule.
-func (c *Containers) Violations() []string {
-	c.mutex.Lock()
-	defer c.mutex.Unlock()
-	return slices.Clone(c.violations)
-}
-
-// Calls returns the names of all calls that can change a workload.
-func (c *Containers) Calls() []string {
-	c.mutex.Lock()
-	defer c.mutex.Unlock()
-	return slices.Clone(c.calls)
-}
-
 // Uptime returns how long the running container of a workload has run.
 func (c *Containers) Uptime(workload string) time.Duration {
 	for _, target := range c.Of(workload) {
@@ -93,20 +79,6 @@ func (c *Containers) Uptime(workload string) time.Duration {
 		}
 	}
 	return 0
-}
-
-// DropEvents starts or stops the loss of runtime events.
-func (c *Containers) DropEvents(drop bool) {
-	c.mutex.Lock()
-	defer c.mutex.Unlock()
-	c.dropEvents = drop
-}
-
-// SetPlan replaces the plan while the runtime is in use.
-func (c *Containers) SetPlan(plan func(call string) Outcome) {
-	c.mutex.Lock()
-	defer c.mutex.Unlock()
-	c.Plan = plan
 }
 
 // Serve sets what answers connections to the workload. Nil refuses them.

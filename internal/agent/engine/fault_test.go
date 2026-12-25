@@ -39,11 +39,7 @@ func killAt(t *testing.T, call, moment string) {
 			n.cancel()
 		}
 	}
-	if moment == "before" {
-		n.runtime.Before = hook
-	} else {
-		n.runtime.After = hook
-	}
+	n.runtime.SetHook(moment, hook)
 	// A new image needs every call: pull, stop, create, start and delete.
 	n.want("web", func(intent *model.Intent) { intent.Container.Image = "example/web:2" })
 	<-n.done
