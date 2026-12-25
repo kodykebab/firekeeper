@@ -3,11 +3,13 @@ package tests
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -32,6 +34,8 @@ type cluster struct {
 	controllerKey identity.PublicKey
 	stop          func()
 	admin         device
+	// log replaces the default log.
+	log *slog.Logger
 	// lastID is the workload that the test looked at last.
 	lastID string
 }
@@ -125,7 +129,30 @@ func (c *cluster) startController() {
 	})
 }
 
+// captureLog restarts the controller with another log.
+func (c *cluster) captureLog(log *slog.Logger) {
+	c.Helper()
+	c.stop()
+	c.log = log
+	c.startController()
+}
+
+// lockedWriter lets two programs write to one buffer.
+type lockedWriter struct {
+	mutex  sync.Mutex
+	writer io.Writer
+}
+
+func (w *lockedWriter) Write(data []byte) (int, error) {
+	w.mutex.Lock()
+	defer w.mutex.Unlock()
+	return w.writer.Write(data)
+}
+
 func (c *cluster) logger(name string) *slog.Logger {
+	if c.log != nil {
+		return c.log.With("program", name)
+	}
 	if !testing.Verbose() {
 		return slog.New(slog.DiscardHandler)
 	}
