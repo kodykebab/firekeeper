@@ -1,0 +1,61 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+
+import { clusterIn, type Condition } from "./controller";
+
+/** What each screen must say, by the condition of the cluster. */
+const screens: { path: string; title: string; says: Record<Condition, string[]> }[] = [
+  {
+    path: "/", title: "Overview",
+    says: { fresh: ["Nothing needs you", "arch"], stale: ["Unreachable", "heard 47 min ago"], blocked: ["CRASH_LOOP", "Read the logs", "Waits for approval"], empty: ["No nodes yet", "No stacks yet"] },
+  },
+  { path: "/nodes", title: "Nodes", says: { fresh: ["Online"], stale: ["Unreachable"], blocked: ["Online, not ready", "Waits for approval"], empty: ["No nodes yet"] } },
+  {
+    path: "/nodes/arch", title: "arch",
+    says: { fresh: ["Awake and asleep", "Memory used"], stale: ["Unreachable", "was running 47 min ago"], blocked: ["Choose what to keep", "notes-db-password"], empty: ["arch does not exist"] },
+  },
+  { path: "/stacks", title: "Stacks", says: { fresh: ["Running"], stale: ["Unknown"], blocked: ["Blocked"], empty: ["No stacks yet"] } },
+  { path: "/stacks/notes", title: "notes", says: { fresh: ["Running", "/srv/firekeeper/notes-db"], stale: ["was running 47 min ago"], blocked: ["CRASH_LOOP"], empty: ["This stack has no workloads"] } },
+  {
+    path: "/workloads/w-web", title: "notes/web",
+    says: { fresh: ["Running", "fk forward notes/web 8080"], stale: ["Unknown", "was running 47 min ago"], blocked: ["The container ended 5 times", "Read the logs"], empty: ["w-web does not exist"] },
+  },
+  { path: "/discovered", title: "Discovered", says: { fresh: ["immich", "Stop observing"], stale: ["was running"], blocked: ["Observe"], empty: ["Nothing found"] } },
+  { path: "/activity", title: "Activity", says: { fresh: ["restart requested"], stale: ["NODE_OFFLINE"], blocked: ["CRASH_LOOP"], empty: ["No jobs match", "No events match"] } },
+  { path: "/settings", title: "Settings", says: { fresh: ["laptop (this device)", "Viewer on stack notes"], stale: ["None"], blocked: ["Waits for approval"], empty: ["No secrets"] } },
+];
+
+for (const { path, title, says } of screens) {
+  for (const condition of ["fresh", "stale", "blocked", "empty"] as const) {
+    test(`${path} with ${condition} data`, async ({ page }, information) => {
+      await clusterIn(condition).attach(page);
+      await page.goto(path);
+      const main = page.getByRole("main");
+      for (const text of says[condition]) await expect(main.getByText(text).first()).toBeVisible();
+      if (!text404(says[condition])) {
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+        await expect(main.getByText(/^Updated /)).toBeVisible();
+      }
+      await expectUsable(page);
+      if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/${information.project.name}${path.replaceAll("/", "_")}-${condition}.png`, fullPage: true });
+    });
+  }
+}
+
+const text404 = (texts: string[]) => texts.some((text) => text.endsWith("does not exist"));
+
+test("the apply screen", async ({ page }) => {
+  await clusterIn("fresh").attach(page);
+  await page.goto("/apply?stack=notes");
+  await page.getByRole("button", { name: "Show plan" }).click();
+  await expect(page.getByText("Update, needs a new container")).toBeVisible();
+  await expect(page.getByText("Not in the manifest, stays as it is")).toBeVisible();
+  await expectUsable(page);
+});
+
+/** No accessibility error, and nothing wider than the screen. */
+async function expectUsable(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ html, any }) => `${html} ${any.map(({ message }) => message)}`).join("\n")}`)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+}

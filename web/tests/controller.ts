@@ -1,0 +1,181 @@
+import { create, type DescMethodUnary, fromBinary, type MessageInitShape, type MessageShape, toBinary } from "@bufbuild/protobuf";
+import { durationFromMs, timestampFromMs } from "@bufbuild/protobuf/wkt";
+import type { Page } from "@playwright/test";
+
+import { Connectivity, DesiredState, ObservedState, Role, Summary, WorkloadKind } from "../src/gen/firekeeper/v1/common_pb";
+import { IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
+import { DiscoveryService, MetricsService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
+import { PlannedChange, StackService } from "../src/gen/firekeeper/v1/stack_pb";
+import { EventService, JobService, JobState, WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
+
+const services = [StackService, WorkloadService, NodeService, DiscoveryService, MetricsService, JobService, EventService, IdentityService, SecretService];
+
+export type Condition = "fresh" | "stale" | "blocked" | "empty";
+
+type Answer = (request: unknown) => unknown;
+
+/** A lost reply: the controller did the work, but the browser never hears about it. */
+export const lost = Symbol("lost");
+
+export class Refusal {
+  constructor(
+    readonly code: string,
+    readonly message: string,
+    readonly status = 400,
+  ) {}
+}
+
+/** Answers the calls of the UI in the browser, so a test can choose every state. */
+export class FakeController {
+  readonly requests: { method: string; request: any }[] = [];
+  private readonly answers = new Map<string, Answer>();
+
+  on<Method extends DescMethodUnary<any, any>>(
+    method: Method,
+    answer: (request: MessageShape<Method["input"]>) => MessageInitShape<Method["output"]> | Refusal | typeof lost,
+  ) {
+    this.answers.set(`${method.parent.typeName}/${method.name}`, answer as Answer);
+    return this;
+  }
+
+  sent(name: string) {
+    return this.requests.filter(({ method }) => method === name).map(({ request }) => request);
+  }
+
+  async attach(page: Page) {
+    await page.addInitScript(() => localStorage.setItem("firekeeper-session", "test"));
+    await page.route("**/firekeeper.v1.*/*", async (route) => {
+      const [service, name] = new URL(route.request().url()).pathname.slice(1).split("/");
+      const method = services.find(({ typeName }) => typeName === service)!.methods.find((method) => method.name === name)!;
+      const answer = this.answers.get(`${service}/${name}`);
+      if (!answer) return route.fulfill({ status: 501, json: { code: "unimplemented", message: `no answer for ${name}` } });
+      const request = fromBinary(method.input, new Uint8Array(route.request().postDataBuffer() ?? []));
+      this.requests.push({ method: name, request });
+      const reply = answer(request);
+      if (reply === lost) return route.abort("connectionreset");
+      if (reply instanceof Refusal) return route.fulfill({ status: reply.status, json: { code: reply.code, message: reply.message } });
+      const body = Buffer.from(toBinary(method.output, create(method.output, reply as never)));
+      return route.fulfill({ status: 200, contentType: "application/proto", body });
+    });
+  }
+}
+
+const minute = 60_000;
+const ago = (milliseconds: number) => timestampFromMs(Date.now() - milliseconds);
+const fingerprint = "SHA256:q1W8s0ZfT6mJ4yP2vKx9RbN7cLdH3uEaG5tYiOoQwXk";
+
+export function clusterIn(condition: Condition): FakeController {
+  const empty = condition === "empty";
+  const stale = condition === "stale";
+  const blocked = condition === "blocked";
+  const observation = { fresh: !stale, age: durationFromMs(stale ? 47 * minute : 4_000) };
+  const database = {
+    id: "w-db", stack: "notes", name: "db", node: "arch", kind: WorkloadKind.CONTAINER, desired: DesiredState.RUNNING, generation: 3n,
+    summary: stale ? Summary.UNKNOWN : Summary.RUNNING, image: "docker.io/library/postgres:17", memoryBytes: 512n << 20n, ...observation,
+    status: { state: ObservedState.RUNNING, observedGeneration: 3n, converged: true, startedAt: ago(26 * 60 * minute) },
+  };
+  const web = {
+    ...database, id: "w-web", name: "web", image: "ghcr.io/example/notes:1.4", memoryBytes: 256n << 20n, hasSsh: false,
+    summary: stale ? Summary.UNKNOWN : blocked ? Summary.BLOCKED : Summary.RUNNING,
+    advice: blocked ? "Read the logs, fix the cause, then run `fk retry`." : "",
+    status: blocked
+      ? { state: ObservedState.CRASHED, observedGeneration: 3n, blocked: true, reason: "CRASH_LOOP", detail: "The container ended 5 times with exit code 1." }
+      : database.status,
+  };
+  const devbox = { ...database, id: "w-devbox", name: "devbox", kind: WorkloadKind.VM, image: "", memoryBytes: 0n, hasSsh: true, sshUser: "dev", sshPort: 22 };
+  const workloads = empty ? [] : [database, web, devbox];
+  const stack = {
+    name: "notes", node: "arch", revision: 3n, workloads,
+    volumes: [{ name: "notes-db", directory: "/srv/firekeeper/notes-db", filesystemUuid: "3f1c0b52-6a1e-4a6e-9f0e-0d9c5f1b7a11" }],
+  };
+  const arch = {
+    id: "n-arch", name: "arch", approved: true, fingerprint, connectivity: stale ? Connectivity.UNREACHABLE : Connectivity.ONLINE,
+    ready: !stale && !blocked, reasons: blocked ? ["RECOVERY_HOLD"] : [], lastHeartbeatAge: durationFromMs(stale ? 47 * minute : 4_000),
+    agentVersion: "0.1.0", memoryBytes: 32n << 30n, addresses: ["192.0.2.10:7444"], operatingSystem: "Arch Linux", snapshotAt: stale ? undefined : ago(5 * 60 * minute),
+  };
+  const waiting = { id: "n-pi", name: "pi", fingerprint, connectivity: Connectivity.UNKNOWN };
+  const nodes = empty ? [] : blocked ? [arch, waiting] : [arch];
+  const events = empty
+    ? []
+    : [
+        { id: 9n, time: ago(2 * minute), kind: "node.lost", severity: "WARNING", message: "the node does not answer", node: "arch" },
+        { id: 8n, time: ago(9 * minute), kind: "workload.changed", severity: "INFO", message: "restart requested", node: "arch", stack: "notes", workload: "web", actor: "laptop" },
+      ];
+  const job = { workloadId: "w-web", stack: "notes", workload: "web", generation: 3n, kind: "apply", actor: "laptop", createdAt: ago(9 * minute) };
+  const jobs = empty
+    ? []
+    : [
+        { ...job, id: "j-2", state: stale ? JobState.WAITING : blocked ? JobState.BLOCKED : JobState.RUNNING, reason: blocked ? "CRASH_LOOP" : stale ? "NODE_OFFLINE" : "" },
+        { ...job, id: "j-1", state: JobState.SUCCEEDED, finishedAt: ago(8 * minute) },
+      ];
+  const missing = (name: string) => new Refusal("not_found", `${name} does not exist`, 404);
+  return new FakeController()
+    .on(NodeService.method.list, () => ({ nodes }))
+    .on(NodeService.method.get, ({ id }) => {
+      const node = nodes.find(({ name }) => name === id);
+      return node ? { node } : missing(id);
+    })
+    .on(NodeService.method.recover, () => ({
+      outdatedSecrets: ["notes-db-password"],
+      differences: [{ workloadId: "w-web", stack: "notes", workload: "web", agentGeneration: 5n, controllerGeneration: 3n, fields: ["image", "memory"] }],
+    }))
+    .on(StackService.method.list, () => ({ stacks: empty ? [] : [stack] }))
+    .on(StackService.method.get, ({ name }) => (name === "notes" ? { stack } : missing(name)))
+    .on(StackService.method.export, () => ({ manifest: "apiVersion: firekeeper/v1\nkind: Stack\nname: notes\nnode: arch\n" }))
+    .on(StackService.method.plan, () => ({
+      stacks: [
+        {
+          stack: "notes", node: "arch", revision: 3n, warnings: ["web uses a tag, so a later apply with --pull can change it"],
+          workloads: [
+            { name: "db", change: PlannedChange.NONE },
+            { name: "web", change: PlannedChange.UPDATE, replacesContainer: true, fields: ["image"] },
+            { name: "devbox", change: PlannedChange.NOT_IN_MANIFEST },
+          ],
+        },
+      ],
+    }))
+    .on(StackService.method.apply, () => ({ jobIds: ["j-3"], offlineNodes: stale ? ["arch"] : [] }))
+    .on(WorkloadService.method.list, () => ({ workloads }))
+    .on(WorkloadService.method.get, ({ id }) => {
+      const workload = workloads.find((workload) => workload.id === id);
+      return workload ? { workload, configuration: "container:\n  image: ghcr.io/example/notes:1.4\n  memory: 256Mi\n" } : missing(id);
+    })
+    .on(WorkloadService.method.restart, () => ({ jobIds: ["j-4"] }))
+    .on(JobService.method.list, () => ({ jobs }))
+    .on(EventService.method.list, () => ({ events }))
+    .on(DiscoveryService.method.list, () => ({
+      workloads: empty
+        ? []
+        : [
+            {
+              id: "arch/docker/immich-server", node: "arch", kind: WorkloadKind.CONTAINER, name: "immich-server", state: ObservedState.RUNNING,
+              image: "ghcr.io/immich-app/immich-server:v2", composeProject: "immich", runtime: "docker", fresh: !stale, observed: !blocked,
+              ports: ["2283/tcp"], environmentNames: ["DB_PASSWORD"], memoryLimitBytes: 2n << 30n,
+            },
+            { id: "arch/libvirt/win11", node: "arch", kind: WorkloadKind.VM, name: "win11", state: ObservedState.STOPPED, runtime: "libvirt", fresh: !stale },
+          ],
+    }))
+    .on(MetricsService.method.query, ({ metrics, workloadId }) => ({ series: empty ? [] : metrics.map((metric) => seriesOf(metric, workloadId)) }))
+    .on(IdentityService.method.whoAmI, () => ({ device: { id: "d-laptop", name: "laptop" }, authorityId: "1f0c", controllerVersion: "0.1.0" }))
+    .on(IdentityService.method.list, () => ({
+      devices: [
+        { id: "d-laptop", name: "laptop", approved: true, fingerprint, createdAt: ago(9_000 * minute), grants: [{ role: Role.ADMIN }] },
+        ...(empty ? [] : [{ id: "d-phone", name: "phone", approved: !blocked, fingerprint, createdAt: ago(90 * minute), grants: [{ role: Role.VIEWER, stack: "notes" }] }]),
+      ],
+    }))
+    .on(SecretService.method.list, () => ({ secrets: empty ? [] : [{ name: "notes-db-password", version: 2n, updatedAt: ago(9_000 * minute) }] }));
+}
+
+/** One hour of samples with a time asleep in the middle. */
+function seriesOf(metric: string, workloadId: string) {
+  const count = 120;
+  const unit = metric.startsWith("cpu") ? "percent" : metric === "memory.used" ? "bytes" : "bytes/s";
+  const scale = unit === "percent" ? 30 : unit === "bytes" ? 9 * 2 ** 30 : 3 * 2 ** 20;
+  const points = Array.from({ length: count }, (_, index) => {
+    const time = ago((count - index) * minute * 0.5);
+    if (index > 50 && index < 75) return { time, gapReason: "ASLEEP" };
+    if (index === 75) return { time, gapReason: metric === "memory.used" ? "OFFLINE" : "NEW_BASELINE" };
+    return { time, value: scale * (0.5 + 0.3 * Math.sin(index / 9 + metric.length)) };
+  });
+  return { metric, unit, points, workloadId };
+}

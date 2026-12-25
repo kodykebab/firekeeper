@@ -1,0 +1,161 @@
+import { expect, type Page, test } from "@playwright/test";
+
+import { DiscoveryService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
+import { StackService } from "../src/gen/firekeeper/v1/stack_pb";
+import { EventService, WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
+import { IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
+import { clusterIn, lost, Refusal } from "./controller";
+
+/** Presses Tab until the element has the focus, as a keyboard user does. */
+async function tabTo(page: Page, name: string, key = "Tab") {
+  for (let presses = 0; presses < 80; presses++) {
+    await page.keyboard.press(key);
+    const focused = await page.evaluate(() => document.activeElement?.getAttribute("aria-label") || document.activeElement?.textContent);
+    if (focused?.trim() === name) return;
+  }
+  throw new Error(`the keyboard cannot reach ${name}`);
+}
+
+test("a restart needs only the keyboard, and the focus comes back", async ({ page }) => {
+  const controller = clusterIn("fresh");
+  await controller.attach(page);
+  await page.goto("/workloads/w-web");
+  await expect(page.getByRole("heading", { name: "notes/web" })).toBeFocused();
+  await tabTo(page, "Restart");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Restart notes/web?" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Restart" })).toBeFocused();
+  expect(controller.sent("Restart")).toHaveLength(0);
+
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest("[role=dialog]"))).toBe(true);
+  await tabTo(page, "Restart");
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  const [request] = controller.sent("Restart");
+  expect(request.targets).toMatchObject([{ workloadId: "w-web", expectedGeneration: 3n }]);
+});
+
+test("a change without a reply is repeated under the same request ID", async ({ page }) => {
+  const controller = clusterIn("fresh");
+  let calls = 0;
+  controller.on(WorkloadService.method.restart, () => (++calls === 1 ? lost : { jobIds: ["j-4"] }));
+  await controller.attach(page);
+  await page.goto("/workloads/w-web");
+  await page.getByRole("button", { name: "Restart" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Restart" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  const ids = controller.sent("Restart").map((request) => request.change.requestId);
+  expect(ids).toHaveLength(2);
+  expect(ids[0]).toBe(ids[1]);
+});
+
+test("a refused change says why and is not repeated", async ({ page }) => {
+  const controller = clusterIn("fresh").on(WorkloadService.method.restart, () => new Refusal("aborted", "somebody else changed this workload", 409));
+  await controller.attach(page);
+  await page.goto("/workloads/w-web");
+  await page.getByRole("button", { name: "Restart" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Restart" }).click();
+  await expect(page.getByRole("dialog").getByText("somebody else changed this workload")).toBeVisible();
+  expect(controller.sent("Restart")).toHaveLength(1);
+});
+
+test("only the plan that the user saw is applied", async ({ page }) => {
+  const controller = clusterIn("stale");
+  await controller.attach(page);
+  await page.goto("/apply?stack=notes");
+  const editor = page.getByRole("textbox", { name: "Manifest" });
+  await expect(editor).toContainText("name: notes");
+  await page.getByRole("button", { name: "Show plan" }).click();
+  const apply = page.getByRole("button", { name: "Apply this plan" });
+  await expect(apply).toBeVisible();
+  await editor.click();
+  await page.keyboard.type("# ");
+  await expect(apply).toBeHidden();
+  await expect(page.getByText("Show the plan again")).toBeVisible();
+  await page.getByRole("button", { name: "Show plan" }).click();
+  await apply.click();
+  await expect(page.getByText("arch is offline")).toBeVisible();
+  const [request] = controller.sent("Apply");
+  expect(request.revisions).toEqual({ notes: 3n });
+  expect(request.manifest).toBe(controller.sent("Plan")[1].manifest);
+});
+
+test("recovery needs a choice for each difference", async ({ page }) => {
+  const controller = clusterIn("blocked");
+  await controller.attach(page);
+  await page.goto("/nodes/arch");
+  const keep = page.getByRole("button", { name: "Keep these versions" });
+  await expect(keep).toBeDisabled();
+  await page.getByText("Node: generation 5").click();
+  await keep.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Keep them" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  const choice = controller.sent("Recover").find((request) => request.change);
+  expect(choice.winners).toEqual({ "w-web": 1 });
+});
+
+test("old data says that it is old", async ({ page }) => {
+  const controller = clusterIn("fresh");
+  await controller.attach(page);
+  await page.clock.install();
+  await page.goto("/stacks");
+  await expect(page.getByText(/^Updated /)).toBeVisible();
+  controller.on(StackService.method.list, () => new Refusal("unavailable", "the controller is not reachable", 503));
+  await page.clock.runFor(20_000);
+  await expect(page.getByText(/^Old data, from \d+ s ago$/)).toBeVisible();
+  await expect(page.getByText("The screen shows old data")).toBeVisible();
+  await expect(page.getByRole("link", { name: "notes" })).toBeVisible();
+});
+
+test("an ended session says what to do", async ({ page }) => {
+  await clusterIn("fresh").on(NodeService.method.list, () => new Refusal("unauthenticated", "the session ended", 401)).attach(page);
+  await page.goto("/nodes");
+  await expect(page.getByRole("alert")).toContainText("Run fk ui again");
+});
+
+test("a limited role hides only what it cannot see", async ({ page }) => {
+  const no = () => new Refusal("permission_denied", "this needs the role admin", 403);
+  await clusterIn("fresh").on(IdentityService.method.list, no).on(SecretService.method.list, no).on(EventService.method.list, no).attach(page);
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "Versions" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Devices" })).toBeHidden();
+  await page.goto("/workloads/w-web");
+  await expect(page.getByText("does not include the events")).toBeVisible();
+});
+
+test("a secret goes to the controller and never into the page", async ({ page }) => {
+  const controller = clusterIn("fresh").on(SecretService.method.set, () => ({ version: 1n }));
+  await controller.attach(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Add secret" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("smtp-password");
+  await page.getByLabel("Value", { exact: true }).fill("correct horse");
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  expect(new TextDecoder().decode(controller.sent("Set")[0].value)).toBe("correct horse");
+  expect(await page.content()).not.toContain("correct horse");
+});
+
+test("a found workload can be observed", async ({ page }) => {
+  const controller = clusterIn("blocked").on(DiscoveryService.method.observe, () => ({}));
+  await controller.attach(page);
+  await page.goto("/discovered");
+  await page.getByRole("button", { name: "Observe immich-server" }).click();
+  await expect.poll(() => controller.sent("Observe").map((request) => request.id)).toEqual(["arch/docker/immich-server"]);
+});
+
+test("the chart gives its values to the keyboard", async ({ page }) => {
+  await clusterIn("fresh").attach(page);
+  await page.goto("/nodes/arch");
+  const chart = page.getByRole("figure").filter({ hasText: "Memory used" });
+  await chart.getByRole("application").focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(chart.locator("[aria-live]")).toHaveText(/ \d+\.\d GiB$/);
+  for (let presses = 0; presses < 55; presses++) await page.keyboard.press("ArrowLeft");
+  await expect(chart.locator("[aria-live]")).toHaveText(/asleep$/);
+});
