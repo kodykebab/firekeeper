@@ -1,0 +1,214 @@
+package controller
+
+import (
+	"context"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/kodykebab/firekeeper/internal/controller/store"
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
+	"github.com/kodykebab/firekeeper/internal/manifest"
+	"github.com/kodykebab/firekeeper/internal/model"
+)
+
+type workloadService struct {
+	pbconnect.UnimplementedWorkloadServiceHandler
+	*Controller
+}
+
+// workload loads a workload that the caller may use with the role.
+func (c *Controller) workload(ctx context.Context, tx *store.Tx, id string, role store.Role) (store.Workload, store.Node, error) {
+	workload, err := tx.Workload(id)
+	if err != nil {
+		return workload, store.Node{}, err
+	}
+	if err := callerOf(ctx).require(role, workload.NodeID, workload.Intent.Stack); err != nil {
+		return store.Workload{}, store.Node{}, err
+	}
+	node, err := tx.Node(workload.NodeID)
+	return workload, node, err
+}
+
+func (s workloadService) Get(ctx context.Context, request *connect.Request[pb.WorkloadServiceGetRequest]) (*connect.Response[pb.WorkloadServiceGetResponse], error) {
+	response := &pb.WorkloadServiceGetResponse{}
+	err := s.store.Read(ctx, func(tx *store.Tx) error {
+		workload, node, err := s.workload(ctx, tx, request.Msg.GetId(), store.RoleViewer)
+		if err != nil {
+			return err
+		}
+		response.Workload = s.workloadView(node, workload)
+		text, err := manifest.Export(manifest.Stack{
+			Name: workload.Intent.Stack, Node: node.Name, Volumes: workload.Intent.Volumes, Workloads: []manifest.Workload{{Intent: workload.Intent}},
+		})
+		response.Configuration = string(text)
+		return err
+	})
+	return connect.NewResponse(response), err
+}
+
+func (s workloadService) List(ctx context.Context, request *connect.Request[pb.WorkloadServiceListRequest]) (*connect.Response[pb.WorkloadServiceListResponse], error) {
+	response := &pb.WorkloadServiceListResponse{}
+	err := s.store.Read(ctx, func(tx *store.Tx) error {
+		nodes, err := tx.Nodes()
+		if err != nil {
+			return err
+		}
+		byID := map[string]store.Node{}
+		for _, node := range nodes {
+			byID[node.ID] = node
+		}
+		workloads, err := tx.Workloads(request.Msg.GetStack())
+		for _, workload := range workloads {
+			if callerOf(ctx).can(store.RoleViewer, workload.NodeID, workload.Intent.Stack) {
+				response.Workloads = append(response.Workloads, s.workloadView(byID[workload.NodeID], workload))
+			}
+		}
+		return err
+	})
+	return connect.NewResponse(response), err
+}
+
+// workloadChange is a request that gives each target a new generation.
+type workloadChange struct {
+	kind    string
+	role    store.Role
+	targets []*pb.Target
+	// edit returns false when the workload needs no change.
+	edit func(*model.Intent) (bool, error)
+}
+
+func (s workloadService) Start(ctx context.Context, request *connect.Request[pb.StartRequest]) (*connect.Response[pb.StartResponse], error) {
+	response := &pb.StartResponse{}
+	err := s.changeWorkloads(ctx, request.Msg, response, &response.JobIds, workloadChange{
+		kind: "start", role: store.RoleOperator, targets: request.Msg.GetTargets(),
+		edit: func(intent *model.Intent) (bool, error) {
+			changed := intent.Desired != model.DesiredRunning
+			intent.Desired = model.DesiredRunning
+			return changed, nil
+		},
+	})
+	return connect.NewResponse(response), err
+}
+
+func (s workloadService) Stop(ctx context.Context, request *connect.Request[pb.StopRequest]) (*connect.Response[pb.StopResponse], error) {
+	response := &pb.StopResponse{}
+	force := request.Msg.GetForce()
+	change := workloadChange{
+		kind: "stop", role: store.RoleOperator, targets: request.Msg.GetTargets(),
+		edit: func(intent *model.Intent) (bool, error) {
+			changed := intent.Desired != model.DesiredStopped || force
+			intent.Desired, intent.ForceStop = model.DesiredStopped, force
+			return changed, nil
+		},
+	}
+	if force {
+		change.kind, change.role = "forced stop", store.RoleAdmin
+		if len(change.targets) != 1 {
+			return nil, invalid("a forced stop needs exactly one workload")
+		}
+	}
+	return connect.NewResponse(response), s.changeWorkloads(ctx, request.Msg, response, &response.JobIds, change)
+}
+
+func (s workloadService) Restart(ctx context.Context, request *connect.Request[pb.RestartRequest]) (*connect.Response[pb.RestartResponse], error) {
+	response := &pb.RestartResponse{}
+	err := s.changeWorkloads(ctx, request.Msg, response, &response.JobIds, workloadChange{
+		kind: "restart", role: store.RoleOperator, targets: request.Msg.GetTargets(),
+		edit: func(intent *model.Intent) (bool, error) {
+			if intent.Desired != model.DesiredRunning {
+				return false, invalid("%s/%s is stopped. Use start", intent.Stack, intent.Name)
+			}
+			intent.Restart++
+			return true, nil
+		},
+	})
+	return connect.NewResponse(response), err
+}
+
+func (s workloadService) Retry(ctx context.Context, request *connect.Request[pb.RetryRequest]) (*connect.Response[pb.RetryResponse], error) {
+	response := &pb.RetryResponse{}
+	err := s.changeWorkloads(ctx, request.Msg, response, &response.JobIds, workloadChange{
+		kind: "retry", role: store.RoleOperator, targets: request.Msg.GetTargets(),
+		edit: func(*model.Intent) (bool, error) { return true, nil },
+	})
+	return connect.NewResponse(response), err
+}
+
+func (s workloadService) Resolve(ctx context.Context, request *connect.Request[pb.ResolveRequest]) (*connect.Response[pb.ResolveResponse], error) {
+	response := &pb.ResolveResponse{}
+	if request.Msg.GetOperationId() == "" {
+		return nil, invalid("the operation ID is missing")
+	}
+	err := s.changeWorkloads(ctx, request.Msg, response, &response.JobIds, workloadChange{
+		kind: "resolve", role: store.RoleAdmin, targets: []*pb.Target{request.Msg.GetTarget()},
+		edit: func(intent *model.Intent) (bool, error) {
+			intent.ResolveOperation = request.Msg.GetOperationId()
+			return true, nil
+		},
+	})
+	return connect.NewResponse(response), err
+}
+
+// changeWorkloads saves a change of several workloads. The jobs point into the reply.
+func (s workloadService) changeWorkloads(ctx context.Context, request changeRequest, reply proto.Message, jobs *[]string, change workloadChange) error {
+	if len(change.targets) == 0 || len(change.targets) > 64 {
+		return invalid("the request needs 1 to 64 workloads")
+	}
+	return s.change(ctx, request, reply, func(tx *store.Tx) ([]string, error) {
+		var nodeIDs []string
+		stacks := map[string]bool{}
+		for _, target := range change.targets {
+			workload, node, err := s.workload(ctx, tx, target.GetWorkloadId(), change.role)
+			if err != nil {
+				return nil, err
+			}
+			job, err := s.changeWorkload(tx, node, workload.Intent, target.GetExpectedGeneration(), change)
+			if err != nil {
+				return nil, err
+			}
+			if job != "" {
+				*jobs = append(*jobs, job)
+				nodeIDs, stacks[workload.Intent.Stack] = append(nodeIDs, node.ID), true
+			}
+		}
+		for name := range stacks {
+			stack, err := tx.Stack(name)
+			if err != nil {
+				return nil, err
+			}
+			if err := tx.TouchStack(name, stack.Revision); err != nil {
+				return nil, err
+			}
+		}
+		return nodeIDs, nil
+	})
+}
+
+// changeWorkload returns the new job, or "" when nothing changes.
+func (s workloadService) changeWorkload(tx *store.Tx, node store.Node, intent model.Intent, expected uint64, change workloadChange) (string, error) {
+	if err := s.checkHold(node); err != nil {
+		return "", err
+	}
+	if intent.Generation != expected {
+		return "", store.ErrVersion
+	}
+	if intent.Desired == model.DesiredRemoved {
+		return "", invalid("%s/%s is being removed", intent.Stack, intent.Name)
+	}
+	intent.ForceStop, intent.ResolveOperation = false, ""
+	if changed, err := change.edit(&intent); err != nil || !changed {
+		return "", err
+	}
+	intent.Generation++
+	job, err := tx.SaveIntent(intent, change.kind)
+	if err != nil {
+		return "", err
+	}
+	event := store.Event{Kind: "workload.changed", Node: node.Name, Stack: intent.Stack, Workload: intent.Name, Message: change.kind + " requested"}
+	if intent.ForceStop {
+		event.Severity = store.SeverityWarning
+	}
+	return job, tx.AddEvent(event)
+}

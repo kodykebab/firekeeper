@@ -84,6 +84,8 @@ func (s *Store) Write(ctx context.Context, actor string, operation func(*Tx) err
 type Request struct {
 	Actor string
 	ID    string
+	// ActorName is what jobs and events show.
+	ActorName string
 	// Content is the request in a form that is equal for equal requests.
 	Content []byte
 }
@@ -107,6 +109,7 @@ func (s *Store) Change(ctx context.Context, request Request, reply any, operatio
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
+		tx.actor = request.ActorName
 		if err := operation(tx); err != nil {
 			return err
 		}

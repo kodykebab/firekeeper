@@ -1,0 +1,153 @@
+// Package controller commits intent, talks to the agents and serves the API.
+package controller
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"path/filepath"
+	"slices"
+	"time"
+
+	"connectrpc.com/connect"
+
+	"github.com/kodykebab/firekeeper/internal/controller/store"
+	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
+	"github.com/kodykebab/firekeeper/internal/identity"
+	"github.com/kodykebab/firekeeper/internal/transport"
+)
+
+// Version is set at build time.
+var Version = "development"
+
+// Controller is the only writer of intent.
+type Controller struct {
+	configuration Configuration
+	store         *store.Store
+	key           identity.Key
+	secrets       secretBox
+	log           *slog.Logger
+	fleet         *fleet
+	limits        limits
+}
+
+// Open loads the state of an initialized controller.
+func Open(configuration Configuration, log *slog.Logger) (*Controller, error) {
+	key, err := identity.LoadKey(filepath.Join(configuration.Directory, keyFile))
+	if err != nil {
+		return nil, err
+	}
+	secrets, err := loadSecretBox(filepath.Join(configuration.Directory, secretKeyFile))
+	if err != nil {
+		return nil, err
+	}
+	database, err := store.Open(filepath.Join(configuration.Directory, databaseFile))
+	if err != nil {
+		return nil, err
+	}
+	return &Controller{configuration: configuration, store: database, key: key, secrets: secrets, log: log, fleet: newFleet()}, nil
+}
+
+// Close closes the database.
+func (c *Controller) Close() error { return c.store.Close() }
+
+// Run serves the API until the context ends.
+func (c *Controller) Run(ctx context.Context) error {
+	security, err := c.key.ServerTLS()
+	if err != nil {
+		return err
+	}
+	server := transport.NewServer(c.handler(), security)
+	server.ErrorLog = slog.NewLogLogger(c.log.Handler(), slog.LevelDebug)
+	stopped := make(chan error, len(c.configuration.Listen))
+	for _, address := range c.configuration.Listen {
+		listener, err := transport.Listen(ctx, address)
+		if err != nil {
+			return errors.Join(err, server.Close())
+		}
+		c.log.Info("listening", "address", listener.Addr().String())
+		go func() { stopped <- server.ServeTLS(listener, "", "") }()
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go c.monitor(ctx)
+	select {
+	case <-ctx.Done():
+		// Sessions never end by themselves, so a graceful shutdown would wait forever.
+		return server.Close()
+	case err := <-stopped:
+		return errors.Join(err, server.Close())
+	}
+}
+
+func (c *Controller) handler() http.Handler {
+	options := []connect.HandlerOption{
+		connect.WithInterceptors(guard{c}), connect.WithReadMaxBytes(transport.MaximumMessage),
+		connect.WithRecover(func(_ context.Context, spec connect.Spec, _ http.Header, reason any) error {
+			c.log.Error("a call panicked", "procedure", spec.Procedure, "reason", reason)
+			return connect.NewError(connect.CodeInternal, errInternal)
+		}),
+	}
+	mux := http.NewServeMux()
+	mux.Handle(pbconnect.NewAgentServiceHandler(agentService{Controller: c}, options...))
+	mux.Handle(pbconnect.NewStackServiceHandler(stackService{c}, options...))
+	mux.Handle(pbconnect.NewWorkloadServiceHandler(workloadService{Controller: c}, options...))
+	mux.Handle(pbconnect.NewJobServiceHandler(jobService{c}, options...))
+	mux.Handle(pbconnect.NewEventServiceHandler(eventService{c}, options...))
+	mux.Handle(pbconnect.NewNodeServiceHandler(nodeService{Controller: c}, options...))
+	mux.Handle(pbconnect.NewIdentityServiceHandler(identityService{Controller: c}, options...))
+	mux.Handle(pbconnect.NewSecretServiceHandler(secretService{c}, options...))
+	return withPeerKey(mux)
+}
+
+// monitor reports nodes that become silent and deletes old history.
+func (c *Controller) monitor(ctx context.Context) {
+	lost := map[string]bool{}
+	check := time.NewTicker(5 * time.Second)
+	defer check.Stop()
+	trim := time.NewTicker(time.Hour)
+	defer trim.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-trim.C:
+			if err := c.store.Write(ctx, actorController, (*store.Tx).Trim); err != nil {
+				c.log.Error("cannot delete old history", "error", err)
+			}
+		case <-check.C:
+			for nodeID, silent := range c.fleet.silent() {
+				if silent && !lost[nodeID] {
+					c.nodeEvent(ctx, nodeID, store.Event{Kind: "node.lost", Severity: store.SeverityWarning, Message: "the node does not answer"})
+				}
+				lost[nodeID] = silent
+			}
+			c.fleet.ring()
+		}
+	}
+}
+
+// nodeEvent saves an event about a node. A failure only reaches the log.
+func (c *Controller) nodeEvent(ctx context.Context, nodeID string, event store.Event) {
+	err := c.store.Write(ctx, actorController, func(tx *store.Tx) error {
+		node, err := tx.Node(nodeID)
+		if err != nil {
+			return err
+		}
+		event.Node = node.Name
+		return tx.AddEvent(event)
+	})
+	if err != nil && ctx.Err() == nil {
+		c.log.Error("cannot save an event", "kind", event.Kind, "error", err)
+	}
+	c.fleet.ring()
+}
+
+// addresses returns where agents and devices reach this controller.
+func (c *Controller) addresses() []string {
+	if len(c.configuration.Addresses) > 0 {
+		return slices.Clone(c.configuration.Addresses)
+	}
+	return slices.Clone(c.configuration.Listen)
+}

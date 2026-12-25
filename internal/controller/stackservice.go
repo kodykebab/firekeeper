@@ -1,0 +1,219 @@
+package controller
+
+import (
+	"context"
+	"errors"
+	"slices"
+
+	"connectrpc.com/connect"
+
+	"github.com/kodykebab/firekeeper/internal/controller/store"
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	"github.com/kodykebab/firekeeper/internal/manifest"
+	"github.com/kodykebab/firekeeper/internal/model"
+)
+
+type stackService struct{ *Controller }
+
+func (s stackService) Plan(ctx context.Context, request *connect.Request[pb.PlanRequest]) (*connect.Response[pb.PlanResponse], error) {
+	stacks, err := parseManifest(request.Msg.GetManifest())
+	if err != nil {
+		return nil, err
+	}
+	response := &pb.PlanResponse{}
+	err = s.store.Read(ctx, func(tx *store.Tx) error {
+		for _, stack := range stacks {
+			plan, err := planStack(tx, stack, request.Msg.GetPull())
+			if err != nil {
+				return err
+			}
+			if err := callerOf(ctx).require(store.RoleViewer, plan.node.ID, plan.name); err != nil {
+				return err
+			}
+			response.Stacks = append(response.Stacks, plan.message())
+		}
+		return nil
+	})
+	return connect.NewResponse(response), err
+}
+
+func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.ApplyRequest]) (*connect.Response[pb.ApplyResponse], error) {
+	stacks, err := parseManifest(request.Msg.GetManifest())
+	if err != nil {
+		return nil, err
+	}
+	response := &pb.ApplyResponse{}
+	err = s.change(ctx, request.Msg, response, func(tx *store.Tx) (nodeIDs []string, err error) {
+		for _, stack := range stacks {
+			plan, err := planStack(tx, stack, request.Msg.GetPull())
+			if err != nil {
+				return nil, err
+			}
+			if err := s.allowApply(ctx, plan); err != nil {
+				return nil, err
+			}
+			if plan.revision != request.Msg.GetRevisions()[plan.name] {
+				return nil, store.ErrVersion
+			}
+			jobs, err := plan.save(tx)
+			if err != nil {
+				return nil, err
+			}
+			response.JobIds = append(response.JobIds, jobs...)
+			if len(jobs) > 0 && !slices.Contains(nodeIDs, plan.node.ID) {
+				nodeIDs = append(nodeIDs, plan.node.ID)
+				if !s.fleet.node(plan.node.ID).online() {
+					response.OfflineNodes = append(response.OfflineNodes, plan.node.Name)
+				}
+			}
+		}
+		return nodeIDs, nil
+	})
+	return connect.NewResponse(response), err
+}
+
+// allowApply needs rights on the node for a new stack, because the stack chooses its directories.
+func (s stackService) allowApply(ctx context.Context, plan stackPlan) error {
+	stack := plan.name
+	if plan.revision == 0 {
+		stack = ""
+	}
+	if err := callerOf(ctx).require(store.RoleAdmin, plan.node.ID, stack); err != nil {
+		return err
+	}
+	return s.checkHold(plan.node)
+}
+
+// checkHold refuses changes while the agent and the controller disagree about history.
+func (c *Controller) checkHold(node store.Node) error {
+	if slices.Contains(c.fleet.node(node.ID).reasons, string(model.ReasonRecoveryHold)) {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("the node "+node.Name+" has a recovery hold. Run: fk node recover "+node.Name))
+	}
+	return nil
+}
+
+func (s stackService) Remove(ctx context.Context, request *connect.Request[pb.RemoveRequest]) (*connect.Response[pb.RemoveResponse], error) {
+	response := &pb.RemoveResponse{}
+	err := s.change(ctx, request.Msg, response, func(tx *store.Tx) ([]string, error) {
+		stack, node, workloads, err := s.stack(ctx, tx, request.Msg.GetStack(), store.RoleAdmin)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.checkHold(node); err != nil {
+			return nil, err
+		}
+		if err := tx.TouchStack(stack.Name, request.Msg.GetRevision()); err != nil {
+			return nil, err
+		}
+		found := false
+		for _, workload := range workloads {
+			intent := workload.Intent
+			if request.Msg.GetWorkload() != "" && intent.Name != request.Msg.GetWorkload() {
+				continue
+			}
+			found = true
+			if intent.Desired == model.DesiredRemoved {
+				continue
+			}
+			intent.Generation++
+			intent.Desired, intent.ForceStop, intent.ResolveOperation = model.DesiredRemoved, false, ""
+			job, err := tx.SaveIntent(intent, "remove")
+			if err != nil {
+				return nil, err
+			}
+			response.JobIds = append(response.JobIds, job)
+			if err := tx.AddEvent(store.Event{Kind: "workload.remove", Node: node.Name, Stack: stack.Name, Workload: intent.Name, Message: "removal requested, volume data stays"}); err != nil {
+				return nil, err
+			}
+		}
+		if !found {
+			return nil, store.ErrNotFound
+		}
+		return []string{node.ID}, nil
+	})
+	return connect.NewResponse(response), err
+}
+
+// stack loads a stack that the caller may use with the role.
+func (c *Controller) stack(ctx context.Context, tx *store.Tx, name string, role store.Role) (store.Stack, store.Node, []store.Workload, error) {
+	stack, err := tx.Stack(name)
+	if err != nil {
+		// A caller with rights on one stack must not learn which others exist.
+		if denied := callerOf(ctx).require(role, "", ""); denied != nil && errors.Is(err, store.ErrNotFound) {
+			return stack, store.Node{}, nil, denied
+		}
+		return stack, store.Node{}, nil, err
+	}
+	if err := callerOf(ctx).require(role, stack.NodeID, stack.Name); err != nil {
+		return stack, store.Node{}, nil, err
+	}
+	node, err := tx.Node(stack.NodeID)
+	if err != nil {
+		return stack, node, nil, err
+	}
+	workloads, err := tx.Workloads(name)
+	return stack, node, workloads, err
+}
+
+func (s stackService) view(ctx context.Context, tx *store.Tx, name string) (*pb.Stack, error) {
+	stack, node, workloads, err := s.stack(ctx, tx, name, store.RoleViewer)
+	if err != nil {
+		return nil, err
+	}
+	view := &pb.Stack{Name: stack.Name, Node: node.Name, Revision: stack.Revision}
+	for _, workload := range workloads {
+		view.Workloads = append(view.Workloads, s.workloadView(node, workload))
+	}
+	return view, nil
+}
+
+func (s stackService) Get(ctx context.Context, request *connect.Request[pb.StackServiceGetRequest]) (*connect.Response[pb.StackServiceGetResponse], error) {
+	response := &pb.StackServiceGetResponse{}
+	err := s.store.Read(ctx, func(tx *store.Tx) (err error) {
+		response.Stack, err = s.view(ctx, tx, request.Msg.GetName())
+		return err
+	})
+	return connect.NewResponse(response), err
+}
+
+func (s stackService) List(ctx context.Context, _ *connect.Request[pb.StackServiceListRequest]) (*connect.Response[pb.StackServiceListResponse], error) {
+	response := &pb.StackServiceListResponse{}
+	err := s.store.Read(ctx, func(tx *store.Tx) error {
+		names, err := tx.StackNames()
+		if err != nil {
+			return err
+		}
+		for _, name := range names {
+			view, err := s.view(ctx, tx, name)
+			if connect.CodeOf(err) == connect.CodePermissionDenied {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			response.Stacks = append(response.Stacks, view)
+		}
+		return nil
+	})
+	return connect.NewResponse(response), err
+}
+
+func (s stackService) Export(ctx context.Context, request *connect.Request[pb.ExportRequest]) (*connect.Response[pb.ExportResponse], error) {
+	response := &pb.ExportResponse{}
+	err := s.store.Read(ctx, func(tx *store.Tx) error {
+		stack, node, workloads, err := s.stack(ctx, tx, request.Msg.GetName(), store.RoleViewer)
+		if err != nil {
+			return err
+		}
+		exported := manifest.Stack{Name: stack.Name, Node: node.Name, Volumes: stack.Volumes}
+		for _, workload := range workloads {
+			if workload.Intent.Desired != model.DesiredRemoved {
+				exported.Workloads = append(exported.Workloads, manifest.Workload{Intent: workload.Intent, StateSet: workload.Intent.Desired == model.DesiredStopped})
+			}
+		}
+		text, err := manifest.Export(exported)
+		response.Manifest = string(text)
+		return err
+	})
+	return connect.NewResponse(response), err
+}

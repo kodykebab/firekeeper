@@ -1,0 +1,267 @@
+package controller
+
+import (
+	"bytes"
+	"crypto/rand"
+	"errors"
+	"slices"
+	"sync"
+	"time"
+
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	"github.com/kodykebab/firekeeper/internal/model"
+)
+
+// Ages of section 7 of the spec.
+const (
+	heartbeatInterval = 10 * time.Second
+	onlineAge         = 30 * time.Second
+	unreachableAge    = 60 * time.Second
+	freshAge          = 45 * time.Second
+)
+
+var errSecondAgent = errors.New("another agent with the same key is connected")
+
+// fleet is what the controller knows from the live sessions. A restart forgets it.
+type fleet struct {
+	mutex sync.Mutex
+	nodes map[string]*liveNode
+	// bell closes when anything changes. A new channel then takes its place.
+	bell chan struct{}
+}
+
+type liveNode struct {
+	session       *session // nil without an open session
+	lastHeartbeat time.Time
+	reasons       []string
+	observations  map[string]observation
+	// sleepAnnounced is zero again after the next heartbeat.
+	sleepAnnounced time.Time
+}
+
+// observation is the last known state of a workload.
+type observation struct {
+	status model.WorkloadStatus
+	// at is the earliest time when the agent can have taken the sample, by the clock of the controller.
+	at time.Time
+	// current means that the last report of the node still contained a sample.
+	current bool
+}
+
+// session is one open stream of an agent.
+type session struct {
+	nodeID    string
+	processID string
+	// intentChanged asks the stream to send the intent again.
+	intentChanged chan struct{}
+	outgoing      chan *pb.SessionResponse
+	// replaced closes when a newer session of the same agent takes over.
+	replaced   chan struct{}
+	challenges []challenge
+	// reported means that the agent sent its inventory at least once.
+	reported bool
+}
+
+type challenge struct {
+	value  []byte
+	sentAt time.Time
+}
+
+func newFleet() *fleet { return &fleet{nodes: map[string]*liveNode{}, bell: make(chan struct{})} }
+
+// changed returns a channel that closes at the next change.
+func (f *fleet) changed() <-chan struct{} {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	return f.bell
+}
+
+func (f *fleet) ring() {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	f.ringLocked()
+}
+
+func (f *fleet) ringLocked() {
+	close(f.bell)
+	f.bell = make(chan struct{})
+}
+
+// open registers a session. It replaces an older session of the same process, or one that is silent.
+func (f *fleet) open(nodeID, processID string) (*session, error) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	node := f.nodes[nodeID]
+	if node == nil {
+		node = &liveNode{observations: map[string]observation{}}
+		f.nodes[nodeID] = node
+	}
+	if old := node.session; old != nil {
+		if old.processID != processID && time.Since(node.lastHeartbeat) < onlineAge {
+			return nil, errSecondAgent
+		}
+		close(old.replaced)
+	}
+	node.session = &session{
+		nodeID: nodeID, processID: processID, intentChanged: make(chan struct{}, 1),
+		outgoing: make(chan *pb.SessionResponse, 8), replaced: make(chan struct{}),
+	}
+	node.lastHeartbeat, node.reasons, node.sleepAnnounced = time.Now(), nil, time.Time{}
+	f.forgetSamples(node)
+	f.ringLocked()
+	return node.session, nil
+}
+
+// close ends the session, unless a newer one replaced it.
+func (f *fleet) close(ended *session) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	if node := f.nodes[ended.nodeID]; node.session == ended {
+		node.session = nil
+		f.forgetSamples(node)
+		f.ringLocked()
+	}
+}
+
+func (f *fleet) forgetSamples(node *liveNode) {
+	for id, seen := range node.observations {
+		seen.current = false
+		node.observations[id] = seen
+	}
+}
+
+// challenge returns a new random value for the session.
+func (f *fleet) challenge(to *session) []byte {
+	value := make([]byte, 16)
+	rand.Read(value)
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	to.challenges = append(to.challenges, challenge{value, time.Now()})
+	if extra := len(to.challenges) - 10; extra > 0 {
+		to.challenges = slices.Delete(to.challenges, 0, extra)
+	}
+	return value
+}
+
+// report takes a report of a session. It returns the samples that are fresh.
+func (f *fleet) report(from *session, value []byte, sampleAge time.Duration, statuses []model.WorkloadStatus, reasons []string) []model.WorkloadStatus {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	node := f.nodes[from.nodeID]
+	if node.session != from {
+		return nil // R13
+	}
+	node.lastHeartbeat, node.reasons, node.sleepAnnounced = time.Now(), reasons, time.Time{}
+	from.reported = true
+	f.forgetSamples(node)
+	defer f.ringLocked()
+	index := slices.IndexFunc(from.challenges, func(sent challenge) bool { return bytes.Equal(sent.value, value) })
+	if index < 0 || sampleAge < 0 {
+		return nil
+	}
+	at := from.challenges[index].sentAt.Add(-sampleAge)
+	if time.Since(at) >= freshAge {
+		return nil
+	}
+	var fresh []model.WorkloadStatus
+	for _, status := range statuses {
+		if status.ObservedGeneration == 0 || status.State == model.ObservedUnknown {
+			continue
+		}
+		node.observations[status.WorkloadID] = observation{status: status, at: at, current: true}
+		fresh = append(fresh, status)
+	}
+	return fresh
+}
+
+func (f *fleet) announceSleep(from *session) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	node := f.nodes[from.nodeID]
+	if node.session != from {
+		return
+	}
+	node.sleepAnnounced = time.Now()
+	f.forgetSamples(node)
+	f.ringLocked()
+}
+
+// intentChanged tells the session of a node to send the new intent.
+func (f *fleet) intentChanged(nodeID string) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	if node := f.nodes[nodeID]; node != nil && node.session != nil {
+		select {
+		case node.session.intentChanged <- struct{}{}:
+		default:
+		}
+	}
+	f.ringLocked()
+}
+
+// disconnect ends the session of a node that lost its rights.
+func (f *fleet) disconnect(nodeID string) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	if node := f.nodes[nodeID]; node != nil && node.session != nil {
+		close(node.session.replaced)
+		delete(f.nodes, nodeID)
+		f.ringLocked()
+	}
+}
+
+// nodeState is the live part of the view of a node.
+type nodeState struct {
+	connectivity   pb.Connectivity
+	reasons        []string
+	heartbeatAge   time.Duration
+	heard          bool
+	sleepAnnounced time.Time
+}
+
+func (s nodeState) online() bool { return s.connectivity == pb.Connectivity_CONNECTIVITY_ONLINE }
+
+func (f *fleet) node(nodeID string) nodeState {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	node := f.nodes[nodeID]
+	if node == nil {
+		return nodeState{connectivity: pb.Connectivity_CONNECTIVITY_UNKNOWN}
+	}
+	state := nodeState{reasons: slices.Clone(node.reasons), heartbeatAge: time.Since(node.lastHeartbeat), heard: true, sleepAnnounced: node.sleepAnnounced}
+	switch {
+	case state.heartbeatAge > unreachableAge:
+		state.connectivity = pb.Connectivity_CONNECTIVITY_UNREACHABLE
+	case node.session == nil || state.heartbeatAge >= onlineAge:
+		state.connectivity = pb.Connectivity_CONNECTIVITY_STALE
+	case !node.session.reported:
+		state.connectivity = pb.Connectivity_CONNECTIVITY_RECOVERING
+	default:
+		state.connectivity = pb.Connectivity_CONNECTIVITY_ONLINE
+	}
+	return state
+}
+
+// observed returns the last known state since the controller started.
+func (f *fleet) observed(nodeID, workloadID string) (last observation, fresh, found bool) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	node := f.nodes[nodeID]
+	if node == nil {
+		return observation{}, false, false
+	}
+	last, found = node.observations[workloadID]
+	fresh = found && last.current && node.session != nil && node.sleepAnnounced.IsZero() && time.Since(last.at) < freshAge
+	return last, fresh, found
+}
+
+// silent returns for each known node whether it is unreachable.
+func (f *fleet) silent() map[string]bool {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	result := map[string]bool{}
+	for id, node := range f.nodes {
+		result[id] = time.Since(node.lastHeartbeat) > unreachableAge
+	}
+	return result
+}

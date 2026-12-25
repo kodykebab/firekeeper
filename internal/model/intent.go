@@ -226,3 +226,46 @@ func (d *Duration) UnmarshalText(text []byte) error {
 	*d = Duration(value)
 	return err
 }
+
+// ChangedFields returns the names of the fields that differ, such as "container.image".
+func (i Intent) ChangedFields(other Intent) ([]string, error) {
+	mine, err := i.fields()
+	if err != nil {
+		return nil, err
+	}
+	theirs, err := other.fields()
+	if err != nil {
+		return nil, err
+	}
+	names := map[string]bool{}
+	for name, value := range mine {
+		names[name] = !bytes.Equal(value, theirs[name])
+	}
+	for name := range theirs {
+		if _, found := mine[name]; !found {
+			names[name] = true
+		}
+	}
+	maps.DeleteFunc(names, func(_ string, changed bool) bool { return !changed })
+	return slices.Sorted(maps.Keys(names)), nil
+}
+
+func (i Intent) fields() (map[string]json.RawMessage, error) {
+	container := i.Container
+	i.Container = nil
+	fields := map[string]json.RawMessage{}
+	for prefix, part := range map[string]any{"": i, "container.": container} {
+		content, err := json.Marshal(part)
+		if err != nil {
+			return nil, err
+		}
+		var values map[string]json.RawMessage
+		if err := json.Unmarshal(content, &values); err != nil {
+			return nil, err
+		}
+		for name, value := range values {
+			fields[prefix+name] = value
+		}
+	}
+	return fields, nil
+}

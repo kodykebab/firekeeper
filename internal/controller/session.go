@@ -1,0 +1,303 @@
+package controller
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/kodykebab/firekeeper/internal/controller/store"
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
+	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/wire"
+)
+
+const (
+	// protocolVersion goes up when an old agent cannot work with a new controller.
+	protocolVersion = 1
+	intentInterval  = 30 * time.Second
+	// maximumIntent leaves room for the rest of a message.
+	maximumIntent = 900 << 10
+)
+
+type agentService struct {
+	pbconnect.UnimplementedAgentServiceHandler
+	*Controller
+}
+
+// Enroll uses up an invitation. The key of the caller becomes the key of the node.
+func (s agentService) Enroll(ctx context.Context, request *connect.Request[pb.EnrollRequest]) (*connect.Response[pb.EnrollResponse], error) {
+	var node store.Node
+	err := s.store.Write(ctx, actorController, func(tx *store.Tx) (err error) {
+		node, err = tx.EnrollNode(request.Msg.GetSecret(), request.Msg.GetHostname(), peerKey(ctx))
+		if err != nil {
+			return err
+		}
+		return tx.AddEvent(store.Event{Kind: "node.enrolled", Node: node.Name, Message: "the node used an invitation, fingerprint " + node.Key.Fingerprint()})
+	})
+	if err != nil {
+		return nil, err
+	}
+	authority, err := s.store.Authority(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s.fleet.ring()
+	return connect.NewResponse(&pb.EnrollResponse{NodeId: node.ID, Authority: wire.FromAuthority(authority), Approved: node.Approved}), nil
+}
+
+// approvedNode returns the node that the TLS key belongs to.
+func (s agentService) approvedNode(ctx context.Context) (node store.Node, err error) {
+	err = s.store.Read(ctx, func(tx *store.Tx) error {
+		node, err = tx.NodeByKey(peerKey(ctx))
+		return err
+	})
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return node, connect.NewError(connect.CodeUnauthenticated, errUnknown)
+	case err == nil && !node.Approved:
+		return node, connect.NewError(connect.CodePermissionDenied, errPending)
+	}
+	return node, err
+}
+
+type agentStream = connect.BidiStream[pb.SessionRequest, pb.SessionResponse]
+
+// Session serves one agent until the stream breaks, stays silent or is replaced.
+func (s agentService) Session(ctx context.Context, stream *agentStream) error {
+	node, err := s.approvedNode(ctx)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	received, failed := receive(ctx, stream)
+	var register *pb.Register
+	select {
+	case first := <-received:
+		if register = first.GetRegister(); register == nil {
+			return connect.NewError(connect.CodeInvalidArgument, errors.New("the first message must be Register"))
+		}
+	case err := <-failed:
+		return err
+	case <-time.After(onlineAge):
+		return connect.NewError(connect.CodeDeadlineExceeded, errors.New("no registration"))
+	}
+	authority, err := s.accept(ctx, node, register)
+	if err != nil {
+		return err
+	}
+	live, err := s.fleet.open(node.ID, register.GetProcessId())
+	if err != nil {
+		s.nodeEvent(ctx, node.ID, store.Event{Kind: "node.refused", Severity: store.SeverityError, Message: err.Error()})
+		return connect.NewError(connect.CodeAlreadyExists, err)
+	}
+	defer s.fleet.close(live)
+	s.nodeEvent(ctx, node.ID, store.Event{Kind: "node.connected", Message: "the agent opened a session"})
+	if err := stream.Send(&pb.SessionResponse{Message: &pb.SessionResponse_Accepted{Accepted: &pb.Accepted{Authority: wire.FromAuthority(authority)}}}); err != nil {
+		return err
+	}
+	return (&agentSession{agentService: s, node: node, live: live, stream: stream}).run(ctx, received, failed)
+}
+
+func (s agentService) accept(ctx context.Context, node store.Node, register *pb.Register) (model.Authority, error) {
+	authority, err := s.store.Authority(ctx)
+	if err != nil {
+		return authority, err
+	}
+	theirs := wire.ToAuthority(register.GetAuthority())
+	var refusal error
+	switch {
+	case register.GetProtocolVersion() != protocolVersion:
+		refusal = fmt.Errorf("the agent speaks protocol %d and the controller %d", register.GetProtocolVersion(), protocolVersion)
+	case theirs.ID != authority.ID:
+		refusal = errors.New("the agent belongs to another authority")
+	case theirs.Epoch > authority.Epoch:
+		refusal = fmt.Errorf("a restored controller with epoch %d replaced this one", theirs.Epoch)
+	}
+	if refusal != nil {
+		return authority, connect.NewError(connect.CodeFailedPrecondition, refusal)
+	}
+	err = s.store.Write(ctx, actorController, func(tx *store.Tx) error {
+		return tx.SaveNodeInformation(node.ID, store.NodeInformation{
+			Addresses: register.GetAddresses(), AgentVersion: register.GetAgentVersion(),
+			OperatingSystem: register.GetOperatingSystem(), MemoryBytes: register.GetMemoryBytes(),
+		})
+	})
+	return authority, err
+}
+
+func receive(ctx context.Context, stream *agentStream) (<-chan *pb.SessionRequest, <-chan error) {
+	received, failed := make(chan *pb.SessionRequest), make(chan error, 1)
+	go func() {
+		for {
+			message, err := stream.Receive()
+			if err != nil {
+				failed <- err
+				return
+			}
+			select {
+			case received <- message:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return received, failed
+}
+
+// agentSession is the state of one stream after its registration.
+type agentSession struct {
+	agentService
+	node      store.Node
+	live      *session
+	stream    *agentStream
+	sent      uint64
+	confirmed uint64
+	refusal   string
+	saved     map[string]savedStatus
+}
+
+func (s *agentSession) run(ctx context.Context, received <-chan *pb.SessionRequest, failed <-chan error) error {
+	s.saved = map[string]savedStatus{}
+	if err := s.sendIntent(ctx); err != nil {
+		return err
+	}
+	if err := s.sendChallenge(); err != nil {
+		return err
+	}
+	challenge := time.NewTicker(heartbeatInterval)
+	defer challenge.Stop()
+	repeat := time.NewTicker(intentInterval)
+	defer repeat.Stop()
+	silence := time.NewTimer(onlineAge)
+	defer silence.Stop()
+	for {
+		var err error
+		select {
+		case message := <-received:
+			silence.Reset(onlineAge)
+			err = s.handle(ctx, message)
+		case <-challenge.C:
+			err = s.sendChallenge()
+		case <-s.live.intentChanged:
+			err = s.sendIntent(ctx)
+		case <-repeat.C:
+			if s.confirmed != s.sent {
+				err = s.sendIntent(ctx)
+			}
+		case message := <-s.live.outgoing:
+			err = s.stream.Send(message)
+		case <-s.live.replaced:
+			return connect.NewError(connect.CodeAborted, errors.New("a newer session replaced this one"))
+		case <-silence.C:
+			return connect.NewError(connect.CodeDeadlineExceeded, errors.New("no heartbeat"))
+		case err = <-failed:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		if err != nil {
+			return err
+		}
+	}
+}
+
+func (s *agentSession) sendChallenge() error {
+	value := s.fleet.challenge(s.live)
+	return s.stream.Send(&pb.SessionResponse{Message: &pb.SessionResponse_Challenge{Challenge: &pb.Challenge{Value: value}}})
+}
+
+func (s *agentSession) sendIntent(ctx context.Context) error {
+	var intent model.NodeIntent
+	err := s.store.Read(ctx, func(tx *store.Tx) (err error) {
+		intent, err = s.nodeIntent(tx, s.node.ID)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if intent.Authority, err = s.store.Authority(ctx); err != nil {
+		return err
+	}
+	s.sent++
+	return s.stream.Send(&pb.SessionResponse{Message: &pb.SessionResponse_Intent{Intent: wire.FromNodeIntent(intent, s.sent)}})
+}
+
+func (s *agentSession) handle(ctx context.Context, message *pb.SessionRequest) error {
+	switch content := message.GetMessage().(type) {
+	case *pb.SessionRequest_IntentSaved:
+		saved := content.IntentSaved
+		if saved.GetError() == "" {
+			s.confirmed = max(s.confirmed, saved.GetSequence())
+			s.refusal = ""
+		} else if saved.GetError() != s.refusal {
+			s.refusal = saved.GetError()
+			s.nodeEvent(ctx, s.node.ID, store.Event{Kind: "node.intent_refused", Severity: store.SeverityError, Message: saved.GetError()})
+		}
+	case *pb.SessionRequest_Report:
+		return s.report(ctx, content.Report)
+	case *pb.SessionRequest_SleepAnnounced:
+		s.fleet.announceSleep(s.live)
+		s.nodeEvent(ctx, s.node.ID, store.Event{Kind: "node.sleep", Message: "the host announced sleep"})
+	case nil:
+		// A newer agent can send a message that this version does not know.
+	default:
+		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unexpected message %T", content))
+	}
+	return nil
+}
+
+func (s *agentSession) report(ctx context.Context, report *pb.Report) error {
+	if len(report.GetWorkloads()) > 1000 || len(report.GetReasons()) > 20 {
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("the report is too long"))
+	}
+	var statuses []model.WorkloadStatus
+	for _, status := range report.GetWorkloads() {
+		statuses = append(statuses, wire.ToStatus(status))
+	}
+	fresh := s.fleet.report(s.live, report.GetChallenge(), report.GetSampleAge().AsDuration(), statuses, slices.Clone(report.GetReasons()))
+	return s.progress(ctx, fresh)
+}
+
+// nodeIntent collects the intent and the needed secrets of a node.
+func (c *Controller) nodeIntent(tx *store.Tx, nodeID string) (model.NodeIntent, error) {
+	workloads, err := tx.NodeWorkloads(nodeID)
+	if err != nil {
+		return model.NodeIntent{}, err
+	}
+	var intent model.NodeIntent
+	needed := map[string]bool{}
+	for _, workload := range workloads {
+		encoded, err := model.NewEncodedIntent(workload.Intent)
+		if err != nil {
+			return model.NodeIntent{}, err
+		}
+		intent.Workloads = append(intent.Workloads, encoded)
+		for _, name := range workload.Intent.SecretNames() {
+			needed[name] = true
+		}
+	}
+	secrets, err := tx.Secrets()
+	if err != nil {
+		return model.NodeIntent{}, err
+	}
+	for _, secret := range secrets {
+		if !needed[secret.Name] {
+			continue
+		}
+		value, err := c.secrets.open(secret.Name, secret.Encrypted)
+		if err != nil {
+			return model.NodeIntent{}, fmt.Errorf("the secret %s cannot be decrypted: %w", secret.Name, err)
+		}
+		intent.Secrets = append(intent.Secrets, model.Secret{Name: secret.Name, Version: secret.Version, Value: value})
+	}
+	if size := proto.Size(wire.FromNodeIntent(intent, 0)); size > maximumIntent {
+		return model.NodeIntent{}, fmt.Errorf("%w: the stacks and secrets of the node need %d KiB, and the limit is %d KiB", store.ErrInvalid, size>>10, maximumIntent>>10)
+	}
+	return intent, nil
+}

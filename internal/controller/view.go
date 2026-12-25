@@ -1,0 +1,94 @@
+package controller
+
+import (
+	"time"
+
+	"google.golang.org/protobuf/types/known/durationpb"
+
+	"github.com/kodykebab/firekeeper/internal/controller/store"
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/wire"
+)
+
+func desiredState(desired model.DesiredState) pb.DesiredState {
+	return wire.Enum[pb.DesiredState](pb.DesiredState_value, "DESIRED_STATE_", desired)
+}
+
+// workloadView joins the saved intent with the last observation.
+func (c *Controller) workloadView(node store.Node, workload store.Workload) *pb.Workload {
+	intent := workload.Intent
+	view := &pb.Workload{
+		Id: intent.WorkloadID, Stack: intent.Stack, Name: intent.Name, Node: node.Name, Kind: pb.WorkloadKind_WORKLOAD_KIND_VM,
+		Desired: desiredState(intent.Desired), Generation: intent.Generation, HasSsh: intent.SSH != nil,
+	}
+	if intent.Container != nil {
+		view.Kind, view.Image, view.MemoryBytes = pb.WorkloadKind_WORKLOAD_KIND_CONTAINER, intent.Container.Image, intent.Container.MemoryBytes
+	}
+	status, at := workload.Status, workload.ObservedAt
+	live, fresh, found := c.fleet.observed(node.ID, intent.WorkloadID)
+	if found {
+		status, at = live.status, live.at
+	}
+	view.Fresh = fresh
+	if !at.IsZero() {
+		view.Status, view.Age = wire.FromStatus(status), durationpb.New(time.Since(at))
+	}
+	view.Summary = summary(intent, status, fresh, c.fleet.node(node.ID).online())
+	if view.Summary == pb.Summary_SUMMARY_BLOCKED {
+		view.Advice = advice[status.Reason]
+	}
+	return view
+}
+
+func summary(intent model.Intent, status model.WorkloadStatus, fresh, online bool) pb.Summary {
+	switch {
+	case !fresh && !online && status.AcceptedGeneration < intent.Generation:
+		return pb.Summary_SUMMARY_WAITING
+	case !fresh:
+		return pb.Summary_SUMMARY_UNKNOWN
+	case status.ObservedGeneration != intent.Generation:
+		return pb.Summary_SUMMARY_WORKING
+	case status.Blocked, status.Reason == model.ReasonRecoveryHold:
+		return pb.Summary_SUMMARY_BLOCKED
+	case status.Converged && intent.Desired == model.DesiredStopped:
+		return pb.Summary_SUMMARY_STOPPED
+	case status.Converged && intent.Desired == model.DesiredRunning && status.Health == model.HealthUnhealthy:
+		return pb.Summary_SUMMARY_UNHEALTHY
+	case status.Converged && intent.Desired == model.DesiredRunning:
+		return pb.Summary_SUMMARY_RUNNING
+	case status.Action == "WAIT":
+		return pb.Summary_SUMMARY_WAITING
+	}
+	return pb.Summary_SUMMARY_WORKING
+}
+
+// advice names the next step for each reason that needs a person.
+var advice = map[model.Reason]string{
+	model.ReasonStopTimeout:      "The workload ignores the stop request. Wait, set `init: true`, or run `fk stop --force`.",
+	model.ReasonCrashLoop:        "Read the logs, fix the cause, then run `fk retry`.",
+	model.ReasonActionFailed:     "Fix the cause, then run `fk retry`.",
+	model.ReasonOperationUnknown: "Check the workload on its host, then run `fk resolve`.",
+	model.ReasonPaused:           "Another tool paused the workload. Resume or stop it with that tool.",
+	model.ReasonDuplicate:        "Two containers have the same identity. Remove the wrong one on the host.",
+	model.ReasonNewerGeneration:  "The host has a newer container than the controller knows. Check for a restored controller.",
+	model.ReasonDomainMissing:    "The VM does not exist on the host. Create it again, or run `fk rm`.",
+	model.ReasonDomainUnsafe:     "Change the VM as the detail says, then run `fk retry`.",
+	model.ReasonDomainCrashed:    "Check the VM on its host. Shut it off there, then run `fk retry`.",
+	model.ReasonUnexpectedState:  "Check the workload on its host.",
+	model.ReasonRecoveryHold:     "Run `fk node recover` for the node.",
+}
+
+func (c *Controller) nodeView(node store.Node) *pb.Node {
+	live := c.fleet.node(node.ID)
+	view := &pb.Node{
+		Id: node.ID, Name: node.Name, Approved: node.Approved, Fingerprint: node.Key.Fingerprint(), Connectivity: live.connectivity,
+		Ready: live.online() && len(live.reasons) == 0, Reasons: live.reasons, AnnouncedSleepAt: wire.FromTime(live.sleepAnnounced),
+		AgentVersion: node.Information.AgentVersion, MemoryBytes: node.Information.MemoryBytes,
+		Addresses: node.Information.Addresses, OperatingSystem: node.Information.OperatingSystem,
+	}
+	if live.heard {
+		view.LastHeartbeatAge = durationpb.New(live.heartbeatAge)
+	}
+	return view
+}
