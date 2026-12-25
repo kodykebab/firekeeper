@@ -1,0 +1,159 @@
+package manifest
+
+import (
+	"bytes"
+	"os"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+	"go.yaml.in/yaml/v3"
+
+	"github.com/kodykebab/firekeeper/internal/model"
+)
+
+func readExample(t *testing.T) string {
+	t.Helper()
+	content, err := os.ReadFile("testdata/notes.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(content)
+}
+
+func schemaError(t *testing.T, text string) error {
+	t.Helper()
+	schema, err := jsonschema.UnmarshalJSON(bytes.NewReader(Schema))
+	if err != nil {
+		t.Fatal(err)
+	}
+	compiler := jsonschema.NewCompiler()
+	if err := compiler.AddResource("stack.json", schema); err != nil {
+		t.Fatal(err)
+	}
+	compiled, err := compiler.Compile("stack.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document any
+	if err := yaml.Unmarshal([]byte(text), &document); err != nil {
+		return err
+	}
+	return compiled.Validate(document)
+}
+
+func TestExampleOfTheSpec(t *testing.T) {
+	text := readExample(t)
+	stacks, err := Parse(strings.NewReader(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := schemaError(t, text); err != nil {
+		t.Errorf("the schema rejects the example: %v", err)
+	}
+	stack := stacks[0]
+	database, devbox, web := stack.Workloads[0].Intent, stack.Workloads[1].Intent, stack.Workloads[2].Intent
+	if database.Container.MemoryBytes != 512<<20 || database.Container.Environment["POSTGRES_PASSWORD"].Secret != "notes-db-password" {
+		t.Errorf("db: %+v", database.Container)
+	}
+	if time.Duration(devbox.StopTimeout) != 2*time.Minute || devbox.SSH.User != "dev" {
+		t.Errorf("devbox: %+v", devbox)
+	}
+	if web.DependsOn["db"] != model.ConditionHealthy || !web.RestartOnUnhealthy || web.Container.Ports[0].LAN {
+		t.Errorf("web: %+v", web)
+	}
+}
+
+func TestExportGivesTheSameStack(t *testing.T) {
+	stacks, err := Parse(strings.NewReader(readExample(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := Export(stacks[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := Parse(bytes.NewReader(text))
+	if err != nil {
+		t.Fatalf("%v\n%s", err, text)
+	}
+	if !reflect.DeepEqual(stacks, again) {
+		t.Errorf("the export changed the stack:\n%s", text)
+	}
+	if err := schemaError(t, string(text)); err != nil {
+		t.Errorf("the schema rejects the export: %v", err)
+	}
+}
+
+// TestRejected changes the example in one place each time. The schema cannot find every error.
+func TestRejected(t *testing.T) {
+	const onlyParser = true
+	for _, test := range []struct {
+		name, old, new, message string
+		onlyParser              bool
+	}{
+		{"unknown key", "      memory: 512Mi\n", "      memory: 512Mi\n      privileged: true\n", "line 14: field privileged not found", false},
+		{"duplicate key", "node: arch\n", "node: arch\nnode: other\n", "line 5: mapping key \"node\" already defined", false},
+		{"size without a unit", "512Mi", "512", "line 13: \"512\" is not a size", false},
+		{"no memory", "      memory: 512Mi\n", "", "container.memory is required", false},
+		{"bad duration", "120s", "120", "\"120\" is not a duration", false},
+		{"two secret keys", "{ secret: notes-db-password }", "{ secret: a, value: b }", "use a text or { secret: NAME }", false},
+		{"no node", "node: arch\n", "", "node is required", false},
+		{"undeclared volume", "volume: notes-db,", "volume: other,", "volume \"other\" is not declared", onlyParser},
+		{"mount outside a volume", "{ volume: notes-db, path:", "{ path:", "set either volume or secret", false},
+		{"unknown dependency", "{ db: healthy }", "{ cache: healthy }", "\"cache\" is not in this stack", onlyParser},
+		{"healthy without a check", "    health: { tcp: 5432 }\n", "", "db has no health check", onlyParser},
+		{"cycle", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    depends_on: { web: started }\n", "cycle: db -> web -> db", onlyParser},
+		{"container and vm", "    vm:\n", "    container: { image: a, memory: 1Mi }\n    vm:\n", "set either container or vm", false},
+		{"restart for a vm", "    stop_timeout: 120s", "    health: { tcp: 22 }\n    on_unhealthy: restart", "needs a container", onlyParser},
+		{"public bind", "bind: loopback", "bind: 0.0.0.0", "bind must be loopback or lan", false},
+		{"unclean directory", "/srv/firekeeper/notes-db", "/srv/../etc", "clean absolute path", onlyParser},
+		{"wrong version", "firekeeper/v1", "firekeeper/v2", "apiVersion must be", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			text := strings.Replace(readExample(t), test.old, test.new, 1)
+			if text == readExample(t) {
+				t.Fatal("the test did not change the example")
+			}
+			_, err := Parse(strings.NewReader(text))
+			if err == nil || !strings.Contains(err.Error(), test.message) {
+				t.Errorf("got %v, want %q", err, test.message)
+			}
+			if !test.onlyParser && schemaError(t, text) == nil {
+				t.Error("the schema accepts it")
+			}
+		})
+	}
+}
+
+func TestImageNamesAreComplete(t *testing.T) {
+	text := strings.Replace(readExample(t), "docker.io/library/postgres:17", "postgres", 1)
+	stacks, err := Parse(strings.NewReader(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if image := stacks[0].Workloads[0].Intent.Container.Image; image != "docker.io/library/postgres:latest" {
+		t.Errorf("got %s", image)
+	}
+}
+
+func FuzzParse(f *testing.F) {
+	content, err := os.ReadFile("testdata/notes.yaml")
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Add(content)
+	f.Fuzz(func(t *testing.T, content []byte) {
+		stacks, err := Parse(bytes.NewReader(content))
+		if err != nil {
+			return
+		}
+		for _, stack := range stacks {
+			if _, err := Export(stack); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+}

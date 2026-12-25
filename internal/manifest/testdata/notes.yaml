@@ -1,0 +1,33 @@
+apiVersion: firekeeper/v1
+kind: Stack
+name: notes
+node: arch
+volumes:
+  notes-db:
+    directory: /srv/firekeeper/notes-db
+    filesystem: 3f1c0b52-6a1e-4a6e-9f0e-0d9c5f1b7a11
+workloads:
+  db:
+    container:
+      image: docker.io/library/postgres:17
+      memory: 512Mi
+      env:
+        POSTGRES_PASSWORD: { secret: notes-db-password }
+      mounts:
+        - { volume: notes-db, path: /var/lib/postgresql/data }
+    health: { tcp: 5432 }
+  web:
+    container:
+      image: ghcr.io/example/notes:1.4
+      memory: 256Mi
+      cpus: 1.0
+      ports:
+        - { container: 8080, host: 8080, bind: loopback }
+    health: { http: { port: 8080, path: /healthz } }
+    on_unhealthy: restart
+    depends_on: { db: healthy }
+  devbox:
+    vm:
+      domain: 6b0f3f0e-6b7e-4d7a-8f0b-2f1f0d9a4c33
+    ssh: { user: dev, port: 22 }
+    stop_timeout: 120s

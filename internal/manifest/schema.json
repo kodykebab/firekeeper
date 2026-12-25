@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Firekeeper stack",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "name", "node", "workloads"],
+  "properties": {
+    "apiVersion": { "const": "firekeeper/v1" },
+    "kind": { "const": "Stack" },
+    "name": { "$ref": "#/$defs/name" },
+    "node": { "type": "string", "minLength": 1, "description": "The node that runs the stack." },
+    "volumes": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": { "$ref": "#/$defs/volume" }
+    },
+    "workloads": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": { "$ref": "#/$defs/workload" }
+    }
+  },
+  "$defs": {
+    "name": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$" },
+    "path": { "type": "string", "pattern": "^/.+" },
+    "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+    "duration": { "type": "string", "pattern": "^([0-9]+(\\.[0-9]+)?(ms|s|m|h))+$", "description": "A duration such as 30s or 2m." },
+    "volume": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["directory", "filesystem"],
+      "properties": {
+        "directory": { "$ref": "#/$defs/path" },
+        "filesystem": { "type": "string", "pattern": "^[0-9a-fA-F-]{4,36}$", "description": "The UUID of the filesystem that holds the directory." }
+      }
+    },
+    "workload": {
+      "type": "object",
+      "additionalProperties": false,
+      "oneOf": [{ "required": ["container"] }, { "required": ["vm"] }],
+      "properties": {
+        "container": { "$ref": "#/$defs/container" },
+        "vm": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["domain"],
+          "properties": { "domain": { "type": "string", "pattern": "^[0-9a-fA-F-]{36}$", "description": "The UUID of an existing libvirt domain." } }
+        },
+        "ssh": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["user"],
+          "properties": { "user": { "type": "string", "pattern": "^[^-]" }, "port": { "$ref": "#/$defs/port" } }
+        },
+        "health": { "$ref": "#/$defs/health" },
+        "on_unhealthy": { "enum": ["none", "restart"], "default": "none" },
+        "depends_on": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/name" },
+          "additionalProperties": { "enum": ["started", "healthy"] }
+        },
+        "state": { "enum": ["running", "stopped"] },
+        "stop_timeout": { "$ref": "#/$defs/duration" }
+      }
+    },
+    "container": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["image", "memory"],
+      "properties": {
+        "image": { "type": "string", "minLength": 1 },
+        "command": { "type": "array", "items": { "type": "string" } },
+        "args": { "type": "array", "items": { "type": "string" } },
+        "user": { "type": "string" },
+        "memory": { "type": "string", "pattern": "^[1-9][0-9]*(Ki|Mi|Gi|Ti)$", "description": "A hard limit such as 512Mi. Swap is off." },
+        "cpus": { "type": "number", "minimum": 0 },
+        "init": { "type": "boolean", "default": false },
+        "env": {
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              { "type": ["string", "number", "boolean"] },
+              { "type": "object", "additionalProperties": false, "required": ["secret"], "properties": { "secret": { "type": "string", "minLength": 1 } } }
+            ]
+          }
+        },
+        "mounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path"],
+            "oneOf": [{ "required": ["volume"] }, { "required": ["secret"] }],
+            "properties": {
+              "volume": { "$ref": "#/$defs/name" },
+              "secret": { "type": "string", "minLength": 1 },
+              "path": { "$ref": "#/$defs/path" },
+              "read_only": { "type": "boolean", "default": false }
+            }
+          }
+        },
+        "ports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["container", "host"],
+            "properties": {
+              "container": { "$ref": "#/$defs/port" },
+              "host": { "$ref": "#/$defs/port" },
+              "bind": { "enum": ["loopback", "lan"], "default": "loopback" },
+              "protocol": { "enum": ["tcp", "udp"], "default": "tcp" }
+            }
+          }
+        }
+      }
+    },
+    "health": {
+      "type": "object",
+      "additionalProperties": false,
+      "oneOf": [{ "required": ["tcp"] }, { "required": ["http"] }, { "required": ["runtime"] }],
+      "properties": {
+        "tcp": { "$ref": "#/$defs/port" },
+        "http": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["port", "path"],
+          "properties": { "port": { "$ref": "#/$defs/port" }, "path": { "type": "string", "pattern": "^/" } }
+        },
+        "runtime": { "const": true },
+        "interval": { "$ref": "#/$defs/duration" },
+        "timeout": { "$ref": "#/$defs/duration" },
+        "failures": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

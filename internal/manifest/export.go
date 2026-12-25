@@ -1,0 +1,100 @@
+package manifest
+
+import (
+	"bytes"
+	"time"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/kodykebab/firekeeper/internal/model"
+)
+
+// Export writes a stack as a manifest. Secrets stay references, so the text holds no secret value.
+func Export(stack Stack) ([]byte, error) {
+	file := document{APIVersion: APIVersion, Kind: Kind, Name: stack.Name, Node: stack.Node, Workloads: map[string]workload{}}
+	for _, entry := range stack.Volumes {
+		if file.Volumes == nil {
+			file.Volumes = map[string]volume{}
+		}
+		file.Volumes[entry.Name] = volume{Directory: entry.Directory, Filesystem: entry.FilesystemUUID}
+	}
+	for _, entry := range stack.Workloads {
+		file.Workloads[entry.Intent.Name] = exportWorkload(entry)
+	}
+	var output bytes.Buffer
+	encoder := yaml.NewEncoder(&output)
+	encoder.SetIndent(2)
+	if err := encoder.Encode(file); err != nil {
+		return nil, err
+	}
+	return output.Bytes(), encoder.Close()
+}
+
+func exportWorkload(entry Workload) workload {
+	intent := entry.Intent
+	result := workload{StopTimeout: duration(intent.StopTimeout), Health: exportHealth(intent.Health)}
+	if entry.StateSet {
+		result.State = "running"
+		if intent.Desired == model.DesiredStopped {
+			result.State = "stopped"
+		}
+	}
+	if intent.RestartOnUnhealthy {
+		result.OnUnhealthy = "restart"
+	}
+	if intent.SSH != nil {
+		result.SSH = &ssh{User: intent.SSH.User, Port: intent.SSH.Port}
+	}
+	for name, condition := range intent.DependsOn {
+		if result.DependsOn == nil {
+			result.DependsOn = map[string]string{}
+		}
+		result.DependsOn[name] = string(condition)
+	}
+	if intent.IsVM() {
+		result.VM = &vm{Domain: intent.VM.DomainUUID}
+		return result
+	}
+	result.Container = exportContainer(*intent.Container)
+	return result
+}
+
+func exportContainer(source model.Container) *container {
+	result := &container{
+		Image: source.Image, Command: source.Command, Arguments: source.Arguments, User: source.User,
+		Memory: size(source.MemoryBytes), CPUs: source.CPUs, Init: source.Init,
+	}
+	for name, entry := range source.Environment {
+		if result.Env == nil {
+			result.Env = map[string]value{}
+		}
+		result.Env[name] = value(entry)
+	}
+	for _, entry := range source.Mounts {
+		result.Mounts = append(result.Mounts, mount{Volume: entry.Volume, Secret: entry.Secret, Path: entry.Path, ReadOnly: entry.ReadOnly})
+	}
+	for _, entry := range source.Ports {
+		bind := "loopback"
+		if entry.LAN {
+			bind = "lan"
+		}
+		result.Ports = append(result.Ports, port{Container: entry.Container, Host: entry.Host, Bind: bind, Protocol: entry.Protocol})
+	}
+	return result
+}
+
+func exportHealth(check *model.HealthCheck) *health {
+	if check == nil {
+		return nil
+	}
+	result := &health{Interval: duration(time.Duration(check.Interval)), Timeout: duration(check.Timeout), Failures: check.Failures}
+	switch check.Kind {
+	case model.HealthTCP:
+		result.TCP = check.Port
+	case model.HealthHTTP:
+		result.HTTP = &healthHTTP{Port: check.Port, Path: check.Path}
+	case model.HealthRuntime:
+		result.Runtime = true
+	}
+	return result
+}

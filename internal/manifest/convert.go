@@ -1,0 +1,257 @@
+package manifest
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/distribution/reference"
+
+	"github.com/kodykebab/firekeeper/internal/model"
+)
+
+var (
+	namePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$`)
+	uuidPattern = regexp.MustCompile(`^[0-9a-fA-F-]{4,36}$`)
+)
+
+func (d document) stack() (Stack, error) {
+	switch {
+	case d.APIVersion != APIVersion:
+		return Stack{}, fmt.Errorf("apiVersion must be %s", APIVersion)
+	case d.Kind != Kind:
+		return Stack{}, fmt.Errorf("kind must be %s", Kind)
+	case !namePattern.MatchString(d.Name):
+		return Stack{}, errors.New("name must have 1 to 32 lowercase letters, digits or hyphens")
+	case d.Node == "":
+		return Stack{}, errors.New("node is required")
+	case len(d.Workloads) == 0:
+		return Stack{}, errors.New("workloads is empty")
+	}
+	stack := Stack{Name: d.Name, Node: d.Node}
+	for _, name := range slices.Sorted(maps.Keys(d.Volumes)) {
+		volume, err := d.Volumes[name].model(name)
+		if err != nil {
+			return Stack{}, fmt.Errorf("volumes.%s: %w", name, err)
+		}
+		stack.Volumes = append(stack.Volumes, volume)
+	}
+	for _, name := range slices.Sorted(maps.Keys(d.Workloads)) {
+		if !namePattern.MatchString(name) {
+			return Stack{}, fmt.Errorf("workloads.%s: the name must have 1 to 32 lowercase letters, digits or hyphens", name)
+		}
+		intent, err := d.Workloads[name].intent(d)
+		if err != nil {
+			return Stack{}, fmt.Errorf("workloads.%s: %w", name, err)
+		}
+		intent.Volumes = neededVolumes(intent, stack.Volumes)
+		intent.Stack, intent.Name = d.Name, name
+		stack.Workloads = append(stack.Workloads, Workload{Intent: intent, StateSet: d.Workloads[name].State != ""})
+	}
+	if err := d.checkCycles(); err != nil {
+		return Stack{}, err
+	}
+	return stack, d.checkHostPorts()
+}
+
+func (v volume) model(name string) (model.Volume, error) {
+	switch {
+	case !namePattern.MatchString(name):
+		return model.Volume{}, errors.New("the name must have 1 to 32 lowercase letters, digits or hyphens")
+	case !path.IsAbs(v.Directory) || path.Clean(v.Directory) != v.Directory || v.Directory == "/":
+		return model.Volume{}, errors.New("directory must be a clean absolute path below /")
+	case !uuidPattern.MatchString(v.Filesystem):
+		return model.Volume{}, errors.New("filesystem must be the UUID of a filesystem")
+	}
+	return model.Volume{Name: name, Directory: v.Directory, FilesystemUUID: v.Filesystem}, nil
+}
+
+func neededVolumes(intent model.Intent, volumes []model.Volume) []model.Volume {
+	if intent.IsVM() {
+		return volumes
+	}
+	var needed []model.Volume
+	for _, volume := range volumes {
+		if slices.ContainsFunc(intent.Container.Mounts, func(mount model.Mount) bool { return mount.Volume == volume.Name }) {
+			needed = append(needed, volume)
+		}
+	}
+	return needed
+}
+
+func (w workload) intent(d document) (model.Intent, error) {
+	intent := model.Intent{Desired: model.DesiredRunning, StopTimeout: model.Duration(w.StopTimeout)}
+	switch w.State {
+	case "", "running":
+	case "stopped":
+		intent.Desired = model.DesiredStopped
+	default:
+		return intent, errors.New("state must be running or stopped")
+	}
+	if err := w.setKind(&intent, d); err != nil {
+		return intent, err
+	}
+	if w.SSH != nil {
+		if w.SSH.User == "" || strings.HasPrefix(w.SSH.User, "-") {
+			return intent, errors.New("ssh.user is not valid")
+		}
+		intent.SSH = &model.SSH{User: w.SSH.User, Port: w.SSH.Port}
+		if intent.SSH.Port == 0 {
+			intent.SSH.Port = 22
+		}
+	}
+	if err := w.setHealth(&intent); err != nil {
+		return intent, err
+	}
+	return intent, w.setDependencies(&intent, d)
+}
+
+func (w workload) setKind(intent *model.Intent, d document) error {
+	switch {
+	case (w.Container == nil) == (w.VM == nil):
+		return errors.New("set either container or vm")
+	case w.VM != nil:
+		if len(w.VM.Domain) != 36 || !uuidPattern.MatchString(w.VM.Domain) {
+			return errors.New("vm.domain must be the UUID of a libvirt domain")
+		}
+		intent.VM = &model.VM{DomainUUID: strings.ToLower(w.VM.Domain)}
+		if intent.StopTimeout == 0 {
+			intent.StopTimeout = model.Duration(model.DefaultVMStopTimeout)
+		}
+		return nil
+	}
+	if intent.StopTimeout == 0 {
+		intent.StopTimeout = model.Duration(model.DefaultContainerStopTimeout)
+	}
+	specification, err := w.Container.model(d)
+	intent.Container = specification
+	return err
+}
+
+func (c container) model(d document) (*model.Container, error) {
+	image, err := reference.ParseNormalizedNamed(c.Image)
+	switch {
+	case err != nil:
+		return nil, fmt.Errorf("container.image: %w", err)
+	case c.Memory == 0:
+		return nil, errors.New("container.memory is required")
+	case c.CPUs < 0:
+		return nil, errors.New("container.cpus must not be negative")
+	}
+	result := &model.Container{
+		// The full name makes every runtime use the same registry.
+		Image: reference.TagNameOnly(image).String(), Command: c.Command, Arguments: c.Arguments,
+		User: c.User, MemoryBytes: int64(c.Memory), CPUs: c.CPUs, Init: c.Init,
+	}
+	for name, value := range c.Env {
+		if name == "" || strings.ContainsAny(name, "=\x00") {
+			return nil, fmt.Errorf("container.env: %q is not a valid name", name)
+		}
+		if result.Environment == nil {
+			result.Environment = map[string]model.Value{}
+		}
+		result.Environment[name] = model.Value(value)
+	}
+	paths := map[string]bool{}
+	for _, mount := range c.Mounts {
+		_, declared := d.Volumes[mount.Volume]
+		switch {
+		case (mount.Volume == "") == (mount.Secret == ""):
+			return nil, errors.New("container.mounts: set either volume or secret")
+		case mount.Volume != "" && !declared:
+			return nil, fmt.Errorf("container.mounts: volume %q is not declared", mount.Volume)
+		case !path.IsAbs(mount.Path) || path.Clean(mount.Path) != mount.Path || mount.Path == "/":
+			return nil, fmt.Errorf("container.mounts: %q is not a clean absolute path below /", mount.Path)
+		case paths[mount.Path]:
+			return nil, fmt.Errorf("container.mounts: %s is used twice", mount.Path)
+		}
+		paths[mount.Path] = true
+		result.Mounts = append(result.Mounts, model.Mount{
+			Volume: mount.Volume, Secret: mount.Secret, Path: mount.Path, ReadOnly: mount.ReadOnly || mount.Secret != "",
+		})
+	}
+	for _, port := range c.Ports {
+		converted, err := port.model()
+		if err != nil {
+			return nil, fmt.Errorf("container.ports: %w", err)
+		}
+		result.Ports = append(result.Ports, converted)
+	}
+	return result, nil
+}
+
+func (p port) model() (model.Port, error) {
+	result := model.Port{Container: p.Container, Host: p.Host, Protocol: p.Protocol}
+	if p.Container == 0 || p.Host == 0 {
+		return result, errors.New("container and host are required")
+	}
+	switch p.Bind {
+	case "", "loopback":
+	case "lan":
+		result.LAN = true
+	default:
+		return result, errors.New("bind must be loopback or lan")
+	}
+	switch p.Protocol {
+	case "":
+		result.Protocol = "tcp"
+	case "tcp", "udp":
+	default:
+		return result, errors.New("protocol must be tcp or udp")
+	}
+	return result, nil
+}
+
+func (w workload) setHealth(intent *model.Intent) error {
+	switch w.OnUnhealthy {
+	case "", "none":
+	case "restart":
+		if w.Health == nil || w.VM != nil {
+			return errors.New("on_unhealthy: restart needs a container with a health check")
+		}
+		intent.RestartOnUnhealthy = true
+	default:
+		return errors.New("on_unhealthy must be none or restart")
+	}
+	if w.Health == nil {
+		return nil
+	}
+	check := &model.HealthCheck{
+		Interval: model.Duration(w.Health.Interval), Timeout: model.Duration(w.Health.Timeout), Failures: w.Health.Failures,
+	}
+	kinds := 0
+	if w.Health.TCP != 0 {
+		kinds, check.Kind, check.Port = kinds+1, model.HealthTCP, w.Health.TCP
+	}
+	if http := w.Health.HTTP; http != nil {
+		kinds, check.Kind, check.Port, check.Path = kinds+1, model.HealthHTTP, http.Port, http.Path
+		if http.Port == 0 || !strings.HasPrefix(http.Path, "/") {
+			return errors.New("health.http needs a port and a path that starts with /")
+		}
+	}
+	if w.Health.Runtime {
+		kinds, check.Kind = kinds+1, model.HealthRuntime
+		if w.VM != nil {
+			return errors.New("health.runtime needs a container")
+		}
+	}
+	if kinds != 1 || check.Failures < 0 {
+		return errors.New("health needs exactly one of tcp, http and runtime")
+	}
+	if check.Interval == 0 {
+		check.Interval = model.Duration(15 * time.Second)
+	}
+	if check.Timeout == 0 {
+		check.Timeout = model.Duration(2 * time.Second)
+	}
+	if check.Failures == 0 {
+		check.Failures = 3
+	}
+	intent.Health = check
+	return nil
+}
