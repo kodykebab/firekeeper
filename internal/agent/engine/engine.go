@@ -37,6 +37,7 @@ type Engine struct {
 	authority     string
 	busy          map[string]planner.Action
 	stoppingSince map[string]time.Time
+	monitors      map[string]*monitor
 
 	mutex    sync.Mutex
 	statuses map[string]model.WorkloadStatus
@@ -60,7 +61,7 @@ func New(options Options) *Engine {
 		store: options.Store, containers: options.Containers, log: options.Log,
 		checkVolume: options.CheckVolume, changed: options.Changed,
 		wake: make(chan struct{}, 1), results: make(chan result, maximumChanges+maximumPulls),
-		busy: map[string]planner.Action{}, stoppingSince: map[string]time.Time{}, statuses: map[string]model.WorkloadStatus{},
+		busy: map[string]planner.Action{}, stoppingSince: map[string]time.Time{}, monitors: map[string]*monitor{}, statuses: map[string]model.WorkloadStatus{},
 	}
 }
 

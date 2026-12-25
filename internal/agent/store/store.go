@@ -35,7 +35,8 @@ CREATE TABLE images (
 	workload_id TEXT PRIMARY KEY REFERENCES intents ON DELETE CASCADE,
 	reference TEXT NOT NULL,
 	pull INTEGER NOT NULL,
-	digest TEXT NOT NULL
+	digest TEXT NOT NULL,
+	missing INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 CREATE TABLE secrets (
 	name TEXT PRIMARY KEY,
@@ -91,10 +92,12 @@ func (s *Store) Authority(ctx context.Context) (authority model.Authority, err e
 
 // Workload is one saved intent with the work that the agent did for it.
 type Workload struct {
-	Intent   model.Intent
-	Record   planner.Record
-	Digest   string // the resolved image, or "" when it must be pulled
-	Finished bool   // a removal that is complete
+	Intent model.Intent
+	Record planner.Record
+	Digest string // the resolved image, or "" when it must be pulled
+	// ImageMissing means that the host lost the image. A pull of the digest brings it back.
+	ImageMissing bool
+	Finished     bool // a removal that is complete
 }
 
 // Workloads returns every saved workload.
@@ -102,7 +105,7 @@ func (s *Store) Workloads(ctx context.Context) ([]Workload, error) {
 	rows, err := s.database.QueryContext(ctx, `
 		SELECT intents.workload_id, intents.generation, hash, content, finished,
 			COALESCE(records.generation, 0), COALESCE(record, '{}'),
-			COALESCE(reference, ''), COALESCE(pull, 0), COALESCE(digest, '')
+			COALESCE(reference, ''), COALESCE(pull, 0), COALESCE(digest, ''), COALESCE(missing, 0)
 		FROM intents LEFT JOIN records USING (workload_id) LEFT JOIN images USING (workload_id)
 		ORDER BY intents.workload_id`)
 	if err != nil {
@@ -116,7 +119,7 @@ func (s *Store) Workloads(ctx context.Context) ([]Workload, error) {
 		var recordGeneration, pull uint64
 		var record, reference, digest string
 		if err := rows.Scan(&encoded.WorkloadID, &encoded.Generation, &encoded.Hash, &encoded.Content, &workload.Finished,
-			&recordGeneration, &record, &reference, &pull, &digest); err != nil {
+			&recordGeneration, &record, &reference, &pull, &digest, &workload.ImageMissing); err != nil {
 			return nil, err
 		}
 		if workload.Intent, err = encoded.Decode(); err != nil {
@@ -153,9 +156,15 @@ func (s *Store) SaveRecord(ctx context.Context, intent model.Intent, record plan
 // SaveDigest saves the image that a pull resolved.
 func (s *Store) SaveDigest(ctx context.Context, intent model.Intent, digest string) error {
 	_, err := s.database.ExecContext(ctx, `
-		INSERT INTO images VALUES (?, ?, ?, ?)
-		ON CONFLICT (workload_id) DO UPDATE SET reference = excluded.reference, pull = excluded.pull, digest = excluded.digest`,
+		INSERT INTO images VALUES (?, ?, ?, ?, 0)
+		ON CONFLICT (workload_id) DO UPDATE SET reference = excluded.reference, pull = excluded.pull, digest = excluded.digest, missing = 0`,
 		intent.WorkloadID, intent.Container.Image, intent.Container.Pull, digest)
+	return err
+}
+
+// ForgetImage notes that the host no longer has the image. The digest stays.
+func (s *Store) ForgetImage(ctx context.Context, intent model.Intent) error {
+	_, err := s.database.ExecContext(ctx, "UPDATE images SET missing = 1 WHERE workload_id = ?", intent.WorkloadID)
 	return err
 }
 
@@ -166,21 +175,20 @@ func (s *Store) Finish(ctx context.Context, intent model.Intent) error {
 	return err
 }
 
-// Secrets returns the saved secret values by name.
-func (s *Store) Secrets(ctx context.Context) (map[string][]byte, error) {
-	rows, err := s.database.QueryContext(ctx, "SELECT name, value FROM secrets")
+// Secrets returns the saved secrets by name.
+func (s *Store) Secrets(ctx context.Context) (map[string]model.Secret, error) {
+	rows, err := s.database.QueryContext(ctx, "SELECT name, version, value FROM secrets")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	secrets := map[string][]byte{}
+	secrets := map[string]model.Secret{}
 	for rows.Next() {
-		var name string
-		var value []byte
-		if err := rows.Scan(&name, &value); err != nil {
+		var secret model.Secret
+		if err := rows.Scan(&secret.Name, &secret.Version, &secret.Value); err != nil {
 			return nil, err
 		}
-		secrets[name] = value
+		secrets[secret.Name] = secret
 	}
 	return secrets, rows.Err()
 }

@@ -86,6 +86,19 @@ func (r Record) Clear(reached bool, intent model.Intent) Record {
 	return r
 }
 
+// SeenHealthy notes the run of the current instance as healthy.
+func (r Record) SeenHealthy(health model.Health, instances []model.Instance, generation uint64) Record {
+	if health != model.HealthHealthy {
+		return r
+	}
+	for _, instance := range instances {
+		if instance.State == model.ObservedRunning && instance.Generation == generation {
+			r.HealthyID, r.HealthyStart = instance.RuntimeID, instance.StartedAt
+		}
+	}
+	return r
+}
+
 // ResetCounters clears the limits after a long healthy run.
 func (r Record) ResetCounters() Record {
 	r.Starts, r.Attempts, r.NextAttempt, r.LastError, r.CrashLoop = nil, 0, time.Time{}, "", false

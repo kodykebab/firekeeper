@@ -25,7 +25,7 @@ func (e *Engine) pass(ctx context.Context) time.Duration {
 		return sweepInterval
 	}
 	observation := e.observe(ctx)
-	inputs := e.inputs(workloads, holds, observation)
+	inputs := e.inputs(ctx, workloads, holds, observation)
 
 	next := sweepInterval
 	statuses := make(map[string]model.WorkloadStatus, len(workloads))
@@ -38,6 +38,9 @@ func (e *Engine) pass(ctx context.Context) time.Duration {
 		decision := planner.Decide(inputs[index])
 		if action, busy := e.busy[id]; busy {
 			decision = planner.Decision{Action: action}
+		} else if err := e.saveHealthy(ctx, &workload, inputs[index].Record); err != nil {
+			e.fail(ctx, "save the health of a workload", err)
+			return sweepInterval
 		} else if err := e.act(ctx, workload, inputs[index], decision); err != nil {
 			e.fail(ctx, "save the state of a workload", err)
 			return sweepInterval
@@ -47,6 +50,15 @@ func (e *Engine) pass(ctx context.Context) time.Duration {
 	}
 	e.publish(statuses, observation.problem)
 	return next
+}
+
+// saveHealthy saves the first healthy result of a run. It allows a later restart of the workload.
+func (e *Engine) saveHealthy(ctx context.Context, workload *store.Workload, record planner.Record) error {
+	if workload.Record.HealthyID == record.HealthyID && workload.Record.HealthyStart.Equal(record.HealthyStart) {
+		return nil
+	}
+	workload.Record = record
+	return e.store.SaveRecord(ctx, workload.Intent, record)
 }
 
 type observation struct {
@@ -75,14 +87,14 @@ func (e *Engine) observe(ctx context.Context) observation {
 	return result
 }
 
-func (e *Engine) inputs(workloads []store.Workload, holds map[model.Reason]string, seen observation) []planner.Input {
+func (e *Engine) inputs(ctx context.Context, workloads []store.Workload, holds map[model.Reason]string, seen observation) []planner.Input {
 	peers := map[string]map[string]planner.Peer{}
 	inputs := make([]planner.Input, len(workloads))
 	for index, workload := range workloads {
 		intent := workload.Intent
 		input := planner.Input{
 			Now: seen.at, Intent: intent, Record: workload.Record, Fresh: seen.fresh,
-			Instances: seen.containers[intent.WorkloadID], ImageReady: workload.Digest != "",
+			Instances: seen.containers[intent.WorkloadID], ImageReady: workload.Digest != "" && !workload.ImageMissing,
 		}
 		for _, reason := range []model.Reason{model.ReasonRecoveryHold, model.ReasonMaintenance} {
 			if _, held := holds[reason]; held {
@@ -90,6 +102,10 @@ func (e *Engine) inputs(workloads []store.Workload, holds map[model.Reason]strin
 			}
 		}
 		input.StoppingSince = e.trackStopping(input)
+		if seen.fresh {
+			input.Health = e.health(ctx, intent, input.Instances)
+			input.Record = input.Record.SeenHealthy(input.Health, input.Instances, intent.Generation)
+		}
 		inputs[index] = input
 		if peers[intent.Stack] == nil {
 			peers[intent.Stack] = map[string]planner.Peer{}

@@ -39,7 +39,6 @@ message SessionRequest {
     IntentSaved intent_saved = 2;
     Report report = 3;
     SleepAnnounced sleep_announced = 4;
-    StreamRefused stream_refused = 5;
   }
 }
 
@@ -50,6 +49,7 @@ message SessionResponse {
     Challenge challenge = 3;
     OpenStream open_stream = 4;
     CloseStream close_stream = 5;
+    SetMaintenance set_maintenance = 6;
   }
 }
 
@@ -129,19 +129,21 @@ message OpenStream {
   int32 tail = 4;
 }
 
-message CloseStream {
-  string stream_id = 1;
+// SetMaintenance changes the maintenance hold, which the agent owns. The next report confirms it.
+message SetMaintenance {
+  bool hold = 1;
 }
 
-message StreamRefused {
+message CloseStream {
   string stream_id = 1;
-  string error = 2;
 }
 
 message SendStreamRequest {
   string stream_id = 1;
   bytes data = 2;
   bool stderr = 3;
+  // Set in the last message when the stream failed.
+  string error = 4;
 }
 
 message SendStreamResponse {}

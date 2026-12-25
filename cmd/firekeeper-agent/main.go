@@ -8,10 +8,11 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	"github.com/kodykebab/firekeeper/internal/agent"
-	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/agent/volume"
 	"github.com/kodykebab/firekeeper/internal/runtime"
 	"github.com/kodykebab/firekeeper/internal/runtime/container"
 )
@@ -19,10 +20,14 @@ import (
 const usage = `Usage:
   firekeeper-agent [-config FILE] enroll TOKEN   join a controller
   firekeeper-agent [-config FILE] run            keep the workloads in their saved state
+  firekeeper-agent [-config FILE] hold           observe only, also without the controller
+  firekeeper-agent [-config FILE] unhold         end the maintenance hold
+  firekeeper-agent volume create DIRECTORY       create a directory and print it for a manifest
   firekeeper-agent version
 `
 
 func main() {
+	runDialHelper()
 	path := flag.String("config", "/etc/firekeeper/agent.yaml", "configuration file")
 	flag.Usage = func() { fmt.Fprint(os.Stderr, usage) }
 	flag.Parse()
@@ -43,6 +48,9 @@ func command(ctx context.Context, path string, arguments []string) error {
 		flag.Usage()
 		os.Exit(2)
 	}
+	if len(arguments) == 3 && arguments[0] == "volume" && arguments[1] == "create" {
+		return createVolume(arguments[2])
+	}
 	configuration, err := agent.LoadConfiguration(path)
 	if err != nil {
 		return err
@@ -50,6 +58,8 @@ func command(ctx context.Context, path string, arguments []string) error {
 	switch {
 	case len(arguments) == 2 && arguments[0] == "enroll":
 		return enroll(ctx, configuration, arguments[1])
+	case len(arguments) == 1 && (arguments[0] == "hold" || arguments[0] == "unhold"):
+		return agent.SetHold(ctx, configuration.Directory, arguments[0] == "hold")
 	case len(arguments) == 1 && arguments[0] == "run":
 		return run(ctx, configuration)
 	}
@@ -74,6 +84,15 @@ func enroll(ctx context.Context, configuration agent.Configuration, token string
 	return nil
 }
 
+func createVolume(directory string) error {
+	uuid, err := volume.Create(directory)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("volumes:\n  %s:\n    directory: %s\n    filesystem: %s\n", filepath.Base(directory), directory, uuid)
+	return nil
+}
+
 func run(ctx context.Context, configuration agent.Configuration) error {
 	host := agent.ThisHost()
 	if address, err := configuration.Address(); err == nil {
@@ -81,7 +100,7 @@ func run(ctx context.Context, configuration agent.Configuration) error {
 	}
 	return agent.Run(ctx, agent.Options{
 		Directory: configuration.Directory, Host: host, Log: slog.New(slog.NewTextHandler(os.Stderr, nil)),
-		CheckVolume: func(model.Volume) string { return "volumes are not supported yet" },
+		CheckVolume: volume.Problem,
 		NewContainers: func(authority string) (runtime.Containers, error) {
 			return container.New(container.Options{
 				Socket: configuration.Runtime, Authority: authority,

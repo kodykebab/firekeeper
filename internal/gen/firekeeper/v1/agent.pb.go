@@ -196,7 +196,6 @@ type SessionRequest struct {
 	//	*SessionRequest_IntentSaved
 	//	*SessionRequest_Report
 	//	*SessionRequest_SleepAnnounced
-	//	*SessionRequest_StreamRefused
 	Message       isSessionRequest_Message `protobuf_oneof:"message"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -275,15 +274,6 @@ func (x *SessionRequest) GetSleepAnnounced() *SleepAnnounced {
 	return nil
 }
 
-func (x *SessionRequest) GetStreamRefused() *StreamRefused {
-	if x != nil {
-		if x, ok := x.Message.(*SessionRequest_StreamRefused); ok {
-			return x.StreamRefused
-		}
-	}
-	return nil
-}
-
 type isSessionRequest_Message interface {
 	isSessionRequest_Message()
 }
@@ -304,10 +294,6 @@ type SessionRequest_SleepAnnounced struct {
 	SleepAnnounced *SleepAnnounced `protobuf:"bytes,4,opt,name=sleep_announced,json=sleepAnnounced,proto3,oneof"`
 }
 
-type SessionRequest_StreamRefused struct {
-	StreamRefused *StreamRefused `protobuf:"bytes,5,opt,name=stream_refused,json=streamRefused,proto3,oneof"`
-}
-
 func (*SessionRequest_Register) isSessionRequest_Message() {}
 
 func (*SessionRequest_IntentSaved) isSessionRequest_Message() {}
@@ -315,8 +301,6 @@ func (*SessionRequest_IntentSaved) isSessionRequest_Message() {}
 func (*SessionRequest_Report) isSessionRequest_Message() {}
 
 func (*SessionRequest_SleepAnnounced) isSessionRequest_Message() {}
-
-func (*SessionRequest_StreamRefused) isSessionRequest_Message() {}
 
 type SessionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -327,6 +311,7 @@ type SessionResponse struct {
 	//	*SessionResponse_Challenge
 	//	*SessionResponse_OpenStream
 	//	*SessionResponse_CloseStream
+	//	*SessionResponse_SetMaintenance
 	Message       isSessionResponse_Message `protobuf_oneof:"message"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -414,6 +399,15 @@ func (x *SessionResponse) GetCloseStream() *CloseStream {
 	return nil
 }
 
+func (x *SessionResponse) GetSetMaintenance() *SetMaintenance {
+	if x != nil {
+		if x, ok := x.Message.(*SessionResponse_SetMaintenance); ok {
+			return x.SetMaintenance
+		}
+	}
+	return nil
+}
+
 type isSessionResponse_Message interface {
 	isSessionResponse_Message()
 }
@@ -438,6 +432,10 @@ type SessionResponse_CloseStream struct {
 	CloseStream *CloseStream `protobuf:"bytes,5,opt,name=close_stream,json=closeStream,proto3,oneof"`
 }
 
+type SessionResponse_SetMaintenance struct {
+	SetMaintenance *SetMaintenance `protobuf:"bytes,6,opt,name=set_maintenance,json=setMaintenance,proto3,oneof"`
+}
+
 func (*SessionResponse_Accepted) isSessionResponse_Message() {}
 
 func (*SessionResponse_Intent) isSessionResponse_Message() {}
@@ -447,6 +445,8 @@ func (*SessionResponse_Challenge) isSessionResponse_Message() {}
 func (*SessionResponse_OpenStream) isSessionResponse_Message() {}
 
 func (*SessionResponse_CloseStream) isSessionResponse_Message() {}
+
+func (*SessionResponse_SetMaintenance) isSessionResponse_Message() {}
 
 type Register struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
@@ -1139,6 +1139,51 @@ func (x *OpenStream) GetTail() int32 {
 	return 0
 }
 
+// SetMaintenance changes the maintenance hold, which the agent owns. The next report confirms it.
+type SetMaintenance struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Hold          bool                   `protobuf:"varint,1,opt,name=hold,proto3" json:"hold,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetMaintenance) Reset() {
+	*x = SetMaintenance{}
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetMaintenance) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetMaintenance) ProtoMessage() {}
+
+func (x *SetMaintenance) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetMaintenance.ProtoReflect.Descriptor instead.
+func (*SetMaintenance) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *SetMaintenance) GetHold() bool {
+	if x != nil {
+		return x.Hold
+	}
+	return false
+}
+
 type CloseStream struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	StreamId      string                 `protobuf:"bytes,1,opt,name=stream_id,json=streamId,proto3" json:"stream_id,omitempty"`
@@ -1148,7 +1193,7 @@ type CloseStream struct {
 
 func (x *CloseStream) Reset() {
 	*x = CloseStream{}
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[16]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1160,7 +1205,7 @@ func (x *CloseStream) String() string {
 func (*CloseStream) ProtoMessage() {}
 
 func (x *CloseStream) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[16]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1173,7 +1218,7 @@ func (x *CloseStream) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseStream.ProtoReflect.Descriptor instead.
 func (*CloseStream) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{16}
+	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CloseStream) GetStreamId() string {
@@ -1183,63 +1228,13 @@ func (x *CloseStream) GetStreamId() string {
 	return ""
 }
 
-type StreamRefused struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	StreamId      string                 `protobuf:"bytes,1,opt,name=stream_id,json=streamId,proto3" json:"stream_id,omitempty"`
-	Error         string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *StreamRefused) Reset() {
-	*x = StreamRefused{}
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[17]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *StreamRefused) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*StreamRefused) ProtoMessage() {}
-
-func (x *StreamRefused) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[17]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use StreamRefused.ProtoReflect.Descriptor instead.
-func (*StreamRefused) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{17}
-}
-
-func (x *StreamRefused) GetStreamId() string {
-	if x != nil {
-		return x.StreamId
-	}
-	return ""
-}
-
-func (x *StreamRefused) GetError() string {
-	if x != nil {
-		return x.Error
-	}
-	return ""
-}
-
 type SendStreamRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	StreamId      string                 `protobuf:"bytes,1,opt,name=stream_id,json=streamId,proto3" json:"stream_id,omitempty"`
-	Data          []byte                 `protobuf:"bytes,2,opt,name=data,proto3" json:"data,omitempty"`
-	Stderr        bool                   `protobuf:"varint,3,opt,name=stderr,proto3" json:"stderr,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	StreamId string                 `protobuf:"bytes,1,opt,name=stream_id,json=streamId,proto3" json:"stream_id,omitempty"`
+	Data     []byte                 `protobuf:"bytes,2,opt,name=data,proto3" json:"data,omitempty"`
+	Stderr   bool                   `protobuf:"varint,3,opt,name=stderr,proto3" json:"stderr,omitempty"`
+	// Set in the last message when the stream failed.
+	Error         string `protobuf:"bytes,4,opt,name=error,proto3" json:"error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1295,6 +1290,13 @@ func (x *SendStreamRequest) GetStderr() bool {
 	return false
 }
 
+func (x *SendStreamRequest) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 type SendStreamResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1345,21 +1347,21 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	"\x0eEnrollResponse\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x126\n" +
 	"\tauthority\x18\x02 \x01(\v2\x18.firekeeper.v1.AuthorityR\tauthority\x12\x1a\n" +
-	"\bapproved\x18\x03 \x01(\bR\bapproved\"\xd5\x02\n" +
+	"\bapproved\x18\x03 \x01(\bR\bapproved\"\x8e\x02\n" +
 	"\x0eSessionRequest\x125\n" +
 	"\bregister\x18\x01 \x01(\v2\x17.firekeeper.v1.RegisterH\x00R\bregister\x12?\n" +
 	"\fintent_saved\x18\x02 \x01(\v2\x1a.firekeeper.v1.IntentSavedH\x00R\vintentSaved\x12/\n" +
 	"\x06report\x18\x03 \x01(\v2\x15.firekeeper.v1.ReportH\x00R\x06report\x12H\n" +
-	"\x0fsleep_announced\x18\x04 \x01(\v2\x1d.firekeeper.v1.SleepAnnouncedH\x00R\x0esleepAnnounced\x12E\n" +
-	"\x0estream_refused\x18\x05 \x01(\v2\x1c.firekeeper.v1.StreamRefusedH\x00R\rstreamRefusedB\t\n" +
-	"\amessage\"\xc1\x02\n" +
+	"\x0fsleep_announced\x18\x04 \x01(\v2\x1d.firekeeper.v1.SleepAnnouncedH\x00R\x0esleepAnnouncedB\t\n" +
+	"\amessage\"\x8b\x03\n" +
 	"\x0fSessionResponse\x125\n" +
 	"\baccepted\x18\x01 \x01(\v2\x17.firekeeper.v1.AcceptedH\x00R\baccepted\x123\n" +
 	"\x06intent\x18\x02 \x01(\v2\x19.firekeeper.v1.NodeIntentH\x00R\x06intent\x128\n" +
 	"\tchallenge\x18\x03 \x01(\v2\x18.firekeeper.v1.ChallengeH\x00R\tchallenge\x12<\n" +
 	"\vopen_stream\x18\x04 \x01(\v2\x19.firekeeper.v1.OpenStreamH\x00R\n" +
 	"openStream\x12?\n" +
-	"\fclose_stream\x18\x05 \x01(\v2\x1a.firekeeper.v1.CloseStreamH\x00R\vcloseStreamB\t\n" +
+	"\fclose_stream\x18\x05 \x01(\v2\x1a.firekeeper.v1.CloseStreamH\x00R\vcloseStream\x12H\n" +
+	"\x0fset_maintenance\x18\x06 \x01(\v2\x1d.firekeeper.v1.SetMaintenanceH\x00R\x0esetMaintenanceB\t\n" +
 	"\amessage\"\xf2\x02\n" +
 	"\bRegister\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\x12\x17\n" +
@@ -1418,16 +1420,16 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +
 	"workloadId\x12\x16\n" +
 	"\x06follow\x18\x03 \x01(\bR\x06follow\x12\x12\n" +
-	"\x04tail\x18\x04 \x01(\x05R\x04tail\"*\n" +
+	"\x04tail\x18\x04 \x01(\x05R\x04tail\"$\n" +
+	"\x0eSetMaintenance\x12\x12\n" +
+	"\x04hold\x18\x01 \x01(\bR\x04hold\"*\n" +
 	"\vCloseStream\x12\x1b\n" +
-	"\tstream_id\x18\x01 \x01(\tR\bstreamId\"B\n" +
-	"\rStreamRefused\x12\x1b\n" +
-	"\tstream_id\x18\x01 \x01(\tR\bstreamId\x12\x14\n" +
-	"\x05error\x18\x02 \x01(\tR\x05error\"\\\n" +
+	"\tstream_id\x18\x01 \x01(\tR\bstreamId\"r\n" +
 	"\x11SendStreamRequest\x12\x1b\n" +
 	"\tstream_id\x18\x01 \x01(\tR\bstreamId\x12\x12\n" +
 	"\x04data\x18\x02 \x01(\fR\x04data\x12\x16\n" +
-	"\x06stderr\x18\x03 \x01(\bR\x06stderr\"\x14\n" +
+	"\x06stderr\x18\x03 \x01(\bR\x06stderr\x12\x14\n" +
+	"\x05error\x18\x04 \x01(\tR\x05error\"\x14\n" +
 	"\x12SendStreamResponse2\xf8\x01\n" +
 	"\fAgentService\x12E\n" +
 	"\x06Enroll\x12\x1c.firekeeper.v1.EnrollRequest\x1a\x1d.firekeeper.v1.EnrollResponse\x12L\n" +
@@ -1465,8 +1467,8 @@ var file_firekeeper_v1_agent_proto_goTypes = []any{
 	(*Report)(nil),                // 13: firekeeper.v1.Report
 	(*SleepAnnounced)(nil),        // 14: firekeeper.v1.SleepAnnounced
 	(*OpenStream)(nil),            // 15: firekeeper.v1.OpenStream
-	(*CloseStream)(nil),           // 16: firekeeper.v1.CloseStream
-	(*StreamRefused)(nil),         // 17: firekeeper.v1.StreamRefused
+	(*SetMaintenance)(nil),        // 16: firekeeper.v1.SetMaintenance
+	(*CloseStream)(nil),           // 17: firekeeper.v1.CloseStream
 	(*SendStreamRequest)(nil),     // 18: firekeeper.v1.SendStreamRequest
 	(*SendStreamResponse)(nil),    // 19: firekeeper.v1.SendStreamResponse
 	(*durationpb.Duration)(nil),   // 20: google.protobuf.Duration
@@ -1479,12 +1481,12 @@ var file_firekeeper_v1_agent_proto_depIdxs = []int32{
 	11, // 2: firekeeper.v1.SessionRequest.intent_saved:type_name -> firekeeper.v1.IntentSaved
 	13, // 3: firekeeper.v1.SessionRequest.report:type_name -> firekeeper.v1.Report
 	14, // 4: firekeeper.v1.SessionRequest.sleep_announced:type_name -> firekeeper.v1.SleepAnnounced
-	17, // 5: firekeeper.v1.SessionRequest.stream_refused:type_name -> firekeeper.v1.StreamRefused
-	7,  // 6: firekeeper.v1.SessionResponse.accepted:type_name -> firekeeper.v1.Accepted
-	8,  // 7: firekeeper.v1.SessionResponse.intent:type_name -> firekeeper.v1.NodeIntent
-	12, // 8: firekeeper.v1.SessionResponse.challenge:type_name -> firekeeper.v1.Challenge
-	15, // 9: firekeeper.v1.SessionResponse.open_stream:type_name -> firekeeper.v1.OpenStream
-	16, // 10: firekeeper.v1.SessionResponse.close_stream:type_name -> firekeeper.v1.CloseStream
+	7,  // 5: firekeeper.v1.SessionResponse.accepted:type_name -> firekeeper.v1.Accepted
+	8,  // 6: firekeeper.v1.SessionResponse.intent:type_name -> firekeeper.v1.NodeIntent
+	12, // 7: firekeeper.v1.SessionResponse.challenge:type_name -> firekeeper.v1.Challenge
+	15, // 8: firekeeper.v1.SessionResponse.open_stream:type_name -> firekeeper.v1.OpenStream
+	17, // 9: firekeeper.v1.SessionResponse.close_stream:type_name -> firekeeper.v1.CloseStream
+	16, // 10: firekeeper.v1.SessionResponse.set_maintenance:type_name -> firekeeper.v1.SetMaintenance
 	0,  // 11: firekeeper.v1.Register.authority:type_name -> firekeeper.v1.Authority
 	6,  // 12: firekeeper.v1.Register.workloads:type_name -> firekeeper.v1.KnownWorkload
 	0,  // 13: firekeeper.v1.Accepted.authority:type_name -> firekeeper.v1.Authority
@@ -1518,7 +1520,6 @@ func file_firekeeper_v1_agent_proto_init() {
 		(*SessionRequest_IntentSaved)(nil),
 		(*SessionRequest_Report)(nil),
 		(*SessionRequest_SleepAnnounced)(nil),
-		(*SessionRequest_StreamRefused)(nil),
 	}
 	file_firekeeper_v1_agent_proto_msgTypes[4].OneofWrappers = []any{
 		(*SessionResponse_Accepted)(nil),
@@ -1526,6 +1527,7 @@ func file_firekeeper_v1_agent_proto_init() {
 		(*SessionResponse_Challenge)(nil),
 		(*SessionResponse_OpenStream)(nil),
 		(*SessionResponse_CloseStream)(nil),
+		(*SessionResponse_SetMaintenance)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

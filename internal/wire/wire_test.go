@@ -18,7 +18,7 @@ func TestStatusSurvivesTheTrip(t *testing.T) {
 			want := model.WorkloadStatus{
 				WorkloadID: "w", AcceptedGeneration: 3, ObservedGeneration: 2, Converged: true, State: state, Health: health,
 				Action: "WAIT", Blocked: true, Reason: model.ReasonDependency, Detail: "d", Operation: "o",
-				Instance: model.Instance{RuntimeID: "r", WorkloadID: "w", Generation: 2, State: state, RawState: "raw", ExitCode: 137, StartedAt: time.Unix(5, 0).UTC(), ImageDigest: "i"},
+				Instance: model.Instance{RuntimeID: "r", WorkloadID: "w", Generation: 2, State: state, RawState: "raw", ExitCode: 137, StartedAt: time.Unix(5, 0).UTC(), ImageDigest: "i", Secrets: map[string]uint64{"key": 2}},
 			}
 			if got := ToStatus(FromStatus(want)); !reflect.DeepEqual(got, want) {
 				t.Errorf("got  %+v\nwant %+v", got, want)

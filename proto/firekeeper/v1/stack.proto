@@ -84,6 +84,13 @@ message Stack {
   string node = 2;
   uint64 revision = 3;
   repeated Workload workloads = 4;
+  repeated Volume volumes = 5;
+}
+
+message Volume {
+  string name = 1;
+  string directory = 2;
+  string filesystem_uuid = 3;
 }
 
 message StackServiceGetRequest {

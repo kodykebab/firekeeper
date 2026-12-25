@@ -47,6 +47,7 @@ var ErrEnrolled = errors.New("this node is already enrolled")
 type Agent struct {
 	store      *store.Store
 	engine     *engine.Engine
+	containers runtime.Containers
 	controller remote.Controller
 	key        identity.Key
 	log        *slog.Logger
@@ -154,7 +155,7 @@ func Run(ctx context.Context, options Options) error {
 		return err
 	}
 	agent := &Agent{
-		store: database, controller: controller, key: key, log: options.Log, host: options.Host,
+		store: database, containers: containers, controller: controller, key: key, log: options.Log, host: options.Host,
 		processID: uuid.NewString(), published: make(chan struct{}, 1),
 	}
 	agent.engine = engine.New(engine.Options{
@@ -224,7 +225,8 @@ func (a *Agent) session(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	live := &session{Agent: a, stream: stream, received: make(chan *pb.SessionResponse), failed: make(chan error, 1)}
+	live := &session{Agent: a, stream: stream, received: make(chan *pb.SessionResponse), failed: make(chan error, 1),
+		service: service, logs: map[string]context.CancelFunc{}, logsEnded: make(chan string)}
 	go live.receive(ctx)
 	if err := live.send(&pb.SessionRequest{Message: &pb.SessionRequest_Register{Register: register}}); err != nil {
 		return err
@@ -253,4 +255,18 @@ func (a *Agent) register(ctx context.Context) (*pb.Register, error) {
 		message.Workloads = append(message.Workloads, &pb.KnownWorkload{WorkloadId: encoded.WorkloadID, Generation: encoded.Generation, Hash: encoded.Hash})
 	}
 	return message, nil
+}
+
+// SetHold changes the maintenance hold of this host, also while the agent runs. The agent reads
+// it at its next pass.
+func SetHold(ctx context.Context, path string, hold bool) error {
+	database, err := store.Open(filepath.Join(path, databaseFile))
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+	if hold {
+		return database.SetHold(ctx, model.ReasonMaintenance, "requested on the host")
+	}
+	return database.ClearHold(ctx, model.ReasonMaintenance)
 }

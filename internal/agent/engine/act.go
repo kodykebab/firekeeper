@@ -89,6 +89,9 @@ func (e *Engine) launch(ctx context.Context, workload store.Workload, decision p
 func (e *Engine) call(ctx context.Context, workload store.Workload, decision planner.Decision) (string, error) {
 	switch decision.Action {
 	case planner.ActionPull:
+		if workload.Digest != "" {
+			return e.containers.Pull(ctx, workload.Digest)
+		}
 		return e.containers.Pull(ctx, workload.Intent.Container.Image)
 	case planner.ActionCreate:
 		return "", e.create(ctx, workload)
@@ -111,14 +114,15 @@ func (e *Engine) create(ctx context.Context, workload store.Workload) error {
 	}
 	request := runtime.CreateRequest{
 		Authority: e.authority, Intent: workload.Intent, Image: workload.Digest,
-		Environment: map[string]string{}, SecretFiles: map[string][]byte{},
+		Environment: map[string]string{}, SecretFiles: map[string][]byte{}, Secrets: map[string]uint64{},
 	}
 	secret := func(name string) ([]byte, error) {
 		value, found := secrets[name]
 		if !found {
 			return nil, fmt.Errorf("%w: the secret %s does not exist", runtime.ErrRefused, name)
 		}
-		return value, nil
+		request.Secrets[name] = value.Version
+		return value.Value, nil
 	}
 	for name, value := range workload.Intent.Container.Environment {
 		request.Environment[name] = value.Text
@@ -152,6 +156,9 @@ func (e *Engine) finish(ctx context.Context, finished result) {
 		e.log.Warn("the change failed", "workload", intent.Stack+"/"+intent.Name, "action", finished.action, "error", finished.err)
 		record = record.Fail(finished.err.Error(), errors.Is(finished.err, runtime.ErrRefused), time.Now())
 		err = e.store.SaveRecord(ctx, intent, record)
+		if errors.Is(finished.err, runtime.ErrImageMissing) {
+			err = errors.Join(err, e.store.ForgetImage(ctx, intent))
+		}
 	case finished.action == planner.ActionPull:
 		err = e.store.SaveDigest(ctx, intent, finished.digest)
 	default:

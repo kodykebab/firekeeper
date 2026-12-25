@@ -58,6 +58,7 @@ func FromStatus(status model.WorkloadStatus) *pb.WorkloadStatus {
 		Action: status.Action, Blocked: status.Blocked, Reason: string(status.Reason), Detail: status.Detail, OperationId: status.Operation,
 		RuntimeId: status.Instance.RuntimeID, InstanceGeneration: status.Instance.Generation, ExitCode: int32(status.Instance.ExitCode),
 		StartedAt: FromTime(status.Instance.StartedAt), ImageDigest: status.Instance.ImageDigest,
+		SecretVersions: status.Instance.Secrets,
 	}
 }
 
@@ -72,6 +73,7 @@ func ToStatus(message *pb.WorkloadStatus) model.WorkloadStatus {
 		Instance: model.Instance{
 			RuntimeID: message.GetRuntimeId(), WorkloadID: message.GetWorkloadId(), Generation: message.GetInstanceGeneration(),
 			RawState: message.GetRawState(), ExitCode: int(message.GetExitCode()), StartedAt: ToTime(message.GetStartedAt()), ImageDigest: message.GetImageDigest(),
+			Secrets: message.GetSecretVersions(),
 		},
 	}
 	if status.State == "" {

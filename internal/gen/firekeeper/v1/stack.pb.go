@@ -570,6 +570,7 @@ type Stack struct {
 	Node          string                 `protobuf:"bytes,2,opt,name=node,proto3" json:"node,omitempty"`
 	Revision      uint64                 `protobuf:"varint,3,opt,name=revision,proto3" json:"revision,omitempty"`
 	Workloads     []*Workload            `protobuf:"bytes,4,rep,name=workloads,proto3" json:"workloads,omitempty"`
+	Volumes       []*Volume              `protobuf:"bytes,5,rep,name=volumes,proto3" json:"volumes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -632,6 +633,73 @@ func (x *Stack) GetWorkloads() []*Workload {
 	return nil
 }
 
+func (x *Stack) GetVolumes() []*Volume {
+	if x != nil {
+		return x.Volumes
+	}
+	return nil
+}
+
+type Volume struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Name           string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Directory      string                 `protobuf:"bytes,2,opt,name=directory,proto3" json:"directory,omitempty"`
+	FilesystemUuid string                 `protobuf:"bytes,3,opt,name=filesystem_uuid,json=filesystemUuid,proto3" json:"filesystem_uuid,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *Volume) Reset() {
+	*x = Volume{}
+	mi := &file_firekeeper_v1_stack_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Volume) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Volume) ProtoMessage() {}
+
+func (x *Volume) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_stack_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Volume.ProtoReflect.Descriptor instead.
+func (*Volume) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_stack_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *Volume) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Volume) GetDirectory() string {
+	if x != nil {
+		return x.Directory
+	}
+	return ""
+}
+
+func (x *Volume) GetFilesystemUuid() string {
+	if x != nil {
+		return x.FilesystemUuid
+	}
+	return ""
+}
+
 type StackServiceGetRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -641,7 +709,7 @@ type StackServiceGetRequest struct {
 
 func (x *StackServiceGetRequest) Reset() {
 	*x = StackServiceGetRequest{}
-	mi := &file_firekeeper_v1_stack_proto_msgTypes[9]
+	mi := &file_firekeeper_v1_stack_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -653,7 +721,7 @@ func (x *StackServiceGetRequest) String() string {
 func (*StackServiceGetRequest) ProtoMessage() {}
 
 func (x *StackServiceGetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_stack_proto_msgTypes[9]
+	mi := &file_firekeeper_v1_stack_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -666,7 +734,7 @@ func (x *StackServiceGetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StackServiceGetRequest.ProtoReflect.Descriptor instead.
 func (*StackServiceGetRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_stack_proto_rawDescGZIP(), []int{9}
+	return file_firekeeper_v1_stack_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *StackServiceGetRequest) GetName() string {
@@ -685,7 +753,7 @@ type StackServiceGetResponse struct {
 
 func (x *StackServiceGetResponse) Reset() {
 	*x = StackServiceGetResponse{}
-	mi := &file_firekeeper_v1_stack_proto_msgTypes[10]
+	mi := &file_firekeeper_v1_stack_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -697,7 +765,7 @@ func (x *StackServiceGetResponse) String() string {
 func (*StackServiceGetResponse) ProtoMessage() {}
 
 func (x *StackServiceGetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_stack_proto_msgTypes[10]
+	mi := &file_firekeeper_v1_stack_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -710,7 +778,7 @@ func (x *StackServiceGetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StackServiceGetResponse.ProtoReflect.Descriptor instead.
 func (*StackServiceGetResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_stack_proto_rawDescGZIP(), []int{10}
+	return file_firekeeper_v1_stack_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *StackServiceGetResponse) GetStack() *Stack {
@@ -728,7 +796,7 @@ type StackServiceListRequest struct {
 
 func (x *StackServiceListRequest) Reset() {
 	*x = StackServiceListRequest{}
-	mi := &file_firekeeper_v1_stack_proto_msgTypes[11]
+	mi := &file_firekeeper_v1_stack_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -740,7 +808,7 @@ func (x *StackServiceListRequest) String() string {
 func (*StackServiceListRequest) ProtoMessage() {}
 
 func (x *StackServiceListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_stack_proto_msgTypes[11]
+	mi := &file_firekeeper_v1_stack_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -753,7 +821,7 @@ func (x *StackServiceListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StackServiceListRequest.ProtoReflect.Descriptor instead.
 func (*StackServiceListRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_stack_proto_rawDescGZIP(), []int{11}
+	return file_firekeeper_v1_stack_proto_rawDescGZIP(), []int{12}
 }
 
 type StackServiceListResponse struct {
@@ -765,7 +833,7 @@ type StackServiceListResponse struct {
 
 func (x *StackServiceListResponse) Reset() {
 	*x = StackServiceListResponse{}
-	mi := &file_firekeeper_v1_stack_proto_msgTypes[12]
+	mi := &file_firekeeper_v1_stack_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -777,7 +845,7 @@ func (x *StackServiceListResponse) String() string {
 func (*StackServiceListResponse) ProtoMessage() {}
 
 func (x *StackServiceListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_stack_proto_msgTypes[12]
+	mi := &file_firekeeper_v1_stack_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -790,7 +858,7 @@ func (x *StackServiceListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StackServiceListResponse.ProtoReflect.Descriptor instead.
 func (*StackServiceListResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_stack_proto_rawDescGZIP(), []int{12}
+	return file_firekeeper_v1_stack_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *StackServiceListResponse) GetStacks() []*Stack {
@@ -809,7 +877,7 @@ type ExportRequest struct {
 
 func (x *ExportRequest) Reset() {
 	*x = ExportRequest{}
-	mi := &file_firekeeper_v1_stack_proto_msgTypes[13]
+	mi := &file_firekeeper_v1_stack_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -821,7 +889,7 @@ func (x *ExportRequest) String() string {
 func (*ExportRequest) ProtoMessage() {}
 
 func (x *ExportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_stack_proto_msgTypes[13]
+	mi := &file_firekeeper_v1_stack_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -834,7 +902,7 @@ func (x *ExportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportRequest.ProtoReflect.Descriptor instead.
 func (*ExportRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_stack_proto_rawDescGZIP(), []int{13}
+	return file_firekeeper_v1_stack_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ExportRequest) GetName() string {
@@ -853,7 +921,7 @@ type ExportResponse struct {
 
 func (x *ExportResponse) Reset() {
 	*x = ExportResponse{}
-	mi := &file_firekeeper_v1_stack_proto_msgTypes[14]
+	mi := &file_firekeeper_v1_stack_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -865,7 +933,7 @@ func (x *ExportResponse) String() string {
 func (*ExportResponse) ProtoMessage() {}
 
 func (x *ExportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_stack_proto_msgTypes[14]
+	mi := &file_firekeeper_v1_stack_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -878,7 +946,7 @@ func (x *ExportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportResponse.ProtoReflect.Descriptor instead.
 func (*ExportResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_stack_proto_rawDescGZIP(), []int{14}
+	return file_firekeeper_v1_stack_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ExportResponse) GetManifest() string {
@@ -927,12 +995,17 @@ const file_firekeeper_v1_stack_proto_rawDesc = "" +
 	"\bworkload\x18\x03 \x01(\tR\bworkload\x12\x1a\n" +
 	"\brevision\x18\x04 \x01(\x04R\brevision\")\n" +
 	"\x0eRemoveResponse\x12\x17\n" +
-	"\ajob_ids\x18\x01 \x03(\tR\x06jobIds\"\x82\x01\n" +
+	"\ajob_ids\x18\x01 \x03(\tR\x06jobIds\"\xb3\x01\n" +
 	"\x05Stack\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04node\x18\x02 \x01(\tR\x04node\x12\x1a\n" +
 	"\brevision\x18\x03 \x01(\x04R\brevision\x125\n" +
-	"\tworkloads\x18\x04 \x03(\v2\x17.firekeeper.v1.WorkloadR\tworkloads\",\n" +
+	"\tworkloads\x18\x04 \x03(\v2\x17.firekeeper.v1.WorkloadR\tworkloads\x12/\n" +
+	"\avolumes\x18\x05 \x03(\v2\x15.firekeeper.v1.VolumeR\avolumes\"c\n" +
+	"\x06Volume\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1c\n" +
+	"\tdirectory\x18\x02 \x01(\tR\tdirectory\x12'\n" +
+	"\x0ffilesystem_uuid\x18\x03 \x01(\tR\x0efilesystemUuid\",\n" +
 	"\x16StackServiceGetRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"E\n" +
 	"\x17StackServiceGetResponse\x12*\n" +
@@ -971,7 +1044,7 @@ func file_firekeeper_v1_stack_proto_rawDescGZIP() []byte {
 }
 
 var file_firekeeper_v1_stack_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_firekeeper_v1_stack_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_firekeeper_v1_stack_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_firekeeper_v1_stack_proto_goTypes = []any{
 	(PlannedChange)(0),               // 0: firekeeper.v1.PlannedChange
 	(*PlannedWorkload)(nil),          // 1: firekeeper.v1.PlannedWorkload
@@ -983,45 +1056,47 @@ var file_firekeeper_v1_stack_proto_goTypes = []any{
 	(*RemoveRequest)(nil),            // 7: firekeeper.v1.RemoveRequest
 	(*RemoveResponse)(nil),           // 8: firekeeper.v1.RemoveResponse
 	(*Stack)(nil),                    // 9: firekeeper.v1.Stack
-	(*StackServiceGetRequest)(nil),   // 10: firekeeper.v1.StackServiceGetRequest
-	(*StackServiceGetResponse)(nil),  // 11: firekeeper.v1.StackServiceGetResponse
-	(*StackServiceListRequest)(nil),  // 12: firekeeper.v1.StackServiceListRequest
-	(*StackServiceListResponse)(nil), // 13: firekeeper.v1.StackServiceListResponse
-	(*ExportRequest)(nil),            // 14: firekeeper.v1.ExportRequest
-	(*ExportResponse)(nil),           // 15: firekeeper.v1.ExportResponse
-	nil,                              // 16: firekeeper.v1.ApplyRequest.RevisionsEntry
-	(DesiredState)(0),                // 17: firekeeper.v1.DesiredState
-	(*Change)(nil),                   // 18: firekeeper.v1.Change
-	(*Workload)(nil),                 // 19: firekeeper.v1.Workload
+	(*Volume)(nil),                   // 10: firekeeper.v1.Volume
+	(*StackServiceGetRequest)(nil),   // 11: firekeeper.v1.StackServiceGetRequest
+	(*StackServiceGetResponse)(nil),  // 12: firekeeper.v1.StackServiceGetResponse
+	(*StackServiceListRequest)(nil),  // 13: firekeeper.v1.StackServiceListRequest
+	(*StackServiceListResponse)(nil), // 14: firekeeper.v1.StackServiceListResponse
+	(*ExportRequest)(nil),            // 15: firekeeper.v1.ExportRequest
+	(*ExportResponse)(nil),           // 16: firekeeper.v1.ExportResponse
+	nil,                              // 17: firekeeper.v1.ApplyRequest.RevisionsEntry
+	(DesiredState)(0),                // 18: firekeeper.v1.DesiredState
+	(*Change)(nil),                   // 19: firekeeper.v1.Change
+	(*Workload)(nil),                 // 20: firekeeper.v1.Workload
 }
 var file_firekeeper_v1_stack_proto_depIdxs = []int32{
 	0,  // 0: firekeeper.v1.PlannedWorkload.change:type_name -> firekeeper.v1.PlannedChange
-	17, // 1: firekeeper.v1.PlannedWorkload.desired:type_name -> firekeeper.v1.DesiredState
+	18, // 1: firekeeper.v1.PlannedWorkload.desired:type_name -> firekeeper.v1.DesiredState
 	1,  // 2: firekeeper.v1.StackPlan.workloads:type_name -> firekeeper.v1.PlannedWorkload
 	2,  // 3: firekeeper.v1.PlanResponse.stacks:type_name -> firekeeper.v1.StackPlan
-	18, // 4: firekeeper.v1.ApplyRequest.change:type_name -> firekeeper.v1.Change
-	16, // 5: firekeeper.v1.ApplyRequest.revisions:type_name -> firekeeper.v1.ApplyRequest.RevisionsEntry
-	18, // 6: firekeeper.v1.RemoveRequest.change:type_name -> firekeeper.v1.Change
-	19, // 7: firekeeper.v1.Stack.workloads:type_name -> firekeeper.v1.Workload
-	9,  // 8: firekeeper.v1.StackServiceGetResponse.stack:type_name -> firekeeper.v1.Stack
-	9,  // 9: firekeeper.v1.StackServiceListResponse.stacks:type_name -> firekeeper.v1.Stack
-	3,  // 10: firekeeper.v1.StackService.Plan:input_type -> firekeeper.v1.PlanRequest
-	5,  // 11: firekeeper.v1.StackService.Apply:input_type -> firekeeper.v1.ApplyRequest
-	7,  // 12: firekeeper.v1.StackService.Remove:input_type -> firekeeper.v1.RemoveRequest
-	10, // 13: firekeeper.v1.StackService.Get:input_type -> firekeeper.v1.StackServiceGetRequest
-	12, // 14: firekeeper.v1.StackService.List:input_type -> firekeeper.v1.StackServiceListRequest
-	14, // 15: firekeeper.v1.StackService.Export:input_type -> firekeeper.v1.ExportRequest
-	4,  // 16: firekeeper.v1.StackService.Plan:output_type -> firekeeper.v1.PlanResponse
-	6,  // 17: firekeeper.v1.StackService.Apply:output_type -> firekeeper.v1.ApplyResponse
-	8,  // 18: firekeeper.v1.StackService.Remove:output_type -> firekeeper.v1.RemoveResponse
-	11, // 19: firekeeper.v1.StackService.Get:output_type -> firekeeper.v1.StackServiceGetResponse
-	13, // 20: firekeeper.v1.StackService.List:output_type -> firekeeper.v1.StackServiceListResponse
-	15, // 21: firekeeper.v1.StackService.Export:output_type -> firekeeper.v1.ExportResponse
-	16, // [16:22] is the sub-list for method output_type
-	10, // [10:16] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	19, // 4: firekeeper.v1.ApplyRequest.change:type_name -> firekeeper.v1.Change
+	17, // 5: firekeeper.v1.ApplyRequest.revisions:type_name -> firekeeper.v1.ApplyRequest.RevisionsEntry
+	19, // 6: firekeeper.v1.RemoveRequest.change:type_name -> firekeeper.v1.Change
+	20, // 7: firekeeper.v1.Stack.workloads:type_name -> firekeeper.v1.Workload
+	10, // 8: firekeeper.v1.Stack.volumes:type_name -> firekeeper.v1.Volume
+	9,  // 9: firekeeper.v1.StackServiceGetResponse.stack:type_name -> firekeeper.v1.Stack
+	9,  // 10: firekeeper.v1.StackServiceListResponse.stacks:type_name -> firekeeper.v1.Stack
+	3,  // 11: firekeeper.v1.StackService.Plan:input_type -> firekeeper.v1.PlanRequest
+	5,  // 12: firekeeper.v1.StackService.Apply:input_type -> firekeeper.v1.ApplyRequest
+	7,  // 13: firekeeper.v1.StackService.Remove:input_type -> firekeeper.v1.RemoveRequest
+	11, // 14: firekeeper.v1.StackService.Get:input_type -> firekeeper.v1.StackServiceGetRequest
+	13, // 15: firekeeper.v1.StackService.List:input_type -> firekeeper.v1.StackServiceListRequest
+	15, // 16: firekeeper.v1.StackService.Export:input_type -> firekeeper.v1.ExportRequest
+	4,  // 17: firekeeper.v1.StackService.Plan:output_type -> firekeeper.v1.PlanResponse
+	6,  // 18: firekeeper.v1.StackService.Apply:output_type -> firekeeper.v1.ApplyResponse
+	8,  // 19: firekeeper.v1.StackService.Remove:output_type -> firekeeper.v1.RemoveResponse
+	12, // 20: firekeeper.v1.StackService.Get:output_type -> firekeeper.v1.StackServiceGetResponse
+	14, // 21: firekeeper.v1.StackService.List:output_type -> firekeeper.v1.StackServiceListResponse
+	16, // 22: firekeeper.v1.StackService.Export:output_type -> firekeeper.v1.ExportResponse
+	17, // [17:23] is the sub-list for method output_type
+	11, // [11:17] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_stack_proto_init() }
@@ -1036,7 +1111,7 @@ func file_firekeeper_v1_stack_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_firekeeper_v1_stack_proto_rawDesc), len(file_firekeeper_v1_stack_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   16,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file firekeeper/v1/stack.proto.
  */
 export const file_firekeeper_v1_stack: GenFile = /*@__PURE__*/
-  fileDesc("ChlmaXJla2VlcGVyL3YxL3N0YWNrLnByb3RvEg1maXJla2VlcGVyLnYxIqcBCg9QbGFubmVkV29ya2xvYWQSDAoEbmFtZRgBIAEoCRIsCgZjaGFuZ2UYAiABKA4yHC5maXJla2VlcGVyLnYxLlBsYW5uZWRDaGFuZ2USGgoScmVwbGFjZXNfY29udGFpbmVyGAMgASgIEiwKB2Rlc2lyZWQYBCABKA4yGy5maXJla2VlcGVyLnYxLkRlc2lyZWRTdGF0ZRIOCgZmaWVsZHMYBSADKAkifwoJU3RhY2tQbGFuEg0KBXN0YWNrGAEgASgJEgwKBG5vZGUYAiABKAkSEAoIcmV2aXNpb24YAyABKAQSMQoJd29ya2xvYWRzGAQgAygLMh4uZmlyZWtlZXBlci52MS5QbGFubmVkV29ya2xvYWQSEAoId2FybmluZ3MYBSADKAkiLQoLUGxhblJlcXVlc3QSEAoIbWFuaWZlc3QYASABKAkSDAoEcHVsbBgCIAEoCCI4CgxQbGFuUmVzcG9uc2USKAoGc3RhY2tzGAEgAygLMhguZmlyZWtlZXBlci52MS5TdGFja1BsYW4ixgEKDEFwcGx5UmVxdWVzdBIlCgZjaGFuZ2UYASABKAsyFS5maXJla2VlcGVyLnYxLkNoYW5nZRIQCghtYW5pZmVzdBgCIAEoCRIMCgRwdWxsGAMgASgIEj0KCXJldmlzaW9ucxgEIAMoCzIqLmZpcmVrZWVwZXIudjEuQXBwbHlSZXF1ZXN0LlJldmlzaW9uc0VudHJ5GjAKDlJldmlzaW9uc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoBDoCOAEiNwoNQXBwbHlSZXNwb25zZRIPCgdqb2JfaWRzGAEgAygJEhUKDW9mZmxpbmVfbm9kZXMYAiADKAkiaQoNUmVtb3ZlUmVxdWVzdBIlCgZjaGFuZ2UYASABKAsyFS5maXJla2VlcGVyLnYxLkNoYW5nZRINCgVzdGFjaxgCIAEoCRIQCgh3b3JrbG9hZBgDIAEoCRIQCghyZXZpc2lvbhgEIAEoBCIhCg5SZW1vdmVSZXNwb25zZRIPCgdqb2JfaWRzGAEgAygJImEKBVN0YWNrEgwKBG5hbWUYASABKAkSDAoEbm9kZRgCIAEoCRIQCghyZXZpc2lvbhgDIAEoBBIqCgl3b3JrbG9hZHMYBCADKAsyFy5maXJla2VlcGVyLnYxLldvcmtsb2FkIiYKFlN0YWNrU2VydmljZUdldFJlcXVlc3QSDAoEbmFtZRgBIAEoCSI+ChdTdGFja1NlcnZpY2VHZXRSZXNwb25zZRIjCgVzdGFjaxgBIAEoCzIULmZpcmVrZWVwZXIudjEuU3RhY2siGQoXU3RhY2tTZXJ2aWNlTGlzdFJlcXVlc3QiQAoYU3RhY2tTZXJ2aWNlTGlzdFJlc3BvbnNlEiQKBnN0YWNrcxgBIAMoCzIULmZpcmVrZWVwZXIudjEuU3RhY2siHQoNRXhwb3J0UmVxdWVzdBIMCgRuYW1lGAEgASgJIiIKDkV4cG9ydFJlc3BvbnNlEhAKCG1hbmlmZXN0GAEgASgJKqIBCg1QbGFubmVkQ2hhbmdlEh4KGlBMQU5ORURfQ0hBTkdFX1VOU1BFQ0lGSUVEEAASFwoTUExBTk5FRF9DSEFOR0VfTk9ORRABEhkKFVBMQU5ORURfQ0hBTkdFX0NSRUFURRACEhkKFVBMQU5ORURfQ0hBTkdFX1VQREFURRADEiIKHlBMQU5ORURfQ0hBTkdFX05PVF9JTl9NQU5JRkVTVBAEMtADCgxTdGFja1NlcnZpY2USPwoEUGxhbhIaLmZpcmVrZWVwZXIudjEuUGxhblJlcXVlc3QaGy5maXJla2VlcGVyLnYxLlBsYW5SZXNwb25zZRJCCgVBcHBseRIbLmZpcmVrZWVwZXIudjEuQXBwbHlSZXF1ZXN0GhwuZmlyZWtlZXBlci52MS5BcHBseVJlc3BvbnNlEkUKBlJlbW92ZRIcLmZpcmVrZWVwZXIudjEuUmVtb3ZlUmVxdWVzdBodLmZpcmVrZWVwZXIudjEuUmVtb3ZlUmVzcG9uc2USVAoDR2V0EiUuZmlyZWtlZXBlci52MS5TdGFja1NlcnZpY2VHZXRSZXF1ZXN0GiYuZmlyZWtlZXBlci52MS5TdGFja1NlcnZpY2VHZXRSZXNwb25zZRJXCgRMaXN0EiYuZmlyZWtlZXBlci52MS5TdGFja1NlcnZpY2VMaXN0UmVxdWVzdBonLmZpcmVrZWVwZXIudjEuU3RhY2tTZXJ2aWNlTGlzdFJlc3BvbnNlEkUKBkV4cG9ydBIcLmZpcmVrZWVwZXIudjEuRXhwb3J0UmVxdWVzdBodLmZpcmVrZWVwZXIudjEuRXhwb3J0UmVzcG9uc2VCSVpHZ2l0aHViLmNvbS9rb2R5a2ViYWIvZmlyZWtlZXBlci9pbnRlcm5hbC9nZW4vZmlyZWtlZXBlci92MTtmaXJla2VlcGVydjFiBnByb3RvMw", [file_firekeeper_v1_common]);
+  fileDesc("ChlmaXJla2VlcGVyL3YxL3N0YWNrLnByb3RvEg1maXJla2VlcGVyLnYxIqcBCg9QbGFubmVkV29ya2xvYWQSDAoEbmFtZRgBIAEoCRIsCgZjaGFuZ2UYAiABKA4yHC5maXJla2VlcGVyLnYxLlBsYW5uZWRDaGFuZ2USGgoScmVwbGFjZXNfY29udGFpbmVyGAMgASgIEiwKB2Rlc2lyZWQYBCABKA4yGy5maXJla2VlcGVyLnYxLkRlc2lyZWRTdGF0ZRIOCgZmaWVsZHMYBSADKAkifwoJU3RhY2tQbGFuEg0KBXN0YWNrGAEgASgJEgwKBG5vZGUYAiABKAkSEAoIcmV2aXNpb24YAyABKAQSMQoJd29ya2xvYWRzGAQgAygLMh4uZmlyZWtlZXBlci52MS5QbGFubmVkV29ya2xvYWQSEAoId2FybmluZ3MYBSADKAkiLQoLUGxhblJlcXVlc3QSEAoIbWFuaWZlc3QYASABKAkSDAoEcHVsbBgCIAEoCCI4CgxQbGFuUmVzcG9uc2USKAoGc3RhY2tzGAEgAygLMhguZmlyZWtlZXBlci52MS5TdGFja1BsYW4ixgEKDEFwcGx5UmVxdWVzdBIlCgZjaGFuZ2UYASABKAsyFS5maXJla2VlcGVyLnYxLkNoYW5nZRIQCghtYW5pZmVzdBgCIAEoCRIMCgRwdWxsGAMgASgIEj0KCXJldmlzaW9ucxgEIAMoCzIqLmZpcmVrZWVwZXIudjEuQXBwbHlSZXF1ZXN0LlJldmlzaW9uc0VudHJ5GjAKDlJldmlzaW9uc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoBDoCOAEiNwoNQXBwbHlSZXNwb25zZRIPCgdqb2JfaWRzGAEgAygJEhUKDW9mZmxpbmVfbm9kZXMYAiADKAkiaQoNUmVtb3ZlUmVxdWVzdBIlCgZjaGFuZ2UYASABKAsyFS5maXJla2VlcGVyLnYxLkNoYW5nZRINCgVzdGFjaxgCIAEoCRIQCgh3b3JrbG9hZBgDIAEoCRIQCghyZXZpc2lvbhgEIAEoBCIhCg5SZW1vdmVSZXNwb25zZRIPCgdqb2JfaWRzGAEgAygJIokBCgVTdGFjaxIMCgRuYW1lGAEgASgJEgwKBG5vZGUYAiABKAkSEAoIcmV2aXNpb24YAyABKAQSKgoJd29ya2xvYWRzGAQgAygLMhcuZmlyZWtlZXBlci52MS5Xb3JrbG9hZBImCgd2b2x1bWVzGAUgAygLMhUuZmlyZWtlZXBlci52MS5Wb2x1bWUiQgoGVm9sdW1lEgwKBG5hbWUYASABKAkSEQoJZGlyZWN0b3J5GAIgASgJEhcKD2ZpbGVzeXN0ZW1fdXVpZBgDIAEoCSImChZTdGFja1NlcnZpY2VHZXRSZXF1ZXN0EgwKBG5hbWUYASABKAkiPgoXU3RhY2tTZXJ2aWNlR2V0UmVzcG9uc2USIwoFc3RhY2sYASABKAsyFC5maXJla2VlcGVyLnYxLlN0YWNrIhkKF1N0YWNrU2VydmljZUxpc3RSZXF1ZXN0IkAKGFN0YWNrU2VydmljZUxpc3RSZXNwb25zZRIkCgZzdGFja3MYASADKAsyFC5maXJla2VlcGVyLnYxLlN0YWNrIh0KDUV4cG9ydFJlcXVlc3QSDAoEbmFtZRgBIAEoCSIiCg5FeHBvcnRSZXNwb25zZRIQCghtYW5pZmVzdBgBIAEoCSqiAQoNUGxhbm5lZENoYW5nZRIeChpQTEFOTkVEX0NIQU5HRV9VTlNQRUNJRklFRBAAEhcKE1BMQU5ORURfQ0hBTkdFX05PTkUQARIZChVQTEFOTkVEX0NIQU5HRV9DUkVBVEUQAhIZChVQTEFOTkVEX0NIQU5HRV9VUERBVEUQAxIiCh5QTEFOTkVEX0NIQU5HRV9OT1RfSU5fTUFOSUZFU1QQBDLQAwoMU3RhY2tTZXJ2aWNlEj8KBFBsYW4SGi5maXJla2VlcGVyLnYxLlBsYW5SZXF1ZXN0GhsuZmlyZWtlZXBlci52MS5QbGFuUmVzcG9uc2USQgoFQXBwbHkSGy5maXJla2VlcGVyLnYxLkFwcGx5UmVxdWVzdBocLmZpcmVrZWVwZXIudjEuQXBwbHlSZXNwb25zZRJFCgZSZW1vdmUSHC5maXJla2VlcGVyLnYxLlJlbW92ZVJlcXVlc3QaHS5maXJla2VlcGVyLnYxLlJlbW92ZVJlc3BvbnNlElQKA0dldBIlLmZpcmVrZWVwZXIudjEuU3RhY2tTZXJ2aWNlR2V0UmVxdWVzdBomLmZpcmVrZWVwZXIudjEuU3RhY2tTZXJ2aWNlR2V0UmVzcG9uc2USVwoETGlzdBImLmZpcmVrZWVwZXIudjEuU3RhY2tTZXJ2aWNlTGlzdFJlcXVlc3QaJy5maXJla2VlcGVyLnYxLlN0YWNrU2VydmljZUxpc3RSZXNwb25zZRJFCgZFeHBvcnQSHC5maXJla2VlcGVyLnYxLkV4cG9ydFJlcXVlc3QaHS5maXJla2VlcGVyLnYxLkV4cG9ydFJlc3BvbnNlQklaR2dpdGh1Yi5jb20va29keWtlYmFiL2ZpcmVrZWVwZXIvaW50ZXJuYWwvZ2VuL2ZpcmVrZWVwZXIvdjE7ZmlyZWtlZXBlcnYxYgZwcm90bzM", [file_firekeeper_v1_common]);
 
 /**
  * @generated from message firekeeper.v1.PlannedWorkload
@@ -267,6 +267,11 @@ export type Stack = Message<"firekeeper.v1.Stack"> & {
    * @generated from field: repeated firekeeper.v1.Workload workloads = 4;
    */
   workloads: Workload[];
+
+  /**
+   * @generated from field: repeated firekeeper.v1.Volume volumes = 5;
+   */
+  volumes: Volume[];
 };
 
 /**
@@ -275,6 +280,33 @@ export type Stack = Message<"firekeeper.v1.Stack"> & {
  */
 export const StackSchema: GenMessage<Stack> = /*@__PURE__*/
   messageDesc(file_firekeeper_v1_stack, 8);
+
+/**
+ * @generated from message firekeeper.v1.Volume
+ */
+export type Volume = Message<"firekeeper.v1.Volume"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string directory = 2;
+   */
+  directory: string;
+
+  /**
+   * @generated from field: string filesystem_uuid = 3;
+   */
+  filesystemUuid: string;
+};
+
+/**
+ * Describes the message firekeeper.v1.Volume.
+ * Use `create(VolumeSchema)` to create a new message.
+ */
+export const VolumeSchema: GenMessage<Volume> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_stack, 9);
 
 /**
  * @generated from message firekeeper.v1.StackServiceGetRequest
@@ -291,7 +323,7 @@ export type StackServiceGetRequest = Message<"firekeeper.v1.StackServiceGetReque
  * Use `create(StackServiceGetRequestSchema)` to create a new message.
  */
 export const StackServiceGetRequestSchema: GenMessage<StackServiceGetRequest> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_stack, 9);
+  messageDesc(file_firekeeper_v1_stack, 10);
 
 /**
  * @generated from message firekeeper.v1.StackServiceGetResponse
@@ -308,7 +340,7 @@ export type StackServiceGetResponse = Message<"firekeeper.v1.StackServiceGetResp
  * Use `create(StackServiceGetResponseSchema)` to create a new message.
  */
 export const StackServiceGetResponseSchema: GenMessage<StackServiceGetResponse> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_stack, 10);
+  messageDesc(file_firekeeper_v1_stack, 11);
 
 /**
  * @generated from message firekeeper.v1.StackServiceListRequest
@@ -321,7 +353,7 @@ export type StackServiceListRequest = Message<"firekeeper.v1.StackServiceListReq
  * Use `create(StackServiceListRequestSchema)` to create a new message.
  */
 export const StackServiceListRequestSchema: GenMessage<StackServiceListRequest> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_stack, 11);
+  messageDesc(file_firekeeper_v1_stack, 12);
 
 /**
  * @generated from message firekeeper.v1.StackServiceListResponse
@@ -338,7 +370,7 @@ export type StackServiceListResponse = Message<"firekeeper.v1.StackServiceListRe
  * Use `create(StackServiceListResponseSchema)` to create a new message.
  */
 export const StackServiceListResponseSchema: GenMessage<StackServiceListResponse> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_stack, 12);
+  messageDesc(file_firekeeper_v1_stack, 13);
 
 /**
  * @generated from message firekeeper.v1.ExportRequest
@@ -355,7 +387,7 @@ export type ExportRequest = Message<"firekeeper.v1.ExportRequest"> & {
  * Use `create(ExportRequestSchema)` to create a new message.
  */
 export const ExportRequestSchema: GenMessage<ExportRequest> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_stack, 13);
+  messageDesc(file_firekeeper_v1_stack, 14);
 
 /**
  * @generated from message firekeeper.v1.ExportResponse
@@ -372,7 +404,7 @@ export type ExportResponse = Message<"firekeeper.v1.ExportResponse"> & {
  * Use `create(ExportResponseSchema)` to create a new message.
  */
 export const ExportResponseSchema: GenMessage<ExportResponse> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_stack, 14);
+  messageDesc(file_firekeeper_v1_stack, 15);
 
 /**
  * @generated from enum firekeeper.v1.PlannedChange

@@ -441,8 +441,10 @@ type WorkloadStatus struct {
 	ExitCode           int32                  `protobuf:"varint,15,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
 	StartedAt          *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
 	ImageDigest        string                 `protobuf:"bytes,17,opt,name=image_digest,json=imageDigest,proto3" json:"image_digest,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// The versions of the secrets that the container got.
+	SecretVersions map[string]uint64 `protobuf:"bytes,18,rep,name=secret_versions,json=secretVersions,proto3" json:"secret_versions,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *WorkloadStatus) Reset() {
@@ -592,6 +594,13 @@ func (x *WorkloadStatus) GetImageDigest() string {
 		return x.ImageDigest
 	}
 	return ""
+}
+
+func (x *WorkloadStatus) GetSecretVersions() map[string]uint64 {
+	if x != nil {
+		return x.SecretVersions
+	}
+	return nil
 }
 
 // Workload is the current view of one workload. It holds no secret value.
@@ -864,7 +873,7 @@ var File_firekeeper_v1_common_proto protoreflect.FileDescriptor
 
 const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\n" +
-	"\x1afirekeeper/v1/common.proto\x12\rfirekeeper.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x81\x05\n" +
+	"\x1afirekeeper/v1/common.proto\x12\rfirekeeper.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa0\x06\n" +
 	"\x0eWorkloadStatus\x12\x1f\n" +
 	"\vworkload_id\x18\x01 \x01(\tR\n" +
 	"workloadId\x12/\n" +
@@ -886,7 +895,11 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\texit_code\x18\x0f \x01(\x05R\bexitCode\x129\n" +
 	"\n" +
 	"started_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12!\n" +
-	"\fimage_digest\x18\x11 \x01(\tR\vimageDigest\"\x9d\x04\n" +
+	"\fimage_digest\x18\x11 \x01(\tR\vimageDigest\x12Z\n" +
+	"\x0fsecret_versions\x18\x12 \x03(\v21.firekeeper.v1.WorkloadStatus.SecretVersionsEntryR\x0esecretVersions\x1aA\n" +
+	"\x13SecretVersionsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\x9d\x04\n" +
 	"\bWorkload\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05stack\x18\x02 \x01(\tR\x05stack\x12\x12\n" +
@@ -973,7 +986,7 @@ func file_firekeeper_v1_common_proto_rawDescGZIP() []byte {
 }
 
 var file_firekeeper_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_firekeeper_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_firekeeper_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_firekeeper_v1_common_proto_goTypes = []any{
 	(DesiredState)(0),             // 0: firekeeper.v1.DesiredState
 	(ObservedState)(0),            // 1: firekeeper.v1.ObservedState
@@ -986,23 +999,25 @@ var file_firekeeper_v1_common_proto_goTypes = []any{
 	(*Workload)(nil),              // 8: firekeeper.v1.Workload
 	(*Change)(nil),                // 9: firekeeper.v1.Change
 	(*Page)(nil),                  // 10: firekeeper.v1.Page
-	(*timestamppb.Timestamp)(nil), // 11: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),   // 12: google.protobuf.Duration
+	nil,                           // 11: firekeeper.v1.WorkloadStatus.SecretVersionsEntry
+	(*timestamppb.Timestamp)(nil), // 12: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),   // 13: google.protobuf.Duration
 }
 var file_firekeeper_v1_common_proto_depIdxs = []int32{
 	1,  // 0: firekeeper.v1.WorkloadStatus.state:type_name -> firekeeper.v1.ObservedState
 	2,  // 1: firekeeper.v1.WorkloadStatus.health:type_name -> firekeeper.v1.Health
-	11, // 2: firekeeper.v1.WorkloadStatus.started_at:type_name -> google.protobuf.Timestamp
-	4,  // 3: firekeeper.v1.Workload.kind:type_name -> firekeeper.v1.WorkloadKind
-	0,  // 4: firekeeper.v1.Workload.desired:type_name -> firekeeper.v1.DesiredState
-	3,  // 5: firekeeper.v1.Workload.summary:type_name -> firekeeper.v1.Summary
-	7,  // 6: firekeeper.v1.Workload.status:type_name -> firekeeper.v1.WorkloadStatus
-	12, // 7: firekeeper.v1.Workload.age:type_name -> google.protobuf.Duration
-	8,  // [8:8] is the sub-list for method output_type
-	8,  // [8:8] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	12, // 2: firekeeper.v1.WorkloadStatus.started_at:type_name -> google.protobuf.Timestamp
+	11, // 3: firekeeper.v1.WorkloadStatus.secret_versions:type_name -> firekeeper.v1.WorkloadStatus.SecretVersionsEntry
+	4,  // 4: firekeeper.v1.Workload.kind:type_name -> firekeeper.v1.WorkloadKind
+	0,  // 5: firekeeper.v1.Workload.desired:type_name -> firekeeper.v1.DesiredState
+	3,  // 6: firekeeper.v1.Workload.summary:type_name -> firekeeper.v1.Summary
+	7,  // 7: firekeeper.v1.Workload.status:type_name -> firekeeper.v1.WorkloadStatus
+	13, // 8: firekeeper.v1.Workload.age:type_name -> google.protobuf.Duration
+	9,  // [9:9] is the sub-list for method output_type
+	9,  // [9:9] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_common_proto_init() }
@@ -1016,7 +1031,7 @@ func file_firekeeper_v1_common_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_firekeeper_v1_common_proto_rawDesc), len(file_firekeeper_v1_common_proto_rawDesc)),
 			NumEnums:      7,
-			NumMessages:   4,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

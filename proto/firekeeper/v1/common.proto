@@ -89,6 +89,8 @@ message WorkloadStatus {
   int32 exit_code = 15;
   google.protobuf.Timestamp started_at = 16;
   string image_digest = 17;
+  // The versions of the secrets that the container got.
+  map<string, uint64> secret_versions = 18;
 }
 
 // Workload is the current view of one workload. It holds no secret value.

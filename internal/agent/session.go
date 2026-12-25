@@ -11,6 +11,7 @@ import (
 
 	"github.com/kodykebab/firekeeper/internal/agent/store"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
 	"github.com/kodykebab/firekeeper/internal/model"
 	"github.com/kodykebab/firekeeper/internal/wire"
 )
@@ -26,10 +27,14 @@ const (
 // session is one open stream to the controller.
 type session struct {
 	*Agent
+	service   pbconnect.AgentServiceClient
 	stream    *connect.BidiStreamForClient[pb.SessionRequest, pb.SessionResponse]
 	received  chan *pb.SessionResponse
 	failed    chan error
 	challenge []byte
+	// logs holds the open log streams.
+	logs      map[string]context.CancelFunc
+	logsEnded chan string
 }
 
 func (s *session) receive(ctx context.Context) {
@@ -71,6 +76,8 @@ func (s *session) run(ctx context.Context) error {
 		case message := <-s.received:
 			silence.Reset(maximumSilence)
 			err = s.handle(ctx, message)
+		case id := <-s.logsEnded:
+			delete(s.logs, id)
 		case <-s.published:
 			if reportDue == nil {
 				reportDue = time.After(reportDelay)
@@ -101,6 +108,14 @@ func (s *session) handle(ctx context.Context, message *pb.SessionResponse) error
 		return s.report(ctx)
 	case *pb.SessionResponse_Intent:
 		return s.accept(ctx, content.Intent)
+	case *pb.SessionResponse_SetMaintenance:
+		return s.setMaintenance(ctx, content.SetMaintenance.GetHold())
+	case *pb.SessionResponse_OpenStream:
+		s.openLogs(ctx, content.OpenStream)
+	case *pb.SessionResponse_CloseStream:
+		if cancel := s.logs[content.CloseStream.GetStreamId()]; cancel != nil {
+			cancel()
+		}
 	}
 	// A newer controller can send a message that this version does not know.
 	return nil
@@ -125,6 +140,20 @@ func (s *session) accept(ctx context.Context, message *pb.NodeIntent) error {
 		}
 	}
 	return s.send(&pb.SessionRequest{Message: &pb.SessionRequest_IntentSaved{IntentSaved: reply}})
+}
+
+func (s *session) setMaintenance(ctx context.Context, hold bool) error {
+	change := s.store.ClearHold
+	if hold {
+		change = func(ctx context.Context, reason model.Reason) error {
+			return s.store.SetHold(ctx, reason, "requested through the controller")
+		}
+	}
+	if err := change(ctx, model.ReasonMaintenance); err != nil {
+		return err
+	}
+	s.engine.Wake()
+	return s.report(ctx)
 }
 
 func (s *session) report(ctx context.Context) error {
