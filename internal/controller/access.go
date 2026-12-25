@@ -81,6 +81,10 @@ var rules = map[string]rule{
 	pbconnect.WorkloadServiceStreamLogsProcedure: {role: store.RoleOperator, scoped: true},
 
 	pbconnect.AccessServiceCreateTicketProcedure: {role: store.RoleOperator, scoped: true},
+	pbconnect.DiscoveryServiceListProcedure:      {role: store.RoleViewer, scoped: true},
+	pbconnect.DiscoveryServiceObserveProcedure:   {role: store.RoleAdmin, scoped: true},
+	pbconnect.DiscoveryServiceUnobserveProcedure: {role: store.RoleAdmin, scoped: true},
+	pbconnect.MetricsServiceQueryProcedure:       {role: store.RoleViewer, scoped: true},
 
 	pbconnect.JobServiceGetProcedure:        {role: store.RoleViewer, scoped: true},
 	pbconnect.JobServiceListProcedure:       {role: store.RoleViewer},

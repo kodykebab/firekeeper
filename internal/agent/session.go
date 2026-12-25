@@ -39,6 +39,7 @@ type session struct {
 	logsEnded chan string
 	// fetching holds one token while a snapshot download runs.
 	fetching chan struct{}
+	sent     sentObservation
 }
 
 func (s *session) receive(ctx context.Context) {
@@ -79,6 +80,7 @@ func (s *session) run(ctx context.Context) error {
 		select {
 		case message := <-s.received:
 			silence.Reset(maximumSilence)
+			s.heard = time.Now().Round(0)
 			err = s.handle(ctx, message)
 		case id := <-s.logsEnded:
 			delete(s.logs, id)
@@ -88,7 +90,11 @@ func (s *session) run(ctx context.Context) error {
 			}
 		case <-reportDue:
 			reportDue = nil
-			err = s.report(ctx)
+			if err = s.report(ctx); err == nil {
+				err = s.sendObservation()
+			}
+		case announced := <-s.sleeping:
+			err = s.sleep(ctx, announced)
 		case err = <-s.failed:
 		case <-s.moved:
 			err = errors.New("the controller moved")
@@ -126,6 +132,8 @@ func (s *session) handle(ctx context.Context, message *pb.SessionResponse) error
 		return s.setMaintenance(ctx, content.SetMaintenance.GetHold())
 	case *pb.SessionResponse_CloseTunnel:
 		s.access.Close(content.CloseTunnel.GetTunnelId())
+	case *pb.SessionResponse_ObservedSet:
+		s.observer.Observe(content.ObservedSet.GetKeys())
 	case *pb.SessionResponse_OpenStream:
 		s.openLogs(ctx, content.OpenStream)
 	case *pb.SessionResponse_CloseStream:
@@ -185,7 +193,7 @@ func (s *session) report(ctx context.Context) error {
 	message := &pb.Report{Challenge: s.challenge, SnapshotAt: wire.FromTime(snapshotAt), Tunnels: s.access.report()}
 	var age time.Duration
 	for _, status := range statuses {
-		age = max(age, sampleAge(status.SampledAt))
+		age = max(age, model.Age(status.SampledAt))
 		message.Workloads = append(message.Workloads, wire.FromStatus(status))
 	}
 	message.SampleAge = durationpb.New(age)
@@ -203,10 +211,4 @@ func (s *session) report(ctx context.Context) error {
 		message.Reasons = append(message.Reasons, string(reason))
 	}
 	return s.send(&pb.SessionRequest{Message: &pb.SessionRequest_Report{Report: message}})
-}
-
-// sampleAge also counts the time that the host slept. The monotonic clock stops during sleep,
-// and the wall clock can jump back.
-func sampleAge(at time.Time) time.Duration {
-	return max(time.Since(at), time.Now().Round(0).Sub(at.Round(0)))
 }

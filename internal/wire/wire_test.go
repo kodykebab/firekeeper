@@ -33,3 +33,14 @@ func TestUnknownStateIsNeverAFact(t *testing.T) {
 		t.Errorf("got %+v", got)
 	}
 }
+
+func TestDiscoveredSurvivesTheTrip(t *testing.T) {
+	want := model.Discovered{
+		Key: model.DiscoveryKey("/run/docker.sock", "db"), Kind: model.DiscoveredVM, Runtime: "/run/docker.sock", Name: "db", State: model.ObservedOther, RawState: "dead",
+		StartedAt: time.Unix(5, 0).UTC(), Image: "i", ComposeProject: "c", VagrantDirectory: "v", Ports: []string{"p"}, Mounts: []string{"m"}, Networks: []string{"n"},
+		RestartPolicy: "always", EnvironmentNames: []string{"E"}, MemoryLimitBytes: 9,
+	}
+	if got := ToDiscovered(FromDiscovered(want)); !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}

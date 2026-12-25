@@ -26,7 +26,7 @@ func (s *session) openLogs(ctx context.Context, request *pb.OpenStream) {
 	switch {
 	case len(s.logs) >= maximumLogStreams:
 		refusal = "the agent already sends four log streams"
-	case container == "":
+	case container == "" && !s.observer.Observes(request.GetWorkloadId()):
 		refusal = "the workload has no container"
 	default:
 		s.logs[request.GetStreamId()] = cancel
@@ -50,7 +50,11 @@ func (s *session) sendLogs(ctx context.Context, request *pb.OpenStream, containe
 	output := &logWriter{ctx: ctx, id: request.GetStreamId(), stream: stream, limit: rate.NewLimiter(logBytesPerSecond, logPart)}
 	last := &pb.SendStreamRequest{StreamId: request.GetStreamId(), Error: refusal}
 	if refusal == "" {
-		err := s.containers.Logs(ctx, container, request.GetFollow(), int(request.GetTail()), output, errorWriter{output})
+		read := s.containers.Logs
+		if container == "" {
+			container, read = request.GetWorkloadId(), s.observer.Logs
+		}
+		err := read(ctx, container, request.GetFollow(), int(request.GetTail()), output, errorWriter{output})
 		if err != nil && !errors.Is(err, context.Canceled) {
 			last.Error = err.Error()
 		}

@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	goruntime "runtime"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -22,6 +23,8 @@ type Configuration struct {
 	Runtime string `yaml:"runtime"`
 	// Libvirt is the socket for VMs, such as /run/libvirt/libvirt-sock. It is empty on a host without VMs.
 	Libvirt string `yaml:"libvirt,omitempty"`
+	// Observe holds more sockets whose containers Firekeeper shows. It never changes them.
+	Observe []string `yaml:"observe,omitempty"`
 	// LANAddress is the address for ports with `bind: lan`. The default is the address of the main route.
 	LANAddress string `yaml:"lan_address,omitempty"`
 	// Listen holds the private addresses for `fk ssh` and `fk forward`. The default is port 7444 of the LAN address.
@@ -45,6 +48,17 @@ func LoadConfiguration(path string) (Configuration, error) {
 		return Configuration{}, fmt.Errorf("%s: directory and runtime are required", path)
 	}
 	return configuration, nil
+}
+
+// Sockets returns each socket to observe once. The first one is the runtime.
+func (c Configuration) Sockets() []string {
+	var sockets []string
+	for _, socket := range append([]string{c.Runtime}, c.Observe...) {
+		if !slices.Contains(sockets, socket) {
+			sockets = append(sockets, socket)
+		}
+	}
+	return sockets
 }
 
 // Address returns the LAN address of this host.

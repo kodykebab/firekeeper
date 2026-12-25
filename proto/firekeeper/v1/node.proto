@@ -146,6 +146,10 @@ message Discovered {
   string runtime = 15;
   bool fresh = 16;
   int64 memory_limit_bytes = 17;
+  // The word of the runtime itself.
+  string raw_state = 18;
+  google.protobuf.Timestamp started_at = 19;
+  google.protobuf.Duration age = 20;
 }
 
 message DiscoveryServiceListRequest {
@@ -154,6 +158,13 @@ message DiscoveryServiceListRequest {
 
 message DiscoveryServiceListResponse {
   repeated Discovered workloads = 1;
+  repeated FailedRuntime failed_runtimes = 2;
+}
+
+// FailedRuntime did not answer the last scan, so its workloads can be missing or old.
+message FailedRuntime {
+  string node = 1;
+  string runtime = 2;
 }
 
 message ObserveRequest {
@@ -184,13 +195,20 @@ message QueryRequest {
   repeated string metrics = 3;
   google.protobuf.Timestamp from = 4;
   google.protobuf.Timestamp to = 5;
+  // The controller chooses when this is not set.
   Resolution resolution = 6;
+  // Adds the series of each workload of the node.
+  bool with_workloads = 7;
 }
 
 message Series {
   string metric = 1;
   string unit = 2;
   repeated Point points = 3;
+  string node = 4;
+  // Empty for the metrics of the node itself.
+  string workload_id = 5;
+  string workload = 6;
 }
 
 message Point {

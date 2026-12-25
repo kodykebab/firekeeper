@@ -13,13 +13,13 @@ func logsCommand() *cobra.Command {
 	var follow bool
 	var tail int32
 	command := &cobra.Command{
-		Use: "logs STACK/WORKLOAD", Short: "Print the output of a container", Args: arguments(1, 1),
+		Use: "logs STACK/WORKLOAD|ID", Short: "Print the output of a container. An ID means an observed one", Args: arguments(1, 1),
 		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
-			workload, err := c.findOne(command.Context(), given[0])
+			id, err := c.logSource(command.Context(), given[0])
 			if err != nil {
 				return err
 			}
-			stream, err := c.workloads.StreamLogs(command.Context(), connect.NewRequest(&pb.StreamLogsRequest{WorkloadId: workload.GetId(), Follow: follow, Tail: tail}))
+			stream, err := c.workloads.StreamLogs(command.Context(), connect.NewRequest(&pb.StreamLogsRequest{WorkloadId: id, Follow: follow, Tail: tail}))
 			if err != nil {
 				return err
 			}

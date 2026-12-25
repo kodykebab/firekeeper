@@ -175,12 +175,12 @@ func (c *cluster) logger(name string) *slog.Logger {
 func change() *pb.Change { return &pb.Change{RequestId: uuid.NewString()} }
 
 // addNode enrolls a node and runs its agent on a fake runtime.
-func (c *cluster) addNode(name string) (*fake.Containers, func()) {
+func (c *cluster) addNode(name string, adjust ...func(*agent.Options)) (*fake.Containers, func()) {
 	c.Helper()
 	directory := filepath.Join(c.TempDir(), name)
 	c.enroll(name, directory)
 	containers := fake.New()
-	return containers, c.startAgent(directory, containers)
+	return containers, c.startAgent(directory, containers, adjust...)
 }
 
 func (c *cluster) enroll(name, directory string) {
@@ -194,17 +194,19 @@ func (c *cluster) enroll(name, directory string) {
 	}
 }
 
-func (c *cluster) startAgent(directory string, containers runtime.Containers) (stop func()) {
+func (c *cluster) startAgent(directory string, containers runtime.Containers, adjust ...func(*agent.Options)) (stop func()) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() {
-		done <- agent.Run(ctx, agent.Options{
-			Directory: directory, Log: c.logger("agent"), Host: agent.Host{MemoryBytes: 8 << 30},
-			NewContainers: func(string) (runtime.Containers, error) { return containers, nil }, VMs: c.vms,
-			CheckVolume: func(model.Volume) string { return "" },
-			Listen:      func() ([]string, error) { return []string{"127.0.0.1:0"}, nil },
-		})
-	}()
+	options := agent.Options{
+		Directory: directory, Log: c.logger("agent"), Host: agent.Host{MemoryBytes: 8 << 30},
+		NewContainers: func(string) (runtime.Containers, error) { return containers, nil }, VMs: c.vms,
+		CheckVolume: func(model.Volume) string { return "" },
+		Listen:      func() ([]string, error) { return []string{"127.0.0.1:0"}, nil },
+	}
+	for _, change := range adjust {
+		change(&options)
+	}
+	go func() { done <- agent.Run(ctx, options) }()
 	stop = func() {
 		cancel()
 		if err := <-done; err != nil {

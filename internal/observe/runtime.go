@@ -8,10 +8,12 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/containerd/errdefs"
+	"github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
@@ -38,6 +40,7 @@ type Runtime struct {
 type reader interface {
 	ContainerList(context.Context, client.ContainerListOptions) (client.ContainerListResult, error)
 	ContainerInspect(context.Context, string, client.ContainerInspectOptions) (client.ContainerInspectResult, error)
+	ContainerLogs(context.Context, string, client.ContainerLogsOptions) (client.ContainerLogsResult, error)
 	Events(context.Context, client.EventsListOptions) client.EventsResult
 }
 
@@ -80,7 +83,8 @@ func (r *Runtime) list(ctx context.Context, authority string) ([]found, error) {
 			continue
 		}
 		details, err := r.client.ContainerInspect(ctx, item.ID, client.ContainerInspectOptions{})
-		if errdefs.IsNotFound(err) {
+		// Podman 4.9.3 answers 500 when the container disappears during the call.
+		if errdefs.IsNotFound(err) || err != nil && strings.Contains(err.Error(), "no such container") {
 			continue
 		}
 		if err != nil {
@@ -89,6 +93,27 @@ func (r *Runtime) list(ctx context.Context, authority string) ([]found, error) {
 		result = append(result, r.describe(item, details.Container))
 	}
 	return result, nil
+}
+
+// logs copies the output of a container. A terminal has one stream, and other containers mark two.
+func (r *Runtime) logs(ctx context.Context, name string, follow bool, tail int, stdout, stderr io.Writer) error {
+	details, err := r.client.ContainerInspect(ctx, name, client.ContainerInspectOptions{})
+	if err != nil {
+		return err
+	}
+	stream, err := r.client.ContainerLogs(ctx, name, client.ContainerLogsOptions{
+		ShowStdout: true, ShowStderr: true, Follow: follow, Tail: strconv.Itoa(tail),
+	})
+	if err != nil {
+		return err
+	}
+	defer stream.Close()
+	if details.Container.Config != nil && details.Container.Config.Tty {
+		_, err = io.Copy(stdout, stream)
+	} else {
+		_, err = stdcopy.StdCopy(stdout, stderr, stream)
+	}
+	return err
 }
 
 func (r *Runtime) describe(item container.Summary, details container.InspectResponse) found {

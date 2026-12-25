@@ -220,19 +220,32 @@ func (s *agentSession) sendChallenge() error {
 
 func (s *agentSession) sendIntent(ctx context.Context) error {
 	var intent model.NodeIntent
-	agreed := false
+	agreed, observed := false, &pb.ObservedSet{}
 	err := s.store.Read(ctx, func(tx *store.Tx) error {
 		node, err := tx.Node(s.node.ID)
 		if err != nil {
 			return err
 		}
 		agreed = node.Epoch == s.epoch
+		known, err := tx.Observed(s.node.ID)
+		if err != nil {
+			return err
+		}
+		for _, workload := range known {
+			observed.Keys = append(observed.Keys, workload.Workload.Key)
+		}
 		intent, err = s.nodeIntent(tx, s.node.ID)
 		return err
 	})
-	// An intent before the end of the recovery would overwrite the history of the agent. R16
-	if err != nil || !agreed {
+	if err != nil {
 		return err
+	}
+	if err := s.stream.Send(&pb.SessionResponse{Message: &pb.SessionResponse_ObservedSet{ObservedSet: observed}}); err != nil {
+		return err
+	}
+	// An intent before the end of the recovery would overwrite the history of the agent. R16
+	if !agreed {
+		return nil
 	}
 	if intent.Authority, err = s.store.Authority(ctx); err != nil {
 		return err
@@ -254,8 +267,13 @@ func (s *agentSession) handle(ctx context.Context, message *pb.SessionRequest) e
 		}
 	case *pb.SessionRequest_Report:
 		return s.report(ctx, content.Report)
+	case *pb.SessionRequest_Inventory:
+		return s.inventory(ctx, content.Inventory)
+	case *pb.SessionRequest_Metrics:
+		return s.takeMetrics(content.Metrics)
 	case *pb.SessionRequest_SleepAnnounced:
 		s.fleet.announceSleep(s.live)
+		s.metrics.Announce(s.node.ID, time.Now())
 		s.nodeEvent(ctx, s.node.ID, store.Event{Kind: "node.sleep", Message: "the host announced sleep"})
 	case *pb.SessionRequest_SavedIntents:
 		s.fleet.keepSavedIntents(s.live, content.SavedIntents)

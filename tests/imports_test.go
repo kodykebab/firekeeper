@@ -30,3 +30,15 @@ func TestPurePackages(t *testing.T) {
 		}
 	}
 }
+
+// TestObservationCannotChangeAWorkload keeps the code of levels 0 and 1 away from every type
+// with methods that change a workload.
+func TestObservationCannotChangeAWorkload(t *testing.T) {
+	for _, dependency := range dependencies(t, "observe") {
+		for _, forbidden := range []string{"runtime", "agent", "planner"} {
+			if strings.HasPrefix(dependency, module+forbidden) {
+				t.Errorf("observe must not import %s", dependency)
+			}
+		}
+	}
+}

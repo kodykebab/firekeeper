@@ -168,12 +168,8 @@ func (f *fleet) report(from *session, value []byte, sampleAge time.Duration, sta
 	from.reported = true
 	f.forgetSamples(node)
 	defer f.ringLocked()
-	index := slices.IndexFunc(from.challenges, func(sent challenge) bool { return bytes.Equal(sent.value, value) })
-	if index < 0 || sampleAge < 0 {
-		return nil
-	}
-	at := from.challenges[index].sentAt.Add(-sampleAge)
-	if time.Since(at) >= freshAge {
+	at, valid := from.sampledAt(value, sampleAge)
+	if !valid || time.Since(at) >= freshAge {
 		return nil
 	}
 	var fresh []model.WorkloadStatus
@@ -211,6 +207,32 @@ func (f *fleet) setSnapshot(from *session, at time.Time) {
 	if node := f.nodes[from.nodeID]; node != nil && node.session == from {
 		node.snapshotAt = at
 	}
+}
+
+// sampledAt returns the earliest time of a sample that answers a challenge. It is not valid for
+// a session that was replaced.
+func (f *fleet) sampledAt(from *session, value []byte, age time.Duration) (at time.Time, valid bool) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	if node := f.nodes[from.nodeID]; node == nil || node.session != from {
+		return time.Time{}, false // R13
+	}
+	return from.sampledAt(value, age)
+}
+
+func (s *session) sampledAt(value []byte, age time.Duration) (at time.Time, valid bool) {
+	index := slices.IndexFunc(s.challenges, func(sent challenge) bool { return bytes.Equal(sent.value, value) })
+	if index < 0 || age < 0 {
+		return time.Time{}, false
+	}
+	return s.challenges[index].sentAt.Add(-age), true
+}
+
+// isCurrent reports whether the session is open and not replaced.
+func (f *fleet) isCurrent(session *session) bool {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	return session != nil && f.nodes[session.nodeID] != nil && f.nodes[session.nodeID].session == session
 }
 
 func (f *fleet) announceSleep(from *session) {
@@ -311,13 +333,13 @@ func (f *fleet) observed(nodeID, workloadID string) (last observation, fresh, fo
 	return last, fresh, found
 }
 
-// silent returns for each known node whether it is unreachable.
+// silent returns for each known node whether it is unreachable. A host that announced sleep is not.
 func (f *fleet) silent() map[string]bool {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 	result := map[string]bool{}
 	for id, node := range f.nodes {
-		result[id] = time.Since(node.lastHeartbeat) > unreachableAge
+		result[id] = time.Since(node.lastHeartbeat) > unreachableAge && node.sleepAnnounced.IsZero()
 	}
 	return result
 }

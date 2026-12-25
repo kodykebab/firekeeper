@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -21,7 +22,9 @@ import (
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
 	"github.com/kodykebab/firekeeper/internal/identity"
+	"github.com/kodykebab/firekeeper/internal/logind"
 	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/observe"
 	"github.com/kodykebab/firekeeper/internal/remote"
 	"github.com/kodykebab/firekeeper/internal/runtime"
 	"github.com/kodykebab/firekeeper/internal/snapshot"
@@ -49,6 +52,7 @@ var ErrEnrolled = errors.New("this node is already enrolled")
 type Agent struct {
 	store      *store.Store
 	engine     *engine.Engine
+	observer   *observe.Observer
 	containers runtime.Containers
 	key        identity.Key
 	log        *slog.Logger
@@ -59,7 +63,10 @@ type Agent struct {
 	snapshots  snapshot.Directory
 	access     *access
 	// moved gets a value when the controller has a new address.
-	moved chan struct{}
+	moved    chan struct{}
+	sleeping chan announcement
+	// heard is the time of the last message of the controller. Only connect uses it.
+	heard time.Time
 }
 
 // Host describes the machine to the controller.
@@ -133,6 +140,12 @@ type Options struct {
 	CheckVolume func(model.Volume) string
 	// Listen returns the addresses for tunnels.
 	Listen func() ([]string, error)
+	// Observed holds the runtimes with containers to discover.
+	Observed []*observe.Runtime
+	Domains  observe.Domains // nil without libvirt
+	// WatchHost calls the handler before the host sleeps or stops. It ends with the context.
+	// Without it, only the age of a scan protects the workloads after a sleep.
+	WatchHost func(context.Context, logind.Handler)
 }
 
 // Run works until the context ends. Workloads keep running after it.
@@ -161,11 +174,14 @@ func Run(ctx context.Context, options Options) error {
 	}
 	agent := &Agent{
 		store: database, containers: containers, key: key, log: options.Log, host: options.Host,
-		processID: uuid.NewString(), published: make(chan struct{}, 1),
-		directory: options.Directory, snapshots: snapshotDirectory(options.Directory), moved: make(chan struct{}, 1),
+		processID: uuid.NewString(), published: make(chan struct{}, 1), sleeping: make(chan announcement), moved: make(chan struct{}, 1),
+		directory: options.Directory, snapshots: snapshotDirectory(options.Directory),
 	}
 	agent.engine = engine.New(engine.Options{
 		Store: database, Containers: containers, VMs: options.VMs, Log: options.Log, CheckVolume: options.CheckVolume, Changed: agent.publish,
+	})
+	agent.observer = observe.New(observe.Options{
+		Authority: authority.ID, Runtimes: options.Observed, Domains: options.Domains, Managed: agent.managed, Log: options.Log, Changed: agent.publish,
 	})
 	// SetController can replace the file while the agent runs.
 	controllerKey := func() (identity.PublicKey, error) {
@@ -183,20 +199,21 @@ func Run(ctx context.Context, options Options) error {
 		serve: func(listener net.Listener) { server.Serve(ctx, listener) },
 	}
 	defer agent.access.close()
-	return agent.run(ctx)
+	return agent.run(ctx, options.WatchHost)
 }
 
-func (a *Agent) run(ctx context.Context) error {
+func (a *Agent) run(ctx context.Context, watchHost func(context.Context, logind.Handler)) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	stopped := make(chan struct{})
-	go func() {
-		defer close(stopped)
-		a.connect(ctx)
-	}()
+	var workers sync.WaitGroup
+	workers.Go(func() { a.connect(ctx) })
+	workers.Go(func() { a.observer.Run(ctx) })
+	if watchHost != nil {
+		workers.Go(func() { watchHost(ctx, &power{Agent: a}) })
+	}
 	err := a.engine.Run(ctx)
 	cancel()
-	<-stopped
+	workers.Wait()
 	if errors.Is(err, context.Canceled) {
 		return nil
 	}
@@ -260,7 +277,8 @@ func (a *Agent) session(ctx context.Context) error {
 		return err
 	}
 	live := &session{Agent: a, stream: stream, received: make(chan *pb.SessionResponse), failed: make(chan error, 1),
-		service: service, logs: map[string]context.CancelFunc{}, logsEnded: make(chan string), fetching: make(chan struct{}, 1)}
+		service: service, logs: map[string]context.CancelFunc{}, logsEnded: make(chan string), fetching: make(chan struct{}, 1),
+		sent: sentObservation{minutes: a.heard.Add(-overlap)}}
 	go live.receive(ctx)
 	if err := live.send(&pb.SessionRequest{Message: &pb.SessionRequest_Register{Register: register}}); err != nil {
 		return err

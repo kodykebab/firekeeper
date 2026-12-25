@@ -13,6 +13,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/kodykebab/firekeeper/internal/controller/metricstore"
 	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
 	"github.com/kodykebab/firekeeper/internal/identity"
@@ -30,6 +31,8 @@ type Controller struct {
 	secrets       secretBox
 	log           *slog.Logger
 	fleet         *fleet
+	discoveries   discoveries
+	metrics       *metricstore.Store
 	limits        limits
 	snapshots     *snapshotter
 	epoch         uint64
@@ -57,14 +60,18 @@ func Open(configuration Configuration, log *slog.Logger) (*Controller, error) {
 	if err != nil {
 		return nil, errors.Join(err, database.Close())
 	}
+	history, err := metricstore.Open(filepath.Join(configuration.Directory, metricsFile), time.Now())
+	if err != nil {
+		return nil, errors.Join(err, database.Close())
+	}
 	return &Controller{
 		configuration: configuration, store: database, key: key, secrets: secrets, log: log, fleet: newFleet(),
-		snapshots: snapshots, epoch: authority.Epoch,
+		snapshots: snapshots, epoch: authority.Epoch, metrics: history,
 	}, nil
 }
 
-// Close closes the database.
-func (c *Controller) Close() error { return c.store.Close() }
+// Close closes the databases.
+func (c *Controller) Close() error { return errors.Join(c.metrics.Close(), c.store.Close()) }
 
 // Run serves the API until the context ends.
 func (c *Controller) Run(ctx context.Context) error {
@@ -88,6 +95,7 @@ func (c *Controller) Run(ctx context.Context) error {
 	workers.Go(func() { c.monitor(ctx) })
 	workers.Go(func() { c.keepSnapshots(ctx) })
 	workers.Go(func() { c.announceMove(ctx) })
+	workers.Go(func() { c.saveMetrics(ctx) })
 	// Nothing writes into the directory after Run returns.
 	defer workers.Wait()
 	defer cancel()
@@ -115,6 +123,8 @@ func (c *Controller) handler() http.Handler {
 	mux.Handle(pbconnect.NewJobServiceHandler(jobService{c}, options...))
 	mux.Handle(pbconnect.NewEventServiceHandler(eventService{c}, options...))
 	mux.Handle(pbconnect.NewNodeServiceHandler(nodeService{Controller: c}, options...))
+	mux.Handle(pbconnect.NewDiscoveryServiceHandler(discoveryService{c}, options...))
+	mux.Handle(pbconnect.NewMetricsServiceHandler(metricsService{c}, options...))
 	mux.Handle(pbconnect.NewIdentityServiceHandler(identityService{Controller: c}, options...))
 	mux.Handle(pbconnect.NewAccessServiceHandler(accessService{c}, options...))
 	mux.Handle(pbconnect.NewSecretServiceHandler(secretService{c}, options...))

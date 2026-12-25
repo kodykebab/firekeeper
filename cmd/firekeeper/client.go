@@ -45,6 +45,8 @@ type client struct {
 	identities pbconnect.IdentityServiceClient
 	secrets    pbconnect.SecretServiceClient
 	access     pbconnect.AccessServiceClient
+	discovery  pbconnect.DiscoveryServiceClient
+	metrics    pbconnect.MetricsServiceClient
 }
 
 // home returns the directory with the key and the controller of this device.
@@ -86,6 +88,8 @@ func newClient() (*client, error) {
 		identities: pbconnect.NewIdentityServiceClient(connection, remote.URL),
 		secrets:    pbconnect.NewSecretServiceClient(connection, remote.URL),
 		access:     pbconnect.NewAccessServiceClient(connection, remote.URL),
+		discovery:  pbconnect.NewDiscoveryServiceClient(connection, remote.URL),
+		metrics:    pbconnect.NewMetricsServiceClient(connection, remote.URL),
 	}, nil
 }
 

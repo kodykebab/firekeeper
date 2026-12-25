@@ -2,6 +2,8 @@ package observe
 
 import (
 	"context"
+	"errors"
+	"io"
 	"log/slog"
 	"slices"
 	"strings"
@@ -112,6 +114,37 @@ func (o *Observer) Observe(keys []string) {
 	for _, key := range keys {
 		o.observed[key] = true
 	}
+}
+
+// Observes reports whether the container has the level that shows logs.
+func (o *Observer) Observes(key string) bool {
+	_, _, found := o.container(key)
+	return found
+}
+
+// Logs copies the output of an observed container. Its ID is the key of the workload.
+func (o *Observer) Logs(ctx context.Context, key string, follow bool, tail int, stdout, stderr io.Writer) error {
+	runtime, name, found := o.container(key)
+	if !found {
+		return errors.New("the workload is not observed or not on this host")
+	}
+	return runtime.logs(ctx, name, follow, tail, stdout, stderr)
+}
+
+func (o *Observer) container(key string) (runtime *Runtime, name string, found bool) {
+	o.mutex.Lock()
+	defer o.mutex.Unlock()
+	index := slices.IndexFunc(o.inventory.Workloads, func(workload model.Discovered) bool { return workload.Key == key })
+	if index < 0 || !o.observed[key] {
+		return nil, "", false
+	}
+	workload := o.inventory.Workloads[index]
+	for _, runtime := range o.options.Runtimes {
+		if runtime.name == workload.Runtime {
+			return runtime, workload.Name, true
+		}
+	}
+	return nil, "", false
 }
 
 // Live returns the last sample. Its time is zero before the first one.

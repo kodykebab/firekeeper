@@ -119,4 +119,11 @@ CREATE TABLE secrets (
 	value BLOB NOT NULL,
 	updated_at INTEGER NOT NULL
 ) STRICT;
+`, `
+CREATE TABLE observed (
+	id TEXT PRIMARY KEY,
+	node_id TEXT NOT NULL REFERENCES nodes ON DELETE CASCADE,
+	description TEXT NOT NULL,
+	seen_at INTEGER NOT NULL
+) STRICT;
 `}

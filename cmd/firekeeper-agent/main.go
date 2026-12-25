@@ -13,8 +13,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/godbus/dbus/v5"
+
 	"github.com/kodykebab/firekeeper/internal/agent"
 	"github.com/kodykebab/firekeeper/internal/agent/volume"
+	"github.com/kodykebab/firekeeper/internal/logind"
+	"github.com/kodykebab/firekeeper/internal/observe"
 	"github.com/kodykebab/firekeeper/internal/runtime"
 	"github.com/kodykebab/firekeeper/internal/runtime/container"
 	"github.com/kodykebab/firekeeper/internal/runtime/libvirt"
@@ -122,8 +126,21 @@ func run(ctx context.Context, configuration agent.Configuration) error {
 	if configuration.Libvirt != "" {
 		vms = libvirt.New(configuration.Libvirt)
 	}
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	var observed []*observe.Runtime
+	for _, socket := range configuration.Sockets() {
+		runtime, err := observe.NewRuntime(socket)
+		if err != nil {
+			return fmt.Errorf("observe %s: %w", socket, err)
+		}
+		defer runtime.Close()
+		observed = append(observed, runtime)
+	}
 	return agent.Run(ctx, agent.Options{
-		Directory: configuration.Directory, Host: agent.ThisHost(), Log: slog.New(slog.NewTextHandler(os.Stderr, nil)),
+		Directory: configuration.Directory, Host: agent.ThisHost(), Log: log, Observed: observed,
+		WatchHost: func(ctx context.Context, handler logind.Handler) {
+			logind.Watch(ctx, func() (*dbus.Conn, error) { return dbus.ConnectSystemBus() }, handler, log)
+		},
 		CheckVolume: volume.Problem, VMs: vms, Listen: configuration.ListenAddresses,
 		NewContainers: func(authority string) (runtime.Containers, error) {
 			return container.New(container.Options{

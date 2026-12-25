@@ -5,6 +5,7 @@ package firekeeper.v1;
 option go_package = "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1";
 
 import "firekeeper/v1/common.proto";
+import "firekeeper/v1/node.proto";
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -42,6 +43,8 @@ message SessionRequest {
     Report report = 3;
     SleepAnnounced sleep_announced = 4;
     SavedIntents saved_intents = 20;
+    Inventory inventory = 10;
+    Metrics metrics = 11;
   }
 }
 
@@ -56,6 +59,7 @@ message SessionResponse {
     SendSavedIntents send_saved_intents = 20;
     SnapshotAvailable snapshot_available = 21;
     CloseTunnel close_tunnel = 30;
+    ObservedSet observed_set = 10;
   }
 }
 
@@ -143,6 +147,41 @@ message CloseTunnel {
 
 message SleepAnnounced {
   google.protobuf.Timestamp at = 1;
+}
+
+// Inventory is the complete list of the workloads that Firekeeper does not manage.
+message Inventory {
+  // The last challenge that arrived.
+  bytes challenge = 1;
+  google.protobuf.Duration sample_age = 2;
+  repeated Discovered workloads = 3;
+  // Runtimes that did not answer. Their workloads are missing from the list.
+  repeated string failed_runtimes = 4;
+}
+
+message Metrics {
+  repeated MetricSample samples = 1;
+  repeated SleepPeriod sleeps = 2;
+}
+
+// MetricSample is the live sample, or the average of one minute.
+message MetricSample {
+  // For an average, the age of the start of its minute.
+  google.protobuf.Duration age = 1;
+  Resolution resolution = 2;
+  // Compressed JSON: target, metric, and then a number or the reason why it is missing.
+  bytes content = 3;
+}
+
+// SleepPeriod is a time in which the host slept.
+message SleepPeriod {
+  google.protobuf.Duration from_age = 1;
+  google.protobuf.Duration to_age = 2;
+}
+
+// ObservedSet is always the complete set of observed workloads of the node.
+message ObservedSet {
+  repeated string keys = 1;
 }
 
 message OpenStream {

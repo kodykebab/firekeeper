@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
@@ -93,6 +94,35 @@ func ToStatus(message *pb.WorkloadStatus) model.WorkloadStatus {
 	return status
 }
 
+// FromDiscovered converts a workload that Firekeeper does not manage.
+func FromDiscovered(workload model.Discovered) *pb.Discovered {
+	return &pb.Discovered{
+		Kind: Enum[pb.WorkloadKind](pb.WorkloadKind_value, "WORKLOAD_KIND_", workload.Kind), Runtime: workload.Runtime, Name: workload.Name,
+		State:    Enum[pb.ObservedState](pb.ObservedState_value, "OBSERVED_STATE_", workload.State),
+		RawState: workload.RawState, StartedAt: FromTime(workload.StartedAt), Image: workload.Image,
+		ComposeProject: workload.ComposeProject, VagrantDirectory: workload.VagrantDirectory, Ports: workload.Ports, Mounts: workload.Mounts,
+		Networks: workload.Networks, RestartPolicy: workload.RestartPolicy, EnvironmentNames: workload.EnvironmentNames,
+		MemoryLimitBytes: workload.MemoryLimitBytes,
+	}
+}
+
+// ToDiscovered converts the message back.
+func ToDiscovered(message *pb.Discovered) model.Discovered {
+	workload := model.Discovered{
+		Key:  model.DiscoveryKey(message.GetRuntime(), message.GetName()),
+		Kind: Name[string](message.GetKind(), "WORKLOAD_KIND_"), Runtime: message.GetRuntime(), Name: message.GetName(),
+		State:    Name[model.ObservedState](message.GetState(), "OBSERVED_STATE_"),
+		RawState: message.GetRawState(), StartedAt: ToTime(message.GetStartedAt()), Image: message.GetImage(),
+		ComposeProject: message.GetComposeProject(), VagrantDirectory: message.GetVagrantDirectory(), Ports: message.GetPorts(), Mounts: message.GetMounts(),
+		Networks: message.GetNetworks(), RestartPolicy: message.GetRestartPolicy(), EnvironmentNames: message.GetEnvironmentNames(),
+		MemoryLimitBytes: message.GetMemoryLimitBytes(),
+	}
+	if workload.State == "" {
+		workload.State = model.ObservedUnknown
+	}
+	return workload
+}
+
 // Enum returns the number of an enum value. The names are the names of the model with a prefix.
 func Enum[E ~int32, S ~string](values map[string]int32, prefix string, name S) E {
 	return E(values[prefix+strings.ToUpper(string(name))])
@@ -105,6 +135,14 @@ func Name[S ~string](value interface{ String() string }, prefix string) S {
 		return ""
 	}
 	return S(name)
+}
+
+// AgeOf leaves the age of an unset time out.
+func AgeOf(at time.Time) *durationpb.Duration {
+	if at.IsZero() {
+		return nil
+	}
+	return durationpb.New(time.Since(at))
 }
 
 // FromTime leaves an unset time out.
