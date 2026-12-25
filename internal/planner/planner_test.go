@@ -215,6 +215,25 @@ func TestRetryLimit(t *testing.T) {
 	}
 }
 
+// TestFailedStartIsNoCrash checks that the user sees the error of the runtime.
+func TestFailedStartIsNoCrash(t *testing.T) {
+	record, at := Record{}, now
+	in := input(model.DesiredRunning, container("c1", 2, model.ObservedCreated))
+	for range MaximumAttempts {
+		in.Now, in.Record = at, record
+		decision := Decide(in)
+		if decision.Action != ActionStart {
+			t.Fatalf("got %+v", decision)
+		}
+		record = record.Begin("op", decision, at).Fail("the port is in use", true, at)
+		at = record.NextAttempt
+	}
+	in.Now, in.Record = at, record
+	if got := Decide(in); got.Reason != model.ReasonActionFailed || got.Detail != "the port is in use" {
+		t.Errorf("got %+v", got)
+	}
+}
+
 func TestStopSignalPerRun(t *testing.T) {
 	in := with(input(model.DesiredStopped, container("c1", 1, model.ObservedRunning)), stopSent(time.Minute))
 	in.Instances[0].StartedAt = now.Add(-time.Second)

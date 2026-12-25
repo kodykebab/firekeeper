@@ -2,6 +2,7 @@ package planner
 
 import (
 	"math/rand/v2"
+	"slices"
 	"time"
 
 	"github.com/kodykebab/firekeeper/internal/model"
@@ -64,6 +65,10 @@ func (r Record) Fail(message string, resolved bool, now time.Time) Record {
 	if resolved && r.Operation != nil {
 		if r.Operation.Target == r.StopSentTo {
 			r.StopSentTo, r.StopSentAt = "", time.Time{}
+		}
+		if r.Operation.Action == ActionStart && len(r.Starts) > 0 {
+			// The workload did not run, so this is no crash.
+			r.Starts = slices.Clone(r.Starts[:len(r.Starts)-1])
 		}
 		r.Operation = nil
 	}
