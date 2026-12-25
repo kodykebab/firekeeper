@@ -24,6 +24,7 @@ import (
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
 	"github.com/kodykebab/firekeeper/internal/logind"
+	"github.com/kodykebab/firekeeper/internal/model"
 	"github.com/kodykebab/firekeeper/internal/observe"
 	"github.com/kodykebab/firekeeper/internal/remote"
 	"github.com/kodykebab/firekeeper/internal/runtime"
@@ -243,6 +244,34 @@ func TestObservedContainer(t *testing.T) {
 			t.Errorf("%s contains a secret", file)
 		}
 	}
+}
+
+// foreignDomains is a libvirt with one VM of another tool.
+type foreignDomains struct{}
+
+func (foreignDomains) List(context.Context) ([]observe.Domain, error) {
+	return []observe.Domain{{UUID: "4dea22b3-1d52-d8f3-2516-782e98ab3fa0", Name: "lab", State: model.ObservedRunning, RawState: "running", Description: "Source: /srv/lab/Vagrantfile"}}, nil
+}
+
+func (foreignDomains) Counters(context.Context, string) (observe.DomainCounters, error) {
+	return observe.DomainCounters{MemoryBytes: 4096, CPUSeconds: -1, ReadBytes: -1, WrittenBytes: -1, ReceivedBytes: -1, TransmittedBytes: -1}, nil
+}
+
+func TestObservedVM(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	c.addNode("arch", func(options *agent.Options) { options.Domains = foreignDomains{} })
+	c.waitFor("the VM is found", func() bool { return c.discovered() != nil })
+	found := c.discovered()
+	if found.GetKind() != pb.WorkloadKind_WORKLOAD_KIND_VM || found.GetVagrantDirectory() != "/srv/lab" {
+		t.Errorf("found %v", found)
+	}
+	if _, err := c.admin.discovery().Observe(t.Context(), connect.NewRequest(&pb.ObserveRequest{Change: change(), Id: found.GetId()})); err != nil {
+		t.Fatal(err)
+	}
+	c.waitLong("the memory of the VM", func() bool {
+		return slices.Contains(c.gapReasons(&pb.QueryRequest{WorkloadId: found.GetId(), Metrics: []string{"memory.used"}}), "value")
+	})
 }
 
 func (c *cluster) logs(id string) string {

@@ -40,7 +40,7 @@ const domainRuntime = "libvirt"
 
 func (d Domain) describe() found {
 	result := found{domainUUID: d.UUID, Discovered: model.Discovered{
-		Key: model.DiscoveryKey(domainRuntime, d.UUID), Kind: model.DiscoveredVM, Runtime: domainRuntime, Name: d.Name,
+		Key: model.DiscoveryKey(domainRuntime, d.Name), Kind: model.DiscoveredVM, Runtime: domainRuntime, Name: d.Name,
 		State: d.State, RawState: d.RawState, Mounts: d.Disks, Networks: d.Networks, MemoryLimitBytes: d.MemoryBytes,
 	}}
 	if d.Autostart {

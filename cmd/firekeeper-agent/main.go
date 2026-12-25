@@ -123,8 +123,9 @@ func createVolume(directory string) error {
 
 func run(ctx context.Context, configuration agent.Configuration) error {
 	var vms runtime.VMs
+	var domains observe.Domains
 	if configuration.Libvirt != "" {
-		vms = libvirt.New(configuration.Libvirt)
+		vms, domains = libvirt.New(configuration.Libvirt), observe.NewLibvirt(configuration.Libvirt)
 	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	var observed []*observe.Runtime
@@ -137,7 +138,7 @@ func run(ctx context.Context, configuration agent.Configuration) error {
 		observed = append(observed, runtime)
 	}
 	return agent.Run(ctx, agent.Options{
-		Directory: configuration.Directory, Host: agent.ThisHost(), Log: log, Observed: observed,
+		Directory: configuration.Directory, Host: agent.ThisHost(), Log: log, Observed: observed, Domains: domains,
 		WatchHost: func(ctx context.Context, handler logind.Handler) {
 			logind.Watch(ctx, func() (*dbus.Conn, error) { return dbus.ConnectSystemBus() }, handler, log)
 		},
