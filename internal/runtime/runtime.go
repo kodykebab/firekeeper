@@ -1,0 +1,60 @@
+// Package runtime defines what the agent needs from a container runtime and from libvirt.
+package runtime
+
+import (
+	"context"
+	"errors"
+	"strconv"
+
+	"github.com/kodykebab/firekeeper/internal/model"
+)
+
+// ErrRefused marks an error after which the call certainly had no effect. After any other
+// error, the call may still have run.
+var ErrRefused = errors.New("the runtime refused the call")
+
+// Containers controls the containers that carry the labels of one authority.
+type Containers interface {
+	// List returns every container of the authority. An error means that nothing is known.
+	List(ctx context.Context) ([]model.Instance, error)
+	// Pull fetches an image and returns its digest reference.
+	Pull(ctx context.Context, image string) (string, error)
+	// Create makes a container under its unique name.
+	Create(ctx context.Context, request CreateRequest) (string, error)
+	Start(ctx context.Context, id string) error
+	// Stop sends one stop signal. It never forces the container to stop.
+	Stop(ctx context.Context, id string) error
+	Kill(ctx context.Context, id string) error
+	// Delete removes a container that does not run. It fails for a running one.
+	Delete(ctx context.Context, id string) error
+	// Watch calls changed after each runtime event, until the stream breaks.
+	Watch(ctx context.Context, changed func()) error
+}
+
+// VMs controls existing libvirt domains.
+type VMs interface {
+	// List returns the state of the domains with these UUIDs. It leaves out missing domains.
+	List(ctx context.Context, uuids []string) ([]model.Instance, error)
+	// Problem returns why Firekeeper must not change the domain, or "".
+	Problem(ctx context.Context, uuid string, volumes []model.Volume) (string, error)
+	Start(ctx context.Context, uuid string) error
+	// Stop requests one guest shutdown.
+	Stop(ctx context.Context, uuid string) error
+	Kill(ctx context.Context, uuid string) error
+	Watch(ctx context.Context, changed func()) error
+}
+
+// CreateRequest is everything that a container needs.
+type CreateRequest struct {
+	Authority   string
+	Intent      model.Intent
+	Image       string // a digest reference
+	Environment map[string]string
+	// SecretFiles maps a path in the container to the content of the file.
+	SecretFiles map[string][]byte
+}
+
+// ContainerName returns the name that is unique for each generation of a workload.
+func ContainerName(intent model.Intent) string {
+	return "fk-" + intent.Stack + "." + intent.Name + "-" + strconv.FormatUint(intent.Generation, 10)
+}

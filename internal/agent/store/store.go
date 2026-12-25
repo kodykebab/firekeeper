@@ -1,0 +1,218 @@
+// Package store saves the state of the agent.
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/planner"
+	"github.com/kodykebab/firekeeper/internal/sqlite"
+)
+
+var migrations = []string{`
+CREATE TABLE authority (
+	one INTEGER PRIMARY KEY CHECK (one = 1),
+	id TEXT NOT NULL,
+	epoch INTEGER NOT NULL
+) STRICT;
+CREATE TABLE intents (
+	workload_id TEXT PRIMARY KEY,
+	generation INTEGER NOT NULL,
+	hash TEXT NOT NULL,
+	content BLOB NOT NULL,
+	finished INTEGER NOT NULL DEFAULT 0
+) STRICT;
+CREATE TABLE records (
+	workload_id TEXT PRIMARY KEY REFERENCES intents ON DELETE CASCADE,
+	generation INTEGER NOT NULL,
+	record TEXT NOT NULL
+) STRICT;
+CREATE TABLE images (
+	workload_id TEXT PRIMARY KEY REFERENCES intents ON DELETE CASCADE,
+	reference TEXT NOT NULL,
+	pull INTEGER NOT NULL,
+	digest TEXT NOT NULL
+) STRICT;
+CREATE TABLE secrets (
+	name TEXT PRIMARY KEY,
+	version INTEGER NOT NULL,
+	value BLOB NOT NULL
+) STRICT;
+CREATE TABLE holds (
+	reason TEXT PRIMARY KEY,
+	detail TEXT NOT NULL
+) STRICT;
+`}
+
+// ErrConflict means that the controller and the agent disagree about history.
+var ErrConflict = errors.New("the intent conflicts with the history of this node")
+
+// ErrOldEpoch means that the message comes from a controller that a restore replaced.
+var ErrOldEpoch = errors.New("the controller has an old epoch")
+
+// Store is the database of the agent.
+type Store struct {
+	database *sql.DB
+}
+
+// Create makes the database of a new node.
+func Create(path string, authority model.Authority) (*Store, error) {
+	database, err := sqlite.Create(path, migrations)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := database.Exec("INSERT INTO authority VALUES (1, ?, ?)", authority.ID, authority.Epoch); err != nil {
+		return nil, errors.Join(err, database.Close())
+	}
+	return &Store{database}, nil
+}
+
+// Open opens the database of an enrolled node.
+func Open(path string) (*Store, error) {
+	database, err := sqlite.Open(path, migrations)
+	if err != nil {
+		return nil, err
+	}
+	return &Store{database}, nil
+}
+
+// Close closes the database.
+func (s *Store) Close() error { return s.database.Close() }
+
+// Authority returns the accepted authority.
+func (s *Store) Authority(ctx context.Context) (authority model.Authority, err error) {
+	err = s.database.QueryRowContext(ctx, "SELECT id, epoch FROM authority").Scan(&authority.ID, &authority.Epoch)
+	return authority, err
+}
+
+// Workload is one saved intent with the work that the agent did for it.
+type Workload struct {
+	Intent   model.Intent
+	Record   planner.Record
+	Digest   string // the resolved image, or "" when it must be pulled
+	Finished bool   // a removal that is complete
+}
+
+// Workloads returns every saved workload.
+func (s *Store) Workloads(ctx context.Context) ([]Workload, error) {
+	rows, err := s.database.QueryContext(ctx, `
+		SELECT intents.workload_id, intents.generation, hash, content, finished,
+			COALESCE(records.generation, 0), COALESCE(record, '{}'),
+			COALESCE(reference, ''), COALESCE(pull, 0), COALESCE(digest, '')
+		FROM intents LEFT JOIN records USING (workload_id) LEFT JOIN images USING (workload_id)
+		ORDER BY intents.workload_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var workloads []Workload
+	for rows.Next() {
+		var encoded model.EncodedIntent
+		var workload Workload
+		var recordGeneration, pull uint64
+		var record, reference, digest string
+		if err := rows.Scan(&encoded.WorkloadID, &encoded.Generation, &encoded.Hash, &encoded.Content, &workload.Finished,
+			&recordGeneration, &record, &reference, &pull, &digest); err != nil {
+			return nil, err
+		}
+		if workload.Intent, err = encoded.Decode(); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(record), &workload.Record); err != nil {
+			return nil, fmt.Errorf("record of %s: %w", encoded.WorkloadID, err)
+		}
+		if recordGeneration != encoded.Generation {
+			workload.Record = workload.Record.ForNewGeneration()
+		}
+		if container := workload.Intent.Container; container != nil && container.Image == reference && container.Pull == pull {
+			workload.Digest = digest
+		}
+		workloads = append(workloads, workload)
+	}
+	return workloads, rows.Err()
+}
+
+// SaveRecord saves the record of the generation, unless a newer generation arrived.
+func (s *Store) SaveRecord(ctx context.Context, intent model.Intent, record planner.Record) error {
+	content, err := json.Marshal(record)
+	if err != nil {
+		return err
+	}
+	// The result of an operation must not get lost when the generation changed during the call.
+	_, err = s.database.ExecContext(ctx, `
+		INSERT INTO records VALUES (?, ?, ?)
+		ON CONFLICT (workload_id) DO UPDATE SET generation = excluded.generation, record = excluded.record`,
+		intent.WorkloadID, intent.Generation, string(content))
+	return err
+}
+
+// SaveDigest saves the image that a pull resolved.
+func (s *Store) SaveDigest(ctx context.Context, intent model.Intent, digest string) error {
+	_, err := s.database.ExecContext(ctx, `
+		INSERT INTO images VALUES (?, ?, ?, ?)
+		ON CONFLICT (workload_id) DO UPDATE SET reference = excluded.reference, pull = excluded.pull, digest = excluded.digest`,
+		intent.WorkloadID, intent.Container.Image, intent.Container.Pull, digest)
+	return err
+}
+
+// Finish marks a removal as complete, if the intent did not change since.
+func (s *Store) Finish(ctx context.Context, intent model.Intent) error {
+	_, err := s.database.ExecContext(ctx, "UPDATE intents SET finished = 1 WHERE workload_id = ? AND generation = ?",
+		intent.WorkloadID, intent.Generation)
+	return err
+}
+
+// Secrets returns the saved secret values by name.
+func (s *Store) Secrets(ctx context.Context) (map[string][]byte, error) {
+	rows, err := s.database.QueryContext(ctx, "SELECT name, value FROM secrets")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	secrets := map[string][]byte{}
+	for rows.Next() {
+		var name string
+		var value []byte
+		if err := rows.Scan(&name, &value); err != nil {
+			return nil, err
+		}
+		secrets[name] = value
+	}
+	return secrets, rows.Err()
+}
+
+// SetHold activates a hold.
+func (s *Store) SetHold(ctx context.Context, reason model.Reason, detail string) error {
+	_, err := s.database.ExecContext(ctx, `INSERT INTO holds VALUES (?, ?)
+		ON CONFLICT (reason) DO UPDATE SET detail = excluded.detail`, reason, detail)
+	return err
+}
+
+// ClearHold ends a hold.
+func (s *Store) ClearHold(ctx context.Context, reason model.Reason) error {
+	_, err := s.database.ExecContext(ctx, "DELETE FROM holds WHERE reason = ?", reason)
+	return err
+}
+
+// Holds returns the active holds with their details.
+func (s *Store) Holds(ctx context.Context) (map[model.Reason]string, error) {
+	rows, err := s.database.QueryContext(ctx, "SELECT reason, detail FROM holds")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	holds := map[model.Reason]string{}
+	for rows.Next() {
+		var reason model.Reason
+		var detail string
+		if err := rows.Scan(&reason, &detail); err != nil {
+			return nil, err
+		}
+		holds[reason] = detail
+	}
+	return holds, rows.Err()
+}

@@ -1,0 +1,23 @@
+package model
+
+import "time"
+
+// WorkloadStatus is what the agent reports about one workload.
+type WorkloadStatus struct {
+	WorkloadID string `json:"workload_id"`
+	// AcceptedGeneration is the generation that the agent saved.
+	AcceptedGeneration uint64 `json:"accepted_generation"`
+	// ObservedGeneration is the generation that the agent compared with a fresh observation.
+	ObservedGeneration uint64        `json:"observed_generation"`
+	Converged          bool          `json:"converged"`
+	State              ObservedState `json:"state"`
+	Instance           Instance      `json:"instance"`
+	Health             Health        `json:"health,omitempty"`
+	// Action is the step that the agent takes or waits for.
+	Action    string    `json:"action"`
+	Blocked   bool      `json:"blocked"`
+	Reason    Reason    `json:"reason,omitempty"`
+	Detail    string    `json:"detail,omitempty"`
+	Operation string    `json:"operation,omitempty"`
+	SampledAt time.Time `json:"sampled_at"`
+}

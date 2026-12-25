@@ -1,0 +1,182 @@
+package engine
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/kodykebab/firekeeper/internal/agent/store"
+	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/planner"
+)
+
+// pass observes every workload once and starts the next steps. It returns the time until the
+// next pass that nothing else triggers.
+func (e *Engine) pass(ctx context.Context) time.Duration {
+	workloads, err := e.store.Workloads(ctx)
+	if err != nil {
+		e.fail(ctx, "read the saved intent", err)
+		return sweepInterval
+	}
+	holds, err := e.store.Holds(ctx)
+	if err != nil {
+		e.fail(ctx, "read the holds", err)
+		return sweepInterval
+	}
+	observation := e.observe(ctx)
+	inputs := e.inputs(workloads, holds, observation)
+
+	next := sweepInterval
+	statuses := make(map[string]model.WorkloadStatus, len(workloads))
+	for index, workload := range workloads {
+		id := workload.Intent.WorkloadID
+		if workload.Finished {
+			statuses[id] = finishedStatus(workload.Intent, observation.at)
+			continue
+		}
+		decision := planner.Decide(inputs[index])
+		if action, busy := e.busy[id]; busy {
+			decision = planner.Decision{Action: action}
+		} else if err := e.act(ctx, workload, inputs[index], decision); err != nil {
+			e.fail(ctx, "save the state of a workload", err)
+			return sweepInterval
+		}
+		statuses[id] = status(inputs[index], decision, observation.at)
+		next = min(next, untilNext(inputs[index], decision))
+	}
+	e.publish(statuses, observation.problem)
+	return next
+}
+
+type observation struct {
+	at         time.Time
+	fresh      bool
+	problem    model.Reason
+	containers map[string][]model.Instance
+}
+
+func (e *Engine) observe(ctx context.Context) observation {
+	result := observation{at: time.Now(), containers: map[string][]model.Instance{}}
+	ctx, cancel := context.WithTimeout(ctx, listTimeout)
+	defer cancel()
+	instances, err := e.containers.List(ctx)
+	if err != nil {
+		e.log.Warn("the runtime did not answer", "error", err)
+		result.problem = model.ReasonRuntimeUnavailable
+		return result
+	}
+	result.fresh = true
+	for _, instance := range instances {
+		if instance.Authority == e.authority {
+			result.containers[instance.WorkloadID] = append(result.containers[instance.WorkloadID], instance)
+		}
+	}
+	return result
+}
+
+func (e *Engine) inputs(workloads []store.Workload, holds map[model.Reason]string, seen observation) []planner.Input {
+	peers := map[string]map[string]planner.Peer{}
+	inputs := make([]planner.Input, len(workloads))
+	for index, workload := range workloads {
+		intent := workload.Intent
+		input := planner.Input{
+			Now: seen.at, Intent: intent, Record: workload.Record, Fresh: seen.fresh,
+			Instances: seen.containers[intent.WorkloadID], ImageReady: workload.Digest != "",
+		}
+		for _, reason := range []model.Reason{model.ReasonRecoveryHold, model.ReasonMaintenance} {
+			if _, held := holds[reason]; held {
+				input.Hold = reason
+			}
+		}
+		input.StoppingSince = e.trackStopping(input)
+		inputs[index] = input
+		if peers[intent.Stack] == nil {
+			peers[intent.Stack] = map[string]planner.Peer{}
+		}
+		peers[intent.Stack][intent.Name] = peer(input)
+	}
+	for index := range inputs {
+		intent := inputs[index].Intent
+		inputs[index].DependencyProblem = planner.DependencyProblem(intent, peers[intent.Stack])
+		inputs[index].DependentsRunning = planner.DependentsRunning(intent.Name, peers[intent.Stack])
+		if intent.Desired == model.DesiredRunning {
+			inputs[index].VolumeProblem = e.volumeProblem(intent.Volumes)
+		}
+	}
+	return inputs
+}
+
+func (e *Engine) volumeProblem(volumes []model.Volume) string {
+	for _, volume := range volumes {
+		if problem := e.checkVolume(volume); problem != "" {
+			return volume.Name + ": " + problem
+		}
+	}
+	return ""
+}
+
+func (e *Engine) trackStopping(input planner.Input) time.Time {
+	id := input.Intent.WorkloadID
+	for _, instance := range input.Instances {
+		if instance.State != model.ObservedStopping {
+			continue
+		}
+		if e.stoppingSince[id].IsZero() {
+			e.stoppingSince[id] = input.Now
+		}
+		return e.stoppingSince[id]
+	}
+	if input.Fresh {
+		delete(e.stoppingSince, id)
+	}
+	return e.stoppingSince[id]
+}
+
+func peer(input planner.Input) planner.Peer {
+	result := planner.Peer{Intent: input.Intent, Health: input.Health, Stopped: input.Fresh}
+	for _, instance := range input.Instances {
+		switch instance.State {
+		case model.ObservedRunning:
+			result.Running, result.Stopped = input.Fresh, false
+			result.Current = input.Intent.IsVM() || instance.Generation == input.Intent.Generation
+		case model.ObservedCreated, model.ObservedStopped, model.ObservedCrashed:
+		default:
+			result.Stopped = false
+		}
+	}
+	return result
+}
+
+// untilNext returns when time alone can change the decision.
+func untilNext(input planner.Input, decision planner.Decision) time.Duration {
+	var at time.Time
+	switch decision.Reason {
+	case model.ReasonRetryLater:
+		at = input.Record.NextAttempt
+	case model.ReasonStopping:
+		at = input.Record.StopSentAt.Add(time.Duration(input.Intent.StopTimeout))
+	default:
+		return sweepInterval
+	}
+	return max(at.Sub(input.Now), 100*time.Millisecond)
+}
+
+func (e *Engine) fail(ctx context.Context, step string, err error) {
+	if ctx.Err() != nil {
+		return
+	}
+	e.log.Error("cannot "+step, "error", err)
+	e.publish(nil, model.ReasonStateUnwritable)
+}
+
+func (e *Engine) publish(statuses map[string]model.WorkloadStatus, problem model.Reason) {
+	e.mutex.Lock()
+	e.statuses, e.problem = statuses, problem
+	e.mutex.Unlock()
+	if e.changed != nil {
+		e.changed()
+	}
+}
+
+func newOperationID() string { return uuid.NewString() }
