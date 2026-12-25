@@ -165,7 +165,7 @@ func Run(ctx context.Context, options Options) error {
 	agent.engine = engine.New(engine.Options{
 		Store: database, Containers: containers, VMs: options.VMs, Log: options.Log, CheckVolume: options.CheckVolume, Changed: agent.publish,
 	})
-	// A restored controller has a new key, and `set-controller` can replace the file while the agent runs.
+	// SetController can replace the file while the agent runs.
 	controllerKey := func() (identity.PublicKey, error) {
 		controller, err := remote.Load(filepath.Join(options.Directory, controllerFile))
 		return controller.PublicKey, err
