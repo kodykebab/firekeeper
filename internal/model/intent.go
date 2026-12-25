@@ -1,0 +1,207 @@
+// Package model holds the types that the controller and the agent share. It does no I/O.
+package model
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"time"
+)
+
+// DesiredState is what the user wants a workload to be. The empty value is an error.
+type DesiredState string
+
+const (
+	DesiredRunning DesiredState = "RUNNING"
+	DesiredStopped DesiredState = "STOPPED"
+	DesiredRemoved DesiredState = "REMOVED"
+)
+
+// Condition says when a dependency is good enough to start a workload.
+type Condition string
+
+const (
+	ConditionStarted Condition = "started"
+	ConditionHealthy Condition = "healthy"
+)
+
+// Default stop timeouts, used when a manifest sets none.
+const (
+	DefaultContainerStopTimeout = 30 * time.Second
+	DefaultVMStopTimeout        = 120 * time.Second
+)
+
+// Intent is the desired state and configuration of one workload at one generation.
+type Intent struct {
+	WorkloadID  string       `json:"workload_id"`
+	Stack       string       `json:"stack"`
+	Name        string       `json:"name"`
+	Generation  uint64       `json:"generation"`
+	Desired     DesiredState `json:"desired"`
+	StopTimeout Duration     `json:"stop_timeout"`
+
+	// Exactly one of Container and VM is set.
+	Container *Container `json:"container,omitempty"`
+	VM        *VM        `json:"vm,omitempty"`
+	SSH       *SSH       `json:"ssh,omitempty"`
+
+	// Volumes are the volumes that must be ready before a start. A VM lists all volumes of its stack.
+	Volumes []Volume `json:"volumes,omitempty"`
+
+	Health             *HealthCheck         `json:"health,omitempty"`
+	RestartOnUnhealthy bool                 `json:"restart_on_unhealthy,omitempty"`
+	DependsOn          map[string]Condition `json:"depends_on,omitempty"`
+
+	// Restart goes up with each requested restart.
+	Restart uint64 `json:"restart,omitempty"`
+	// ForceStop lets the agent kill the workload. Only an admin request sets it.
+	ForceStop bool `json:"force_stop,omitempty"`
+	// ResolveOperation names an unresolved operation that the user has checked.
+	ResolveOperation string `json:"resolve_operation,omitempty"`
+}
+
+// Container is the configuration of a container workload.
+type Container struct {
+	Image       string           `json:"image"`
+	Pull        uint64           `json:"pull,omitempty"` // goes up when the user asks to resolve the tag again
+	Command     []string         `json:"command,omitempty"`
+	Arguments   []string         `json:"arguments,omitempty"`
+	User        string           `json:"user,omitempty"`
+	MemoryBytes int64            `json:"memory_bytes"`
+	CPUs        float64          `json:"cpus,omitempty"`
+	Init        bool             `json:"init,omitempty"`
+	Environment map[string]Value `json:"environment,omitempty"`
+	Mounts      []Mount          `json:"mounts,omitempty"`
+	Ports       []Port           `json:"ports,omitempty"`
+}
+
+// Value is a plain text value or a reference to a secret.
+type Value struct {
+	Text   string `json:"text,omitempty"`
+	Secret string `json:"secret,omitempty"`
+}
+
+// Mount puts a volume or a secret file into a container.
+type Mount struct {
+	Volume   string `json:"volume,omitempty"`
+	Secret   string `json:"secret,omitempty"`
+	Path     string `json:"path"`
+	ReadOnly bool   `json:"read_only,omitempty"`
+}
+
+// Port publishes a container port on the host.
+type Port struct {
+	Container uint16 `json:"container"`
+	Host      uint16 `json:"host"`
+	LAN       bool   `json:"lan,omitempty"`
+	Protocol  string `json:"protocol"`
+}
+
+// VM binds an existing libvirt domain.
+type VM struct {
+	DomainUUID string `json:"domain_uuid"`
+}
+
+// SSH says how `fk ssh` reaches the SSH server inside the workload.
+type SSH struct {
+	User string `json:"user"`
+	Port uint16 `json:"port"`
+}
+
+// HealthKind selects how the agent checks a workload.
+type HealthKind string
+
+const (
+	HealthTCP     HealthKind = "tcp"
+	HealthHTTP    HealthKind = "http"
+	HealthRuntime HealthKind = "runtime"
+)
+
+// HealthCheck describes one health check.
+type HealthCheck struct {
+	Kind     HealthKind `json:"kind"`
+	Port     uint16     `json:"port,omitempty"`
+	Path     string     `json:"path,omitempty"`
+	Interval Duration   `json:"interval"`
+	Timeout  Duration   `json:"timeout"`
+	Failures int        `json:"failures"`
+}
+
+// Volume is a directory on one node, identified by the UUID of its filesystem.
+type Volume struct {
+	Name           string `json:"name"`
+	Directory      string `json:"directory"`
+	FilesystemUUID string `json:"filesystem_uuid"`
+}
+
+// IsVM reports whether the workload is a VM.
+func (i Intent) IsVM() bool { return i.VM != nil }
+
+// Validate checks the rules that every intent must obey, whatever its source.
+func (i Intent) Validate() error {
+	if i.WorkloadID == "" || i.Stack == "" || i.Name == "" {
+		return fmt.Errorf("intent has no workload identity")
+	}
+	if i.Generation == 0 {
+		return fmt.Errorf("workload %s: generation is zero", i.WorkloadID)
+	}
+	switch i.Desired {
+	case DesiredRunning, DesiredStopped, DesiredRemoved:
+	default:
+		return fmt.Errorf("workload %s: desired state %q is not valid", i.WorkloadID, i.Desired)
+	}
+	if (i.Container == nil) == (i.VM == nil) {
+		return fmt.Errorf("workload %s: must be either a container or a VM", i.WorkloadID)
+	}
+	if i.StopTimeout <= 0 {
+		return fmt.Errorf("workload %s: stop timeout is not positive", i.WorkloadID)
+	}
+	if i.ForceStop && i.Desired == DesiredRunning {
+		return fmt.Errorf("workload %s: a forced stop needs a stopped or removed state", i.WorkloadID)
+	}
+	if i.RestartOnUnhealthy && (i.Health == nil || i.IsVM()) {
+		return fmt.Errorf("workload %s: restart on unhealthy needs a container with a health check", i.WorkloadID)
+	}
+	return nil
+}
+
+// Encode returns the one encoding of the intent. The content hash covers these bytes.
+func (i Intent) Encode() ([]byte, error) {
+	if err := i.Validate(); err != nil {
+		return nil, err
+	}
+	return json.Marshal(i)
+}
+
+// DecodeIntent reads an encoded intent. It rejects fields that this version does not know,
+// so an old agent never enforces only a part of a newer intent.
+func DecodeIntent(content []byte) (Intent, error) {
+	decoder := json.NewDecoder(bytes.NewReader(content))
+	decoder.DisallowUnknownFields()
+	var intent Intent
+	if err := decoder.Decode(&intent); err != nil {
+		return Intent{}, fmt.Errorf("decode intent: %w", err)
+	}
+	return intent, intent.Validate()
+}
+
+// ContentHash returns the hash that identifies the content of a generation.
+func ContentHash(content []byte) string {
+	sum := sha256.Sum256(content)
+	return hex.EncodeToString(sum[:])
+}
+
+// Duration is a time.Duration that is written as text, such as "30s".
+type Duration time.Duration
+
+// MarshalText implements encoding.TextMarshaler.
+func (d Duration) MarshalText() ([]byte, error) { return []byte(time.Duration(d).String()), nil }
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (d *Duration) UnmarshalText(text []byte) error {
+	value, err := time.ParseDuration(string(text))
+	*d = Duration(value)
+	return err
+}

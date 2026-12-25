@@ -1,0 +1,163 @@
+// Package planner decides the next step for one workload. It does no I/O and reads no clock.
+package planner
+
+import (
+	"time"
+
+	"github.com/kodykebab/firekeeper/internal/model"
+)
+
+// Limits of section 8.5 of the spec.
+const (
+	MaximumStarts   = 5
+	CrashWindow     = 10 * time.Minute
+	MaximumAttempts = 5
+	MaximumDelay    = 30 * time.Second
+)
+
+// Action is the next step for a workload.
+type Action string
+
+const (
+	ActionNone           Action = "NONE"
+	ActionObserve        Action = "OBSERVE"
+	ActionWait           Action = "WAIT"
+	ActionBlock          Action = "BLOCK"
+	ActionPull           Action = "PULL"
+	ActionCreate         Action = "CREATE"
+	ActionStart          Action = "START"
+	ActionStop           Action = "STOP"
+	ActionKill           Action = "KILL"
+	ActionDelete         Action = "DELETE"
+	ActionClearOperation Action = "CLEAR_OPERATION"
+	ActionFinish         Action = "FINISH" // the removal is complete, or the VM is no longer managed
+)
+
+// Changes reports whether the action changes a workload in the runtime.
+func (a Action) Changes() bool {
+	switch a {
+	case ActionCreate, ActionStart, ActionStop, ActionKill, ActionDelete:
+		return true
+	}
+	return false
+}
+
+// Decision is one action with its target and its explanation.
+type Decision struct {
+	Action Action
+	// Target is the runtime ID that the action applies to.
+	Target string
+	Reason model.Reason
+	Detail string
+	// Converged means that the fresh observation matches the intent.
+	Converged bool
+	// ResetCounters means that the workload ran long enough to clear its limits.
+	ResetCounters bool
+	// Reached means that a cleared operation had its effect.
+	Reached bool
+}
+
+// Input is everything that a decision depends on.
+type Input struct {
+	Now    time.Time
+	Intent model.Intent
+	Record Record
+
+	// Hold is set while a maintenance or recovery hold is active.
+	Hold model.Reason
+	// Fresh means that Instances is a complete and current answer of the runtime.
+	Fresh     bool
+	Instances []model.Instance
+	// StoppingSince is the time when the agent first saw the state STOPPING.
+	StoppingSince time.Time
+	Health        model.Health
+
+	ImageReady bool
+	// VolumeProblem and DependencyProblem block a start while they are not empty.
+	VolumeProblem     string
+	DependencyProblem string
+	// DependentsRunning means that workloads that need this one must stop first.
+	DependentsRunning bool
+	// DomainProblem is the result of the checks before the first change of a VM.
+	DomainProblem string
+}
+
+// Decide returns the next step.
+func Decide(in Input) Decision {
+	if in.Hold != model.ReasonNone {
+		return Decision{Action: ActionWait, Reason: in.Hold}
+	}
+	if !in.Fresh {
+		return Decision{Action: ActionObserve, Reason: model.ReasonNotObserved}
+	}
+	if in.Intent.IsVM() {
+		return decideVM(in)
+	}
+	return decideContainer(in)
+}
+
+// canStart reports whether another start stays within the crash limit.
+func (in Input) canStart() bool {
+	return !in.Record.CrashLoop && len(recentStarts(in.Record.Starts, in.Now)) < MaximumStarts
+}
+
+// start returns ActionStart, or the reason why a start must not happen now.
+func (in Input) start(action Action, target string) Decision {
+	switch {
+	case !in.canStart():
+		return block(model.ReasonCrashLoop, "the workload started five times in ten minutes")
+	case in.VolumeProblem != "":
+		return wait(model.ReasonVolumeNotReady, in.VolumeProblem)
+	case in.DependencyProblem != "":
+		return wait(model.ReasonDependency, in.DependencyProblem)
+	}
+	return in.attempt(action, target)
+}
+
+// attempt returns the action, unless earlier failures forbid it.
+func (in Input) attempt(action Action, target string) Decision {
+	if in.Record.Attempts >= MaximumAttempts {
+		return block(model.ReasonActionFailed, in.Record.LastError)
+	}
+	if in.Now.Before(in.Record.NextAttempt) {
+		return wait(model.ReasonRetryLater, in.Record.LastError)
+	}
+	return Decision{Action: action, Target: target}
+}
+
+// stop sends one stop request, then waits for its effect.
+func (in Input) stop(instance model.Instance) Decision {
+	if in.Intent.ForceStop {
+		return in.attempt(ActionKill, instance.RuntimeID)
+	}
+	if in.DependentsRunning {
+		return wait(model.ReasonDependency, "workloads that need this one are still running")
+	}
+	// A start after the signal begins a new run, which needs its own signal.
+	if in.Record.StopSentTo != instance.RuntimeID || instance.StartedAt.After(in.Record.StopSentAt) {
+		return in.attempt(ActionStop, instance.RuntimeID)
+	}
+	return in.waitForStop(in.Record.StopSentAt)
+}
+
+func (in Input) waitForStop(since time.Time) Decision {
+	if !since.IsZero() && in.Now.Sub(since) >= time.Duration(in.Intent.StopTimeout) {
+		return block(model.ReasonStopTimeout, "the workload did not stop in time")
+	}
+	return wait(model.ReasonStopping, "")
+}
+
+// running returns the decision for an instance that already matches the intent.
+func (in Input) running(instance model.Instance) Decision {
+	longRun := !instance.StartedAt.IsZero() && in.Now.Sub(instance.StartedAt) >= CrashWindow && in.Health != model.HealthUnhealthy
+	used := in.Record.Attempts > 0 || in.Record.CrashLoop
+	return Decision{Action: ActionNone, Converged: true, ResetCounters: longRun && used}
+}
+
+func wait(reason model.Reason, detail string) Decision {
+	return Decision{Action: ActionWait, Reason: reason, Detail: detail}
+}
+
+func block(reason model.Reason, detail string) Decision {
+	return Decision{Action: ActionBlock, Reason: reason, Detail: detail}
+}

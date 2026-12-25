@@ -1,0 +1,142 @@
+package planner
+
+import "github.com/kodykebab/firekeeper/internal/model"
+
+// decideContainer implements the table of section 8.1 of the spec.
+func decideContainer(in Input) Decision {
+	if in.Record.Operation != nil {
+		// Every container call can be repeated, and the observation is fresh.
+		return Decision{Action: ActionClearOperation}
+	}
+	current, older, problem := in.sortInstances()
+	if problem != nil {
+		return *problem
+	}
+	switch in.Intent.Desired {
+	case model.DesiredRunning:
+		return in.runContainer(current, older)
+	case model.DesiredStopped:
+		return in.stopContainers(false)
+	}
+	return in.stopContainers(true)
+}
+
+// sortInstances finds the container of the current generation and the older ones.
+func (in Input) sortInstances() (current *model.Instance, older []model.Instance, problem *Decision) {
+	seen := map[uint64]bool{}
+	for index, instance := range in.Instances {
+		if seen[instance.Generation] {
+			decision := block(model.ReasonDuplicate, "two containers have the same generation")
+			return nil, nil, &decision
+		}
+		seen[instance.Generation] = true
+		switch {
+		case instance.Generation > in.Intent.Generation:
+			decision := block(model.ReasonNewerGeneration, "a container of a newer generation exists")
+			return nil, nil, &decision
+		case instance.Generation < in.Intent.Generation:
+			older = append(older, instance)
+		default:
+			current = &in.Instances[index]
+		}
+	}
+	return current, older, nil
+}
+
+func (in Input) runContainer(current *model.Instance, older []model.Instance) Decision {
+	if current != nil && current.State == model.ObservedRunning {
+		return in.keepRunning(*current, older)
+	}
+	if current != nil {
+		if decision, waiting := in.waitForSettledState(*current); waiting {
+			return decision
+		}
+	}
+	if current == nil {
+		return in.replace(older)
+	}
+	if running := active(older); running != nil {
+		return in.stopActive(*running)
+	}
+	return in.start(ActionStart, current.RuntimeID)
+}
+
+// replace stops the old container only when the new one can be created at once.
+func (in Input) replace(older []model.Instance) Decision {
+	creation := in.start(ActionCreate, "")
+	if creation.Action != ActionCreate {
+		return creation
+	}
+	if !in.ImageReady {
+		return in.attempt(ActionPull, "")
+	}
+	if running := active(older); running != nil {
+		return in.stopActive(*running)
+	}
+	return creation
+}
+
+func (in Input) keepRunning(current model.Instance, older []model.Instance) Decision {
+	if running := active(older); running != nil {
+		return in.stopActive(*running)
+	}
+	wasHealthy := in.Record.HealthyID == current.RuntimeID && in.Record.HealthyStart.Equal(current.StartedAt)
+	if in.Intent.RestartOnUnhealthy && in.Health == model.HealthUnhealthy && wasHealthy {
+		if !in.canStart() {
+			return block(model.ReasonCrashLoop, "the workload is unhealthy and started five times in ten minutes")
+		}
+		return in.stop(current)
+	}
+	if len(older) > 0 {
+		return in.attempt(ActionDelete, older[0].RuntimeID)
+	}
+	return in.running(current)
+}
+
+// stopContainers stops every container of the workload and can delete them.
+func (in Input) stopContainers(remove bool) Decision {
+	if running := active(in.Instances); running != nil {
+		return in.stopActive(*running)
+	}
+	if remove && len(in.Instances) > 0 {
+		return in.attempt(ActionDelete, in.Instances[0].RuntimeID)
+	}
+	if remove {
+		return Decision{Action: ActionFinish, Converged: true}
+	}
+	return Decision{Action: ActionNone, Converged: true}
+}
+
+// stopActive stops a container that is not at rest.
+func (in Input) stopActive(instance model.Instance) Decision {
+	if instance.State == model.ObservedRunning || in.Intent.ForceStop {
+		return in.stop(instance)
+	}
+	decision, _ := in.waitForSettledState(instance)
+	return decision
+}
+
+// waitForSettledState handles the states in which the agent must not act.
+func (in Input) waitForSettledState(instance model.Instance) (Decision, bool) {
+	switch instance.State {
+	case model.ObservedPaused:
+		return block(model.ReasonPaused, "another tool paused the container"), true
+	case model.ObservedStopping:
+		return in.waitForStop(in.StoppingSince), true
+	case model.ObservedCreated, model.ObservedStopped, model.ObservedCrashed:
+		return Decision{}, false
+	}
+	return block(model.ReasonUnexpectedState, instance.RawState), true
+}
+
+// active returns the first instance that still holds processes, or nil.
+func active(instances []model.Instance) *model.Instance {
+	for index, instance := range instances {
+		switch instance.State {
+		case model.ObservedCreated, model.ObservedStopped, model.ObservedCrashed, model.ObservedMissing:
+		default:
+			return &instances[index]
+		}
+	}
+	return nil
+}

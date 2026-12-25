@@ -1,0 +1,69 @@
+package model
+
+import "time"
+
+// ObservedState is what a runtime reports about a workload.
+type ObservedState string
+
+const (
+	ObservedUnknown  ObservedState = "UNKNOWN"
+	ObservedMissing  ObservedState = "MISSING"
+	ObservedCreated  ObservedState = "CREATED"
+	ObservedStopped  ObservedState = "STOPPED"
+	ObservedRunning  ObservedState = "RUNNING"
+	ObservedPaused   ObservedState = "PAUSED"
+	ObservedStopping ObservedState = "STOPPING"
+	ObservedCrashed  ObservedState = "CRASHED"
+	ObservedOther    ObservedState = "OTHER"
+)
+
+// Health is the result of the health checks of a workload.
+type Health string
+
+const (
+	HealthUnknown   Health = "" // no check, or no result yet
+	HealthHealthy   Health = "HEALTHY"
+	HealthUnhealthy Health = "UNHEALTHY"
+)
+
+// Instance is one container or one VM that the runtime reports for a workload.
+type Instance struct {
+	RuntimeID   string        `json:"runtime_id"`
+	WorkloadID  string        `json:"workload_id"`
+	Authority   string        `json:"authority,omitempty"`
+	Generation  uint64        `json:"generation"` // zero for a VM
+	State       ObservedState `json:"state"`
+	RawState    string        `json:"raw_state"`
+	Reason      string        `json:"reason,omitempty"`
+	ExitCode    int           `json:"exit_code,omitempty"`
+	ProcessID   int           `json:"process_id,omitempty"`
+	StartedAt   time.Time     `json:"started_at,omitzero"`
+	ImageDigest string        `json:"image_digest,omitempty"`
+}
+
+// Reason explains why the agent waits or why a person must act.
+type Reason string
+
+const (
+	ReasonNone               Reason = ""
+	ReasonMaintenance        Reason = "MAINTENANCE"
+	ReasonRecoveryHold       Reason = "RECOVERY_HOLD"
+	ReasonNotObserved        Reason = "NOT_OBSERVED"
+	ReasonDependency         Reason = "DEPENDENCY"
+	ReasonVolumeNotReady     Reason = "VOLUME_NOT_READY"
+	ReasonRetryLater         Reason = "RETRY_LATER"
+	ReasonStopping           Reason = "STOPPING"
+	ReasonPaused             Reason = "PAUSED"
+	ReasonDuplicate          Reason = "DUPLICATE"
+	ReasonNewerGeneration    Reason = "NEWER_GENERATION"
+	ReasonStopTimeout        Reason = "STOP_TIMEOUT"
+	ReasonCrashLoop          Reason = "CRASH_LOOP"
+	ReasonActionFailed       Reason = "ACTION_FAILED"
+	ReasonOperationUnknown   Reason = "OPERATION_UNKNOWN"
+	ReasonDomainMissing      Reason = "DOMAIN_MISSING"
+	ReasonDomainUnsafe       Reason = "DOMAIN_UNSAFE"
+	ReasonDomainCrashed      Reason = "DOMAIN_CRASHED"
+	ReasonUnexpectedState    Reason = "UNEXPECTED_STATE"
+	ReasonRuntimeUnavailable Reason = "RUNTIME_UNAVAILABLE"
+	ReasonStateUnwritable    Reason = "STATE_UNWRITABLE"
+)

@@ -1,0 +1,242 @@
+package planner
+
+import (
+	"testing"
+	"time"
+
+	"github.com/kodykebab/firekeeper/internal/model"
+)
+
+var now = time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
+
+func container(id string, generation uint64, state model.ObservedState) model.Instance {
+	return model.Instance{RuntimeID: id, Generation: generation, State: state, StartedAt: now.Add(-time.Minute)}
+}
+
+// input describes a container at generation 2 with nothing in its way.
+func input(desired model.DesiredState, instances ...model.Instance) Input {
+	return Input{
+		Now: now, Fresh: true, ImageReady: true, Instances: instances,
+		Intent: model.Intent{
+			WorkloadID: "w1", Stack: "notes", Name: "web", Generation: 2, Desired: desired,
+			StopTimeout: model.Duration(30 * time.Second), Container: &model.Container{Image: "web:1", MemoryBytes: 1 << 20},
+		},
+	}
+}
+
+func domain(state model.ObservedState) model.Instance {
+	return model.Instance{RuntimeID: "vm", State: state, Reason: "io-error"}
+}
+
+func vmInput(desired model.DesiredState, instances ...model.Instance) Input {
+	in := input(desired, instances...)
+	in.Intent.Container, in.Intent.VM = nil, &model.VM{DomainUUID: "vm"}
+	return in
+}
+
+func with(in Input, change func(*Input)) Input {
+	change(&in)
+	return in
+}
+
+func fiveStarts(in *Input) {
+	for minute := range 5 {
+		in.Record.Starts = append(in.Record.Starts, now.Add(-time.Duration(minute)*time.Minute))
+	}
+}
+
+func stopSent(age time.Duration) func(*Input) {
+	return func(in *Input) {
+		in.Instances[0].StartedAt = now.Add(-time.Hour)
+		in.Record.StopSentTo, in.Record.StopSentAt = in.Instances[0].RuntimeID, now.Add(-age)
+	}
+}
+
+type expectation struct {
+	name   string
+	in     Input
+	action Action
+	target string
+	reason model.Reason
+}
+
+func check(t *testing.T, cases []expectation) {
+	t.Helper()
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			got := Decide(test.in)
+			if got.Action != test.action || got.Target != test.target || got.Reason != test.reason {
+				t.Errorf("got %s %q %s (%s), want %s %q %s", got.Action, got.Target, got.Reason, got.Detail, test.action, test.target, test.reason)
+			}
+		})
+	}
+}
+
+// TestContainerTable covers acceptance test A01 for section 8.1 of the spec.
+func TestContainerTable(t *testing.T) {
+	const running, stopped, removed = model.DesiredRunning, model.DesiredStopped, model.DesiredRemoved
+	check(t, []expectation{
+		{"running, current", input(running, container("c2", 2, model.ObservedRunning)), ActionNone, "", ""},
+		{"missing", input(running), ActionCreate, "", ""},
+		{"missing, image not pulled", with(input(running), func(in *Input) { in.ImageReady = false }), ActionPull, "", ""},
+		{"created", input(running, container("c2", 2, model.ObservedCreated)), ActionStart, "c2", ""},
+		{"exited", input(running, container("c2", 2, model.ObservedCrashed)), ActionStart, "c2", ""},
+		{"exited, at the crash limit", with(input(running, container("c2", 2, model.ObservedCrashed)), fiveStarts), ActionBlock, "", model.ReasonCrashLoop},
+		{"older runs, image not pulled", with(input(running, container("c1", 1, model.ObservedRunning)), func(in *Input) { in.ImageReady = false }), ActionPull, "", ""},
+		{"older runs", input(running, container("c1", 1, model.ObservedRunning)), ActionStop, "c1", ""},
+		{"older runs, volume missing", with(input(running, container("c1", 1, model.ObservedRunning)), func(in *Input) { in.VolumeProblem = "gone" }), ActionWait, "", model.ReasonVolumeNotReady},
+		{"older exited", input(running, container("c1", 1, model.ObservedStopped)), ActionCreate, "", ""},
+		{"older exited, new runs", input(running, container("c1", 1, model.ObservedStopped), container("c2", 2, model.ObservedRunning)), ActionDelete, "c1", ""},
+		{"older paused", input(running, container("c1", 1, model.ObservedPaused)), ActionBlock, "", model.ReasonPaused},
+		{"paused", input(running, container("c2", 2, model.ObservedPaused)), ActionBlock, "", model.ReasonPaused},
+		{"stopping", input(running, container("c2", 2, model.ObservedStopping)), ActionWait, "", model.ReasonStopping},
+		{"stopping for too long", with(input(running, container("c2", 2, model.ObservedStopping)), func(in *Input) { in.StoppingSince = now.Add(-31 * time.Second) }), ActionBlock, "", model.ReasonStopTimeout},
+		{"stop a running one", input(stopped, container("c1", 1, model.ObservedRunning)), ActionStop, "c1", ""},
+		{"stop was sent", with(input(stopped, container("c1", 1, model.ObservedRunning)), stopSent(29*time.Second)), ActionWait, "", model.ReasonStopping},
+		{"stop timed out", with(input(stopped, container("c1", 1, model.ObservedRunning)), stopSent(30*time.Second)), ActionBlock, "", model.ReasonStopTimeout},
+		{"stop, exited", input(stopped, container("c1", 1, model.ObservedStopped)), ActionNone, "", ""},
+		{"stop, missing", input(stopped), ActionNone, "", ""},
+		{"stop, paused", input(stopped, container("c1", 1, model.ObservedPaused)), ActionBlock, "", model.ReasonPaused},
+		{"remove a running one", input(removed, container("c1", 1, model.ObservedRunning)), ActionStop, "c1", ""},
+		{"remove, exited", input(removed, container("c1", 1, model.ObservedStopped)), ActionDelete, "c1", ""},
+		{"remove, gone", input(removed), ActionFinish, "", ""},
+		{"not fresh", with(input(running), func(in *Input) { in.Fresh = false }), ActionObserve, "", model.ReasonNotObserved},
+		{"duplicate", input(running, container("a", 2, model.ObservedRunning), container("b", 2, model.ObservedStopped)), ActionBlock, "", model.ReasonDuplicate},
+		{"newer generation", input(running, container("c3", 3, model.ObservedRunning)), ActionBlock, "", model.ReasonNewerGeneration},
+	})
+}
+
+// TestVMTable covers acceptance test A01 for section 8.2 of the spec.
+func TestVMTable(t *testing.T) {
+	const running, stopped, removed = model.DesiredRunning, model.DesiredStopped, model.DesiredRemoved
+	unresolved := func(action Action) func(*Input) {
+		return func(in *Input) { in.Record.Operation = &Operation{ID: "op1", Action: action, Target: "vm"} }
+	}
+	check(t, []expectation{
+		{"running", vmInput(running, domain(model.ObservedRunning)), ActionNone, "", ""},
+		{"shut off", vmInput(running, domain(model.ObservedStopped)), ActionStart, "vm", ""},
+		{"shut off, at the crash limit", with(vmInput(running, domain(model.ObservedStopped)), fiveStarts), ActionBlock, "", model.ReasonCrashLoop},
+		{"crashed", vmInput(running, domain(model.ObservedCrashed)), ActionObserve, "", model.ReasonDomainCrashed},
+		{"paused", vmInput(running, domain(model.ObservedPaused)), ActionBlock, "", model.ReasonPaused},
+		{"other", vmInput(running, domain(model.ObservedOther)), ActionBlock, "", model.ReasonUnexpectedState},
+		{"shutting down", vmInput(running, domain(model.ObservedStopping)), ActionWait, "", model.ReasonStopping},
+		{"stop a running one", vmInput(stopped, domain(model.ObservedRunning)), ActionStop, "vm", ""},
+		{"stop was sent", with(vmInput(stopped, domain(model.ObservedRunning)), stopSent(time.Second)), ActionWait, "", model.ReasonStopping},
+		{"stop, shut off", vmInput(stopped, domain(model.ObservedStopped)), ActionNone, "", ""},
+		{"stop, paused", vmInput(stopped, domain(model.ObservedPaused)), ActionBlock, "", model.ReasonPaused},
+		{"stop, crashed", vmInput(stopped, domain(model.ObservedCrashed)), ActionBlock, "", model.ReasonDomainCrashed},
+		{"missing", vmInput(running), ActionBlock, "", model.ReasonDomainMissing},
+		{"stop, missing", vmInput(stopped, domain(model.ObservedMissing)), ActionBlock, "", model.ReasonDomainMissing},
+		{"remove", vmInput(removed, domain(model.ObservedRunning)), ActionFinish, "", ""},
+		{"not fresh", with(vmInput(running), func(in *Input) { in.Fresh = false }), ActionObserve, "", model.ReasonNotObserved},
+		{"unsafe domain", with(vmInput(running, domain(model.ObservedStopped)), func(in *Input) { in.DomainProblem = "autostart is on" }), ActionBlock, "", model.ReasonDomainUnsafe},
+		{"unknown start", with(vmInput(running, domain(model.ObservedStopped)), unresolved(ActionStart)), ActionBlock, "", model.ReasonOperationUnknown},
+		{"unknown start that worked", with(vmInput(running, domain(model.ObservedRunning)), unresolved(ActionStart)), ActionClearOperation, "", ""},
+		{"unknown stop", with(vmInput(stopped, domain(model.ObservedRunning)), unresolved(ActionStop)), ActionBlock, "", model.ReasonOperationUnknown},
+		{"resolved by the user", with(with(vmInput(stopped, domain(model.ObservedRunning)), unresolved(ActionStop)), func(in *Input) { in.Intent.ResolveOperation = "op1" }), ActionClearOperation, "", ""},
+		{"restart", with(vmInput(running, domain(model.ObservedRunning)), func(in *Input) { in.Intent.Restart = 1 }), ActionStop, "vm", ""},
+		{"restart done", with(vmInput(running, domain(model.ObservedRunning)), func(in *Input) { in.Intent.Restart, in.Record.CompletedRestart = 1, 1 }), ActionNone, "", ""},
+	})
+}
+
+func TestHoldStopsEveryAction(t *testing.T) {
+	for _, hold := range []model.Reason{model.ReasonMaintenance, model.ReasonRecoveryHold} {
+		in := with(input(model.DesiredRunning), func(in *Input) { in.Hold = hold })
+		if got := Decide(in); got.Action != ActionWait || got.Reason != hold {
+			t.Errorf("%s: got %+v", hold, got)
+		}
+	}
+}
+
+// TestUnhealthy covers acceptance test A26.
+func TestUnhealthy(t *testing.T) {
+	unhealthy := func(restart, wasHealthy bool) Input {
+		in := input(model.DesiredRunning, container("c2", 2, model.ObservedRunning))
+		in.Health, in.Intent.RestartOnUnhealthy = model.HealthUnhealthy, restart
+		if wasHealthy {
+			in.Record.HealthyID, in.Record.HealthyStart = "c2", in.Instances[0].StartedAt
+		}
+		return in
+	}
+	earlierRun := unhealthy(true, true)
+	earlierRun.Record.HealthyStart = now.Add(-time.Hour)
+	check(t, []expectation{
+		{"opted in", unhealthy(true, true), ActionStop, "c2", ""},
+		{"not opted in", unhealthy(false, true), ActionNone, "", ""},
+		{"never healthy", unhealthy(true, false), ActionNone, "", ""},
+		{"healthy only in an earlier run", earlierRun, ActionNone, "", ""},
+		{"at the crash limit", with(unhealthy(true, true), fiveStarts), ActionBlock, "", model.ReasonCrashLoop},
+		{"ignores the signal", with(unhealthy(true, true), func(in *Input) {
+			in.Record.StopSentTo, in.Record.StopSentAt = "c2", now.Add(-30*time.Second)
+		}), ActionBlock, "", model.ReasonStopTimeout},
+	})
+}
+
+func TestForceStopNeedsTheFlag(t *testing.T) {
+	in := with(input(model.DesiredStopped, container("c1", 1, model.ObservedRunning)), stopSent(time.Hour))
+	if got := Decide(in); got.Action != ActionBlock {
+		t.Fatalf("a timeout led to %s", got.Action)
+	}
+	in.Intent.ForceStop = true
+	if got := Decide(in); got.Action != ActionKill {
+		t.Fatalf("got %s, want a kill", got.Action)
+	}
+}
+
+func TestRetryLimit(t *testing.T) {
+	record := Record{}
+	at := now
+	for attempt := range MaximumAttempts {
+		in := with(input(model.DesiredRunning), func(in *Input) { in.Now, in.Record = at, record })
+		decision := Decide(in)
+		if decision.Action != ActionCreate {
+			t.Fatalf("attempt %d: got %s %s", attempt+1, decision.Action, decision.Reason)
+		}
+		record = record.Begin("op", decision, at).Fail("no space", true, at)
+		if delay := record.NextAttempt.Sub(at); delay <= 0 || delay > MaximumDelay {
+			t.Fatalf("attempt %d: delay %s", attempt+1, delay)
+		}
+		early := with(in, func(in *Input) { in.Record = record })
+		if got := Decide(early); attempt < MaximumAttempts-1 && got.Reason != model.ReasonRetryLater {
+			t.Fatalf("attempt %d: retried without a delay: %s", attempt+1, got.Action)
+		}
+		at = record.NextAttempt
+	}
+	blocked := with(input(model.DesiredRunning), func(in *Input) { in.Now, in.Record = at, record })
+	if got := Decide(blocked); got.Reason != model.ReasonActionFailed || got.Detail != "no space" {
+		t.Fatalf("got %+v", got)
+	}
+	if again := record.ForNewGeneration(); again.Attempts != 0 {
+		t.Fatal("a new generation kept the old attempts")
+	}
+}
+
+func TestStopSignalPerRun(t *testing.T) {
+	in := with(input(model.DesiredStopped, container("c1", 1, model.ObservedRunning)), stopSent(time.Minute))
+	in.Instances[0].StartedAt = now.Add(-time.Second)
+	if got := Decide(in); got.Action != ActionStop {
+		t.Fatalf("a container that was started again got %s", got.Action)
+	}
+}
+
+func TestDependencies(t *testing.T) {
+	web := model.Intent{Name: "web", Desired: model.DesiredRunning, DependsOn: map[string]model.Condition{"db": model.ConditionHealthy}}
+	database := Peer{Running: true, Current: true, Health: model.HealthUnknown}
+	if DependencyProblem(web, map[string]Peer{"db": database}) == "" {
+		t.Error("a dependency without a health result counted as healthy")
+	}
+	database.Health = model.HealthHealthy
+	if problem := DependencyProblem(web, map[string]Peer{"db": database}); problem != "" {
+		t.Error(problem)
+	}
+	if DependencyProblem(web, nil) == "" {
+		t.Error("a missing dependency was accepted")
+	}
+	if DependentsRunning("db", map[string]Peer{"web": {Intent: web, Running: true}}) {
+		t.Error("the stop waits for a workload that should keep running")
+	}
+	web.Desired = model.DesiredStopped
+	if !DependentsRunning("db", map[string]Peer{"web": {Intent: web, Running: true}}) {
+		t.Error("the stop does not wait for its dependent")
+	}
+}
