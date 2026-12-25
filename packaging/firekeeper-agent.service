@@ -1,0 +1,22 @@
+[Unit]
+Description=Firekeeper agent
+Documentation=https://github.com/kodykebab/firekeeper
+# Units stop in the reverse order. The agent must stop before the runtimes, or a shutdown of the
+# host looks like a crash of the workloads.
+After=network-online.target docker.service podman.service podman.socket libvirtd.service virtqemud.service
+Wants=network-online.target
+ConditionPathExists=/var/lib/firekeeper-agent/controller.json
+
+[Service]
+User=firekeeper
+ExecStart=/usr/bin/firekeeper-agent run
+Restart=always
+RestartSec=2
+# No option here may give the unit its own mounts, such as ProtectSystem or PrivateTmp. The agent
+# must see the real state of each volume.
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

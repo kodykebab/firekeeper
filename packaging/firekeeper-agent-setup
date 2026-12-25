@@ -1,0 +1,86 @@
+#!/bin/sh
+# Prepares this host for the Firekeeper agent. A second run changes nothing that is already there.
+set -eu
+
+usage() {
+	cat >&2 <<'EOF'
+Usage: firekeeper-agent-setup podman|docker [libvirt]
+
+  podman    run containers with rootless Podman of the user firekeeper (recommended)
+  docker    run containers with the Docker of this host
+  libvirt   also manage existing VMs
+
+Access to Docker or libvirt gives the user firekeeper the same power as root on this host.
+EOF
+	exit 2
+}
+
+configuration=/etc/firekeeper/agent.yaml
+
+setup_podman() {
+	command -v podman >/dev/null || { echo "Install podman first." >&2; exit 1; }
+	uid=$(id -u firekeeper)
+	for file in /etc/subuid /etc/subgid; do
+		touch "$file"
+		grep -q '^firekeeper:' "$file" && continue
+		# The new range starts after the last one that exists.
+		awk -F: 'BEGIN { next_id = 100000 } $2 + $3 > next_id { next_id = $2 + $3 } END { print "firekeeper:" next_id ":65536" }' "$file" >"$file.firekeeper"
+		cat "$file.firekeeper" >>"$file"
+		rm "$file.firekeeper"
+	done
+	# Without the io controller, the containers have no disk metrics. A change restarts the user
+	# session, so this comes before the first container.
+	directory=/etc/systemd/system/user@$uid.service.d
+	if [ ! -e "$directory/firekeeper.conf" ]; then
+		mkdir -p "$directory"
+		printf '[Service]\nDelegate=cpu cpuset io memory pids\n' >"$directory/firekeeper.conf"
+	fi
+	# The containers live in the user session, so the agent must stop before it.
+	mkdir -p /etc/systemd/system/firekeeper-agent.service.d
+	printf '[Unit]\nAfter=user@%s.service\nWants=user@%s.service\n' "$uid" "$uid" >/etc/systemd/system/firekeeper-agent.service.d/podman.conf
+	systemctl daemon-reload
+	loginctl enable-linger firekeeper
+	systemctl start "user@$uid.service"
+	systemctl --user --machine=firekeeper@ enable --now podman.socket
+	runtime=unix:///run/user/$uid/podman/podman.sock
+}
+
+setup_docker() {
+	getent group docker >/dev/null || { echo "Install Docker first." >&2; exit 1; }
+	usermod --append --groups docker firekeeper
+	runtime=unix:///run/docker.sock
+}
+
+setup_libvirt() {
+	getent group libvirt >/dev/null || { echo "Install libvirt first." >&2; exit 1; }
+	usermod --append --groups libvirt firekeeper
+	libvirt=/run/libvirt/libvirt-sock
+}
+
+[ $# -ge 1 ] && [ $# -le 2 ] || usage
+[ "$(id -u)" = 0 ] || { echo "Run this as root." >&2; exit 1; }
+[ "${2:-libvirt}" = libvirt ] || usage
+[ ! -e $configuration ] || { echo "$configuration already exists. Change it there." >&2; exit 1; }
+
+libvirt=
+case $1 in
+	podman) setup_podman ;;
+	docker) setup_docker ;;
+	*) usage ;;
+esac
+[ $# = 1 ] || setup_libvirt
+
+mkdir -p /etc/firekeeper
+{
+	echo "directory: /var/lib/firekeeper-agent"
+	echo "runtime: $runtime"
+	[ -z "$libvirt" ] || echo "libvirt: $libvirt"
+} >$configuration.new
+mv $configuration.new $configuration
+
+cat <<EOF
+The host is ready. Join a controller, then start the agent:
+
+  sudo -u firekeeper firekeeper-agent enroll TOKEN
+  sudo systemctl enable --now firekeeper-agent
+EOF

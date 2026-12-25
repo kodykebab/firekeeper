@@ -1,0 +1,94 @@
+version: 2
+project_name: firekeeper
+dist: .tmp/release
+
+before:
+  hooks:
+    - npm --prefix web ci
+    - npm --prefix web run build
+
+builds:
+  - &build
+    id: fk
+    main: ./cmd/firekeeper
+    binary: fk
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X main.version={{ .Version }}"]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+  - <<: *build
+    id: agent
+    main: ./cmd/firekeeper-agent
+    binary: firekeeper-agent
+    ldflags: ["-s -w -X github.com/kodykebab/firekeeper/internal/agent.Version={{ .Version }}"]
+    goos: [linux]
+  - <<: *build
+    id: controller
+    main: ./cmd/firekeeper-controller
+    binary: firekeeper-controller
+    ldflags: ["-s -w -X github.com/kodykebab/firekeeper/internal/controller.Version={{ .Version }}"]
+    goos: [linux, darwin]
+
+archives:
+  - formats: [tar.gz]
+    name_template: "firekeeper_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    allow_different_binary_count: true
+
+nfpms:
+  - &package
+    id: fk
+    package_name: firekeeper-cli
+    ids: [fk]
+    description: Run containers and VMs on your own machines. This is the command line.
+    maintainer: The Firekeeper authors <noreply@github.com>
+    homepage: https://github.com/kodykebab/firekeeper
+    license: Apache-2.0
+    formats: [deb, rpm, archlinux]
+    bindir: /usr/bin
+  - <<: *package
+    id: agent
+    package_name: firekeeper-agent
+    ids: [agent]
+    description: Runs containers and VMs of a Firekeeper cluster on this host.
+    dependencies: [systemd]
+    # Without polkit, logind does not let the agent delay a sleep.
+    recommends: [polkit]
+    overrides: { deb: { dependencies: [systemd], recommends: [polkitd] } }
+    contents:
+      - { src: packaging/firekeeper-agent.service, dst: /usr/lib/systemd/system/firekeeper-agent.service }
+      - { src: packaging/firekeeper-agent.sysusers, dst: /usr/lib/sysusers.d/firekeeper-agent.conf }
+      - { src: packaging/firekeeper-agent.tmpfiles, dst: /usr/lib/tmpfiles.d/firekeeper-agent.conf }
+      - { src: packaging/firekeeper-agent-setup, dst: /usr/bin/firekeeper-agent-setup, file_info: { mode: 0755 } }
+    scripts: { postinstall: packaging/after-install.sh, preremove: packaging/before-remove-agent.sh }
+  - <<: *package
+    id: controller
+    package_name: firekeeper-controller
+    ids: [controller]
+    description: Keeps the wanted state of a Firekeeper cluster and serves its API.
+    dependencies: [systemd, firekeeper-cli]
+    contents:
+      - { src: packaging/firekeeper-controller.service, dst: /usr/lib/systemd/system/firekeeper-controller.service }
+      - { src: packaging/firekeeper-controller.sysusers, dst: /usr/lib/sysusers.d/firekeeper-controller.conf }
+    scripts: { postinstall: packaging/after-install.sh, preremove: packaging/before-remove-controller.sh }
+
+dockers_v2:
+  - ids: [fk, controller]
+    images: [ghcr.io/kodykebab/firekeeper-controller]
+    dockerfile: packaging/Dockerfile
+    platforms: [linux/amd64, linux/arm64]
+    tags: ["{{ .Version }}"]
+
+checksum:
+  name_template: checksums.txt
+
+# The signature covers the checksums, and the checksums cover every file.
+signs:
+  - cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sigstore.json"
+    args: [sign-blob, "--bundle=${signature}", "${artifact}", --yes]
+
+release:
+  draft: true

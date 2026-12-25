@@ -1,0 +1,35 @@
+[Unit]
+Description=Firekeeper controller
+Documentation=https://github.com/kodykebab/firekeeper
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/firekeeper/controller.yaml
+
+[Service]
+User=firekeeper-controller
+ExecStart=/usr/bin/firekeeper-controller
+# systemd gives the files of `sudo fk init` to the user of this unit.
+StateDirectory=firekeeper-controller
+StateDirectoryMode=0700
+Restart=always
+RestartSec=2
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
