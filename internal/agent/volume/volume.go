@@ -60,6 +60,16 @@ func Create(directory string) (string, error) {
 	return found.uuid()
 }
 
+// OnRootFilesystem reports whether a file is on the filesystem that the host starts from.
+func OnRootFilesystem(path string) (bool, error) {
+	root, err := mountOf("/")
+	if err != nil {
+		return false, err
+	}
+	found, err := mountOf(path)
+	return found.source == root.source, err
+}
+
 type mount struct {
 	point    string
 	source   string

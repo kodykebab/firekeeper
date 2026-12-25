@@ -51,6 +51,9 @@ type VMs interface {
 	// Stop requests one guest shutdown.
 	Stop(ctx context.Context, uuid string) error
 	Kill(ctx context.Context, uuid string) error
+	// Dial connects to a TCP port of a running domain, and never to another host.
+	Dial(ctx context.Context, uuid string, port uint16) (net.Conn, error)
+	// Watch calls changed after each domain event, until the stream breaks.
 	Watch(ctx context.Context, changed func()) error
 }
 
