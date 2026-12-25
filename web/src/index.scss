@@ -253,10 +253,14 @@ pre {
 }
 
 /* The text of a button without a border starts where the text of the cell starts. */
-.rows td .cds--btn--ghost:first-child,
-.rows td .actions > :first-child,
-.section__header + .actions--start > .cds--btn--ghost:first-child {
+.rows td > .cds--btn--ghost,
+.rows td .actions,
+.roles .cds--btn--ghost {
   margin-inline-start: -16px;
+}
+
+.roles li {
+  column-gap: 24px;
 }
 
 .rows td .actions,
