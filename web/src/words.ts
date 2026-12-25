@@ -1,0 +1,32 @@
+import type { Duration, Timestamp } from "@bufbuild/protobuf/wkt";
+import { durationMs, timestampDate } from "@bufbuild/protobuf/wkt";
+
+/** Turns an enum name such as NOT_IN_MANIFEST into "Not in manifest". */
+export function word(names: Record<number, string>, value: number): string {
+  const name = names[value] ?? "";
+  if (value === 0 || !name) return "-";
+  const text = name.toLowerCase().replaceAll("_", " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+export function short(milliseconds: number): string {
+  const seconds = Math.max(0, Math.floor(milliseconds / 1000));
+  if (seconds < 60) return `${seconds} s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min`;
+  if (seconds < 48 * 3600) return `${Math.floor(seconds / 3600)} h`;
+  return `${Math.floor(seconds / 86400)} days`;
+}
+
+/** The age of something, counted on from the answer that contained it. */
+export function ageAt(age: Duration | undefined, receivedAt: number, now: number): string {
+  return age ? `${short(durationMs(age) + now - receivedAt)} ago` : "never";
+}
+
+export function localTime(value: Timestamp | undefined): string {
+  return value ? timestampDate(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" }) : "-";
+}
+
+export function bytes(value: bigint | number): string {
+  const mebibytes = Number(value) / 2 ** 20;
+  return mebibytes >= 1024 ? `${(mebibytes / 1024).toFixed(1)} GiB` : `${Math.round(mebibytes)} MiB`;
+}

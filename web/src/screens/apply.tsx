@@ -1,0 +1,128 @@
+import { Button, Checkbox } from "@carbon/react";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+
+import { type ApplyResponse, PlannedChange, type PlannedWorkload, type StackPlan } from "../gen/firekeeper/v1/stack_pb";
+import { change, deadline, messageOf, stacks } from "../api";
+import { Notice } from "../live";
+import { Rows, Screen, Section, useAction } from "../parts";
+import { word } from "../words";
+import { Editor } from "./editor";
+
+const example = `apiVersion: firekeeper/v1
+kind: Stack
+name: notes
+node: my-node
+workloads:
+  web:
+    container:
+      image: docker.io/library/nginx:1.29
+      memory: 128Mi
+      ports:
+        - { container: 80, host: 8080 }
+    health: { http: { port: 80, path: / } }
+`;
+
+/** A plan belongs to one text. Every edit makes it invalid. */
+interface Plan {
+  stacks: StackPlan[];
+  text: string;
+  pull: boolean;
+}
+
+export default function ApplyScreen() {
+  const [parameters] = useSearchParams();
+  const stack = parameters.get("stack");
+  const [start, setStart] = useState<string>();
+  const [loadError, setLoadError] = useState("");
+  useEffect(() => {
+    setStart(stack ? undefined : example);
+    if (stack) stacks.export({ name: stack }, deadline()).then((reply) => setStart(reply.manifest), (error) => setLoadError(messageOf(error)));
+  }, [stack]);
+  return (
+    <Screen title={stack ? `Edit ${stack}` : "Apply manifest"}>
+      {loadError && <Notice kind="error" title="Cannot load the manifest" text={loadError} />}
+      {start !== undefined && <PlanAndApply key={start} start={start} />}
+    </Screen>
+  );
+}
+
+function PlanAndApply({ start }: { start: string }) {
+  const [text, setText] = useState(start);
+  const [pull, setPull] = useState(false);
+  const [plan, setPlan] = useState<Plan>();
+  const [result, setResult] = useState<ApplyResponse>();
+  const { run, running, status } = useAction(() => {});
+  const current = plan?.text === text && plan.pull === pull ? plan : undefined;
+  const changes = current?.stacks.some((stack) => stack.workloads.some(changesSomething));
+  const makePlan = () =>
+    run("Plan", async () => {
+      setResult(undefined);
+      setPlan({ stacks: (await stacks.plan({ manifest: text, pull }, deadline())).stacks, text, pull });
+    });
+  const apply = (current: Plan) =>
+    run("Apply", async () => {
+      const revisions = Object.fromEntries(current.stacks.map((stack) => [stack.stack, stack.revision]));
+      setResult(await change((id) => stacks.apply({ change: id, manifest: current.text, pull: current.pull, revisions }, deadline())));
+      setPlan(undefined);
+    });
+  return (
+    <>
+      <Editor start={start} change={setText} />
+      <Checkbox id="pull" labelText="Look for newer images of the same tags" checked={pull} onChange={(_, { checked }) => setPull(checked)} />
+      <div className="actions actions--start">
+        <Button size="md" kind={changes ? "tertiary" : "primary"} disabled={running || !text.trim()} onClick={makePlan}>
+          Show plan
+        </Button>
+        {current && changes && (
+          <Button size="md" disabled={running} onClick={() => apply(current)}>
+            Apply this plan
+          </Button>
+        )}
+      </div>
+      {status}
+      {plan && !current && <Notice kind="info" title="The manifest changed" text="Show the plan again before you apply it." />}
+      {current?.stacks.map((stack) => <StackPlanView key={stack.stack} plan={stack} />)}
+      {result && <Applied result={result} />}
+    </>
+  );
+}
+
+const changesSomething = (workload: PlannedWorkload) => workload.change === PlannedChange.CREATE || workload.change === PlannedChange.UPDATE;
+
+function StackPlanView({ plan }: { plan: StackPlan }) {
+  return (
+    <Section title={`${plan.stack} on ${plan.node}`}>
+      {plan.warnings.map((warning) => (
+        <Notice key={warning} kind="warning" title="Warning" text={warning} />
+      ))}
+      <Rows
+        label={`Plan of ${plan.stack}`}
+        rows={plan.workloads}
+        id={(workload) => workload.name}
+        empty="No workloads."
+        columns={[
+          { title: "Workload", cell: (workload) => workload.name },
+          { title: "Change", cell: changeText },
+          { title: "Fields", cell: (workload) => workload.fields.join(", ") || "-" },
+        ]}
+      />
+    </Section>
+  );
+}
+
+function changeText(workload: PlannedWorkload): string {
+  if (workload.change === PlannedChange.NONE) return "No change";
+  if (workload.change === PlannedChange.NOT_IN_MANIFEST) return "Not in the manifest, stays as it is";
+  return word(PlannedChange, workload.change) + (workload.replacesContainer ? ", needs a new container" : "");
+}
+
+function Applied({ result }: { result: ApplyResponse }) {
+  return (
+    <>
+      <Notice kind="success" title="Saved" text={`${result.jobIds.length} ${result.jobIds.length === 1 ? "job follows" : "jobs follow"} the change.`} />
+      {result.offlineNodes.length > 0 && <Notice kind="info" title={`${result.offlineNodes.join(", ")} is offline`} text="The change waits until the node connects." />}
+      <Link to="/activity">Follow the jobs</Link>
+    </>
+  );
+}

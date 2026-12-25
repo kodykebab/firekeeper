@@ -1,0 +1,151 @@
+import { Button } from "@carbon/react";
+import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { Link, useParams } from "react-router";
+
+import { DesiredState, Health, ObservedState, Summary, type Workload, WorkloadKind } from "../gen/firekeeper/v1/common_pb";
+import { change, deadline, events, ifAllowed, workloads } from "../api";
+import { Loaded, Notice, useLive, useNow } from "../live";
+import { Metrics } from "../metrics";
+import { Command, Confirm, Facts, Screen, Section, useAction } from "../parts";
+import { WorkloadState } from "../status";
+import { bytes, short, word } from "../words";
+import { EventRows } from "./activity";
+import { Logs } from "./logs";
+
+export const workloadPath = (workload: Pick<Workload, "id">) => `/workloads/${workload.id}`;
+
+export const targetOf = (workload: Workload) => ({ workloadId: workload.id, expectedGeneration: workload.generation });
+
+export function WorkloadScreen() {
+  const { id = "" } = useParams();
+  const live = useLive(async () => {
+    const { workload, configuration } = await workloads.get({ id }, deadline());
+    const history = await ifAllowed(events.list({ stack: workload!.stack, workload: workload!.name, page: { limit: 20 } }, deadline()));
+    return { workload: workload!, configuration, events: history?.events };
+  }, id);
+  const workload = live.data?.workload;
+  return (
+    <Screen title={workload ? `${workload.stack}/${workload.name}` : "Workload"} live={live}>
+      <Loaded live={live}>
+        {(data) => (
+          <>
+            <Status workload={data.workload} receivedAt={live.receivedAt} refresh={live.refresh} />
+            {data.workload.kind === WorkloadKind.CONTAINER && (
+              <Section title="Logs">
+                <Logs workloadId={id} />
+              </Section>
+            )}
+            <Metrics node={data.workload.node} workloadId={id} />
+            <Section title="Events">
+              <EventRows events={data.events} empty="Nothing happened to this workload yet." />
+            </Section>
+            <Section title="Connect">
+              <p>These commands run in a terminal.</p>
+              {data.workload.hasSsh && <Command text={`fk ssh ${data.workload.stack}/${data.workload.name}`} />}
+              <Command text={`fk forward ${data.workload.stack}/${data.workload.name} 8080`} />
+            </Section>
+            <Section title="Configuration">
+              <pre className="output" tabIndex={0} aria-label="Configuration">
+                {data.configuration}
+              </pre>
+            </Section>
+          </>
+        )}
+      </Loaded>
+    </Screen>
+  );
+}
+
+function Status({ workload, receivedAt, refresh }: { workload: Workload; receivedAt: number; refresh: () => void }) {
+  const now = useNow();
+  const { status } = workload;
+  const started = status?.startedAt && workload.fresh && status.state === ObservedState.RUNNING;
+  return (
+    <section className="section">
+      <WorkloadState workload={workload} receivedAt={receivedAt} />
+      {workload.advice && <Notice kind="warning" title={status?.detail || "Blocked"} text={workload.advice} />}
+      <Actions workload={workload} refresh={refresh} />
+      <Facts
+        facts={[
+          ["Node", <Link to={`/nodes/${workload.node}`}>{workload.node}</Link>],
+          ["Stack", <Link to={`/stacks/${workload.stack}`}>{workload.stack}</Link>],
+          ["Wanted", word(DesiredState, workload.desired)],
+          ["Health", workload.fresh && status?.health ? word(Health, status.health) : "No result"],
+          ["Running for", started ? short(now - timestampDate(status.startedAt!).getTime()) : ""],
+          ["Generation", `${status?.observedGeneration ?? 0} of ${workload.generation}`],
+          ["Memory limit", workload.memoryBytes ? bytes(workload.memoryBytes) : ""],
+          ["Image", workload.image && <code>{workload.image}</code>],
+          ["Digest", status?.imageDigest && <code>{status.imageDigest}</code>],
+        ]}
+      />
+    </section>
+  );
+}
+
+function Actions({ workload, refresh }: { workload: Workload; refresh: () => void }) {
+  const { run, running, status } = useAction(refresh);
+  const targets = [targetOf(workload)];
+  const name = `${workload.stack}/${workload.name}`;
+  const blocked = workload.summary === Summary.BLOCKED;
+  const operation = workload.status?.operationId ?? "";
+  const uncertain = blocked && workload.status?.reason === "OPERATION_UNKNOWN";
+  const ignoresStop = blocked && workload.status?.reason === "STOP_TIMEOUT";
+  return (
+    <>
+      <div className="actions actions--start">
+        {workload.desired === DesiredState.STOPPED ? (
+          <Button size="md" disabled={running} onClick={() => run("Start", () => change((id) => workloads.start({ change: id, targets }, deadline())))}>
+            Start
+          </Button>
+        ) : (
+          <>
+            <Confirm
+              label="Restart"
+              title={`Restart ${name}?`}
+              confirm="Restart"
+              kind={blocked ? "ghost" : "primary"}
+              action={() => change((id) => workloads.restart({ change: id, targets }, deadline()))}
+              done={refresh}
+            >
+              <p>The workload gets a stop request first and can finish its work.</p>
+            </Confirm>
+            <Confirm label="Stop" title={`Stop ${name}?`} confirm="Stop" action={() => change((id) => workloads.stop({ change: id, targets }, deadline()))} done={refresh}>
+              <p>It stays stopped until somebody starts it, also after a restart of the node.</p>
+            </Confirm>
+          </>
+        )}
+        {blocked && !uncertain && (
+          <Button size="md" kind="tertiary" disabled={running} onClick={() => run("Retry", () => change((id) => workloads.retry({ change: id, targets }, deadline())))}>
+            Retry
+          </Button>
+        )}
+        {uncertain && (
+          <Confirm
+            label="Mark as resolved"
+            title="Did you check the workload on its host?"
+            confirm="I checked it"
+            kind="tertiary"
+            action={() => change((id) => workloads.resolve({ change: id, target: targets[0], operationId: operation }, deadline()))}
+            done={refresh}
+          >
+            <p>Firekeeper does not know whether its last step happened. It looks at the host again and continues from there.</p>
+          </Confirm>
+        )}
+        {ignoresStop && (
+          <Confirm
+            label="Force stop"
+            title={`Kill ${name}?`}
+            confirm="Kill"
+            danger
+            kind="danger--ghost"
+            action={() => change((id) => workloads.stop({ change: id, targets, force: true }, deadline()))}
+            done={refresh}
+          >
+            <p>The workload ends at once and can lose data that it did not save.</p>
+          </Confirm>
+        )}
+      </div>
+      {status}
+    </>
+  );
+}

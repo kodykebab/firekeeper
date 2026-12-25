@@ -1,0 +1,148 @@
+import { Button, Checkbox, Modal } from "@carbon/react";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+
+import { DesiredState, type Workload } from "../gen/firekeeper/v1/common_pb";
+import { change, deadline, stacks, workloads } from "../api";
+import { Loaded, useLive } from "../live";
+import { Confirm, Facts, Rows, Screen, Section, useAction } from "../parts";
+import { WorkloadState } from "../status";
+import { targetOf, workloadPath } from "./workload";
+
+export function StackScreen() {
+  const { name = "" } = useParams();
+  const live = useLive(async () => (await stacks.get({ name }, deadline())).stack!, name);
+  return (
+    <Screen
+      title={name}
+      live={live}
+      action={
+        <Button as={Link} to={`/apply?stack=${encodeURIComponent(name)}`} size="md">
+          Edit manifest
+        </Button>
+      }
+    >
+      <Loaded live={live}>
+        {(stack) => (
+          <>
+            <WorkloadList list={stack.workloads} receivedAt={live.receivedAt} refresh={live.refresh} />
+            <Section title="Volumes">
+              <Rows
+                label="Volumes"
+                rows={stack.volumes}
+                id={(volume) => volume.name}
+                empty="This stack keeps no data in volumes."
+                columns={[
+                  { title: "Name", cell: (volume) => volume.name },
+                  { title: "Directory", cell: (volume) => <code>{volume.directory}</code> },
+                  { title: "Filesystem", cell: (volume) => <code>{volume.filesystemUuid}</code> },
+                ]}
+              />
+            </Section>
+            <Section title="Details" action={<RemoveStack name={name} revision={stack.revision} />}>
+              <Facts
+                facts={[
+                  ["Node", <Link to={`/nodes/${stack.node}`}>{stack.node}</Link>],
+                  ["Revision", String(stack.revision)],
+                ]}
+              />
+            </Section>
+          </>
+        )}
+      </Loaded>
+    </Screen>
+  );
+}
+
+type Action = "Start" | "Stop" | "Restart" | "Retry";
+
+const calls = { Start: workloads.start, Stop: workloads.stop, Restart: workloads.restart, Retry: workloads.retry };
+
+/** All workloads of one node in one request, so either every target changes or none. */
+function WorkloadList({ list, receivedAt, refresh }: { list: Workload[]; receivedAt: number; refresh: () => void }) {
+  const [selected, setSelected] = useState<string[]>([]);
+  const [asked, setAsked] = useState<Action>();
+  const { run, running, status } = useAction(refresh);
+  const chosen = list.filter((workload) => selected.includes(workload.id));
+  const targets = chosen.length > 0 ? chosen : list;
+  const perform = (action: Action) =>
+    run(action, () => change<unknown>((id) => calls[action]({ change: id, targets: targets.map(targetOf) }, deadline())));
+  const toggle = (id: string, on: boolean) => setSelected(on ? [...selected, id] : selected.filter((other) => other !== id));
+  const scope = chosen.length > 0 ? `${chosen.length} selected` : "all";
+  return (
+    <Section
+      title="Workloads"
+      action={
+        list.length > 0 && (
+          <>
+            {(["Start", "Stop", "Restart"] as const).map((action) => (
+              <Button key={action} kind="ghost" size="md" disabled={running} onClick={() => (action === "Start" ? perform(action) : setAsked(action))}>
+                {action} {scope}
+              </Button>
+            ))}
+          </>
+        )
+      }
+    >
+      {status}
+      <Rows
+        label="Workloads"
+        rows={list}
+        id={(workload) => workload.id}
+        empty="This stack has no workloads."
+        columns={[
+          {
+            title: "Select",
+            cell: (workload) => (
+              <Checkbox
+                id={`select-${workload.id}`}
+                labelText={`Select ${workload.name}`}
+                hideLabel
+                checked={selected.includes(workload.id)}
+                onChange={(_, { checked }) => toggle(workload.id, checked)}
+              />
+            ),
+          },
+          { title: "Name", cell: (workload) => <Link to={workloadPath(workload)}>{workload.name}</Link> },
+          { title: "State", cell: (workload) => <WorkloadState workload={workload} receivedAt={receivedAt} /> },
+          { title: "Wanted", cell: (workload) => (workload.desired === DesiredState.STOPPED ? "Stopped" : "Running") },
+          { title: "Image", cell: (workload) => (workload.image ? <code>{workload.image}</code> : "VM") },
+        ]}
+      />
+      {asked && (
+        <Modal
+          open
+          modalHeading={`${asked} ${targets.length === 1 ? targets[0].name : `${targets.length} workloads`}?`}
+          primaryButtonText={asked}
+          secondaryButtonText="Cancel"
+          onRequestClose={() => setAsked(undefined)}
+          onRequestSubmit={() => {
+            setAsked(undefined);
+            perform(asked);
+          }}
+        >
+          <p>
+            {targets.map((workload) => workload.name).join(", ")} {targets.length === 1 ? "gets" : "get"} a stop request and can finish its work.
+          </p>
+        </Modal>
+      )}
+    </Section>
+  );
+}
+
+function RemoveStack({ name, revision }: { name: string; revision: bigint }) {
+  const navigate = useNavigate();
+  return (
+    <Confirm
+      label="Remove stack"
+      title={`Remove ${name}?`}
+      confirm="Remove"
+      danger
+      kind="danger--ghost"
+      action={() => change((id) => stacks.remove({ change: id, stack: name, revision }, deadline()))}
+      done={() => navigate("/stacks")}
+    >
+      <p>Firekeeper stops the workloads and removes their containers. The data in the volumes stays on the node.</p>
+    </Confirm>
+  );
+}

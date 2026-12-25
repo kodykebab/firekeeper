@@ -1,0 +1,174 @@
+import { Button, RadioButton, RadioButtonGroup } from "@carbon/react";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+
+import { type Difference, type Node, Winner } from "../gen/firekeeper/v1/node_pb";
+import { change, deadline, events, ifAllowed, nodes, workloads } from "../api";
+import { Loaded, Notice, useLive } from "../live";
+import { Metrics } from "../metrics";
+import { Confirm, Facts, Rows, Screen, Section, useAction } from "../parts";
+import { NodeState, WorkloadState } from "../status";
+import { bytes, localTime } from "../words";
+import { EventRows } from "./activity";
+import { workloadPath } from "./workload";
+
+export function NodeScreen() {
+  const { name = "" } = useParams();
+  const live = useLive(async () => {
+    const [{ node }, list, history] = await Promise.all([
+      nodes.get({ id: name }, deadline()),
+      workloads.list({}, deadline()),
+      ifAllowed(events.list({ node: name, page: { limit: 10 } }, deadline())),
+    ]);
+    return { node: node!, workloads: list.workloads.filter((workload) => workload.node === name), events: history?.events };
+  }, name);
+  return (
+    <Screen title={name} live={live}>
+      <Loaded live={live}>
+        {({ node, workloads, events }) => (
+          <>
+            <section className="section">
+              <NodeState node={node} receivedAt={live.receivedAt} />
+              <NodeActions node={node} refresh={live.refresh} />
+              <Facts
+                facts={[
+                  ["System", node.operatingSystem],
+                  ["Memory", node.memoryBytes ? bytes(node.memoryBytes) : ""],
+                  ["Agent", node.agentVersion],
+                  ["Addresses", node.addresses.join(", ")],
+                  ["Controller snapshot", node.snapshotAt ? localTime(node.snapshotAt) : "none"],
+                  ["Fingerprint", <code>{node.fingerprint}</code>],
+                ]}
+              />
+            </section>
+            {node.reasons.includes("RECOVERY_HOLD") && <Recovery node={node} refresh={live.refresh} />}
+            <Section title="Workloads">
+              <Rows
+                label="Workloads"
+                rows={workloads}
+                id={(workload) => workload.id}
+                empty="No workloads on this node."
+                columns={[
+                  { title: "Name", cell: (workload) => <Link to={workloadPath(workload)}>{workload.stack}/{workload.name}</Link> },
+                  { title: "State", cell: (workload) => <WorkloadState workload={workload} receivedAt={live.receivedAt} /> },
+                ]}
+              />
+            </Section>
+            {node.approved && <Metrics node={name} />}
+            <Section title="Events">
+              <EventRows events={events} empty="Nothing happened to this node yet." />
+            </Section>
+          </>
+        )}
+      </Loaded>
+    </Screen>
+  );
+}
+
+function NodeActions({ node, refresh }: { node: Node; refresh: () => void }) {
+  const navigate = useNavigate();
+  const { run, running, status } = useAction(refresh);
+  const held = node.reasons.includes("MAINTENANCE");
+  const hold = (hold: boolean) => run(hold ? "Hold" : "End hold", () => change((id) => nodes.setHold({ change: id, id: node.id, hold }, deadline())));
+  return (
+    <>
+      <div className="actions actions--start">
+        {!node.approved && (
+          <Confirm
+            label="Approve"
+            title={`Approve ${node.name}?`}
+            confirm="They are the same"
+            kind="primary"
+            action={() => change((id) => nodes.approve({ change: id, id: node.id, fingerprint: node.fingerprint }, deadline()))}
+            done={refresh}
+          >
+            <p>Compare this fingerprint with the one that the agent shows on its host.</p>
+            <code className="fingerprint">{node.fingerprint}</code>
+          </Confirm>
+        )}
+        {node.approved && (
+          <Button size="md" kind="tertiary" disabled={running} onClick={() => hold(!held)}>
+            {held ? "End hold" : "Hold for maintenance"}
+          </Button>
+        )}
+        <Confirm
+          label="Remove node"
+          title={`Remove ${node.name}?`}
+          confirm="Remove"
+          danger
+          kind="danger--ghost"
+          action={() => change((id) => nodes.remove({ change: id, id: node.id }, deadline()))}
+          done={() => navigate("/nodes")}
+        >
+          <p>The node can no longer connect. A node with stacks cannot be removed.</p>
+        </Confirm>
+      </div>
+      {status}
+    </>
+  );
+}
+
+/** Lets a person choose between the two histories after the controller came back from a snapshot. */
+function Recovery({ node, refresh }: { node: Node; refresh: () => void }) {
+  const live = useLive(async () => nodes.recover({ id: node.id }, deadline()), node.id);
+  const [winners, setWinners] = useState<Record<string, Winner>>({});
+  return (
+    <Section title="Choose what to keep">
+      <p>The controller came back from a snapshot. The node knows a different history, and nothing changes on it until you choose.</p>
+      <Loaded live={live}>
+        {({ differences, outdatedSecrets }) => (
+          <>
+            {outdatedSecrets.length > 0 && (
+              <Notice kind="warning" title="Set these secrets again" text={`The controller has an older value of ${outdatedSecrets.join(", ")}.`} />
+            )}
+            <Rows
+              label="Differences"
+              rows={differences}
+              id={(difference) => difference.workloadId}
+              empty="No differences are left."
+              columns={[
+                { title: "Workload", cell: (difference) => `${difference.stack}/${difference.workload}` },
+                { title: "Changed", cell: (difference) => difference.fields.join(", ") || "-" },
+                {
+                  title: "Keep",
+                  cell: (difference) => (
+                    <WinnerChoice difference={difference} winner={winners[difference.workloadId]} choose={(winner) => setWinners({ ...winners, [difference.workloadId]: winner })} />
+                  ),
+                },
+              ]}
+            />
+            <div className="actions actions--start">
+              <Confirm
+                label="Keep these versions"
+                title="Keep the chosen versions?"
+                confirm="Keep them"
+                kind="primary"
+                disabled={differences.length === 0 || differences.some((difference) => !winners[difference.workloadId])}
+                action={() => change((id) => nodes.recover({ change: id, id: node.id, winners }, deadline()))}
+                done={refresh}
+              >
+                <p>The other versions are gone after this. The node then follows the controller again.</p>
+              </Confirm>
+            </div>
+          </>
+        )}
+      </Loaded>
+    </Section>
+  );
+}
+
+function WinnerChoice({ difference, winner, choose }: { difference: Difference; winner?: Winner; choose: (winner: Winner) => void }) {
+  const version = (side: string, generation: bigint) => (generation === 0n ? `${side}: removed` : `${side}: generation ${generation}`);
+  return (
+    <RadioButtonGroup
+      name={`keep-${difference.workloadId}`}
+      legendText={`Version of ${difference.workload}`}
+      orientation="vertical"
+      valueSelected={winner ?? ""}
+      onChange={(value) => choose(Number(value))}
+    >
+      <RadioButton labelText={version("Node", difference.agentGeneration)} value={Winner.AGENT} id={`${difference.workloadId}-agent`} />
+      <RadioButton labelText={version("Controller", difference.controllerGeneration)} value={Winner.CONTROLLER} id={`${difference.workloadId}-controller`} />
+    </RadioButtonGroup>
+  );
+}

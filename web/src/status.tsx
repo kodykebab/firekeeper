@@ -1,0 +1,104 @@
+import {
+  CheckmarkFilled,
+  ErrorFilled,
+  HelpFilled,
+  Information,
+  InProgress,
+  StopOutline,
+  Time,
+  WarningAltFilled,
+} from "@carbon/icons-react";
+import type { ComponentType } from "react";
+
+import { Connectivity, ObservedState, Summary, type Workload } from "./gen/firekeeper/v1/common_pb";
+import type { Node } from "./gen/firekeeper/v1/node_pb";
+import { JobState } from "./gen/firekeeper/v1/workload_pb";
+import { useNow } from "./live";
+import { ageAt, word } from "./words";
+
+type Tone = "good" | "warning" | "bad" | "active" | "quiet" | "unknown" | "info";
+
+// Each tone has its own shape, so the color is never the only sign.
+const icons: Record<Tone, ComponentType<{ size?: number; className?: string }>> = {
+  good: CheckmarkFilled,
+  warning: WarningAltFilled,
+  bad: ErrorFilled,
+  active: InProgress,
+  quiet: StopOutline,
+  unknown: HelpFilled,
+  info: Information,
+};
+
+export function State({ tone, text, detail, waits }: { tone: Tone; text: string; detail?: string; waits?: boolean }) {
+  const Icon = waits ? Time : icons[tone];
+  return (
+    <span className={`state state--${tone}`}>
+      <Icon size={16} className="state__icon" />
+      <span>
+        <span className="state__text">{text}</span>
+        {detail && <span className="state__detail">{detail}</span>}
+      </span>
+    </span>
+  );
+}
+
+export const summaryTones: Record<Summary, Tone> = {
+  [Summary.UNSPECIFIED]: "unknown",
+  [Summary.RUNNING]: "good",
+  [Summary.STOPPED]: "quiet",
+  [Summary.WORKING]: "active",
+  [Summary.WAITING]: "active",
+  [Summary.UNHEALTHY]: "warning",
+  [Summary.BLOCKED]: "bad",
+  [Summary.UNKNOWN]: "unknown",
+};
+
+/** An old observation is never shown as the current state. */
+export function WorkloadState({ workload, receivedAt }: { workload: Workload; receivedAt: number }) {
+  const now = useNow();
+  let detail: string | undefined;
+  if (!workload.fresh) {
+    detail = workload.status
+      ? `was ${word(ObservedState, workload.status.state).toLowerCase()} ${ageAt(workload.age, receivedAt, now)}`
+      : "never seen";
+  } else if (workload.status?.reason) {
+    detail = workload.status.reason;
+  } else if (workload.secretChanged) {
+    detail = "restart needed, a secret changed";
+  }
+  return <State tone={summaryTones[workload.summary]} waits={workload.summary === Summary.WAITING} text={word(Summary, workload.summary)} detail={detail} />;
+}
+
+const connectivityTones: Record<Connectivity, Tone> = {
+  [Connectivity.UNSPECIFIED]: "unknown",
+  [Connectivity.UNKNOWN]: "unknown",
+  [Connectivity.RECOVERING]: "active",
+  [Connectivity.ONLINE]: "good",
+  [Connectivity.STALE]: "unknown",
+  [Connectivity.UNREACHABLE]: "unknown",
+};
+
+export function NodeState({ node, receivedAt }: { node: Node; receivedAt: number }) {
+  const now = useNow();
+  if (!node.approved) return <State tone="warning" text="Waits for approval" />;
+  const online = node.connectivity === Connectivity.ONLINE;
+  if (online && !node.ready) return <State tone="warning" text="Online, not ready" detail={node.reasons.join(", ")} />;
+  const heard = node.lastHeartbeatAge ? `heard ${ageAt(node.lastHeartbeatAge, receivedAt, now)}` : "not heard since the controller started";
+  // The controller cannot know that the host still sleeps.
+  const detail = node.announcedSleepAt ? `announced sleep, ${heard}` : heard;
+  return <State tone={connectivityTones[node.connectivity]} text={word(Connectivity, node.connectivity)} detail={online ? undefined : detail} />;
+}
+
+const jobTones: Record<JobState, Tone> = {
+  [JobState.UNSPECIFIED]: "unknown",
+  [JobState.WAITING]: "active",
+  [JobState.RUNNING]: "active",
+  [JobState.BLOCKED]: "bad",
+  [JobState.SUCCEEDED]: "good",
+  [JobState.FAILED]: "bad",
+  [JobState.SUPERSEDED]: "quiet",
+};
+
+export function JobStatus({ state, reason }: { state: JobState; reason: string }) {
+  return <State tone={jobTones[state]} waits={state === JobState.WAITING} text={word(JobState, state)} detail={reason || undefined} />;
+}

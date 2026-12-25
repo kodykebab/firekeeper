@@ -1,0 +1,83 @@
+import { Code, ConnectError, createClient, type Interceptor } from "@connectrpc/connect";
+import { createConnectTransport } from "@connectrpc/connect-web";
+
+import type { Change } from "./gen/firekeeper/v1/common_pb";
+import { IdentityService, SecretService } from "./gen/firekeeper/v1/identity_pb";
+import { DiscoveryService, MetricsService, NodeService } from "./gen/firekeeper/v1/node_pb";
+import { StackService } from "./gen/firekeeper/v1/stack_pb";
+import { EventService, JobService, WorkloadService } from "./gen/firekeeper/v1/workload_pb";
+
+const tokenKey = "firekeeper-session";
+const callTimeoutMs = 15_000;
+const attempts = 3;
+
+const authorize: Interceptor = (next) => (request) => {
+  request.header.set("Authorization", `Bearer ${localStorage.getItem(tokenKey) ?? ""}`);
+  return next(request);
+};
+
+const transport = createConnectTransport({ baseUrl: location.origin, useBinaryFormat: true, interceptors: [authorize] });
+
+export const stacks = createClient(StackService, transport);
+export const workloads = createClient(WorkloadService, transport);
+export const nodes = createClient(NodeService, transport);
+export const discovery = createClient(DiscoveryService, transport);
+export const metrics = createClient(MetricsService, transport);
+export const jobs = createClient(JobService, transport);
+export const events = createClient(EventService, transport);
+export const identities = createClient(IdentityService, transport);
+export const secrets = createClient(SecretService, transport);
+
+/** Exchanges the code in the link of `fk ui` for the session of this browser. */
+export async function openSession(): Promise<void> {
+  const code = new URLSearchParams(location.hash.slice(1)).get("code");
+  if (!code) return;
+  history.replaceState(null, "", location.pathname);
+  const response = await fetch("/session", { method: "POST", body: JSON.stringify({ code }) });
+  if (response.ok) localStorage.setItem(tokenKey, (await response.json()).token);
+}
+
+export const deadline = () => ({ timeoutMs: callTimeoutMs });
+
+/**
+ * Runs one change of the user. It repeats a call without a reply under the same request ID, so
+ * the change never applies twice.
+ */
+export async function change<Result>(call: (change: Pick<Change, "requestId">) => Promise<Result>): Promise<Result> {
+  const requestId = crypto.randomUUID();
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await call({ requestId });
+    } catch (error) {
+      if (!isUnknown(error)) throw error;
+      if (attempt === attempts) {
+        throw new Error("The controller did not answer. The change may still have happened. Check the activity before you try again.");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }
+}
+
+const unknownCodes = [Code.Unavailable, Code.DeadlineExceeded, Code.Unknown, Code.Internal];
+
+function isUnknown(error: unknown): boolean {
+  return unknownCodes.includes(ConnectError.from(error).code);
+}
+
+/** Returns undefined when the role of this device does not allow the call. */
+export async function ifAllowed<Result>(call: Promise<Result>): Promise<Result | undefined> {
+  try {
+    return await call;
+  } catch (error) {
+    if (ConnectError.from(error).code === Code.PermissionDenied) return undefined;
+    throw error;
+  }
+}
+
+export function messageOf(error: unknown): string {
+  return error instanceof ConnectError ? error.rawMessage : String(error instanceof Error ? error.message : error);
+}
+
+export function isSignedOut(error: unknown): boolean {
+  return error instanceof ConnectError && error.code === Code.Unauthenticated;
+}
