@@ -1,0 +1,92 @@
+// The agent keeps the workloads of one node in their saved state.
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"log/slog"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/kodykebab/firekeeper/internal/agent"
+	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/runtime"
+	"github.com/kodykebab/firekeeper/internal/runtime/container"
+)
+
+const usage = `Usage:
+  firekeeper-agent [-config FILE] enroll TOKEN   join a controller
+  firekeeper-agent [-config FILE] run            keep the workloads in their saved state
+  firekeeper-agent version
+`
+
+func main() {
+	path := flag.String("config", "/etc/firekeeper/agent.yaml", "configuration file")
+	flag.Usage = func() { fmt.Fprint(os.Stderr, usage) }
+	flag.Parse()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := command(ctx, *path, flag.Args()); err != nil {
+		fmt.Fprintln(os.Stderr, "firekeeper-agent:", err)
+		os.Exit(1)
+	}
+}
+
+func command(ctx context.Context, path string, arguments []string) error {
+	if len(arguments) == 1 && arguments[0] == "version" {
+		fmt.Println(agent.Version)
+		return nil
+	}
+	if len(arguments) == 0 {
+		flag.Usage()
+		os.Exit(2)
+	}
+	configuration, err := agent.LoadConfiguration(path)
+	if err != nil {
+		return err
+	}
+	switch {
+	case len(arguments) == 2 && arguments[0] == "enroll":
+		return enroll(ctx, configuration, arguments[1])
+	case len(arguments) == 1 && arguments[0] == "run":
+		return run(ctx, configuration)
+	}
+	flag.Usage()
+	os.Exit(2)
+	return nil
+}
+
+func enroll(ctx context.Context, configuration agent.Configuration, token string) error {
+	hostname, err := os.Hostname()
+	if err != nil {
+		return err
+	}
+	fingerprint, approved, err := agent.Enroll(ctx, configuration.Directory, token, hostname)
+	if err != nil {
+		return err
+	}
+	fmt.Println("The node is enrolled. Its fingerprint is", fingerprint)
+	if !approved {
+		fmt.Println("An admin must now approve it: fk node approve NODE", fingerprint)
+	}
+	return nil
+}
+
+func run(ctx context.Context, configuration agent.Configuration) error {
+	host := agent.ThisHost()
+	if address, err := configuration.Address(); err == nil {
+		host.Addresses = []string{address}
+	}
+	return agent.Run(ctx, agent.Options{
+		Directory: configuration.Directory, Host: host, Log: slog.New(slog.NewTextHandler(os.Stderr, nil)),
+		CheckVolume: func(model.Volume) string { return "volumes are not supported yet" },
+		NewContainers: func(authority string) (runtime.Containers, error) {
+			return container.New(container.Options{
+				Socket: configuration.Runtime, Authority: authority,
+				SecretDirectory: configuration.Directory + "/secret-files", LANAddress: configuration.Address,
+			})
+		},
+	})
+}

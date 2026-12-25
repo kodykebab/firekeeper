@@ -1,0 +1,214 @@
+package main
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+	"github.com/spf13/cobra"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+
+	"github.com/kodykebab/firekeeper/internal/directory"
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
+	"github.com/kodykebab/firekeeper/internal/identity"
+	"github.com/kodykebab/firekeeper/internal/remote"
+)
+
+const (
+	keyFile        = "device.key"
+	controllerFile = "controller.json"
+	callTimeout    = 15 * time.Second
+	// requestLifetime stays below the 90 days for which the controller keeps a request.
+	requestLifetime = 80 * 24 * time.Hour
+)
+
+// client calls the controller with the key of this device.
+type client struct {
+	home       string
+	key        identity.Key
+	stacks     pbconnect.StackServiceClient
+	workloads  pbconnect.WorkloadServiceClient
+	jobs       pbconnect.JobServiceClient
+	events     pbconnect.EventServiceClient
+	nodes      pbconnect.NodeServiceClient
+	identities pbconnect.IdentityServiceClient
+	secrets    pbconnect.SecretServiceClient
+}
+
+// home returns the directory with the key and the controller of this device.
+func home() (string, error) {
+	if path := os.Getenv("FIREKEEPER_HOME"); path != "" {
+		return path, nil
+	}
+	user, err := os.UserHomeDir()
+	return filepath.Join(user, ".config", "firekeeper"), err
+}
+
+func newClient() (*client, error) {
+	path, err := home()
+	if err != nil {
+		return nil, err
+	}
+	controller, err := remote.Load(filepath.Join(path, controllerFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, usageError("this device belongs to no controller. Run `fk init` on the controller host, or `fk device join TOKEN`")
+	}
+	if err != nil {
+		return nil, err
+	}
+	key, err := identity.LoadKey(filepath.Join(path, keyFile))
+	if err != nil {
+		return nil, err
+	}
+	connection, err := controller.Client(key)
+	if err != nil {
+		return nil, err
+	}
+	return &client{
+		home: path, key: key,
+		stacks:     pbconnect.NewStackServiceClient(connection, remote.URL),
+		workloads:  pbconnect.NewWorkloadServiceClient(connection, remote.URL),
+		jobs:       pbconnect.NewJobServiceClient(connection, remote.URL),
+		events:     pbconnect.NewEventServiceClient(connection, remote.URL),
+		nodes:      pbconnect.NewNodeServiceClient(connection, remote.URL),
+		identities: pbconnect.NewIdentityServiceClient(connection, remote.URL),
+		secrets:    pbconnect.NewSecretServiceClient(connection, remote.URL),
+	}, nil
+}
+
+// withClient connects the action of a command to the controller.
+func withClient(action func(*cobra.Command, *client, []string) error) func(*cobra.Command, []string) error {
+	return func(command *cobra.Command, given []string) error {
+		c, err := newClient()
+		if err != nil {
+			return err
+		}
+		return action(command, c, given)
+	}
+}
+
+type call[Request, Response any] func(context.Context, *connect.Request[Request]) (*connect.Response[Response], error)
+
+// read calls a method that changes nothing.
+func read[Request, Response any](ctx context.Context, method call[Request, Response], request *Request) (*Response, error) {
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+	response, err := method(ctx, connect.NewRequest(request))
+	if err != nil {
+		return nil, err
+	}
+	return response.Msg, nil
+}
+
+// change calls a method that changes something. It saves the request ID first, so the same
+// command never applies twice, even after a lost reply.
+func change[Request, Response any](ctx context.Context, c *client, method call[Request, Response], request *Request) (*Response, error) {
+	message := any(request).(proto.Message)
+	path, id, err := c.requestID(message)
+	if err != nil {
+		return nil, err
+	}
+	reflection := message.ProtoReflect()
+	field := reflection.Descriptor().Fields().ByName("change")
+	reflection.Set(field, protoreflect.ValueOfMessage((&pb.Change{RequestId: id}).ProtoReflect()))
+	var response *Response
+	for attempt := range 3 {
+		if attempt > 0 {
+			fmt.Fprintln(os.Stderr, "fk: no reply, trying again")
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(time.Second):
+			}
+		}
+		response, err = read(ctx, method, request)
+		if !unknownResult(err) {
+			return response, errors.Join(err, os.Remove(path))
+		}
+	}
+	return nil, exitError{exitUnknown, fmt.Errorf("the result is not known: %w\nRun the same command again to see the result. It cannot apply twice", err)}
+}
+
+// unknownResult reports whether the controller may have run the request anyway.
+func unknownResult(err error) bool {
+	switch connect.CodeOf(err) {
+	case connect.CodeUnavailable, connect.CodeDeadlineExceeded, connect.CodeCanceled, connect.CodeUnknown, connect.CodeInternal:
+		return err != nil
+	}
+	return false
+}
+
+type pendingRequest struct {
+	ID      string    `json:"id"`
+	SavedAt time.Time `json:"saved_at"`
+}
+
+// requestID returns the ID of an equal request without a known result, or a new one.
+func (c *client) requestID(message proto.Message) (path, id string, err error) {
+	content, err := proto.MarshalOptions{Deterministic: true}.Marshal(message)
+	if err != nil {
+		return "", "", err
+	}
+	// The signature hides the content, which can be a short secret.
+	hash := sha256.Sum256(c.key.Sign(append([]byte(message.ProtoReflect().Descriptor().FullName()+"\x00"), content...)))
+	pending := filepath.Join(c.home, "pending")
+	if err := os.MkdirAll(pending, 0o700); err != nil {
+		return "", "", err
+	}
+	path = filepath.Join(pending, hex.EncodeToString(hash[:16])+".json")
+	var saved pendingRequest
+	if err := directory.LoadJSON(path, &saved); err == nil && time.Since(saved.SavedAt) < requestLifetime {
+		return path, saved.ID, nil
+	}
+	saved = pendingRequest{ID: uuid.NewString(), SavedAt: time.Now()}
+	return path, saved.ID, directory.SaveJSON(path, saved)
+}
+
+// enrollDevice uses an invitation and saves the controller.
+func enrollDevice(ctx context.Context, text, name string) (fingerprint string, approved bool, err error) {
+	token, err := identity.ParseToken(text)
+	if err != nil {
+		return "", false, exitError{exitUsage, err}
+	}
+	path, key, err := deviceKey()
+	if err != nil {
+		return "", false, err
+	}
+	controller, err := remote.Enroll(key, token, func(connection *http.Client) error {
+		response, err := read(ctx, pbconnect.NewIdentityServiceClient(connection, remote.URL).EnrollDevice, &pb.EnrollDeviceRequest{Secret: token.Secret, Name: name})
+		approved = response.GetApproved()
+		return err
+	})
+	if err != nil {
+		return "", false, err
+	}
+	return key.Public().Fingerprint(), approved, controller.Save(filepath.Join(path, controllerFile))
+}
+
+// deviceKey returns the key of a device that has no controller yet.
+func deviceKey() (path string, key identity.Key, err error) {
+	if path, err = home(); err != nil {
+		return "", key, err
+	}
+	if _, err := os.Stat(filepath.Join(path, controllerFile)); err == nil {
+		return "", key, usageError("this device already belongs to a controller. Its files are in %s", path)
+	}
+	if err := os.MkdirAll(path, 0o700); err != nil {
+		return "", key, err
+	}
+	key, err = identity.LoadKey(filepath.Join(path, keyFile))
+	if errors.Is(err, os.ErrNotExist) {
+		key, err = identity.CreateKey(filepath.Join(path, keyFile))
+	}
+	return path, key, err
+}
