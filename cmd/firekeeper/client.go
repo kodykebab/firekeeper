@@ -36,6 +36,7 @@ const (
 type client struct {
 	home       string
 	key        identity.Key
+	connection *http.Client
 	stacks     pbconnect.StackServiceClient
 	workloads  pbconnect.WorkloadServiceClient
 	jobs       pbconnect.JobServiceClient
@@ -75,7 +76,7 @@ func newClient() (*client, error) {
 		return nil, err
 	}
 	return &client{
-		home: path, key: key,
+		home: path, key: key, connection: connection,
 		stacks:     pbconnect.NewStackServiceClient(connection, remote.URL),
 		workloads:  pbconnect.NewWorkloadServiceClient(connection, remote.URL),
 		jobs:       pbconnect.NewJobServiceClient(connection, remote.URL),
