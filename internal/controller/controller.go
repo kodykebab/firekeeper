@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"slices"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -83,9 +84,12 @@ func (c *Controller) Run(ctx context.Context) error {
 		go func() { stopped <- server.ServeTLS(listener, "", "") }()
 	}
 	ctx, cancel := context.WithCancel(ctx)
+	var workers sync.WaitGroup
+	workers.Go(func() { c.monitor(ctx) })
+	workers.Go(func() { c.keepSnapshots(ctx) })
+	// Nothing writes into the directory after Run returns.
+	defer workers.Wait()
 	defer cancel()
-	go c.monitor(ctx)
-	go c.keepSnapshots(ctx)
 	select {
 	case <-ctx.Done():
 		// Sessions never end by themselves, so a graceful shutdown would wait forever.
