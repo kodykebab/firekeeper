@@ -73,7 +73,8 @@ func (d *Driver) List(ctx context.Context) ([]model.Instance, error) {
 	var instances []model.Instance
 	for _, item := range list.Items {
 		result, err := d.client.ContainerInspect(ctx, item.ID, client.ContainerInspectOptions{})
-		if errdefs.IsNotFound(err) {
+		// Podman 4.9.3 answers 500 when the container disappears during the call.
+		if errdefs.IsNotFound(err) || err != nil && strings.Contains(err.Error(), "no such container") {
 			continue
 		}
 		if err != nil {
