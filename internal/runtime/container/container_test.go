@@ -107,7 +107,7 @@ func TestLifecycle(t *testing.T) {
 	if err := os.Chmod(volume, 0o777); err != nil {
 		t.Fatal(err)
 	}
-	wanted := request(driver, `trap 'exit 3' TERM; cat /run/key > /data/copy; echo -n "$GREETING" >> /data/copy; echo x > /run/key || echo -n " protected" >> /data/copy; while :; do sleep 0.1; done`)
+	wanted := request(driver, `trap 'exit 3' TERM; echo ready; cat /run/key > /data/copy; echo -n "$GREETING" >> /data/copy; echo x > /run/key || echo -n " protected" >> /data/copy; while :; do sleep 0.1; done`)
 	wanted.Image = digest
 	wanted.Environment = map[string]string{"GREETING": "hello"}
 	wanted.Intent.Volumes = []model.Volume{{Name: "data", Directory: volume}}
@@ -159,6 +159,10 @@ func TestLifecycle(t *testing.T) {
 	}
 	if err := driver.Stop(ctx, id); !errors.Is(err, runtime.ErrRefused) {
 		t.Errorf("a stop of a stopped container: %v", err)
+	}
+	var logs strings.Builder
+	if err := driver.Logs(ctx, id, false, 100, &logs, &logs); err != nil || !strings.HasPrefix(logs.String(), "ready\n") {
+		t.Errorf("logs: %q, %v", logs.String(), err)
 	}
 	if err := driver.Delete(ctx, id); err != nil {
 		t.Fatal(err)

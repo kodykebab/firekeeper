@@ -53,6 +53,9 @@ func (d *Driver) Create(ctx context.Context, request runtime.CreateRequest) (str
 		HostConfig: &container.HostConfig{
 			Mounts: mounts, PortBindings: ports, Init: &configuration.Init,
 			RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyDisabled},
+			// The default of Docker has no size limit. The default of Podman can be the system journal, and
+			// a rootless Podman that may not read the journal returns an empty log without an error.
+			LogConfig: container.LogConfig{Type: "json-file", Config: map[string]string{"max-size": "10m", "max-file": "2"}},
 			Resources: container.Resources{
 				// Equal limits switch swap off.
 				Memory: configuration.MemoryBytes, MemorySwap: configuration.MemoryBytes,
