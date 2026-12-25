@@ -232,7 +232,17 @@ func (c *cluster) workload(stack string) *pb.Workload {
 
 func (c *cluster) waitFor(what string, check func() bool) {
 	c.Helper()
-	deadline := time.Now().Add(15 * time.Second)
+	c.waitUntil(what, time.Now().Add(20*time.Second), check)
+}
+
+// waitLonger leaves time for a download.
+func (c *cluster) waitLonger(what string, check func() bool) {
+	c.Helper()
+	c.waitUntil(what, time.Now().Add(70*time.Second), check)
+}
+
+func (c *cluster) waitUntil(what string, deadline time.Time, check func() bool) {
+	c.Helper()
 	for !check() {
 		if time.Now().After(deadline) {
 			c.Fatalf("timeout: %s", what)

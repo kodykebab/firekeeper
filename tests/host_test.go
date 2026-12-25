@@ -1,0 +1,360 @@
+package tests
+
+import (
+	"context"
+	"fmt"
+	"math/rand/v2"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+
+	"github.com/kodykebab/firekeeper/internal/agent"
+	"github.com/kodykebab/firekeeper/internal/agent/volume"
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/runtime/container"
+)
+
+const busybox = "docker.io/library/busybox:1.37"
+
+// host is a real agent process on a real container runtime. The variables
+// FIREKEEPER_TEST_RUNTIME and FIREKEEPER_TEST_AGENT name the socket and the program.
+type host struct {
+	*cluster
+	directory string
+	name      string // of the stack; the tests share one runtime
+	runtime   *container.Driver
+	process   *exec.Cmd
+}
+
+func newHost(t *testing.T) *host {
+	t.Helper()
+	socket, program := os.Getenv("FIREKEEPER_TEST_RUNTIME"), os.Getenv("FIREKEEPER_TEST_AGENT")
+	if socket == "" || program == "" {
+		t.Skip("FIREKEEPER_TEST_RUNTIME or FIREKEEPER_TEST_AGENT is not set")
+	}
+	t.Parallel()
+	h := &host{cluster: newCluster(t), directory: filepath.Join(t.TempDir(), "agent"), name: strings.ToLower(t.Name())}
+	invitation, err := h.admin.nodes().Invite(t.Context(), connect.NewRequest(&pb.NodeServiceInviteRequest{Change: change(), Name: "arch", WithoutApproval: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := agent.Enroll(t.Context(), h.directory, invitation.Msg.GetToken(), "host"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(h.directory+".yaml", fmt.Appendf(nil, "directory: %s\nruntime: %s\n", h.directory, socket), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.process = exec.Command(program, "-config", h.directory+".yaml", "run")
+	h.start()
+	me, err := h.admin.identities().WhoAmI(t.Context(), connect.NewRequest(&pb.WhoAmIRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.runtime, err = container.New(container.Options{Socket: socket, Authority: me.Msg.GetAuthorityId()}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(h.clean)
+	h.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+	return h
+}
+
+func (h *host) start() {
+	h.Helper()
+	h.process = exec.Command(h.process.Path, h.process.Args[1:]...)
+	if testing.Verbose() {
+		h.process.Stderr = os.Stderr
+	}
+	if err := h.process.Start(); err != nil {
+		h.Fatal(err)
+	}
+}
+
+func (h *host) kill() {
+	h.process.Process.Kill()
+	h.process.Wait()
+}
+
+func (h *host) clean() {
+	h.kill()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	for _, instance := range h.instances() {
+		if instance.State == model.ObservedRunning {
+			h.runtime.Kill(ctx, instance.RuntimeID)
+		}
+	}
+	for range 50 {
+		left := h.instances()
+		if len(left) == 0 {
+			return
+		}
+		for _, instance := range left {
+			h.runtime.Delete(ctx, instance.RuntimeID)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	h.Error("containers are left over")
+}
+
+func (h *host) instances() []model.Instance {
+	h.Helper()
+	instances, err := h.runtime.List(context.Background())
+	if err != nil {
+		h.Fatal(err)
+	}
+	return instances
+}
+
+// applyWorkloads applies the stack of this test with the indented YAML of its workloads.
+func (h *host) applyWorkloads(volumes, workloads string) {
+	h.Helper()
+	text := "apiVersion: firekeeper/v1\nkind: Stack\nname: " + h.name + "\nnode: arch\n" + volumes + "workloads:\n" + workloads
+	if _, err := h.apply(h.admin, text); err != nil {
+		h.Fatal(err)
+	}
+}
+
+// volume returns the YAML of a new volume "data" and its directory.
+func (h *host) volume() (yaml, directory string) {
+	h.Helper()
+	directory = h.TempDir()
+	if err := os.Chmod(directory, 0o777); err != nil {
+		h.Fatal(err)
+	}
+	uuid, err := volume.Create(directory)
+	if err != nil {
+		h.Fatal(err)
+	}
+	return fmt.Sprintf("volumes:\n  data: { directory: %s, filesystem: %s }\n", directory, uuid), directory
+}
+
+func shell(name, script, more string) string {
+	return fmt.Sprintf("  %s:\n    container: { image: %s, memory: 32Mi, command: [sh, -c, %q]%s }\n", name, busybox, script, more)
+}
+
+func (h *host) only() *pb.Workload { return h.stack(h.name).GetWorkloads()[0] }
+
+// TestHostAgentCrash covers acceptance test A05 for containers.
+func TestHostAgentCrash(t *testing.T) {
+	h := newHost(t)
+	h.applyWorkloads("", shell("web", "trap 'exit 0' TERM; while :; do sleep 0.1; done", ""))
+	h.waitForSummary(h.name, pb.Summary_SUMMARY_RUNNING)
+	most := make(chan int)
+	watching, stopWatching := context.WithCancel(t.Context())
+	go func() {
+		highest := 0
+		for watching.Err() == nil {
+			running := 0
+			instances, err := h.runtime.List(watching)
+			for _, instance := range instances {
+				if instance.State == model.ObservedRunning {
+					running++
+				}
+			}
+			if err == nil {
+				highest = max(highest, running)
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		most <- highest
+	}()
+	for range 15 {
+		if _, err := h.admin.workloads().Restart(t.Context(), connect.NewRequest(&pb.RestartRequest{Change: change(), Targets: []*pb.Target{target(h.only())}})); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(rand.N(1200 * time.Millisecond))
+		h.kill()
+		h.start()
+	}
+	h.waitFor("the last generation runs alone", func() bool {
+		workload, instances := h.only(), h.instances()
+		return workload.GetSummary() == pb.Summary_SUMMARY_RUNNING && workload.GetGeneration() == 16 && len(instances) == 1 && instances[0].Generation == 16
+	})
+	stopWatching()
+	if highest := <-most; highest != 1 {
+		t.Errorf("%d containers of one workload ran at the same time", highest)
+	}
+}
+
+// TestHostStopTimeout covers acceptance test A10 for containers.
+func TestHostStopTimeout(t *testing.T) {
+	h := newHost(t)
+	h.applyWorkloads("", shell("web", "trap '' TERM; while :; do sleep 1; done", "")+"    stop_timeout: 3s\n")
+	h.waitForSummary(h.name, pb.Summary_SUMMARY_RUNNING)
+	time.Sleep(time.Second)
+	before := h.instances()[0]
+	if _, err := h.admin.workloads().Stop(t.Context(), connect.NewRequest(&pb.StopRequest{Change: change(), Targets: []*pb.Target{target(h.only())}})); err != nil {
+		t.Fatal(err)
+	}
+	h.waitForSummary(h.name, pb.Summary_SUMMARY_BLOCKED)
+	if reason := h.only().GetStatus().GetReason(); reason != "STOP_TIMEOUT" {
+		t.Errorf("reason %s", reason)
+	}
+	time.Sleep(12 * time.Second)
+	if after := h.instances()[0]; after.State != model.ObservedRunning || after.ProcessID != before.ProcessID {
+		t.Fatalf("the container changed: %+v", after)
+	}
+	if _, err := h.admin.workloads().Stop(t.Context(), connect.NewRequest(&pb.StopRequest{Change: change(), Targets: []*pb.Target{target(h.only())}, Force: true})); err != nil {
+		t.Fatal(err)
+	}
+	h.waitForSummary(h.name, pb.Summary_SUMMARY_STOPPED)
+	if after := h.instances()[0]; after.ExitCode != 137 {
+		t.Errorf("the exit code is %d", after.ExitCode)
+	}
+}
+
+// TestHostCrashLoop covers acceptance test A11.
+func TestHostCrashLoop(t *testing.T) {
+	h := newHost(t)
+	volumes, directory := h.volume()
+	h.applyWorkloads(volumes, shell("web", "echo x >> /data/starts; exit 1", ", mounts: [{ volume: data, path: /data }]"))
+	starts := func() int {
+		content, _ := os.ReadFile(filepath.Join(directory, "starts"))
+		return strings.Count(string(content), "x")
+	}
+	h.waitFor("two starts", func() bool { return starts() >= 2 })
+	h.kill()
+	h.start()
+	h.waitForSummary(h.name, pb.Summary_SUMMARY_BLOCKED)
+	h.kill()
+	h.start()
+	time.Sleep(5 * time.Second)
+	if reason := h.only().GetStatus().GetReason(); reason != "CRASH_LOOP" || starts() != 5 {
+		t.Errorf("reason %s after %d starts", reason, starts())
+	}
+}
+
+// TestHostBoot covers acceptance test A06 without a reboot: every container is dead, the
+// controller is off, and the agent starts.
+func TestHostBoot(t *testing.T) {
+	h := newHost(t)
+	h.applyWorkloads("", shell("db", "sleep 2; httpd -f -p 80 -h /etc", "")+"    health: { tcp: 80 }\n"+
+		shell("web", "sleep 1000", ", init: true")+"    depends_on: { db: healthy }\n")
+	running := func() bool {
+		count := 0
+		for _, instance := range h.instances() {
+			if instance.State == model.ObservedRunning {
+				count++
+			}
+		}
+		return count == 2
+	}
+	h.waitFor("both run", running)
+	h.stop()
+	h.kill()
+	for _, instance := range h.instances() {
+		if err := h.runtime.Kill(t.Context(), instance.RuntimeID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.waitFor("both are dead", func() bool {
+		for _, instance := range h.instances() {
+			if instance.State != model.ObservedStopped {
+				return false
+			}
+		}
+		return true
+	})
+	h.start()
+	h.waitFor("both run again without a controller", running)
+	h.startController()
+	db, web := h.stack(h.name).GetWorkloads()[0].GetId(), h.stack(h.name).GetWorkloads()[1].GetId()
+	started := map[string]time.Time{}
+	for _, instance := range h.instances() {
+		started[instance.WorkloadID] = instance.StartedAt
+	}
+	if gap := started[web].Sub(started[db]); gap < 2*time.Second {
+		t.Errorf("web started %s after db, before db was healthy", gap)
+	}
+}
+
+// TestHostUnhealthy covers acceptance test A26 on a real container.
+func TestHostUnhealthy(t *testing.T) {
+	h := newHost(t)
+	h.applyWorkloads("", shell("web", "mkdir /www; echo ok > /www/ready; httpd -p 80 -h /www; sleep 6; rm /www/ready; sleep 1000", ", init: true")+
+		"    health: { http: { port: 80, path: /ready }, interval: 1s, timeout: 1s, failures: 2 }\n    on_unhealthy: restart\n")
+	h.waitFor("the container is healthy", func() bool { return h.only().GetStatus().GetHealth() == pb.Health_HEALTH_HEALTHY })
+	first := h.instances()[0]
+	h.waitFor("the same container starts again", func() bool {
+		now := h.instances()[0]
+		return now.RuntimeID == first.RuntimeID && now.StartedAt.After(first.StartedAt) && now.State == model.ObservedRunning
+	})
+}
+
+// TestHostExample runs the example of section 6 of the spec without its VM.
+func TestHostExample(t *testing.T) {
+	h := newHost(t)
+	if _, err := h.admin.secrets().Set(t.Context(), connect.NewRequest(&pb.SetRequest{Change: change(), Name: "notes-db-password", Value: []byte("test-only")})); err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	listener.Close()
+	volumes, directory := h.volume()
+	// The database gets a subdirectory, because it changes the owner of its directory.
+	h.applyWorkloads(volumes, `  db:
+    container:
+      image: docker.io/library/postgres:17-alpine
+      memory: 256Mi
+      env: { POSTGRES_PASSWORD: { secret: notes-db-password }, PGDATA: /var/lib/postgresql/data/db }
+      mounts: [{ volume: data, path: /var/lib/postgresql/data }]
+    health: { tcp: 5432 }
+`+fmt.Sprintf(`  web:
+    container:
+      image: docker.io/library/nginx:1.29-alpine
+      memory: 64Mi
+      cpus: 1.0
+      ports: [{ container: 80, host: %d, bind: loopback }]
+    health: { http: { port: 80, path: / } }
+    on_unhealthy: restart
+    depends_on: { db: healthy }
+`, port))
+	h.waitLonger("the stack is healthy", func() bool {
+		for _, workload := range h.stack(h.name).GetWorkloads() {
+			if workload.GetSummary() != pb.Summary_SUMMARY_RUNNING || workload.GetStatus().GetHealth() != pb.Health_HEALTH_HEALTHY {
+				return false
+			}
+		}
+		return true
+	})
+	connection, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		t.Errorf("the published port: %v", err)
+	} else {
+		connection.Close()
+	}
+	stack := h.stack(h.name)
+	if _, err := h.admin.stacks().Remove(t.Context(), connect.NewRequest(&pb.RemoveRequest{Change: change(), Stack: h.name, Revision: stack.GetRevision()})); err != nil {
+		t.Fatal(err)
+	}
+	h.waitFor("all containers are gone", func() bool { return len(h.instances()) == 0 })
+	if left, err := os.ReadDir(directory); err != nil || len(left) == 0 {
+		t.Errorf("the volume data is gone: %v", err)
+	}
+	h.emptyVolume(directory)
+}
+
+// emptyVolume deletes the files of a container user through a container.
+func (h *host) emptyVolume(directory string) {
+	h.Helper()
+	uuid, err := volume.Create(directory)
+	if err != nil {
+		h.Fatal(err)
+	}
+	h.applyWorkloads(fmt.Sprintf("volumes:\n  data: { directory: %s, filesystem: %s }\n", directory, uuid),
+		shell("empty", "rm -rf /data/*; sleep 1000", ", init: true, mounts: [{ volume: data, path: /data }]"))
+	h.waitFor("the volume is empty", func() bool {
+		left, err := os.ReadDir(directory)
+		return err == nil && len(left) == 0
+	})
+}
