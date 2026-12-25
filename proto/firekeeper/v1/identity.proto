@@ -1,0 +1,168 @@
+syntax = "proto3";
+
+package firekeeper.v1;
+
+option go_package = "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1";
+
+import "firekeeper/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+service IdentityService {
+  // Uses up an invitation. The caller proves its key through mTLS.
+  rpc EnrollDevice(EnrollDeviceRequest) returns (EnrollDeviceResponse);
+  rpc WhoAmI(WhoAmIRequest) returns (WhoAmIResponse);
+  rpc InviteDevice(InviteDeviceRequest) returns (InviteDeviceResponse);
+  rpc Approve(IdentityServiceApproveRequest) returns (IdentityServiceApproveResponse);
+  rpc Revoke(RevokeRequest) returns (RevokeResponse);
+  rpc List(IdentityServiceListRequest) returns (IdentityServiceListResponse);
+  rpc Grant(GrantRequest) returns (GrantResponse);
+  rpc RevokeGrant(RevokeGrantRequest) returns (RevokeGrantResponse);
+  rpc BeginPasskey(BeginPasskeyRequest) returns (BeginPasskeyResponse);
+  rpc FinishPasskey(FinishPasskeyRequest) returns (FinishPasskeyResponse);
+}
+
+service SecretService {
+  rpc Set(SetRequest) returns (SetResponse);
+  rpc List(SecretServiceListRequest) returns (SecretServiceListResponse);
+  rpc Remove(SecretServiceRemoveRequest) returns (SecretServiceRemoveResponse);
+}
+
+service AccessService {
+  rpc CreateTicket(CreateTicketRequest) returns (CreateTicketResponse);
+}
+
+message Device {
+  string id = 1;
+  string name = 2;
+  bool approved = 3;
+  string fingerprint = 4;
+  google.protobuf.Timestamp created_at = 5;
+  repeated GrantEntry grants = 6;
+}
+
+message GrantEntry {
+  Role role = 1;
+  // At most one of node and stack is set. Neither means the whole cluster.
+  string node = 2;
+  string stack = 3;
+}
+
+message EnrollDeviceRequest {
+  string secret = 1;
+  string name = 2;
+}
+
+message EnrollDeviceResponse {
+  string device_id = 1;
+  bool approved = 2;
+}
+
+message WhoAmIRequest {}
+
+message WhoAmIResponse {
+  Device device = 1;
+  string authority_id = 2;
+  string controller_version = 3;
+}
+
+message InviteDeviceRequest {
+  Change change = 1;
+  Role role = 2;
+  bool without_approval = 3;
+}
+
+message InviteDeviceResponse {
+  // The controller shows the token once.
+  string token = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message IdentityServiceApproveRequest {
+  Change change = 1;
+  string id = 2;
+  string fingerprint = 3;
+}
+
+message IdentityServiceApproveResponse {}
+
+message RevokeRequest {
+  Change change = 1;
+  string id = 2;
+}
+
+message RevokeResponse {}
+
+message IdentityServiceListRequest {}
+
+message IdentityServiceListResponse {
+  repeated Device devices = 1;
+}
+
+message GrantRequest {
+  Change change = 1;
+  string device_id = 2;
+  GrantEntry grant = 3;
+}
+
+message GrantResponse {}
+
+message RevokeGrantRequest {
+  Change change = 1;
+  string device_id = 2;
+  GrantEntry grant = 3;
+}
+
+message RevokeGrantResponse {}
+
+message BeginPasskeyRequest {}
+
+message BeginPasskeyResponse {
+  string options_json = 1;
+}
+
+message FinishPasskeyRequest {
+  string credential_json = 1;
+}
+
+message FinishPasskeyResponse {}
+
+message Secret {
+  string name = 1;
+  uint64 version = 2;
+  google.protobuf.Timestamp updated_at = 3;
+}
+
+message SetRequest {
+  Change change = 1;
+  string name = 2;
+  bytes value = 3 [debug_redact = true];
+}
+
+message SetResponse {
+  uint64 version = 1;
+}
+
+message SecretServiceListRequest {}
+
+message SecretServiceListResponse {
+  repeated Secret secrets = 1;
+}
+
+message SecretServiceRemoveRequest {
+  Change change = 1;
+  string name = 2;
+}
+
+message SecretServiceRemoveResponse {}
+
+message CreateTicketRequest {
+  string workload_id = 1;
+  uint32 port = 2;
+}
+
+message CreateTicketResponse {
+  repeated string agent_addresses = 1;
+  bytes agent_public_key = 2;
+  bytes ticket = 3;
+  bytes signature = 4;
+}

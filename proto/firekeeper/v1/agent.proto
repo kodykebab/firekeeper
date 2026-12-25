@@ -1,0 +1,147 @@
+syntax = "proto3";
+
+package firekeeper.v1;
+
+option go_package = "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1";
+
+import "firekeeper/v1/common.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+// AgentService is only for agents.
+service AgentService {
+  rpc Enroll(EnrollRequest) returns (EnrollResponse);
+  rpc Session(stream SessionRequest) returns (stream SessionResponse);
+  // Carries the data of a stream that the controller opened through the session.
+  rpc SendStream(stream SendStreamRequest) returns (SendStreamResponse);
+}
+
+message Authority {
+  string id = 1;
+  uint64 epoch = 2;
+}
+
+message EnrollRequest {
+  string secret = 1;
+  // The name that the invitation gives wins over this one.
+  string hostname = 2;
+}
+
+message EnrollResponse {
+  string node_id = 1;
+  Authority authority = 2;
+  bool approved = 3;
+}
+
+message SessionRequest {
+  oneof message {
+    Register register = 1;
+    IntentSaved intent_saved = 2;
+    Report report = 3;
+    SleepAnnounced sleep_announced = 4;
+    StreamRefused stream_refused = 5;
+  }
+}
+
+message SessionResponse {
+  oneof message {
+    Accepted accepted = 1;
+    NodeIntent intent = 2;
+    Challenge challenge = 3;
+    OpenStream open_stream = 4;
+    CloseStream close_stream = 5;
+  }
+}
+
+message Register {
+  uint32 protocol_version = 1;
+  string boot_id = 2;
+  string process_id = 3;
+  Authority authority = 4;
+  repeated KnownWorkload workloads = 5;
+  string agent_version = 6;
+  int64 memory_bytes = 7;
+  repeated string addresses = 8;
+  string operating_system = 9;
+}
+
+message KnownWorkload {
+  string workload_id = 1;
+  uint64 generation = 2;
+  string hash = 3;
+}
+
+message Accepted {
+  Authority authority = 1;
+}
+
+// NodeIntent is always the complete intent of the node.
+message NodeIntent {
+  // Goes up with each message of a session. The confirmation repeats it.
+  uint64 sequence = 1;
+  Authority authority = 2;
+  repeated WorkloadIntent workloads = 3;
+  repeated SecretValue secrets = 4;
+}
+
+message WorkloadIntent {
+  string workload_id = 1;
+  uint64 generation = 2;
+  string hash = 3;
+  // JSON. The hash covers these exact bytes, and the agent rejects unknown fields.
+  bytes content = 4;
+}
+
+message SecretValue {
+  string name = 1;
+  uint64 version = 2;
+  bytes value = 3 [debug_redact = true];
+}
+
+message IntentSaved {
+  uint64 sequence = 1;
+  // Empty means that the complete intent is on disk.
+  string error = 2;
+}
+
+message Challenge {
+  bytes value = 1;
+}
+
+// Report is a heartbeat and the complete list of workloads.
+message Report {
+  // The last challenge that arrived.
+  bytes challenge = 1;
+  google.protobuf.Duration sample_age = 2;
+  repeated WorkloadStatus workloads = 3;
+  // Why the node is not ready.
+  repeated string reasons = 4;
+}
+
+message SleepAnnounced {
+  google.protobuf.Timestamp at = 1;
+}
+
+message OpenStream {
+  string stream_id = 1;
+  string workload_id = 2;
+  bool follow = 3;
+  int32 tail = 4;
+}
+
+message CloseStream {
+  string stream_id = 1;
+}
+
+message StreamRefused {
+  string stream_id = 1;
+  string error = 2;
+}
+
+message SendStreamRequest {
+  string stream_id = 1;
+  bytes data = 2;
+  bool stderr = 3;
+}
+
+message SendStreamResponse {}

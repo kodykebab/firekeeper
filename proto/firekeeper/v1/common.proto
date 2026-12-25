@@ -1,0 +1,126 @@
+syntax = "proto3";
+
+package firekeeper.v1;
+
+option go_package = "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1";
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+enum DesiredState {
+  // An unset value is an error and never means stopped.
+  DESIRED_STATE_UNSPECIFIED = 0;
+  DESIRED_STATE_RUNNING = 1;
+  DESIRED_STATE_STOPPED = 2;
+  DESIRED_STATE_REMOVED = 3;
+}
+
+enum ObservedState {
+  OBSERVED_STATE_UNSPECIFIED = 0;
+  OBSERVED_STATE_UNKNOWN = 1;
+  OBSERVED_STATE_MISSING = 2;
+  OBSERVED_STATE_CREATED = 3;
+  OBSERVED_STATE_STOPPED = 4;
+  OBSERVED_STATE_RUNNING = 5;
+  OBSERVED_STATE_PAUSED = 6;
+  OBSERVED_STATE_STOPPING = 7;
+  OBSERVED_STATE_CRASHED = 8;
+  OBSERVED_STATE_OTHER = 9;
+}
+
+enum Health {
+  // No health check, or no result yet.
+  HEALTH_UNSPECIFIED = 0;
+  HEALTH_HEALTHY = 1;
+  HEALTH_UNHEALTHY = 2;
+}
+
+// Summary is the one state that the CLI and the UI show for a workload.
+enum Summary {
+  SUMMARY_UNSPECIFIED = 0;
+  SUMMARY_RUNNING = 1;
+  SUMMARY_STOPPED = 2;
+  SUMMARY_WORKING = 3;
+  SUMMARY_WAITING = 4;
+  SUMMARY_UNHEALTHY = 5;
+  SUMMARY_BLOCKED = 6;
+  SUMMARY_UNKNOWN = 7;
+}
+
+enum WorkloadKind {
+  WORKLOAD_KIND_UNSPECIFIED = 0;
+  WORKLOAD_KIND_CONTAINER = 1;
+  WORKLOAD_KIND_VM = 2;
+}
+
+enum Connectivity {
+  CONNECTIVITY_UNSPECIFIED = 0;
+  CONNECTIVITY_UNKNOWN = 1;
+  CONNECTIVITY_RECOVERING = 2;
+  CONNECTIVITY_ONLINE = 3;
+  CONNECTIVITY_STALE = 4;
+  CONNECTIVITY_UNREACHABLE = 5;
+}
+
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_VIEWER = 1;
+  ROLE_OPERATOR = 2;
+  ROLE_ADMIN = 3;
+}
+
+// WorkloadStatus is one observation of the agent.
+message WorkloadStatus {
+  string workload_id = 1;
+  uint64 accepted_generation = 2;
+  uint64 observed_generation = 3;
+  bool converged = 4;
+  ObservedState state = 5;
+  string raw_state = 6;
+  Health health = 7;
+  // The step that the agent takes or waits for.
+  string action = 8;
+  bool blocked = 9;
+  string reason = 10;
+  string detail = 11;
+  string operation_id = 12;
+  string runtime_id = 13;
+  uint64 instance_generation = 14;
+  int32 exit_code = 15;
+  google.protobuf.Timestamp started_at = 16;
+  string image_digest = 17;
+}
+
+// Workload is the current view of one workload. It holds no secret value.
+message Workload {
+  string id = 1;
+  string stack = 2;
+  string name = 3;
+  string node = 4;
+  WorkloadKind kind = 5;
+  DesiredState desired = 6;
+  uint64 generation = 7;
+  Summary summary = 8;
+  // The next step for a person, when one is needed.
+  string advice = 9;
+  // The last observation, also when it is old.
+  WorkloadStatus status = 10;
+  bool fresh = 11;
+  // The age of the observation, measured with the clock of the controller.
+  google.protobuf.Duration age = 12;
+  string image = 13;
+  int64 memory_bytes = 14;
+  bool has_ssh = 15;
+  bool secret_changed = 16;
+}
+
+// Change identifies one change request. A retry uses the same request ID.
+message Change {
+  string request_id = 1;
+}
+
+message Page {
+  int32 limit = 1;
+  // Returns entries before this ID. Zero starts with the newest entry.
+  uint64 before = 2;
+}

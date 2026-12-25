@@ -2,3 +2,6 @@
 .tmp/
 .claude/settings.local.json
 /handoff.md
+node_modules/
+/bin/
+/web/dist/

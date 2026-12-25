@@ -1,0 +1,200 @@
+syntax = "proto3";
+
+package firekeeper.v1;
+
+option go_package = "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1";
+
+import "firekeeper/v1/common.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+service NodeService {
+  rpc Invite(NodeServiceInviteRequest) returns (NodeServiceInviteResponse);
+  rpc Approve(NodeServiceApproveRequest) returns (NodeServiceApproveResponse);
+  rpc Remove(NodeServiceRemoveRequest) returns (NodeServiceRemoveResponse);
+  rpc Get(NodeServiceGetRequest) returns (NodeServiceGetResponse);
+  rpc List(NodeServiceListRequest) returns (NodeServiceListResponse);
+  rpc SetHold(SetHoldRequest) returns (SetHoldResponse);
+  rpc Recover(RecoverRequest) returns (RecoverResponse);
+}
+
+service DiscoveryService {
+  rpc List(DiscoveryServiceListRequest) returns (DiscoveryServiceListResponse);
+  rpc Observe(ObserveRequest) returns (ObserveResponse);
+  rpc Unobserve(UnobserveRequest) returns (UnobserveResponse);
+}
+
+service MetricsService {
+  rpc Query(QueryRequest) returns (QueryResponse);
+}
+
+message Node {
+  string id = 1;
+  string name = 2;
+  bool approved = 3;
+  string fingerprint = 4;
+  Connectivity connectivity = 5;
+  bool ready = 6;
+  // Why the node is not ready.
+  repeated string reasons = 7;
+  google.protobuf.Duration last_heartbeat_age = 8;
+  // Set when the host announced sleep and has not connected since.
+  google.protobuf.Timestamp announced_sleep_at = 9;
+  string agent_version = 10;
+  int64 memory_bytes = 11;
+  repeated string addresses = 12;
+  string operating_system = 13;
+}
+
+message NodeServiceInviteRequest {
+  Change change = 1;
+  string name = 2;
+  bool without_approval = 3;
+}
+
+message NodeServiceInviteResponse {
+  // The controller shows the token once.
+  string token = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message NodeServiceApproveRequest {
+  Change change = 1;
+  string id = 2;
+  // The fingerprint that the user compared.
+  string fingerprint = 3;
+}
+
+message NodeServiceApproveResponse {}
+
+message NodeServiceRemoveRequest {
+  Change change = 1;
+  string id = 2;
+}
+
+message NodeServiceRemoveResponse {}
+
+message NodeServiceGetRequest {
+  string id = 1;
+}
+
+message NodeServiceGetResponse {
+  Node node = 1;
+}
+
+message NodeServiceListRequest {}
+
+message NodeServiceListResponse {
+  repeated Node nodes = 1;
+}
+
+message SetHoldRequest {
+  Change change = 1;
+  string id = 2;
+  bool hold = 3;
+}
+
+message SetHoldResponse {}
+
+enum Winner {
+  WINNER_UNSPECIFIED = 0;
+  WINNER_AGENT = 1;
+  WINNER_CONTROLLER = 2;
+}
+
+message Difference {
+  string workload_id = 1;
+  string stack = 2;
+  string workload = 3;
+  uint64 agent_generation = 4;
+  uint64 controller_generation = 5;
+  repeated string fields = 6;
+}
+
+message RecoverRequest {
+  Change change = 1;
+  string id = 2;
+  // The version to keep for each workload ID. Empty only lists the differences.
+  map<string, Winner> winners = 3;
+}
+
+message RecoverResponse {
+  repeated Difference differences = 1;
+}
+
+message Discovered {
+  string id = 1;
+  string node = 2;
+  WorkloadKind kind = 3;
+  string name = 4;
+  ObservedState state = 5;
+  string image = 6;
+  string compose_project = 7;
+  string vagrant_directory = 8;
+  repeated string ports = 9;
+  repeated string mounts = 10;
+  repeated string networks = 11;
+  string restart_policy = 12;
+  // Environment names only. The agent removes the values.
+  repeated string environment_names = 13;
+  bool observed = 14;
+  string runtime = 15;
+  bool fresh = 16;
+  int64 memory_limit_bytes = 17;
+}
+
+message DiscoveryServiceListRequest {
+  string node = 1;
+}
+
+message DiscoveryServiceListResponse {
+  repeated Discovered workloads = 1;
+}
+
+message ObserveRequest {
+  Change change = 1;
+  string id = 2;
+}
+
+message ObserveResponse {}
+
+message UnobserveRequest {
+  Change change = 1;
+  string id = 2;
+}
+
+message UnobserveResponse {}
+
+enum Resolution {
+  RESOLUTION_UNSPECIFIED = 0;
+  RESOLUTION_TEN_SECONDS = 1;
+  RESOLUTION_MINUTE = 2;
+  RESOLUTION_HOUR = 3;
+}
+
+message QueryRequest {
+  string node = 1;
+  // Empty asks for the metrics of the node itself.
+  string workload_id = 2;
+  repeated string metrics = 3;
+  google.protobuf.Timestamp from = 4;
+  google.protobuf.Timestamp to = 5;
+  Resolution resolution = 6;
+}
+
+message Series {
+  string metric = 1;
+  string unit = 2;
+  repeated Point points = 3;
+}
+
+message Point {
+  google.protobuf.Timestamp time = 1;
+  // Absent when there is no sample. The reason then says why. It is never zero instead.
+  optional double value = 2;
+  string gap_reason = 3;
+}
+
+message QueryResponse {
+  repeated Series series = 1;
+}

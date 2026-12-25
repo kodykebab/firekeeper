@@ -1,0 +1,109 @@
+syntax = "proto3";
+
+package firekeeper.v1;
+
+option go_package = "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1";
+
+import "firekeeper/v1/common.proto";
+
+service StackService {
+  rpc Plan(PlanRequest) returns (PlanResponse);
+  rpc Apply(ApplyRequest) returns (ApplyResponse);
+  rpc Remove(RemoveRequest) returns (RemoveResponse);
+  rpc Get(StackServiceGetRequest) returns (StackServiceGetResponse);
+  rpc List(StackServiceListRequest) returns (StackServiceListResponse);
+  rpc Export(ExportRequest) returns (ExportResponse);
+}
+
+enum PlannedChange {
+  PLANNED_CHANGE_UNSPECIFIED = 0;
+  PLANNED_CHANGE_NONE = 1;
+  PLANNED_CHANGE_CREATE = 2;
+  PLANNED_CHANGE_UPDATE = 3;
+  // The workload stays as it is, because absence never means removal.
+  PLANNED_CHANGE_NOT_IN_MANIFEST = 4;
+}
+
+message PlannedWorkload {
+  string name = 1;
+  PlannedChange change = 2;
+  // The agent must create a new container.
+  bool replaces_container = 3;
+  DesiredState desired = 4;
+  // The names of the changed fields.
+  repeated string fields = 5;
+}
+
+message StackPlan {
+  string stack = 1;
+  string node = 2;
+  // Apply sends this revision back. Zero means that the stack is new.
+  uint64 revision = 3;
+  repeated PlannedWorkload workloads = 4;
+  repeated string warnings = 5;
+}
+
+message PlanRequest {
+  string manifest = 1;
+  // Resolve the image tags again.
+  bool pull = 2;
+}
+
+message PlanResponse {
+  repeated StackPlan stacks = 1;
+}
+
+message ApplyRequest {
+  Change change = 1;
+  string manifest = 2;
+  bool pull = 3;
+  // The revision of each stack in the plan that the user saw.
+  map<string, uint64> revisions = 4;
+}
+
+message ApplyResponse {
+  repeated string job_ids = 1;
+  // The names of nodes that are offline. Their jobs wait.
+  repeated string offline_nodes = 2;
+}
+
+message RemoveRequest {
+  Change change = 1;
+  string stack = 2;
+  // Empty removes the whole stack.
+  string workload = 3;
+  uint64 revision = 4;
+}
+
+message RemoveResponse {
+  repeated string job_ids = 1;
+}
+
+message Stack {
+  string name = 1;
+  string node = 2;
+  uint64 revision = 3;
+  repeated Workload workloads = 4;
+}
+
+message StackServiceGetRequest {
+  string name = 1;
+}
+
+message StackServiceGetResponse {
+  Stack stack = 1;
+}
+
+message StackServiceListRequest {}
+
+message StackServiceListResponse {
+  repeated Stack stacks = 1;
+}
+
+message ExportRequest {
+  string name = 1;
+}
+
+message ExportResponse {
+  string manifest = 1;
+}

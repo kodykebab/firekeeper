@@ -1,0 +1,204 @@
+syntax = "proto3";
+
+package firekeeper.v1;
+
+option go_package = "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1";
+
+import "firekeeper/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+service WorkloadService {
+  rpc Get(WorkloadServiceGetRequest) returns (WorkloadServiceGetResponse);
+  rpc List(WorkloadServiceListRequest) returns (WorkloadServiceListResponse);
+  rpc Start(StartRequest) returns (StartResponse);
+  rpc Stop(StopRequest) returns (StopResponse);
+  rpc Restart(RestartRequest) returns (RestartResponse);
+  rpc Retry(RetryRequest) returns (RetryResponse);
+  rpc Resolve(ResolveRequest) returns (ResolveResponse);
+  rpc StreamLogs(StreamLogsRequest) returns (stream StreamLogsResponse);
+}
+
+service JobService {
+  rpc Get(JobServiceGetRequest) returns (JobServiceGetResponse);
+  rpc List(JobServiceListRequest) returns (JobServiceListResponse);
+  // Finds the job of a request whose reply was lost.
+  rpc GetRequest(GetRequestRequest) returns (GetRequestResponse);
+}
+
+service EventService {
+  rpc List(EventServiceListRequest) returns (EventServiceListResponse);
+  rpc Watch(WatchRequest) returns (stream WatchResponse);
+}
+
+// Target names one workload and the generation that the user saw.
+message Target {
+  string workload_id = 1;
+  uint64 expected_generation = 2;
+}
+
+message WorkloadServiceGetRequest {
+  string id = 1;
+}
+
+message WorkloadServiceGetResponse {
+  Workload workload = 1;
+  // The configuration as a manifest fragment, without secret values.
+  string configuration = 2;
+}
+
+message WorkloadServiceListRequest {
+  // Empty lists every stack.
+  string stack = 1;
+}
+
+message WorkloadServiceListResponse {
+  repeated Workload workloads = 1;
+}
+
+message StartRequest {
+  Change change = 1;
+  repeated Target targets = 2;
+}
+
+message StartResponse {
+  repeated string job_ids = 1;
+}
+
+message StopRequest {
+  Change change = 1;
+  repeated Target targets = 2;
+  // Kills the workload. Needs the admin role and exactly one target.
+  bool force = 3;
+}
+
+message StopResponse {
+  repeated string job_ids = 1;
+}
+
+message RestartRequest {
+  Change change = 1;
+  repeated Target targets = 2;
+}
+
+message RestartResponse {
+  repeated string job_ids = 1;
+}
+
+message RetryRequest {
+  Change change = 1;
+  repeated Target targets = 2;
+}
+
+message RetryResponse {
+  repeated string job_ids = 1;
+}
+
+message ResolveRequest {
+  Change change = 1;
+  Target target = 2;
+  string operation_id = 3;
+}
+
+message ResolveResponse {
+  string job_id = 1;
+}
+
+message StreamLogsRequest {
+  string workload_id = 1;
+  bool follow = 2;
+  int32 tail = 3;
+}
+
+message StreamLogsResponse {
+  bytes data = 1;
+  bool stderr = 2;
+}
+
+enum JobState {
+  JOB_STATE_UNSPECIFIED = 0;
+  JOB_STATE_WAITING = 1;
+  JOB_STATE_RUNNING = 2;
+  JOB_STATE_BLOCKED = 3;
+  JOB_STATE_SUCCEEDED = 4;
+  JOB_STATE_FAILED = 5;
+  JOB_STATE_SUPERSEDED = 6;
+}
+
+message Job {
+  string id = 1;
+  string workload_id = 2;
+  string stack = 3;
+  string workload = 4;
+  uint64 generation = 5;
+  // What the user asked for, such as "apply" or "stop".
+  string kind = 6;
+  JobState state = 7;
+  string reason = 8;
+  string detail = 9;
+  string actor = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp finished_at = 12;
+  uint64 sequence = 13;
+}
+
+message JobServiceGetRequest {
+  string id = 1;
+}
+
+message JobServiceGetResponse {
+  Job job = 1;
+}
+
+message JobServiceListRequest {
+  Page page = 1;
+  string workload_id = 2;
+  bool unfinished_only = 3;
+}
+
+message JobServiceListResponse {
+  repeated Job jobs = 1;
+}
+
+message GetRequestRequest {
+  string request_id = 1;
+}
+
+message GetRequestResponse {
+  // False means that the request never arrived.
+  bool found = 1;
+  repeated string job_ids = 2;
+}
+
+message Event {
+  uint64 id = 1;
+  google.protobuf.Timestamp time = 2;
+  string kind = 3;
+  string message = 4;
+  string actor = 5;
+  string node = 6;
+  string stack = 7;
+  string workload = 8;
+  // INFO, WARNING or ERROR.
+  string severity = 9;
+}
+
+message EventServiceListRequest {
+  Page page = 1;
+  string node = 2;
+  string stack = 3;
+  string workload = 4;
+}
+
+message EventServiceListResponse {
+  repeated Event events = 1;
+}
+
+message WatchRequest {
+  // Starts after this event. Zero starts with new events only.
+  uint64 after = 1;
+}
+
+message WatchResponse {
+  // An empty event means that a state changed and the view should load again.
+  Event event = 1;
+}

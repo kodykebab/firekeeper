@@ -1,0 +1,11 @@
+version: v2
+modules:
+  - path: proto
+lint:
+  use: [STANDARD]
+  except:
+    # The one package has one directory per version already, and services share message names.
+    - RPC_REQUEST_STANDARD_NAME
+    - RPC_RESPONSE_STANDARD_NAME
+breaking:
+  use: [WIRE_JSON]
