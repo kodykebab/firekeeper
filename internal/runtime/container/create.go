@@ -2,6 +2,7 @@ package container
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"net/netip"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/containerd/errdefs"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/api/types/network"
@@ -22,6 +24,10 @@ import (
 // Create implements runtime.Containers.
 func (d *Driver) Create(ctx context.Context, request runtime.CreateRequest) (string, error) {
 	name := runtime.ContainerName(request.Intent)
+	secrets, err := json.Marshal(request.Secrets)
+	if err != nil {
+		return "", err
+	}
 	mounts, err := d.mounts(name, request)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", runtime.ErrRefused, err)
@@ -41,7 +47,7 @@ func (d *Driver) Create(ctx context.Context, request runtime.CreateRequest) (str
 				labelGeneration: strconv.FormatUint(request.Intent.Generation, 10),
 				labelName:       request.Intent.Stack + "/" + request.Intent.Name,
 				// Podman reports the tag of the image instead of its digest.
-				labelImage: request.Image,
+				labelImage: request.Image, labelSecrets: string(secrets),
 			},
 		},
 		HostConfig: &container.HostConfig{
@@ -54,6 +60,9 @@ func (d *Driver) Create(ctx context.Context, request runtime.CreateRequest) (str
 			},
 		},
 	})
+	if errdefs.IsNotFound(err) {
+		return "", fmt.Errorf("%w: %w", runtime.ErrImageMissing, err)
+	}
 	return result.ID, refused(err)
 }
 

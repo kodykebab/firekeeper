@@ -6,7 +6,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -34,6 +37,8 @@ type Containers struct {
 	violations []string
 	calls      []string
 	dropEvents bool
+	images     map[string]bool
+	services   map[string]func(net.Conn)
 
 	// Plan chooses the outcome of each call. It runs under the lock. Before and After run around the effect of a
 	// call, without the lock.
@@ -47,7 +52,8 @@ type Containers struct {
 
 type instance struct {
 	model.Instance
-	name string
+	name        string
+	environment map[string]string
 	// foreign marks a container that Firekeeper must never touch.
 	foreign bool
 }
@@ -58,6 +64,7 @@ var errLost = errors.New("connection lost")
 func New() *Containers {
 	return &Containers{
 		instances: map[string]*instance{}, names: map[string]string{}, inProgress: map[string]bool{},
+		images: map[string]bool{}, services: map[string]func(net.Conn){},
 		changed: make(chan struct{}, 1), IgnoreStop: map[string]bool{}, AllowKill: map[string]bool{},
 	}
 }
@@ -80,7 +87,11 @@ func (c *Containers) List(ctx context.Context) ([]model.Instance, error) {
 func (c *Containers) Pull(ctx context.Context, image string) (string, error) {
 	var digest string
 	err := c.call(ctx, "pull", "", func() error {
-		digest = image + "@sha256:fake"
+		digest = image
+		if !strings.Contains(image, "@") {
+			digest += "@sha256:fake"
+		}
+		c.images[digest] = true
 		return nil
 	})
 	return digest, err
@@ -91,6 +102,9 @@ func (c *Containers) Create(ctx context.Context, request runtime.CreateRequest) 
 	var id string
 	workload := request.Intent.WorkloadID
 	err := c.call(ctx, "create", workload, func() error {
+		if !c.images[request.Image] {
+			return runtime.ErrImageMissing
+		}
 		name := runtime.ContainerName(request.Intent)
 		if _, used := c.names[name]; used {
 			return fmt.Errorf("the name %s is in use", name)
@@ -98,9 +112,9 @@ func (c *Containers) Create(ctx context.Context, request runtime.CreateRequest) 
 		c.next++
 		id = "c" + strconv.Itoa(c.next)
 		c.names[name] = id
-		c.instances[id] = &instance{name: name, Instance: model.Instance{
+		c.instances[id] = &instance{name: name, environment: request.Environment, Instance: model.Instance{
 			RuntimeID: id, WorkloadID: workload, Authority: request.Authority, Generation: request.Intent.Generation,
-			State: model.ObservedCreated, RawState: "created", ImageDigest: request.Image,
+			State: model.ObservedCreated, RawState: "created", ImageDigest: request.Image, Secrets: request.Secrets,
 		}}
 		return nil
 	})
@@ -168,6 +182,35 @@ func (c *Containers) Delete(ctx context.Context, id string) error {
 		c.drop(id)
 		return nil
 	})
+}
+
+// Dial implements runtime.Containers. The service of the workload answers.
+func (c *Containers) Dial(ctx context.Context, id string, _ uint16) (net.Conn, error) {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	target := c.instances[id]
+	if target == nil || target.State != model.ObservedRunning || c.services[target.WorkloadID] == nil {
+		return nil, errors.New("connection refused")
+	}
+	client, server := net.Pipe()
+	go c.services[target.WorkloadID](server)
+	return client, nil
+}
+
+// Logs implements runtime.Containers.
+func (c *Containers) Logs(ctx context.Context, id string, follow bool, tail int, stdout, stderr io.Writer) error {
+	for line := range tail {
+		if _, err := fmt.Fprintf(stdout, "%s line %d\n", id, line); err != nil {
+			return err
+		}
+	}
+	if _, err := fmt.Fprintln(stderr, "a warning"); err != nil {
+		return err
+	}
+	if follow {
+		<-ctx.Done()
+	}
+	return ctx.Err()
 }
 
 // Watch implements runtime.Containers.

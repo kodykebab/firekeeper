@@ -4,6 +4,9 @@ package runtime
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
+	"net"
 	"strconv"
 
 	"github.com/kodykebab/firekeeper/internal/model"
@@ -12,6 +15,9 @@ import (
 // ErrRefused marks an error after which the call certainly had no effect. After any other
 // error, the call may still have run.
 var ErrRefused = errors.New("the runtime refused the call")
+
+// ErrImageMissing means that the host no longer has the image. It implies ErrRefused.
+var ErrImageMissing = fmt.Errorf("%w: the image is missing", ErrRefused)
 
 // Containers controls the containers that carry the labels of one authority.
 type Containers interface {
@@ -27,6 +33,10 @@ type Containers interface {
 	Kill(ctx context.Context, id string) error
 	// Delete removes a container that does not run. It fails for a running one.
 	Delete(ctx context.Context, id string) error
+	// Dial connects to a TCP port inside the container.
+	Dial(ctx context.Context, id string, port uint16) (net.Conn, error)
+	// Logs writes the last lines of the output. With follow it continues until the container or the context ends.
+	Logs(ctx context.Context, id string, follow bool, tail int, stdout, stderr io.Writer) error
 	// Watch calls changed after each runtime event, until the stream breaks.
 	Watch(ctx context.Context, changed func()) error
 }
@@ -50,6 +60,8 @@ type CreateRequest struct {
 	Intent      model.Intent
 	Image       string // a digest reference
 	Environment map[string]string
+	// Secrets holds the versions of all secrets in this request.
+	Secrets map[string]uint64
 	// SecretFiles maps a path in the container to the content of the file.
 	SecretFiles map[string][]byte
 }

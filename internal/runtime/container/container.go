@@ -3,12 +3,14 @@ package container
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/containerd/errdefs"
@@ -26,6 +28,7 @@ const (
 	labelGeneration = "io.firekeeper.generation"
 	labelName       = "io.firekeeper.name"
 	labelImage      = "io.firekeeper.image"
+	labelSecrets    = "io.firekeeper.secrets"
 )
 
 // Driver controls the containers of one authority on one runtime.
@@ -36,6 +39,7 @@ type Driver struct {
 	secretDirectory string
 	// lanAddress returns the address for the ports with `bind: lan`.
 	lanAddress func() (string, error)
+	rootless   atomic.Pointer[bool]
 }
 
 // Options describe the runtime and the host.
@@ -87,11 +91,29 @@ func instance(details container.InspectResponse) model.Instance {
 	if startedAt.Year() < 1971 {
 		startedAt = time.Time{}
 	}
+	var secrets map[string]uint64
+	if text := labels[labelSecrets]; text != "" {
+		json.Unmarshal([]byte(text), &secrets) // a damaged label only hides the versions
+	}
 	return model.Instance{
+		Health: health(details.State.Health), Secrets: secrets,
 		RuntimeID: details.ID, WorkloadID: labels[labelWorkload], Authority: labels[labelAuthority], Generation: generation,
 		State: observed(string(details.State.Status)), RawState: string(details.State.Status), Reason: details.State.Error,
 		ExitCode: details.State.ExitCode, ProcessID: details.State.Pid, StartedAt: startedAt, ImageDigest: labels[labelImage],
 	}
+}
+
+func health(state *container.Health) model.Health {
+	if state == nil {
+		return model.HealthUnknown
+	}
+	switch state.Status {
+	case container.Healthy:
+		return model.HealthHealthy
+	case container.Unhealthy:
+		return model.HealthUnhealthy
+	}
+	return model.HealthUnknown
 }
 
 func observed(state string) model.ObservedState {
