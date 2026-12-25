@@ -92,6 +92,10 @@ func (s agentService) Session(ctx context.Context, stream *agentStream) error {
 	if err != nil {
 		return err
 	}
+	agreed, err := s.agree(ctx, node, register)
+	if err != nil {
+		return err
+	}
 	live, err := s.fleet.open(node.ID, register.GetProcessId())
 	if err != nil {
 		s.nodeEvent(ctx, node.ID, store.Event{Kind: "node.refused", Severity: store.SeverityError, Message: err.Error()})
@@ -99,7 +103,7 @@ func (s agentService) Session(ctx context.Context, stream *agentStream) error {
 	}
 	defer s.fleet.close(live)
 	s.nodeEvent(ctx, node.ID, store.Event{Kind: "node.connected", Message: "the agent opened a session"})
-	if err := stream.Send(&pb.SessionResponse{Message: &pb.SessionResponse_Accepted{Accepted: &pb.Accepted{Authority: wire.FromAuthority(authority)}}}); err != nil {
+	if err := stream.Send(&pb.SessionResponse{Message: &pb.SessionResponse_Accepted{Accepted: &pb.Accepted{Authority: wire.FromAuthority(authority), RecoveryHold: !agreed}}}); err != nil {
 		return err
 	}
 	return (&agentSession{agentService: s, node: node, live: live, stream: stream}).run(ctx, received, failed)
@@ -160,6 +164,8 @@ type agentSession struct {
 	sent      uint64
 	confirmed uint64
 	refusal   string
+	// offeredAt is when the agent last heard of a snapshot that it does not have.
+	offeredAt time.Time
 	saved     map[string]savedStatus
 }
 
@@ -214,11 +220,18 @@ func (s *agentSession) sendChallenge() error {
 
 func (s *agentSession) sendIntent(ctx context.Context) error {
 	var intent model.NodeIntent
-	err := s.store.Read(ctx, func(tx *store.Tx) (err error) {
+	agreed := false
+	err := s.store.Read(ctx, func(tx *store.Tx) error {
+		node, err := tx.Node(s.node.ID)
+		if err != nil {
+			return err
+		}
+		agreed = node.Epoch == s.epoch
 		intent, err = s.nodeIntent(tx, s.node.ID)
 		return err
 	})
-	if err != nil {
+	// An intent before the end of the recovery would overwrite the history of the agent. R16
+	if err != nil || !agreed {
 		return err
 	}
 	if intent.Authority, err = s.store.Authority(ctx); err != nil {
@@ -244,6 +257,8 @@ func (s *agentSession) handle(ctx context.Context, message *pb.SessionRequest) e
 	case *pb.SessionRequest_SleepAnnounced:
 		s.fleet.announceSleep(s.live)
 		s.nodeEvent(ctx, s.node.ID, store.Event{Kind: "node.sleep", Message: "the host announced sleep"})
+	case *pb.SessionRequest_SavedIntents:
+		s.fleet.keepSavedIntents(s.live, content.SavedIntents)
 	case nil:
 		// A newer agent can send a message that this version does not know.
 	default:
@@ -260,8 +275,22 @@ func (s *agentSession) report(ctx context.Context, report *pb.Report) error {
 	for _, status := range report.GetWorkloads() {
 		statuses = append(statuses, wire.ToStatus(status))
 	}
+	if err := s.offerSnapshot(wire.ToTime(report.GetSnapshotAt())); err != nil {
+		return err
+	}
 	fresh := s.fleet.report(s.live, report.GetChallenge(), report.GetSampleAge().AsDuration(), statuses, slices.Clone(report.GetReasons()))
 	return s.progress(ctx, fresh)
+}
+
+// offerSnapshot tells the agent about a newer snapshot, at most once per minute.
+func (s *agentSession) offerSnapshot(saved time.Time) error {
+	s.fleet.setSnapshot(s.live, saved)
+	newest, err := s.snapshots.files.Newest()
+	if err != nil || !newest.After(saved) || time.Since(s.offeredAt) < time.Minute {
+		return err
+	}
+	s.offeredAt = time.Now()
+	return s.stream.Send(&pb.SessionResponse{Message: &pb.SessionResponse_SnapshotAvailable{SnapshotAvailable: &pb.SnapshotAvailable{At: wire.FromTime(newest)}}})
 }
 
 // nodeIntent collects the intent and the needed secrets of a node.

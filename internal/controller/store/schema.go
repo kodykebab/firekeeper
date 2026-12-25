@@ -14,7 +14,9 @@ CREATE TABLE nodes (
 	public_key BLOB NOT NULL UNIQUE,
 	approved INTEGER NOT NULL,
 	created_at INTEGER NOT NULL,
-	information TEXT NOT NULL DEFAULT '{}'
+	information TEXT NOT NULL DEFAULT '{}',
+	-- the epoch in which the controller and the agent last agreed about history
+	epoch INTEGER NOT NULL
 ) STRICT;
 
 CREATE TABLE devices (

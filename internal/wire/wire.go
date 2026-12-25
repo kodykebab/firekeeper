@@ -11,14 +11,29 @@ import (
 	"github.com/kodykebab/firekeeper/internal/model"
 )
 
-// FromNodeIntent converts the complete intent of a node.
-func FromNodeIntent(intent model.NodeIntent, sequence uint64) *pb.NodeIntent {
-	message := &pb.NodeIntent{Sequence: sequence, Authority: FromAuthority(intent.Authority)}
-	for _, workload := range intent.Workloads {
-		message.Workloads = append(message.Workloads, &pb.WorkloadIntent{
-			WorkloadId: workload.WorkloadID, Generation: workload.Generation, Hash: workload.Hash, Content: workload.Content,
+// FromIntents converts encoded intents.
+func FromIntents(intents []model.EncodedIntent) []*pb.WorkloadIntent {
+	var messages []*pb.WorkloadIntent
+	for _, intent := range intents {
+		messages = append(messages, &pb.WorkloadIntent{WorkloadId: intent.WorkloadID, Generation: intent.Generation, Hash: intent.Hash, Content: intent.Content})
+	}
+	return messages
+}
+
+// ToIntents converts the messages back.
+func ToIntents(messages []*pb.WorkloadIntent) []model.EncodedIntent {
+	var intents []model.EncodedIntent
+	for _, message := range messages {
+		intents = append(intents, model.EncodedIntent{
+			WorkloadID: message.GetWorkloadId(), Generation: message.GetGeneration(), Hash: message.GetHash(), Content: message.GetContent(),
 		})
 	}
+	return intents
+}
+
+// FromNodeIntent converts the complete intent of a node.
+func FromNodeIntent(intent model.NodeIntent, sequence uint64) *pb.NodeIntent {
+	message := &pb.NodeIntent{Sequence: sequence, Authority: FromAuthority(intent.Authority), Workloads: FromIntents(intent.Workloads)}
 	for _, secret := range intent.Secrets {
 		message.Secrets = append(message.Secrets, &pb.SecretValue{Name: secret.Name, Version: secret.Version, Value: secret.Value})
 	}
@@ -27,12 +42,7 @@ func FromNodeIntent(intent model.NodeIntent, sequence uint64) *pb.NodeIntent {
 
 // ToNodeIntent converts the message back.
 func ToNodeIntent(message *pb.NodeIntent) model.NodeIntent {
-	intent := model.NodeIntent{Authority: ToAuthority(message.GetAuthority())}
-	for _, workload := range message.GetWorkloads() {
-		intent.Workloads = append(intent.Workloads, model.EncodedIntent{
-			WorkloadID: workload.GetWorkloadId(), Generation: workload.GetGeneration(), Hash: workload.GetHash(), Content: workload.GetContent(),
-		})
-	}
+	intent := model.NodeIntent{Authority: ToAuthority(message.GetAuthority()), Workloads: ToIntents(message.GetWorkloads())}
 	for _, secret := range message.GetSecrets() {
 		intent.Secrets = append(intent.Secrets, model.Secret{Name: secret.GetName(), Version: secret.GetVersion(), Value: secret.GetValue()})
 	}

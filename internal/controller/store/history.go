@@ -43,16 +43,20 @@ type Job struct {
 }
 
 func (t *Tx) createJob(intent model.Intent, kind string) (string, error) {
-	_, err := t.tx.Exec("UPDATE jobs SET state = ?, finished_at = ? WHERE workload_id = ? AND finished_at = 0",
-		JobSuperseded, milliseconds(t.now), intent.WorkloadID)
-	if err != nil {
+	if err := t.supersedeJobs(intent.WorkloadID); err != nil {
 		return "", err
 	}
 	id := uuid.NewString()
-	_, err = t.tx.Exec(`INSERT INTO jobs (id, workload_id, stack, workload, generation, kind, state, actor, created_at)
+	_, err := t.tx.Exec(`INSERT INTO jobs (id, workload_id, stack, workload, generation, kind, state, actor, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		id, intent.WorkloadID, intent.Stack, intent.Name, intent.Generation, kind, JobWaiting, t.actor, milliseconds(t.now))
 	return id, err
+}
+
+func (t *Tx) supersedeJobs(workloadID string) error {
+	_, err := t.tx.Exec("UPDATE jobs SET state = ?, finished_at = ? WHERE workload_id = ? AND finished_at = 0",
+		JobSuperseded, milliseconds(t.now), workloadID)
+	return err
 }
 
 const selectJob = `SELECT sequence, id, workload_id, stack, workload, generation, kind, state, reason, detail, actor, created_at, finished_at FROM jobs `

@@ -11,7 +11,7 @@ import (
 
 func nodeCommand() *cobra.Command {
 	command := &cobra.Command{Use: "node", Short: "Manage nodes"}
-	command.AddCommand(nodeInviteCommand(), nodeListCommand(), nodeShowCommand(), nodeApproveCommand(), nodeRemoveCommand(),
+	command.AddCommand(nodeInviteCommand(), nodeListCommand(), nodeShowCommand(), nodeApproveCommand(), nodeRemoveCommand(), nodeRecoverCommand(),
 		nodeHoldCommand("hold", "Stop all changes on a node. The agent only observes", true),
 		nodeHoldCommand("unhold", "End the maintenance hold", false),
 	)
@@ -90,7 +90,7 @@ func nodeShowCommand() *cobra.Command {
 					[]string{"Heard", age(node.GetLastHeartbeatAge())}, []string{"Not ready", strings.Join(node.GetReasons(), ", ")},
 					[]string{"System", node.GetOperatingSystem()}, []string{"Memory", fmt.Sprintf("%d MiB", node.GetMemoryBytes()>>20)},
 					[]string{"Addresses", strings.Join(node.GetAddresses(), ", ")}, []string{"Agent", node.GetAgentVersion()},
-					[]string{"Fingerprint", node.GetFingerprint()},
+					[]string{"Fingerprint", node.GetFingerprint()}, []string{"Snapshot", localTime(node.GetSnapshotAt())},
 				)
 			})
 		}),

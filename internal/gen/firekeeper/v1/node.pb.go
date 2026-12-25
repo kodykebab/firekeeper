@@ -141,8 +141,10 @@ type Node struct {
 	MemoryBytes      int64                  `protobuf:"varint,11,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
 	Addresses        []string               `protobuf:"bytes,12,rep,name=addresses,proto3" json:"addresses,omitempty"`
 	OperatingSystem  string                 `protobuf:"bytes,13,opt,name=operating_system,json=operatingSystem,proto3" json:"operating_system,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// The newest controller snapshot on this node.
+	SnapshotAt    *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=snapshot_at,json=snapshotAt,proto3" json:"snapshot_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Node) Reset() {
@@ -264,6 +266,13 @@ func (x *Node) GetOperatingSystem() string {
 		return x.OperatingSystem
 	}
 	return ""
+}
+
+func (x *Node) GetSnapshotAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SnapshotAt
+	}
+	return nil
 }
 
 type NodeServiceInviteRequest struct {
@@ -829,13 +838,14 @@ func (*SetHoldResponse) Descriptor() ([]byte, []int) {
 }
 
 type Difference struct {
-	state                protoimpl.MessageState `protogen:"open.v1"`
-	WorkloadId           string                 `protobuf:"bytes,1,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
-	Stack                string                 `protobuf:"bytes,2,opt,name=stack,proto3" json:"stack,omitempty"`
-	Workload             string                 `protobuf:"bytes,3,opt,name=workload,proto3" json:"workload,omitempty"`
-	AgentGeneration      uint64                 `protobuf:"varint,4,opt,name=agent_generation,json=agentGeneration,proto3" json:"agent_generation,omitempty"`
-	ControllerGeneration uint64                 `protobuf:"varint,5,opt,name=controller_generation,json=controllerGeneration,proto3" json:"controller_generation,omitempty"`
-	Fields               []string               `protobuf:"bytes,6,rep,name=fields,proto3" json:"fields,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	WorkloadId string                 `protobuf:"bytes,1,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
+	Stack      string                 `protobuf:"bytes,2,opt,name=stack,proto3" json:"stack,omitempty"`
+	Workload   string                 `protobuf:"bytes,3,opt,name=workload,proto3" json:"workload,omitempty"`
+	// Zero means that this side does not know the workload.
+	AgentGeneration      uint64   `protobuf:"varint,4,opt,name=agent_generation,json=agentGeneration,proto3" json:"agent_generation,omitempty"`
+	ControllerGeneration uint64   `protobuf:"varint,5,opt,name=controller_generation,json=controllerGeneration,proto3" json:"controller_generation,omitempty"`
+	Fields               []string `protobuf:"bytes,6,rep,name=fields,proto3" json:"fields,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -974,10 +984,12 @@ func (x *RecoverRequest) GetWinners() map[string]Winner {
 }
 
 type RecoverResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Differences   []*Difference          `protobuf:"bytes,1,rep,name=differences,proto3" json:"differences,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Differences []*Difference          `protobuf:"bytes,1,rep,name=differences,proto3" json:"differences,omitempty"`
+	// The controller has an older value of these secrets than the agent.
+	OutdatedSecrets []string `protobuf:"bytes,2,rep,name=outdated_secrets,json=outdatedSecrets,proto3" json:"outdated_secrets,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *RecoverResponse) Reset() {
@@ -1013,6 +1025,13 @@ func (*RecoverResponse) Descriptor() ([]byte, []int) {
 func (x *RecoverResponse) GetDifferences() []*Difference {
 	if x != nil {
 		return x.Differences
+	}
+	return nil
+}
+
+func (x *RecoverResponse) GetOutdatedSecrets() []string {
+	if x != nil {
+		return x.OutdatedSecrets
 	}
 	return nil
 }
@@ -1708,7 +1727,7 @@ var File_firekeeper_v1_node_proto protoreflect.FileDescriptor
 
 const file_firekeeper_v1_node_proto_rawDesc = "" +
 	"\n" +
-	"\x18firekeeper/v1/node.proto\x12\rfirekeeper.v1\x1a\x1afirekeeper/v1/common.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xfd\x03\n" +
+	"\x18firekeeper/v1/node.proto\x12\rfirekeeper.v1\x1a\x1afirekeeper/v1/common.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xba\x04\n" +
 	"\x04Node\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -1723,7 +1742,9 @@ const file_firekeeper_v1_node_proto_rawDesc = "" +
 	" \x01(\tR\fagentVersion\x12!\n" +
 	"\fmemory_bytes\x18\v \x01(\x03R\vmemoryBytes\x12\x1c\n" +
 	"\taddresses\x18\f \x03(\tR\taddresses\x12)\n" +
-	"\x10operating_system\x18\r \x01(\tR\x0foperatingSystem\"\x88\x01\n" +
+	"\x10operating_system\x18\r \x01(\tR\x0foperatingSystem\x12;\n" +
+	"\vsnapshot_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"snapshotAt\"\x88\x01\n" +
 	"\x18NodeServiceInviteRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12)\n" +
@@ -1768,9 +1789,10 @@ const file_firekeeper_v1_node_proto_rawDesc = "" +
 	"\awinners\x18\x03 \x03(\v2*.firekeeper.v1.RecoverRequest.WinnersEntryR\awinners\x1aQ\n" +
 	"\fWinnersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12+\n" +
-	"\x05value\x18\x02 \x01(\x0e2\x15.firekeeper.v1.WinnerR\x05value:\x028\x01\"N\n" +
+	"\x05value\x18\x02 \x01(\x0e2\x15.firekeeper.v1.WinnerR\x05value:\x028\x01\"y\n" +
 	"\x0fRecoverResponse\x12;\n" +
-	"\vdifferences\x18\x01 \x03(\v2\x19.firekeeper.v1.DifferenceR\vdifferences\"\xad\x04\n" +
+	"\vdifferences\x18\x01 \x03(\v2\x19.firekeeper.v1.DifferenceR\vdifferences\x12)\n" +
+	"\x10outdated_secrets\x18\x02 \x03(\tR\x0foutdatedSecrets\"\xad\x04\n" +
 	"\n" +
 	"Discovered\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -1906,55 +1928,56 @@ var file_firekeeper_v1_node_proto_depIdxs = []int32{
 	30, // 0: firekeeper.v1.Node.connectivity:type_name -> firekeeper.v1.Connectivity
 	31, // 1: firekeeper.v1.Node.last_heartbeat_age:type_name -> google.protobuf.Duration
 	32, // 2: firekeeper.v1.Node.announced_sleep_at:type_name -> google.protobuf.Timestamp
-	33, // 3: firekeeper.v1.NodeServiceInviteRequest.change:type_name -> firekeeper.v1.Change
-	32, // 4: firekeeper.v1.NodeServiceInviteResponse.expires_at:type_name -> google.protobuf.Timestamp
-	33, // 5: firekeeper.v1.NodeServiceApproveRequest.change:type_name -> firekeeper.v1.Change
-	33, // 6: firekeeper.v1.NodeServiceRemoveRequest.change:type_name -> firekeeper.v1.Change
-	2,  // 7: firekeeper.v1.NodeServiceGetResponse.node:type_name -> firekeeper.v1.Node
-	2,  // 8: firekeeper.v1.NodeServiceListResponse.nodes:type_name -> firekeeper.v1.Node
-	33, // 9: firekeeper.v1.SetHoldRequest.change:type_name -> firekeeper.v1.Change
-	33, // 10: firekeeper.v1.RecoverRequest.change:type_name -> firekeeper.v1.Change
-	29, // 11: firekeeper.v1.RecoverRequest.winners:type_name -> firekeeper.v1.RecoverRequest.WinnersEntry
-	15, // 12: firekeeper.v1.RecoverResponse.differences:type_name -> firekeeper.v1.Difference
-	34, // 13: firekeeper.v1.Discovered.kind:type_name -> firekeeper.v1.WorkloadKind
-	35, // 14: firekeeper.v1.Discovered.state:type_name -> firekeeper.v1.ObservedState
-	18, // 15: firekeeper.v1.DiscoveryServiceListResponse.workloads:type_name -> firekeeper.v1.Discovered
-	33, // 16: firekeeper.v1.ObserveRequest.change:type_name -> firekeeper.v1.Change
-	33, // 17: firekeeper.v1.UnobserveRequest.change:type_name -> firekeeper.v1.Change
-	32, // 18: firekeeper.v1.QueryRequest.from:type_name -> google.protobuf.Timestamp
-	32, // 19: firekeeper.v1.QueryRequest.to:type_name -> google.protobuf.Timestamp
-	1,  // 20: firekeeper.v1.QueryRequest.resolution:type_name -> firekeeper.v1.Resolution
-	27, // 21: firekeeper.v1.Series.points:type_name -> firekeeper.v1.Point
-	32, // 22: firekeeper.v1.Point.time:type_name -> google.protobuf.Timestamp
-	26, // 23: firekeeper.v1.QueryResponse.series:type_name -> firekeeper.v1.Series
-	0,  // 24: firekeeper.v1.RecoverRequest.WinnersEntry.value:type_name -> firekeeper.v1.Winner
-	3,  // 25: firekeeper.v1.NodeService.Invite:input_type -> firekeeper.v1.NodeServiceInviteRequest
-	5,  // 26: firekeeper.v1.NodeService.Approve:input_type -> firekeeper.v1.NodeServiceApproveRequest
-	7,  // 27: firekeeper.v1.NodeService.Remove:input_type -> firekeeper.v1.NodeServiceRemoveRequest
-	9,  // 28: firekeeper.v1.NodeService.Get:input_type -> firekeeper.v1.NodeServiceGetRequest
-	11, // 29: firekeeper.v1.NodeService.List:input_type -> firekeeper.v1.NodeServiceListRequest
-	13, // 30: firekeeper.v1.NodeService.SetHold:input_type -> firekeeper.v1.SetHoldRequest
-	16, // 31: firekeeper.v1.NodeService.Recover:input_type -> firekeeper.v1.RecoverRequest
-	19, // 32: firekeeper.v1.DiscoveryService.List:input_type -> firekeeper.v1.DiscoveryServiceListRequest
-	21, // 33: firekeeper.v1.DiscoveryService.Observe:input_type -> firekeeper.v1.ObserveRequest
-	23, // 34: firekeeper.v1.DiscoveryService.Unobserve:input_type -> firekeeper.v1.UnobserveRequest
-	25, // 35: firekeeper.v1.MetricsService.Query:input_type -> firekeeper.v1.QueryRequest
-	4,  // 36: firekeeper.v1.NodeService.Invite:output_type -> firekeeper.v1.NodeServiceInviteResponse
-	6,  // 37: firekeeper.v1.NodeService.Approve:output_type -> firekeeper.v1.NodeServiceApproveResponse
-	8,  // 38: firekeeper.v1.NodeService.Remove:output_type -> firekeeper.v1.NodeServiceRemoveResponse
-	10, // 39: firekeeper.v1.NodeService.Get:output_type -> firekeeper.v1.NodeServiceGetResponse
-	12, // 40: firekeeper.v1.NodeService.List:output_type -> firekeeper.v1.NodeServiceListResponse
-	14, // 41: firekeeper.v1.NodeService.SetHold:output_type -> firekeeper.v1.SetHoldResponse
-	17, // 42: firekeeper.v1.NodeService.Recover:output_type -> firekeeper.v1.RecoverResponse
-	20, // 43: firekeeper.v1.DiscoveryService.List:output_type -> firekeeper.v1.DiscoveryServiceListResponse
-	22, // 44: firekeeper.v1.DiscoveryService.Observe:output_type -> firekeeper.v1.ObserveResponse
-	24, // 45: firekeeper.v1.DiscoveryService.Unobserve:output_type -> firekeeper.v1.UnobserveResponse
-	28, // 46: firekeeper.v1.MetricsService.Query:output_type -> firekeeper.v1.QueryResponse
-	36, // [36:47] is the sub-list for method output_type
-	25, // [25:36] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	32, // 3: firekeeper.v1.Node.snapshot_at:type_name -> google.protobuf.Timestamp
+	33, // 4: firekeeper.v1.NodeServiceInviteRequest.change:type_name -> firekeeper.v1.Change
+	32, // 5: firekeeper.v1.NodeServiceInviteResponse.expires_at:type_name -> google.protobuf.Timestamp
+	33, // 6: firekeeper.v1.NodeServiceApproveRequest.change:type_name -> firekeeper.v1.Change
+	33, // 7: firekeeper.v1.NodeServiceRemoveRequest.change:type_name -> firekeeper.v1.Change
+	2,  // 8: firekeeper.v1.NodeServiceGetResponse.node:type_name -> firekeeper.v1.Node
+	2,  // 9: firekeeper.v1.NodeServiceListResponse.nodes:type_name -> firekeeper.v1.Node
+	33, // 10: firekeeper.v1.SetHoldRequest.change:type_name -> firekeeper.v1.Change
+	33, // 11: firekeeper.v1.RecoverRequest.change:type_name -> firekeeper.v1.Change
+	29, // 12: firekeeper.v1.RecoverRequest.winners:type_name -> firekeeper.v1.RecoverRequest.WinnersEntry
+	15, // 13: firekeeper.v1.RecoverResponse.differences:type_name -> firekeeper.v1.Difference
+	34, // 14: firekeeper.v1.Discovered.kind:type_name -> firekeeper.v1.WorkloadKind
+	35, // 15: firekeeper.v1.Discovered.state:type_name -> firekeeper.v1.ObservedState
+	18, // 16: firekeeper.v1.DiscoveryServiceListResponse.workloads:type_name -> firekeeper.v1.Discovered
+	33, // 17: firekeeper.v1.ObserveRequest.change:type_name -> firekeeper.v1.Change
+	33, // 18: firekeeper.v1.UnobserveRequest.change:type_name -> firekeeper.v1.Change
+	32, // 19: firekeeper.v1.QueryRequest.from:type_name -> google.protobuf.Timestamp
+	32, // 20: firekeeper.v1.QueryRequest.to:type_name -> google.protobuf.Timestamp
+	1,  // 21: firekeeper.v1.QueryRequest.resolution:type_name -> firekeeper.v1.Resolution
+	27, // 22: firekeeper.v1.Series.points:type_name -> firekeeper.v1.Point
+	32, // 23: firekeeper.v1.Point.time:type_name -> google.protobuf.Timestamp
+	26, // 24: firekeeper.v1.QueryResponse.series:type_name -> firekeeper.v1.Series
+	0,  // 25: firekeeper.v1.RecoverRequest.WinnersEntry.value:type_name -> firekeeper.v1.Winner
+	3,  // 26: firekeeper.v1.NodeService.Invite:input_type -> firekeeper.v1.NodeServiceInviteRequest
+	5,  // 27: firekeeper.v1.NodeService.Approve:input_type -> firekeeper.v1.NodeServiceApproveRequest
+	7,  // 28: firekeeper.v1.NodeService.Remove:input_type -> firekeeper.v1.NodeServiceRemoveRequest
+	9,  // 29: firekeeper.v1.NodeService.Get:input_type -> firekeeper.v1.NodeServiceGetRequest
+	11, // 30: firekeeper.v1.NodeService.List:input_type -> firekeeper.v1.NodeServiceListRequest
+	13, // 31: firekeeper.v1.NodeService.SetHold:input_type -> firekeeper.v1.SetHoldRequest
+	16, // 32: firekeeper.v1.NodeService.Recover:input_type -> firekeeper.v1.RecoverRequest
+	19, // 33: firekeeper.v1.DiscoveryService.List:input_type -> firekeeper.v1.DiscoveryServiceListRequest
+	21, // 34: firekeeper.v1.DiscoveryService.Observe:input_type -> firekeeper.v1.ObserveRequest
+	23, // 35: firekeeper.v1.DiscoveryService.Unobserve:input_type -> firekeeper.v1.UnobserveRequest
+	25, // 36: firekeeper.v1.MetricsService.Query:input_type -> firekeeper.v1.QueryRequest
+	4,  // 37: firekeeper.v1.NodeService.Invite:output_type -> firekeeper.v1.NodeServiceInviteResponse
+	6,  // 38: firekeeper.v1.NodeService.Approve:output_type -> firekeeper.v1.NodeServiceApproveResponse
+	8,  // 39: firekeeper.v1.NodeService.Remove:output_type -> firekeeper.v1.NodeServiceRemoveResponse
+	10, // 40: firekeeper.v1.NodeService.Get:output_type -> firekeeper.v1.NodeServiceGetResponse
+	12, // 41: firekeeper.v1.NodeService.List:output_type -> firekeeper.v1.NodeServiceListResponse
+	14, // 42: firekeeper.v1.NodeService.SetHold:output_type -> firekeeper.v1.SetHoldResponse
+	17, // 43: firekeeper.v1.NodeService.Recover:output_type -> firekeeper.v1.RecoverResponse
+	20, // 44: firekeeper.v1.DiscoveryService.List:output_type -> firekeeper.v1.DiscoveryServiceListResponse
+	22, // 45: firekeeper.v1.DiscoveryService.Observe:output_type -> firekeeper.v1.ObserveResponse
+	24, // 46: firekeeper.v1.DiscoveryService.Unobserve:output_type -> firekeeper.v1.UnobserveResponse
+	28, // 47: firekeeper.v1.MetricsService.Query:output_type -> firekeeper.v1.QueryResponse
+	37, // [37:48] is the sub-list for method output_type
+	26, // [26:37] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_node_proto_init() }

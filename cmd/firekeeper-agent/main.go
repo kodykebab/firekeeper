@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -10,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"github.com/kodykebab/firekeeper/internal/agent"
 	"github.com/kodykebab/firekeeper/internal/agent/volume"
@@ -22,6 +24,10 @@ const usage = `Usage:
   firekeeper-agent [-config FILE] run            keep the workloads in their saved state
   firekeeper-agent [-config FILE] hold           observe only, also without the controller
   firekeeper-agent [-config FILE] unhold         end the maintenance hold
+  firekeeper-agent [-config FILE] snapshot export FILE
+                                                 write the newest encrypted controller snapshot to a file
+  firekeeper-agent [-config FILE] set-controller ADDRESS...
+                                                 follow a controller that moved
   firekeeper-agent volume create DIRECTORY       create a directory and print it for a manifest
   firekeeper-agent version
 `
@@ -60,6 +66,10 @@ func command(ctx context.Context, path string, arguments []string) error {
 		return enroll(ctx, configuration, arguments[1])
 	case len(arguments) == 1 && (arguments[0] == "hold" || arguments[0] == "unhold"):
 		return agent.SetHold(ctx, configuration.Directory, arguments[0] == "hold")
+	case len(arguments) == 3 && arguments[0] == "snapshot" && arguments[1] == "export":
+		return exportSnapshot(configuration, arguments[2])
+	case len(arguments) >= 2 && arguments[0] == "set-controller":
+		return agent.SetController(configuration.Directory, arguments[1:])
 	case len(arguments) == 1 && arguments[0] == "run":
 		return run(ctx, configuration)
 	}
@@ -81,6 +91,19 @@ func enroll(ctx context.Context, configuration agent.Configuration, token string
 	if !approved {
 		fmt.Println("An admin must now approve it: fk node approve NODE", fingerprint)
 	}
+	return nil
+}
+
+func exportSnapshot(configuration agent.Configuration, path string) error {
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	at, err := agent.ExportSnapshot(configuration.Directory, file)
+	if err := errors.Join(err, file.Sync(), file.Close()); err != nil {
+		return errors.Join(err, os.Remove(path))
+	}
+	fmt.Println("The snapshot is from", at.Format(time.RFC1123))
 	return nil
 }
 

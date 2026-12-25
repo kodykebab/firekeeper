@@ -14,7 +14,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/kodykebab/firekeeper/internal/agent"
 	"github.com/kodykebab/firekeeper/internal/agent/volume"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	"github.com/kodykebab/firekeeper/internal/model"
@@ -41,13 +40,7 @@ func newHost(t *testing.T) *host {
 	}
 	t.Parallel()
 	h := &host{cluster: newCluster(t), directory: filepath.Join(t.TempDir(), "agent"), name: strings.ToLower(t.Name())}
-	invitation, err := h.admin.nodes().Invite(t.Context(), connect.NewRequest(&pb.NodeServiceInviteRequest{Change: change(), Name: "arch", WithoutApproval: true}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := agent.Enroll(t.Context(), h.directory, invitation.Msg.GetToken(), "host"); err != nil {
-		t.Fatal(err)
-	}
+	h.enroll("arch", h.directory)
 	if err := os.WriteFile(h.directory+".yaml", fmt.Appendf(nil, "directory: %s\nruntime: %s\n", h.directory, socket), 0o600); err != nil {
 		t.Fatal(err)
 	}

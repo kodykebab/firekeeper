@@ -86,7 +86,7 @@ func (s stackService) allowApply(ctx context.Context, plan stackPlan) error {
 
 // checkHold refuses changes while the agent and the controller disagree about history.
 func (c *Controller) checkHold(node store.Node) error {
-	if slices.Contains(c.fleet.node(node.ID).reasons, string(model.ReasonRecoveryHold)) {
+	if node.Epoch < c.epoch || slices.Contains(c.fleet.node(node.ID).reasons, string(model.ReasonRecoveryHold)) {
 		return connect.NewError(connect.CodeFailedPrecondition, errors.New("the node "+node.Name+" has a recovery hold. Run: fk node recover "+node.Name))
 	}
 	return nil

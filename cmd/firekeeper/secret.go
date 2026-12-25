@@ -18,7 +18,7 @@ func secretCommand() *cobra.Command {
 		&cobra.Command{
 			Use: "set NAME", Short: "Save a secret. The value comes from standard input", Args: arguments(1, 1),
 			RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
-				value, err := readSecret()
+				value, err := readSecret("Value: ")
 				if err != nil {
 					return err
 				}
@@ -58,9 +58,9 @@ func secretCommand() *cobra.Command {
 }
 
 // readSecret hides the input of a terminal. Input from a pipe loses one final line break.
-func readSecret() ([]byte, error) {
+func readSecret(prompt string) ([]byte, error) {
 	if term.IsTerminal(int(os.Stdin.Fd())) {
-		fmt.Fprint(os.Stderr, "Value: ")
+		fmt.Fprint(os.Stderr, prompt)
 		defer fmt.Fprintln(os.Stderr)
 		return term.ReadPassword(int(os.Stdin.Fd()))
 	}

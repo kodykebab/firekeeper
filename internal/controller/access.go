@@ -37,9 +37,10 @@ type rule struct {
 
 // A procedure without a rule is denied.
 var rules = map[string]rule{
-	pbconnect.AgentServiceEnrollProcedure:     {open: true},
-	pbconnect.AgentServiceSessionProcedure:    {open: true},
-	pbconnect.AgentServiceSendStreamProcedure: {open: true},
+	pbconnect.AgentServiceEnrollProcedure:        {open: true},
+	pbconnect.AgentServiceSessionProcedure:       {open: true},
+	pbconnect.AgentServiceSendStreamProcedure:    {open: true},
+	pbconnect.AgentServiceFetchSnapshotProcedure: {open: true},
 
 	pbconnect.IdentityServiceEnrollDeviceProcedure: {open: true},
 	pbconnect.IdentityServiceWhoAmIProcedure:       {role: store.RoleViewer, scoped: true},
@@ -58,6 +59,7 @@ var rules = map[string]rule{
 	pbconnect.NodeServiceApproveProcedure: {role: store.RoleAdmin},
 	pbconnect.NodeServiceRemoveProcedure:  {role: store.RoleAdmin},
 	pbconnect.NodeServiceSetHoldProcedure: {role: store.RoleAdmin},
+	pbconnect.NodeServiceRecoverProcedure: {role: store.RoleAdmin},
 	pbconnect.NodeServiceGetProcedure:     {role: store.RoleViewer, scoped: true},
 	pbconnect.NodeServiceListProcedure:    {role: store.RoleViewer, scoped: true},
 

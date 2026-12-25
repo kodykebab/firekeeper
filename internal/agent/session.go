@@ -37,6 +37,8 @@ type session struct {
 	// logs holds the open log streams.
 	logs      map[string]context.CancelFunc
 	logsEnded chan string
+	// fetching holds one token while a snapshot download runs.
+	fetching chan struct{}
 }
 
 func (s *session) receive(ctx context.Context) {
@@ -102,7 +104,15 @@ func (s *session) run(ctx context.Context) error {
 func (s *session) handle(ctx context.Context, message *pb.SessionResponse) error {
 	switch content := message.GetMessage().(type) {
 	case *pb.SessionResponse_Accepted:
+		if err := s.store.AcceptAuthority(ctx, wire.ToAuthority(content.Accepted.GetAuthority()), content.Accepted.GetRecoveryHold()); err != nil {
+			return err
+		}
 		s.log.Info("connected to the controller")
+		s.engine.Wake()
+	case *pb.SessionResponse_SendSavedIntents:
+		return s.sendIntents(ctx, content.SendSavedIntents.GetRequestId())
+	case *pb.SessionResponse_SnapshotAvailable:
+		s.fetchSnapshot(ctx, wire.ToTime(content.SnapshotAvailable.GetAt()))
 	case *pb.SessionResponse_Challenge:
 		s.challenge = content.Challenge.GetValue()
 		// This report is the heartbeat. The pass that it wakes sends a younger sample.
@@ -164,7 +174,11 @@ func (s *session) report(ctx context.Context) error {
 		return nil
 	}
 	statuses, problem := s.engine.Statuses()
-	message := &pb.Report{Challenge: s.challenge}
+	snapshotAt, err := s.snapshots.Newest()
+	if err != nil {
+		return err
+	}
+	message := &pb.Report{Challenge: s.challenge, SnapshotAt: wire.FromTime(snapshotAt)}
 	var age time.Duration
 	for _, status := range statuses {
 		age = max(age, sampleAge(status.SampledAt))

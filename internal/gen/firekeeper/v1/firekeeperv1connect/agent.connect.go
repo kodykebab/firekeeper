@@ -39,6 +39,9 @@ const (
 	AgentServiceSessionProcedure = "/firekeeper.v1.AgentService/Session"
 	// AgentServiceSendStreamProcedure is the fully-qualified name of the AgentService's SendStream RPC.
 	AgentServiceSendStreamProcedure = "/firekeeper.v1.AgentService/SendStream"
+	// AgentServiceFetchSnapshotProcedure is the fully-qualified name of the AgentService's
+	// FetchSnapshot RPC.
+	AgentServiceFetchSnapshotProcedure = "/firekeeper.v1.AgentService/FetchSnapshot"
 )
 
 // AgentServiceClient is a client for the firekeeper.v1.AgentService service.
@@ -47,6 +50,8 @@ type AgentServiceClient interface {
 	Session(context.Context) *connect.BidiStreamForClient[v1.SessionRequest, v1.SessionResponse]
 	// Carries the data of a stream that the controller opened through the session.
 	SendStream(context.Context) *connect.ClientStreamForClient[v1.SendStreamRequest, v1.SendStreamResponse]
+	// Returns the encrypted snapshot that the controller offered in the session.
+	FetchSnapshot(context.Context, *connect.Request[v1.FetchSnapshotRequest]) (*connect.ServerStreamForClient[v1.FetchSnapshotResponse], error)
 }
 
 // NewAgentServiceClient constructs a client for the firekeeper.v1.AgentService service. By default,
@@ -78,14 +83,21 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(agentServiceMethods.ByName("SendStream")),
 			connect.WithClientOptions(opts...),
 		),
+		fetchSnapshot: connect.NewClient[v1.FetchSnapshotRequest, v1.FetchSnapshotResponse](
+			httpClient,
+			baseURL+AgentServiceFetchSnapshotProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("FetchSnapshot")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // agentServiceClient implements AgentServiceClient.
 type agentServiceClient struct {
-	enroll     *connect.Client[v1.EnrollRequest, v1.EnrollResponse]
-	session    *connect.Client[v1.SessionRequest, v1.SessionResponse]
-	sendStream *connect.Client[v1.SendStreamRequest, v1.SendStreamResponse]
+	enroll        *connect.Client[v1.EnrollRequest, v1.EnrollResponse]
+	session       *connect.Client[v1.SessionRequest, v1.SessionResponse]
+	sendStream    *connect.Client[v1.SendStreamRequest, v1.SendStreamResponse]
+	fetchSnapshot *connect.Client[v1.FetchSnapshotRequest, v1.FetchSnapshotResponse]
 }
 
 // Enroll calls firekeeper.v1.AgentService.Enroll.
@@ -103,12 +115,19 @@ func (c *agentServiceClient) SendStream(ctx context.Context) *connect.ClientStre
 	return c.sendStream.CallClientStream(ctx)
 }
 
+// FetchSnapshot calls firekeeper.v1.AgentService.FetchSnapshot.
+func (c *agentServiceClient) FetchSnapshot(ctx context.Context, req *connect.Request[v1.FetchSnapshotRequest]) (*connect.ServerStreamForClient[v1.FetchSnapshotResponse], error) {
+	return c.fetchSnapshot.CallServerStream(ctx, req)
+}
+
 // AgentServiceHandler is an implementation of the firekeeper.v1.AgentService service.
 type AgentServiceHandler interface {
 	Enroll(context.Context, *connect.Request[v1.EnrollRequest]) (*connect.Response[v1.EnrollResponse], error)
 	Session(context.Context, *connect.BidiStream[v1.SessionRequest, v1.SessionResponse]) error
 	// Carries the data of a stream that the controller opened through the session.
 	SendStream(context.Context, *connect.ClientStream[v1.SendStreamRequest]) (*connect.Response[v1.SendStreamResponse], error)
+	// Returns the encrypted snapshot that the controller offered in the session.
+	FetchSnapshot(context.Context, *connect.Request[v1.FetchSnapshotRequest], *connect.ServerStream[v1.FetchSnapshotResponse]) error
 }
 
 // NewAgentServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -136,6 +155,12 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(agentServiceMethods.ByName("SendStream")),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentServiceFetchSnapshotHandler := connect.NewServerStreamHandler(
+		AgentServiceFetchSnapshotProcedure,
+		svc.FetchSnapshot,
+		connect.WithSchema(agentServiceMethods.ByName("FetchSnapshot")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/firekeeper.v1.AgentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AgentServiceEnrollProcedure:
@@ -144,6 +169,8 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 			agentServiceSessionHandler.ServeHTTP(w, r)
 		case AgentServiceSendStreamProcedure:
 			agentServiceSendStreamHandler.ServeHTTP(w, r)
+		case AgentServiceFetchSnapshotProcedure:
+			agentServiceFetchSnapshotHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -163,4 +190,8 @@ func (UnimplementedAgentServiceHandler) Session(context.Context, *connect.BidiSt
 
 func (UnimplementedAgentServiceHandler) SendStream(context.Context, *connect.ClientStream[v1.SendStreamRequest]) (*connect.Response[v1.SendStreamResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.AgentService.SendStream is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) FetchSnapshot(context.Context, *connect.Request[v1.FetchSnapshotRequest], *connect.ServerStream[v1.FetchSnapshotResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.AgentService.FetchSnapshot is not implemented"))
 }

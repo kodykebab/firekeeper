@@ -12,7 +12,7 @@ import (
 
 // Accept saves the complete intent of the node, or nothing.
 //
-// It returns ErrConflict when the message would move a workload back in history. The caller
+// Agreement about history also ends the recovery hold. It returns ErrConflict when the message would move a workload back in history. The caller
 // then sets a recovery hold.
 func (s *Store) Accept(ctx context.Context, intent model.NodeIntent) error {
 	return sqlite.Transaction(ctx, s.database, func(transaction *sql.Tx) error {
@@ -32,7 +32,21 @@ func (s *Store) Accept(ctx context.Context, intent model.NodeIntent) error {
 		if err := forgetRemoved(transaction, received); err != nil {
 			return err
 		}
+		if _, err := transaction.Exec("DELETE FROM holds WHERE reason = ?", model.ReasonRecoveryHold); err != nil {
+			return err
+		}
 		return replaceSecrets(transaction, intent.Secrets)
+	})
+}
+
+// AcceptAuthority saves the epoch of the controller before any intent arrives. With hold it also
+// starts the recovery hold.
+func (s *Store) AcceptAuthority(ctx context.Context, authority model.Authority, hold bool) error {
+	return sqlite.Transaction(ctx, s.database, func(transaction *sql.Tx) error {
+		if err := acceptAuthority(transaction, authority); err != nil || !hold {
+			return err
+		}
+		return setHold(transaction, model.ReasonRecoveryHold, "the restored controller and this node disagree about history")
 	})
 }
 

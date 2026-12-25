@@ -44,6 +44,8 @@ message Node {
   int64 memory_bytes = 11;
   repeated string addresses = 12;
   string operating_system = 13;
+  // The newest controller snapshot on this node.
+  google.protobuf.Timestamp snapshot_at = 14;
 }
 
 message NodeServiceInviteRequest {
@@ -106,6 +108,7 @@ message Difference {
   string workload_id = 1;
   string stack = 2;
   string workload = 3;
+  // Zero means that this side does not know the workload.
   uint64 agent_generation = 4;
   uint64 controller_generation = 5;
   repeated string fields = 6;
@@ -120,6 +123,8 @@ message RecoverRequest {
 
 message RecoverResponse {
   repeated Difference differences = 1;
+  // The controller has an older value of these secrets than the agent.
+  repeated string outdated_secrets = 2;
 }
 
 message Discovered {

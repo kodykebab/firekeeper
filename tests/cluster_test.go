@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"filippo.io/age"
 	"github.com/google/uuid"
 
 	"github.com/kodykebab/firekeeper/internal/agent"
@@ -32,6 +33,7 @@ type cluster struct {
 	*testing.T
 	configuration controller.Configuration
 	controllerKey identity.PublicKey
+	recovery      *age.X25519Identity
 	stop          func()
 	admin         device
 	// log replaces the default log.
@@ -68,21 +70,30 @@ func (d device) identities() pbconnect.IdentityServiceClient {
 
 func newCluster(t *testing.T) *cluster {
 	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
+	c := &cluster{T: t, configuration: controller.Configuration{Directory: filepath.Join(t.TempDir(), "controller"), Listen: []string{freeAddress(t)}}}
+	key := newKey(t)
+	var err error
+	if c.recovery, err = age.GenerateX25519Identity(); err != nil {
 		t.Fatal(err)
 	}
-	address := listener.Addr().String()
-	listener.Close()
-	c := &cluster{T: t, configuration: controller.Configuration{Directory: filepath.Join(t.TempDir(), "controller"), Listen: []string{address}}}
-	key := newKey(t)
-	if c.controllerKey, err = controller.Initialize(c.configuration.Directory, "mac", key.Public()); err != nil {
+	owner := controller.Device{Name: "mac", Key: key.Public()}
+	if c.controllerKey, err = controller.Initialize(c.configuration.Directory, c.recovery.Recipient(), owner); err != nil {
 		t.Fatal(err)
 	}
 	c.admin = c.device(key)
 	c.startController()
 	t.Cleanup(func() { c.stop() })
 	return c
+}
+
+func freeAddress(t *testing.T) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	return listener.Addr().String()
 }
 
 func newKey(t *testing.T) identity.Key {
@@ -164,16 +175,21 @@ func change() *pb.Change { return &pb.Change{RequestId: uuid.NewString()} }
 // addNode enrolls a node and runs its agent on a fake runtime.
 func (c *cluster) addNode(name string) (*fake.Containers, func()) {
 	c.Helper()
+	directory := filepath.Join(c.TempDir(), name)
+	c.enroll(name, directory)
+	containers := fake.New()
+	return containers, c.startAgent(directory, containers)
+}
+
+func (c *cluster) enroll(name, directory string) {
+	c.Helper()
 	invitation, err := c.admin.nodes().Invite(c.Context(), connect.NewRequest(&pb.NodeServiceInviteRequest{Change: change(), Name: name, WithoutApproval: true}))
 	if err != nil {
 		c.Fatal(err)
 	}
-	directory := filepath.Join(c.TempDir(), name)
 	if _, approved, err := agent.Enroll(c.Context(), directory, invitation.Msg.GetToken(), "host"); err != nil || !approved {
 		c.Fatalf("enroll: %v, approved %v", err, approved)
 	}
-	containers := fake.New()
-	return containers, c.startAgent(directory, containers)
 }
 
 func (c *cluster) startAgent(directory string, containers runtime.Containers) (stop func()) {

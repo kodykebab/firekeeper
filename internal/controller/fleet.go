@@ -42,6 +42,9 @@ type liveNode struct {
 	observations  map[string]observation
 	// sleepAnnounced is zero again after the next heartbeat.
 	sleepAnnounced time.Time
+	// savedIntents is the last answer to SendSavedIntents.
+	savedIntents *pb.SavedIntents
+	snapshotAt   time.Time
 }
 
 // observation is the last known state of a workload.
@@ -184,6 +187,32 @@ func (f *fleet) report(from *session, value []byte, sampleAge time.Duration, sta
 	return fresh
 }
 
+func (f *fleet) keepSavedIntents(from *session, intents *pb.SavedIntents) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	if node := f.nodes[from.nodeID]; node != nil && node.session == from {
+		node.savedIntents = intents
+		f.ringLocked()
+	}
+}
+
+func (f *fleet) savedIntents(nodeID, requestID string) *pb.SavedIntents {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	if node := f.nodes[nodeID]; node != nil && node.savedIntents.GetRequestId() == requestID {
+		return node.savedIntents
+	}
+	return nil
+}
+
+func (f *fleet) setSnapshot(from *session, at time.Time) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	if node := f.nodes[from.nodeID]; node != nil && node.session == from {
+		node.snapshotAt = at
+	}
+}
+
 func (f *fleet) announceSleep(from *session) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
@@ -243,6 +272,7 @@ type nodeState struct {
 	heartbeatAge   time.Duration
 	heard          bool
 	sleepAnnounced time.Time
+	snapshotAt     time.Time
 }
 
 func (s nodeState) online() bool { return s.connectivity == pb.Connectivity_CONNECTIVITY_ONLINE }
@@ -254,7 +284,7 @@ func (f *fleet) node(nodeID string) nodeState {
 	if node == nil {
 		return nodeState{connectivity: pb.Connectivity_CONNECTIVITY_UNKNOWN}
 	}
-	state := nodeState{reasons: slices.Clone(node.reasons), heartbeatAge: time.Since(node.lastHeartbeat), heard: true, sleepAnnounced: node.sleepAnnounced}
+	state := nodeState{reasons: slices.Clone(node.reasons), heartbeatAge: time.Since(node.lastHeartbeat), heard: true, sleepAnnounced: node.sleepAnnounced, snapshotAt: node.snapshotAt}
 	switch {
 	case state.heartbeatAge > unreachableAge:
 		state.connectivity = pb.Connectivity_CONNECTIVITY_UNREACHABLE

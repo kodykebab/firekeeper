@@ -30,6 +30,8 @@ type Controller struct {
 	log           *slog.Logger
 	fleet         *fleet
 	limits        limits
+	snapshots     *snapshotter
+	epoch         uint64
 }
 
 // Open loads the state of an initialized controller.
@@ -42,11 +44,22 @@ func Open(configuration Configuration, log *slog.Logger) (*Controller, error) {
 	if err != nil {
 		return nil, err
 	}
+	snapshots, err := newSnapshotter(configuration.Directory, key)
+	if err != nil {
+		return nil, err
+	}
 	database, err := store.Open(filepath.Join(configuration.Directory, databaseFile))
 	if err != nil {
 		return nil, err
 	}
-	return &Controller{configuration: configuration, store: database, key: key, secrets: secrets, log: log, fleet: newFleet()}, nil
+	authority, err := database.Authority(context.Background())
+	if err != nil {
+		return nil, errors.Join(err, database.Close())
+	}
+	return &Controller{
+		configuration: configuration, store: database, key: key, secrets: secrets, log: log, fleet: newFleet(),
+		snapshots: snapshots, epoch: authority.Epoch,
+	}, nil
 }
 
 // Close closes the database.
@@ -72,6 +85,7 @@ func (c *Controller) Run(ctx context.Context) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	go c.monitor(ctx)
+	go c.keepSnapshots(ctx)
 	select {
 	case <-ctx.Done():
 		// Sessions never end by themselves, so a graceful shutdown would wait forever.

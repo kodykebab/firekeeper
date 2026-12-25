@@ -159,6 +159,10 @@ func (t *Tx) DeleteWorkload(intent model.Intent) error {
 	if intent.Desired != model.DesiredRemoved {
 		return errors.New("only a removed workload can be deleted")
 	}
+	return t.deleteWorkload(intent)
+}
+
+func (t *Tx) deleteWorkload(intent model.Intent) error {
 	if err := t.exec(ErrVersion, "DELETE FROM workloads WHERE id = ? AND generation = ?", intent.WorkloadID, intent.Generation); err != nil {
 		return err
 	}

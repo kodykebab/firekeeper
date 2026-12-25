@@ -14,6 +14,8 @@ service AgentService {
   rpc Session(stream SessionRequest) returns (stream SessionResponse);
   // Carries the data of a stream that the controller opened through the session.
   rpc SendStream(stream SendStreamRequest) returns (SendStreamResponse);
+  // Returns the encrypted snapshot that the controller offered in the session.
+  rpc FetchSnapshot(FetchSnapshotRequest) returns (stream FetchSnapshotResponse);
 }
 
 message Authority {
@@ -39,6 +41,7 @@ message SessionRequest {
     IntentSaved intent_saved = 2;
     Report report = 3;
     SleepAnnounced sleep_announced = 4;
+    SavedIntents saved_intents = 20;
   }
 }
 
@@ -50,6 +53,8 @@ message SessionResponse {
     OpenStream open_stream = 4;
     CloseStream close_stream = 5;
     SetMaintenance set_maintenance = 6;
+    SendSavedIntents send_saved_intents = 20;
+    SnapshotAvailable snapshot_available = 21;
   }
 }
 
@@ -73,6 +78,8 @@ message KnownWorkload {
 
 message Accepted {
   Authority authority = 1;
+  // The restored controller and the agent disagree about history. The agent must change nothing.
+  bool recovery_hold = 2;
 }
 
 // NodeIntent is always the complete intent of the node.
@@ -116,6 +123,8 @@ message Report {
   repeated WorkloadStatus workloads = 3;
   // Why the node is not ready.
   repeated string reasons = 4;
+  // The newest snapshot that is on disk. Not set without one.
+  google.protobuf.Timestamp snapshot_at = 20;
 }
 
 message SleepAnnounced {
@@ -147,3 +156,27 @@ message SendStreamRequest {
 }
 
 message SendStreamResponse {}
+
+// SendSavedIntents asks for the intents that the agent has on disk.
+message SendSavedIntents {
+  string request_id = 1;
+}
+
+message SavedIntents {
+  string request_id = 1;
+  repeated WorkloadIntent workloads = 2;
+  // Versions by name, without the values.
+  map<string, uint64> secret_versions = 3;
+}
+
+message SnapshotAvailable {
+  google.protobuf.Timestamp at = 1;
+}
+
+message FetchSnapshotRequest {
+  google.protobuf.Timestamp at = 1;
+}
+
+message FetchSnapshotResponse {
+  bytes data = 1;
+}

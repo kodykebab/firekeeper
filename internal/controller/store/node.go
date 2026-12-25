@@ -29,6 +29,8 @@ type Node struct {
 	Approved    bool
 	CreatedAt   time.Time
 	Information NodeInformation
+	// Epoch is the last epoch in which the controller and the agent agreed about history.
+	Epoch uint64
 }
 
 // EnrollNode uses up an invitation and saves the key of the node.
@@ -42,16 +44,21 @@ func (t *Tx) EnrollNode(secret []byte, hostname string, key identity.PublicKey) 
 		return Node{}, err
 	}
 	node := Node{ID: uuid.NewString(), Name: invite.Name, Key: key, Approved: !invite.NeedsApproval, CreatedAt: t.now}
+	authority, err := t.Authority()
+	if err != nil {
+		return Node{}, err
+	}
+	node.Epoch = authority.Epoch
 	if node.Name == "" {
 		node.Name = hostname
 	}
 	err = t.exec(fmt.Errorf("%w: a node named %s exists", ErrInvalid, node.Name),
-		"INSERT INTO nodes (id, name, public_key, approved, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
-		node.ID, node.Name, []byte(key), node.Approved, milliseconds(node.CreatedAt))
+		"INSERT INTO nodes (id, name, public_key, approved, created_at, epoch) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+		node.ID, node.Name, []byte(key), node.Approved, milliseconds(node.CreatedAt), node.Epoch)
 	return node, err
 }
 
-const selectNode = "SELECT id, name, public_key, approved, created_at, information FROM nodes "
+const selectNode = "SELECT id, name, public_key, approved, created_at, information, epoch FROM nodes "
 
 // Nodes returns all nodes.
 func (t *Tx) Nodes() ([]Node, error) { return t.nodes(selectNode + "ORDER BY name") }
@@ -87,7 +94,7 @@ func (t *Tx) nodes(query string, values ...any) ([]Node, error) {
 		var node Node
 		var createdAt int64
 		var information string
-		if err := rows.Scan(&node.ID, &node.Name, (*[]byte)(&node.Key), &node.Approved, &createdAt, &information); err != nil {
+		if err := rows.Scan(&node.ID, &node.Name, (*[]byte)(&node.Key), &node.Approved, &createdAt, &information, &node.Epoch); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(information), &node.Information); err != nil {

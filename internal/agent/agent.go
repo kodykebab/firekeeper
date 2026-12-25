@@ -4,9 +4,9 @@ package agent
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"math/rand/v2"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -24,6 +24,7 @@ import (
 	"github.com/kodykebab/firekeeper/internal/model"
 	"github.com/kodykebab/firekeeper/internal/remote"
 	"github.com/kodykebab/firekeeper/internal/runtime"
+	"github.com/kodykebab/firekeeper/internal/snapshot"
 	"github.com/kodykebab/firekeeper/internal/transport"
 	"github.com/kodykebab/firekeeper/internal/wire"
 )
@@ -48,12 +49,13 @@ type Agent struct {
 	store      *store.Store
 	engine     *engine.Engine
 	containers runtime.Containers
-	controller remote.Controller
 	key        identity.Key
 	log        *slog.Logger
 	processID  string
 	host       Host
 	published  chan struct{}
+	directory  string
+	snapshots  snapshot.Directory
 }
 
 // Host describes the machine to the controller.
@@ -137,10 +139,6 @@ func Run(ctx context.Context, options Options) error {
 	if err != nil {
 		return err
 	}
-	controller, err := remote.Load(filepath.Join(options.Directory, controllerFile))
-	if err != nil {
-		return err
-	}
 	database, err := store.Open(filepath.Join(options.Directory, databaseFile))
 	if err != nil {
 		return err
@@ -155,8 +153,9 @@ func Run(ctx context.Context, options Options) error {
 		return err
 	}
 	agent := &Agent{
-		store: database, containers: containers, controller: controller, key: key, log: options.Log, host: options.Host,
+		store: database, containers: containers, key: key, log: options.Log, host: options.Host,
 		processID: uuid.NewString(), published: make(chan struct{}, 1),
+		directory: options.Directory, snapshots: snapshotDirectory(options.Directory),
 	}
 	agent.engine = engine.New(engine.Options{
 		Store: database, Containers: containers, Log: options.Log, CheckVolume: options.CheckVolume, Changed: agent.publish,
@@ -211,8 +210,13 @@ func (a *Agent) connect(ctx context.Context) {
 }
 
 func (a *Agent) session(ctx context.Context) error {
+	// SetController can change the file while the agent runs.
+	controller, err := remote.Load(filepath.Join(a.directory, controllerFile))
+	if err != nil {
+		return err
+	}
 	// A new client for each session never reuses a connection whose peer is gone.
-	client, err := a.controller.Client(a.key)
+	client, err := controller.Client(a.key)
 	if err != nil {
 		return err
 	}
@@ -231,7 +235,7 @@ func (a *Agent) session(ctx context.Context) error {
 		return err
 	}
 	live := &session{Agent: a, stream: stream, received: make(chan *pb.SessionResponse), failed: make(chan error, 1),
-		service: service, logs: map[string]context.CancelFunc{}, logsEnded: make(chan string)}
+		service: service, logs: map[string]context.CancelFunc{}, logsEnded: make(chan string), fetching: make(chan struct{}, 1)}
 	go live.receive(ctx)
 	if err := live.send(&pb.SessionRequest{Message: &pb.SessionRequest_Register{Register: register}}); err != nil {
 		return err
@@ -244,7 +248,7 @@ func (a *Agent) register(ctx context.Context) (*pb.Register, error) {
 	if err != nil {
 		return nil, err
 	}
-	workloads, err := a.store.Workloads(ctx)
+	intents, err := a.store.Intents(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -252,11 +256,7 @@ func (a *Agent) register(ctx context.Context) (*pb.Register, error) {
 		ProtocolVersion: protocolVersion, BootId: a.host.BootID, ProcessId: a.processID, Authority: wire.FromAuthority(authority),
 		AgentVersion: Version, MemoryBytes: a.host.MemoryBytes, Addresses: a.host.Addresses, OperatingSystem: a.host.OperatingSystem,
 	}
-	for _, workload := range workloads {
-		encoded, err := model.NewEncodedIntent(workload.Intent)
-		if err != nil {
-			return nil, fmt.Errorf("workload %s: %w", workload.Intent.WorkloadID, err)
-		}
+	for _, encoded := range intents {
 		message.Workloads = append(message.Workloads, &pb.KnownWorkload{WorkloadId: encoded.WorkloadID, Generation: encoded.Generation, Hash: encoded.Hash})
 	}
 	return message, nil
@@ -274,4 +274,20 @@ func SetHold(ctx context.Context, path string, hold bool) error {
 		return database.SetHold(ctx, model.ReasonMaintenance, "requested on the host")
 	}
 	return database.ClearHold(ctx, model.ReasonMaintenance)
+}
+
+// SetController changes the addresses of the controller, also while the agent runs. Its key stays.
+func SetController(path string, addresses []string) error {
+	for _, address := range addresses {
+		if _, _, err := net.SplitHostPort(address); err != nil {
+			return err
+		}
+	}
+	file := filepath.Join(path, controllerFile)
+	controller, err := remote.Load(file)
+	if err != nil {
+		return err
+	}
+	controller.Addresses = addresses
+	return controller.Save(file)
 }

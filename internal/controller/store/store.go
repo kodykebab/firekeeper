@@ -61,6 +61,12 @@ func (s *Store) Authority(ctx context.Context) (authority model.Authority, err e
 	return authority, err
 }
 
+// Copy writes a complete copy of the database to a new file.
+func (s *Store) Copy(ctx context.Context, path string) error {
+	_, err := s.database.ExecContext(ctx, "VACUUM INTO ?", path)
+	return err
+}
+
 // Tx is one transaction. All its reads see one state.
 type Tx struct {
 	tx    *sql.Tx

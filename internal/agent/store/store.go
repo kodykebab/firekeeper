@@ -139,6 +139,24 @@ func (s *Store) Workloads(ctx context.Context) ([]Workload, error) {
 	return workloads, rows.Err()
 }
 
+// Intents returns every saved intent in its original encoding.
+func (s *Store) Intents(ctx context.Context) ([]model.EncodedIntent, error) {
+	rows, err := s.database.QueryContext(ctx, "SELECT workload_id, generation, hash, content FROM intents ORDER BY workload_id")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var intents []model.EncodedIntent
+	for rows.Next() {
+		var intent model.EncodedIntent
+		if err := rows.Scan(&intent.WorkloadID, &intent.Generation, &intent.Hash, &intent.Content); err != nil {
+			return nil, err
+		}
+		intents = append(intents, intent)
+	}
+	return intents, rows.Err()
+}
+
 // SaveRecord saves the record of the generation, unless a newer generation arrived.
 func (s *Store) SaveRecord(ctx context.Context, intent model.Intent, record planner.Record) error {
 	content, err := json.Marshal(record)
@@ -195,7 +213,11 @@ func (s *Store) Secrets(ctx context.Context) (map[string]model.Secret, error) {
 
 // SetHold activates a hold.
 func (s *Store) SetHold(ctx context.Context, reason model.Reason, detail string) error {
-	_, err := s.database.ExecContext(ctx, `INSERT INTO holds VALUES (?, ?)
+	return sqlite.Transaction(ctx, s.database, func(transaction *sql.Tx) error { return setHold(transaction, reason, detail) })
+}
+
+func setHold(transaction *sql.Tx, reason model.Reason, detail string) error {
+	_, err := transaction.Exec(`INSERT INTO holds VALUES (?, ?)
 		ON CONFLICT (reason) DO UPDATE SET detail = excluded.detail`, reason, detail)
 	return err
 }
