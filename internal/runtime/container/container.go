@@ -1,0 +1,218 @@
+// Package container controls containers on Docker and Podman through the Docker Engine API.
+package container
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/containerd/errdefs"
+	"github.com/distribution/reference"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/client"
+
+	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/runtime"
+)
+
+const (
+	labelAuthority  = "io.firekeeper.authority"
+	labelWorkload   = "io.firekeeper.workload"
+	labelGeneration = "io.firekeeper.generation"
+	labelName       = "io.firekeeper.name"
+	labelImage      = "io.firekeeper.image"
+)
+
+// Driver controls the containers of one authority on one runtime.
+type Driver struct {
+	client    *client.Client
+	authority string
+	// secretDirectory holds the secret files of the containers, in one directory for each.
+	secretDirectory string
+	// lanAddress returns the address for the ports with `bind: lan`.
+	lanAddress func() (string, error)
+}
+
+// Options describe the runtime and the host.
+type Options struct {
+	Socket          string // such as unix:///run/docker.sock
+	Authority       string
+	SecretDirectory string
+	LANAddress      func() (string, error)
+}
+
+// New returns a driver. It does not connect yet.
+func New(options Options) (*Driver, error) {
+	connection, err := client.New(client.WithHost(options.Socket))
+	if err != nil {
+		return nil, err
+	}
+	return &Driver{client: connection, authority: options.Authority, secretDirectory: options.SecretDirectory, lanAddress: options.LANAddress}, nil
+}
+
+// Close closes the idle connections.
+func (d *Driver) Close() error { return d.client.Close() }
+
+// List implements runtime.Containers.
+func (d *Driver) List(ctx context.Context) ([]model.Instance, error) {
+	// Podman 4.9.3 finds nothing for a label filter without a value.
+	filters := client.Filters{}.Add("label", labelAuthority+"="+d.authority)
+	list, err := d.client.ContainerList(ctx, client.ContainerListOptions{All: true, Filters: filters})
+	if err != nil {
+		return nil, err
+	}
+	var instances []model.Instance
+	for _, item := range list.Items {
+		result, err := d.client.ContainerInspect(ctx, item.ID, client.ContainerInspectOptions{})
+		if errdefs.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		instances = append(instances, instance(result.Container))
+	}
+	return instances, nil
+}
+
+func instance(details container.InspectResponse) model.Instance {
+	labels := details.Config.Labels
+	generation, _ := strconv.ParseUint(labels[labelGeneration], 10, 64)
+	startedAt, _ := time.Parse(time.RFC3339Nano, details.State.StartedAt)
+	if startedAt.Year() < 1971 {
+		startedAt = time.Time{}
+	}
+	return model.Instance{
+		RuntimeID: details.ID, WorkloadID: labels[labelWorkload], Authority: labels[labelAuthority], Generation: generation,
+		State: observed(string(details.State.Status)), RawState: string(details.State.Status), Reason: details.State.Error,
+		ExitCode: details.State.ExitCode, ProcessID: details.State.Pid, StartedAt: startedAt, ImageDigest: labels[labelImage],
+	}
+}
+
+func observed(state string) model.ObservedState {
+	switch state {
+	case "created", "configured", "initialized":
+		return model.ObservedCreated
+	case "running":
+		return model.ObservedRunning
+	case "paused":
+		return model.ObservedPaused
+	case "exited":
+		return model.ObservedStopped
+	case "stopping", "stopped", "removing", "restarting":
+		// Podman reports "stopped" until it has cleaned up. The state "exited" follows.
+		return model.ObservedStopping
+	}
+	return model.ObservedOther
+}
+
+// Pull implements runtime.Containers.
+func (d *Driver) Pull(ctx context.Context, image string) (string, error) {
+	response, err := d.client.ImagePull(ctx, image, client.ImagePullOptions{})
+	if err != nil {
+		return "", refused(err)
+	}
+	defer response.Close()
+	if err := response.Wait(ctx); err != nil {
+		return "", err
+	}
+	details, err := d.client.ImageInspect(ctx, image)
+	if err != nil {
+		return "", err
+	}
+	return digest(image, details.RepoDigests)
+}
+
+// digest selects the digest that belongs to the repository of the image.
+func digest(image string, digests []string) (string, error) {
+	named, err := reference.ParseNormalizedNamed(image)
+	if err != nil {
+		return "", err
+	}
+	if _, exact := named.(reference.Digested); exact {
+		return image, nil
+	}
+	for _, candidate := range digests {
+		other, err := reference.ParseNormalizedNamed(candidate)
+		if err == nil && other.Name() == named.Name() {
+			return other.String(), nil
+		}
+	}
+	return "", fmt.Errorf("the runtime reports no digest for %s", image)
+}
+
+// Start implements runtime.Containers.
+func (d *Driver) Start(ctx context.Context, id string) error {
+	_, err := d.client.ContainerStart(ctx, id, client.ContainerStartOptions{})
+	return refused(err)
+}
+
+// Stop implements runtime.Containers.
+func (d *Driver) Stop(ctx context.Context, id string) error {
+	details, err := d.client.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
+	if err != nil {
+		return fmt.Errorf("%w: %w", runtime.ErrRefused, err)
+	}
+	signal := details.Container.Config.StopSignal
+	if signal == "" {
+		// The API reads an empty signal as SIGKILL.
+		signal = "SIGTERM"
+	}
+	return d.signal(ctx, id, signal)
+}
+
+// Kill implements runtime.Containers.
+func (d *Driver) Kill(ctx context.Context, id string) error { return d.signal(ctx, id, "SIGKILL") }
+
+func (d *Driver) signal(ctx context.Context, id, signal string) error {
+	_, err := d.client.ContainerKill(ctx, id, client.ContainerKillOptions{Signal: signal})
+	return refused(err)
+}
+
+// Delete implements runtime.Containers. Anonymous volumes of the image stay, because they are data.
+func (d *Driver) Delete(ctx context.Context, id string) error {
+	details, err := d.client.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
+	if err != nil {
+		return fmt.Errorf("%w: %w", runtime.ErrRefused, err)
+	}
+	if _, err := d.client.ContainerRemove(ctx, id, client.ContainerRemoveOptions{}); err != nil {
+		return refused(err)
+	}
+	return os.RemoveAll(filepath.Join(d.secretDirectory, strings.TrimPrefix(details.Container.Name, "/")))
+}
+
+// Watch implements runtime.Containers.
+func (d *Driver) Watch(ctx context.Context, changed func()) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	events := d.client.Events(ctx, client.EventsListOptions{
+		Filters: client.Filters{}.Add("type", "container").Add("label", labelAuthority+"="+d.authority),
+	})
+	for {
+		select {
+		case <-events.Messages:
+			changed()
+		case err := <-events.Err:
+			if err == nil {
+				err = io.EOF
+			}
+			return err
+		}
+	}
+}
+
+// refused marks the errors of a call that the runtime rejected before it did anything.
+func refused(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errdefs.IsNotFound(err), errdefs.IsConflict(err), errdefs.IsInvalidArgument(err), errdefs.IsPermissionDenied(err):
+		return fmt.Errorf("%w: %w", runtime.ErrRefused, err)
+	}
+	return err
+}

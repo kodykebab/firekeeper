@@ -1,0 +1,142 @@
+package container
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/mount"
+	"github.com/moby/moby/api/types/network"
+	"github.com/moby/moby/client"
+
+	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/runtime"
+)
+
+// Create implements runtime.Containers.
+func (d *Driver) Create(ctx context.Context, request runtime.CreateRequest) (string, error) {
+	name := runtime.ContainerName(request.Intent)
+	mounts, err := d.mounts(name, request)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", runtime.ErrRefused, err)
+	}
+	ports, exposed, err := d.ports(request.Intent.Container.Ports)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", runtime.ErrRefused, err)
+	}
+	configuration := request.Intent.Container
+	result, err := d.client.ContainerCreate(ctx, client.ContainerCreateOptions{
+		Name: name,
+		Config: &container.Config{
+			Image: request.Image, Entrypoint: configuration.Command, Cmd: configuration.Arguments, User: configuration.User,
+			Env: environment(request.Environment), ExposedPorts: exposed, Healthcheck: healthCheck(request.Intent.Health),
+			Labels: map[string]string{
+				labelAuthority: request.Authority, labelWorkload: request.Intent.WorkloadID,
+				labelGeneration: strconv.FormatUint(request.Intent.Generation, 10),
+				labelName:       request.Intent.Stack + "/" + request.Intent.Name,
+				// Podman reports the tag of the image instead of its digest.
+				labelImage: request.Image,
+			},
+		},
+		HostConfig: &container.HostConfig{
+			Mounts: mounts, PortBindings: ports, Init: &configuration.Init,
+			RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyDisabled},
+			Resources: container.Resources{
+				// Equal limits switch swap off.
+				Memory: configuration.MemoryBytes, MemorySwap: configuration.MemoryBytes,
+				NanoCPUs: int64(configuration.CPUs * 1e9),
+			},
+		},
+	})
+	return result.ID, refused(err)
+}
+
+func environment(values map[string]string) []string {
+	var list []string
+	for _, name := range slices.Sorted(maps.Keys(values)) {
+		list = append(list, name+"="+values[name])
+	}
+	return list
+}
+
+// healthCheck switches the check of the image off, unless the manifest asks for it.
+func healthCheck(check *model.HealthCheck) *container.HealthConfig {
+	if check != nil && check.Kind == model.HealthRuntime {
+		return nil
+	}
+	return &container.HealthConfig{Test: []string{"NONE"}}
+}
+
+// mounts writes the secret files and returns all mounts.
+func (d *Driver) mounts(name string, request runtime.CreateRequest) ([]mount.Mount, error) {
+	var mounts []mount.Mount
+	for _, wanted := range request.Intent.Container.Mounts {
+		result := mount.Mount{Type: mount.TypeBind, Target: wanted.Path, ReadOnly: wanted.ReadOnly}
+		if wanted.Secret != "" {
+			source, err := d.writeSecret(name, wanted, request.SecretFiles[wanted.Path])
+			if err != nil {
+				return nil, err
+			}
+			result.Source, result.ReadOnly = source, true
+		} else {
+			index := slices.IndexFunc(request.Intent.Volumes, func(volume model.Volume) bool { return volume.Name == wanted.Volume })
+			if index < 0 {
+				return nil, fmt.Errorf("the volume %s is not declared", wanted.Volume)
+			}
+			result.Source = request.Intent.Volumes[index].Directory
+			// Docker refuses a missing source. Podman creates it, maybe on the wrong filesystem.
+			if _, err := os.Stat(result.Source); err != nil {
+				return nil, err
+			}
+		}
+		mounts = append(mounts, result)
+	}
+	return mounts, nil
+}
+
+// writeSecret saves a secret below a directory that only the agent can open. The file itself is
+// readable, because the user inside the container is not the user of the agent.
+func (d *Driver) writeSecret(container string, wanted model.Mount, content []byte) (string, error) {
+	directory := filepath.Join(d.secretDirectory, container)
+	if err := os.MkdirAll(d.secretDirectory, 0o700); err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(directory, 0o755); err != nil {
+		return "", err
+	}
+	path := filepath.Join(directory, wanted.Secret)
+	if err := os.WriteFile(path, content, 0o644); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+func (d *Driver) ports(ports []model.Port) (network.PortMap, network.PortSet, error) {
+	bindings, exposed := network.PortMap{}, network.PortSet{}
+	for _, port := range ports {
+		address := "127.0.0.1"
+		if port.LAN {
+			var err error
+			if address, err = d.lanAddress(); err != nil {
+				return nil, nil, err
+			}
+		}
+		host, err := netip.ParseAddr(address)
+		if err != nil {
+			return nil, nil, err
+		}
+		inside, valid := network.PortFrom(port.Container, network.IPProtocol(port.Protocol))
+		if !valid {
+			return nil, nil, fmt.Errorf("the protocol %q is not valid", port.Protocol)
+		}
+		exposed[inside] = struct{}{}
+		bindings[inside] = append(bindings[inside], network.PortBinding{HostIP: host, HostPort: strconv.Itoa(int(port.Host))})
+	}
+	return bindings, exposed, nil
+}
