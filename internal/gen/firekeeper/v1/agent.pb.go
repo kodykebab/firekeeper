@@ -77,7 +77,7 @@ func (x *Authority) GetEpoch() uint64 {
 
 type EnrollRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
-	Secret string                 `protobuf:"bytes,1,opt,name=secret,proto3" json:"secret,omitempty"`
+	Secret []byte                 `protobuf:"bytes,1,opt,name=secret,proto3" json:"secret,omitempty"`
 	// The name that the invitation gives wins over this one.
 	Hostname      string `protobuf:"bytes,2,opt,name=hostname,proto3" json:"hostname,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -114,11 +114,11 @@ func (*EnrollRequest) Descriptor() ([]byte, []int) {
 	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *EnrollRequest) GetSecret() string {
+func (x *EnrollRequest) GetSecret() []byte {
 	if x != nil {
 		return x.Secret
 	}
-	return ""
+	return nil
 }
 
 func (x *EnrollRequest) GetHostname() string {
@@ -1338,9 +1338,9 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	"\x19firekeeper/v1/agent.proto\x12\rfirekeeper.v1\x1a\x1afirekeeper/v1/common.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"1\n" +
 	"\tAuthority\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
-	"\x05epoch\x18\x02 \x01(\x04R\x05epoch\"C\n" +
-	"\rEnrollRequest\x12\x16\n" +
-	"\x06secret\x18\x01 \x01(\tR\x06secret\x12\x1a\n" +
+	"\x05epoch\x18\x02 \x01(\x04R\x05epoch\"H\n" +
+	"\rEnrollRequest\x12\x1b\n" +
+	"\x06secret\x18\x01 \x01(\fB\x03\x80\x01\x01R\x06secret\x12\x1a\n" +
 	"\bhostname\x18\x02 \x01(\tR\bhostname\"}\n" +
 	"\x0eEnrollResponse\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x126\n" +

@@ -82,11 +82,16 @@ type Input struct {
 	DomainProblem string
 }
 
-// Decide returns the next step.
+// Decide returns the next step. A hold turns every step into a wait, but not the view of the state.
 func Decide(in Input) Decision {
-	if in.Hold != model.ReasonNone {
-		return Decision{Action: ActionWait, Reason: in.Hold}
+	decision := decide(in)
+	if in.Hold == model.ReasonNone || decision.Action == ActionNone || decision.Action == ActionObserve {
+		return decision
 	}
+	return Decision{Action: ActionWait, Reason: in.Hold}
+}
+
+func decide(in Input) Decision {
 	if !in.Fresh {
 		return Decision{Action: ActionObserve, Reason: model.ReasonNotObserved}
 	}

@@ -22,7 +22,7 @@ message Authority {
 }
 
 message EnrollRequest {
-  string secret = 1;
+  bytes secret = 1 [debug_redact = true];
   // The name that the invitation gives wins over this one.
   string hostname = 2;
 }

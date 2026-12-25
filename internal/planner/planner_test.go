@@ -145,6 +145,10 @@ func TestHoldStopsEveryAction(t *testing.T) {
 		if got := Decide(in); got.Action != ActionWait || got.Reason != hold {
 			t.Errorf("%s: got %+v", hold, got)
 		}
+		in.Instances = []model.Instance{container("c2", 2, model.ObservedRunning)}
+		if got := Decide(in); got.Action != ActionNone || !got.Converged {
+			t.Errorf("%s hides a running workload: %+v", hold, got)
+		}
 	}
 }
 

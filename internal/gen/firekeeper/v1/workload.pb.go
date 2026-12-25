@@ -777,7 +777,7 @@ func (x *ResolveRequest) GetOperationId() string {
 
 type ResolveResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	JobId         string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	JobIds        []string               `protobuf:"bytes,1,rep,name=job_ids,json=jobIds,proto3" json:"job_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -812,11 +812,11 @@ func (*ResolveResponse) Descriptor() ([]byte, []int) {
 	return file_firekeeper_v1_workload_proto_rawDescGZIP(), []int{14}
 }
 
-func (x *ResolveResponse) GetJobId() string {
+func (x *ResolveResponse) GetJobIds() []string {
 	if x != nil {
-		return x.JobId
+		return x.JobIds
 	}
-	return ""
+	return nil
 }
 
 type StreamLogsRequest struct {
@@ -1714,9 +1714,9 @@ const file_firekeeper_v1_workload_proto_rawDesc = "" +
 	"\x0eResolveRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12-\n" +
 	"\x06target\x18\x02 \x01(\v2\x15.firekeeper.v1.TargetR\x06target\x12!\n" +
-	"\foperation_id\x18\x03 \x01(\tR\voperationId\"(\n" +
-	"\x0fResolveResponse\x12\x15\n" +
-	"\x06job_id\x18\x01 \x01(\tR\x05jobId\"`\n" +
+	"\foperation_id\x18\x03 \x01(\tR\voperationId\"*\n" +
+	"\x0fResolveResponse\x12\x17\n" +
+	"\ajob_ids\x18\x01 \x03(\tR\x06jobIds\"`\n" +
 	"\x11StreamLogsRequest\x12\x1f\n" +
 	"\vworkload_id\x18\x01 \x01(\tR\n" +
 	"workloadId\x12\x16\n" +

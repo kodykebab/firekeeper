@@ -1,0 +1,35 @@
+package wire
+
+import (
+	"reflect"
+	"testing"
+	"time"
+
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	"github.com/kodykebab/firekeeper/internal/model"
+)
+
+func TestStatusSurvivesTheTrip(t *testing.T) {
+	for _, state := range []model.ObservedState{
+		model.ObservedUnknown, model.ObservedMissing, model.ObservedCreated, model.ObservedStopped, model.ObservedRunning,
+		model.ObservedPaused, model.ObservedStopping, model.ObservedCrashed, model.ObservedOther,
+	} {
+		for _, health := range []model.Health{model.HealthUnknown, model.HealthHealthy, model.HealthUnhealthy} {
+			want := model.WorkloadStatus{
+				WorkloadID: "w", AcceptedGeneration: 3, ObservedGeneration: 2, Converged: true, State: state, Health: health,
+				Action: "WAIT", Blocked: true, Reason: model.ReasonDependency, Detail: "d", Operation: "o",
+				Instance: model.Instance{RuntimeID: "r", WorkloadID: "w", Generation: 2, State: state, RawState: "raw", ExitCode: 137, StartedAt: time.Unix(5, 0).UTC(), ImageDigest: "i"},
+			}
+			if got := ToStatus(FromStatus(want)); !reflect.DeepEqual(got, want) {
+				t.Errorf("got  %+v\nwant %+v", got, want)
+			}
+		}
+	}
+}
+
+func TestUnknownStateIsNeverAFact(t *testing.T) {
+	got := ToStatus(&pb.WorkloadStatus{WorkloadId: "w", ObservedGeneration: 4, Converged: true, State: 99})
+	if got.State != model.ObservedUnknown || got.Converged || got.ObservedGeneration != 0 {
+		t.Errorf("got %+v", got)
+	}
+}

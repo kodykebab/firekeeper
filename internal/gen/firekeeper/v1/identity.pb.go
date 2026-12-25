@@ -169,7 +169,7 @@ func (x *GrantEntry) GetStack() string {
 
 type EnrollDeviceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Secret        string                 `protobuf:"bytes,1,opt,name=secret,proto3" json:"secret,omitempty"`
+	Secret        []byte                 `protobuf:"bytes,1,opt,name=secret,proto3" json:"secret,omitempty"`
 	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -205,11 +205,11 @@ func (*EnrollDeviceRequest) Descriptor() ([]byte, []int) {
 	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *EnrollDeviceRequest) GetSecret() string {
+func (x *EnrollDeviceRequest) GetSecret() []byte {
 	if x != nil {
 		return x.Secret
 	}
-	return ""
+	return nil
 }
 
 func (x *EnrollDeviceRequest) GetName() string {
@@ -1565,9 +1565,9 @@ const file_firekeeper_v1_identity_proto_rawDesc = "" +
 	"GrantEntry\x12'\n" +
 	"\x04role\x18\x01 \x01(\x0e2\x13.firekeeper.v1.RoleR\x04role\x12\x12\n" +
 	"\x04node\x18\x02 \x01(\tR\x04node\x12\x14\n" +
-	"\x05stack\x18\x03 \x01(\tR\x05stack\"A\n" +
-	"\x13EnrollDeviceRequest\x12\x16\n" +
-	"\x06secret\x18\x01 \x01(\tR\x06secret\x12\x12\n" +
+	"\x05stack\x18\x03 \x01(\tR\x05stack\"F\n" +
+	"\x13EnrollDeviceRequest\x12\x1b\n" +
+	"\x06secret\x18\x01 \x01(\fB\x03\x80\x01\x01R\x06secret\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"O\n" +
 	"\x14EnrollDeviceResponse\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x1a\n" +

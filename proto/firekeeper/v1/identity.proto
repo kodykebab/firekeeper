@@ -48,7 +48,7 @@ message GrantEntry {
 }
 
 message EnrollDeviceRequest {
-  string secret = 1;
+  bytes secret = 1 [debug_redact = true];
   string name = 2;
 }
 
