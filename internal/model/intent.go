@@ -7,6 +7,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 )
 
@@ -138,6 +140,25 @@ type Volume struct {
 
 // IsVM reports whether the workload is a VM.
 func (i Intent) IsVM() bool { return i.VM != nil }
+
+// SecretNames returns the names of the secrets that the workload needs.
+func (i Intent) SecretNames() []string {
+	if i.Container == nil {
+		return nil
+	}
+	names := map[string]bool{}
+	for _, value := range i.Container.Environment {
+		names[value.Secret] = true
+	}
+	for _, mount := range i.Container.Mounts {
+		names[mount.Secret] = true
+	}
+	delete(names, "")
+	return slices.Sorted(maps.Keys(names))
+}
+
+// UsesSecret reports whether the workload needs the secret.
+func (i Intent) UsesSecret(name string) bool { return slices.Contains(i.SecretNames(), name) }
 
 // Validate checks the rules that every intent must obey, whatever its source.
 func (i Intent) Validate() error {

@@ -1,0 +1,121 @@
+package store
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/kodykebab/firekeeper/internal/identity"
+)
+
+// NodeInformation is what an agent says about its host.
+type NodeInformation struct {
+	Addresses       []string  `json:"addresses,omitempty"`
+	AgentVersion    string    `json:"agent_version,omitempty"`
+	OperatingSystem string    `json:"operating_system,omitempty"`
+	MemoryBytes     int64     `json:"memory_bytes,omitempty"`
+	AnnouncedSleep  time.Time `json:"announced_sleep,omitzero"`
+	LastSeen        time.Time `json:"last_seen,omitzero"`
+}
+
+// Node is a host that runs one agent.
+type Node struct {
+	ID          string
+	Name        string
+	Key         identity.PublicKey
+	Approved    bool
+	CreatedAt   time.Time
+	Information NodeInformation
+}
+
+// EnrollNode uses up an invitation and saves the key of the node.
+func (t *Tx) EnrollNode(secret []byte, hostname string, key identity.PublicKey) (Node, error) {
+	// The agent repeats the call after a lost reply. Its key proves that it is the same agent.
+	if node, err := t.NodeByKey(key); err == nil {
+		return node, nil
+	}
+	invite, err := t.useInvite(secret, InviteNode)
+	if err != nil {
+		return Node{}, err
+	}
+	node := Node{ID: uuid.NewString(), Name: invite.Name, Key: key, Approved: !invite.NeedsApproval, CreatedAt: t.now}
+	if node.Name == "" {
+		node.Name = hostname
+	}
+	err = t.exec(fmt.Errorf("%w: a node named %s exists", ErrInvalid, node.Name),
+		"INSERT INTO nodes (id, name, public_key, approved, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+		node.ID, node.Name, []byte(key), node.Approved, milliseconds(node.CreatedAt))
+	return node, err
+}
+
+const selectNode = "SELECT id, name, public_key, approved, created_at, information FROM nodes "
+
+// Nodes returns all nodes.
+func (t *Tx) Nodes() ([]Node, error) { return t.nodes(selectNode + "ORDER BY name") }
+
+// Node returns the node with the ID or the name, or ErrNotFound.
+func (t *Tx) Node(idOrName string) (Node, error) {
+	return first(t.nodes(selectNode+"WHERE ? IN (id, name)", idOrName))
+}
+
+// NodeByKey returns the node with the key, or ErrNotFound.
+func (t *Tx) NodeByKey(key identity.PublicKey) (Node, error) {
+	return first(t.nodes(selectNode+"WHERE public_key = ?", []byte(key)))
+}
+
+func first(nodes []Node, err error) (Node, error) {
+	if err != nil {
+		return Node{}, err
+	}
+	if len(nodes) == 0 {
+		return Node{}, ErrNotFound
+	}
+	return nodes[0], nil
+}
+
+func (t *Tx) nodes(query string, values ...any) ([]Node, error) {
+	rows, err := t.tx.Query(query, values...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var nodes []Node
+	for rows.Next() {
+		var node Node
+		var createdAt int64
+		var information string
+		if err := rows.Scan(&node.ID, &node.Name, (*[]byte)(&node.Key), &node.Approved, &createdAt, &information); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(information), &node.Information); err != nil {
+			return nil, err
+		}
+		node.Key, node.CreatedAt = bytes.Clone(node.Key), timeOf(createdAt)
+		nodes = append(nodes, node)
+	}
+	return nodes, rows.Err()
+}
+
+// SaveNodeInformation saves what the agent said about its host.
+func (t *Tx) SaveNodeInformation(id string, information NodeInformation) error {
+	content, err := json.Marshal(information)
+	if err != nil {
+		return err
+	}
+	return t.exec(ErrNotFound, "UPDATE nodes SET information = ? WHERE id = ?", string(content), id)
+}
+
+// RemoveNode forgets a node that has no stack.
+func (t *Tx) RemoveNode(id string) error {
+	var stacks int
+	if err := t.tx.QueryRow("SELECT count(*) FROM stacks WHERE node_id = ?", id).Scan(&stacks); err != nil {
+		return err
+	}
+	if stacks > 0 {
+		return fmt.Errorf("%w: the node still has %d stacks", ErrInvalid, stacks)
+	}
+	return t.exec(ErrNotFound, "DELETE FROM nodes WHERE id = ?", id)
+}

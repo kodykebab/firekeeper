@@ -1,0 +1,120 @@
+package store
+
+// Times are milliseconds since 1970. Zero means "never".
+var migrations = []string{`
+CREATE TABLE meta (
+	one INTEGER PRIMARY KEY CHECK (one = 1),
+	authority_id TEXT NOT NULL,
+	epoch INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE nodes (
+	id TEXT PRIMARY KEY,
+	name TEXT NOT NULL UNIQUE,
+	public_key BLOB NOT NULL UNIQUE,
+	approved INTEGER NOT NULL,
+	created_at INTEGER NOT NULL,
+	information TEXT NOT NULL DEFAULT '{}'
+) STRICT;
+
+CREATE TABLE devices (
+	id TEXT PRIMARY KEY,
+	name TEXT NOT NULL,
+	public_key BLOB NOT NULL UNIQUE,
+	approved INTEGER NOT NULL,
+	created_at INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE grants (
+	device_id TEXT NOT NULL REFERENCES devices ON DELETE CASCADE,
+	role TEXT NOT NULL,
+	node_id TEXT NOT NULL DEFAULT '',
+	stack TEXT NOT NULL DEFAULT '',
+	PRIMARY KEY (device_id, role, node_id, stack)
+) STRICT;
+
+CREATE TABLE invites (
+	secret_hash BLOB PRIMARY KEY,
+	kind TEXT NOT NULL,
+	name TEXT NOT NULL,
+	role TEXT NOT NULL,
+	needs_approval INTEGER NOT NULL,
+	expires_at INTEGER NOT NULL,
+	used_at INTEGER NOT NULL DEFAULT 0
+) STRICT;
+
+CREATE TABLE stacks (
+	name TEXT PRIMARY KEY,
+	node_id TEXT NOT NULL REFERENCES nodes,
+	revision INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE volumes (
+	stack TEXT NOT NULL REFERENCES stacks ON DELETE CASCADE,
+	name TEXT NOT NULL,
+	directory TEXT NOT NULL,
+	filesystem_uuid TEXT NOT NULL,
+	PRIMARY KEY (stack, name)
+) STRICT;
+
+CREATE TABLE workloads (
+	id TEXT PRIMARY KEY,
+	stack TEXT NOT NULL REFERENCES stacks,
+	name TEXT NOT NULL,
+	generation INTEGER NOT NULL,
+	hash TEXT NOT NULL,
+	content BLOB NOT NULL,
+	UNIQUE (stack, name)
+) STRICT;
+
+CREATE TABLE observations (
+	workload_id TEXT PRIMARY KEY REFERENCES workloads ON DELETE CASCADE,
+	status TEXT NOT NULL,
+	observed_at INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE jobs (
+	sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+	id TEXT NOT NULL UNIQUE,
+	workload_id TEXT NOT NULL,
+	stack TEXT NOT NULL,
+	workload TEXT NOT NULL,
+	generation INTEGER NOT NULL,
+	kind TEXT NOT NULL,
+	state TEXT NOT NULL,
+	reason TEXT NOT NULL DEFAULT '',
+	detail TEXT NOT NULL DEFAULT '',
+	actor TEXT NOT NULL,
+	created_at INTEGER NOT NULL,
+	finished_at INTEGER NOT NULL DEFAULT 0
+) STRICT;
+CREATE INDEX jobs_of_workload ON jobs (workload_id, finished_at);
+
+CREATE TABLE requests (
+	actor TEXT NOT NULL,
+	id TEXT NOT NULL,
+	hash BLOB NOT NULL,
+	reply BLOB NOT NULL,
+	created_at INTEGER NOT NULL,
+	PRIMARY KEY (actor, id)
+) STRICT;
+
+CREATE TABLE events (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	time INTEGER NOT NULL,
+	severity TEXT NOT NULL,
+	kind TEXT NOT NULL,
+	message TEXT NOT NULL,
+	actor TEXT NOT NULL,
+	node TEXT NOT NULL,
+	stack TEXT NOT NULL,
+	workload TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE secrets (
+	name TEXT PRIMARY KEY,
+	version INTEGER NOT NULL,
+	value BLOB NOT NULL,
+	updated_at INTEGER NOT NULL
+) STRICT;
+`}
