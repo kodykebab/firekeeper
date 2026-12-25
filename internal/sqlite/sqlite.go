@@ -21,7 +21,7 @@ func Open(path string, migrations []string) (*sql.DB, error) {
 	if _, err := os.Stat(path); err != nil {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
-	return open(path, migrations)
+	return open(path, migrations, durable)
 }
 
 // Create makes a new database. It fails if the file exists.
@@ -33,12 +33,30 @@ func Create(path string, migrations []string) (*sql.DB, error) {
 	if err := file.Close(); err != nil {
 		return nil, err
 	}
-	return open(path, migrations)
+	return open(path, migrations, durable)
 }
 
-func open(path string, migrations []string) (*sql.DB, error) {
+// OpenRelaxed opens or creates a database that may lose its last changes when the power fails.
+func OpenRelaxed(path string, migrations []string) (*sql.DB, error) {
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("open database: %w", err)
+	}
+	if err := file.Close(); err != nil {
+		return nil, err
+	}
+	return open(path, migrations, relaxed)
+}
+
+// Values of the setting `synchronous`.
+const (
+	relaxed = "1" // NORMAL
+	durable = "2" // FULL
+)
+
+func open(path string, migrations []string, synchronous string) (*sql.DB, error) {
 	options := url.Values{"_txlock": {"immediate"}, "_pragma": {
-		"busy_timeout(2000)", "journal_mode(WAL)", "synchronous(FULL)", "foreign_keys(1)",
+		"busy_timeout(2000)", "journal_mode(WAL)", "synchronous(" + synchronous + ")", "foreign_keys(1)",
 	}}
 	database, err := sql.Open("sqlite", (&url.URL{Scheme: "file", Opaque: url.PathEscape(path), RawQuery: options.Encode()}).String())
 	if err != nil {
@@ -46,15 +64,15 @@ func open(path string, migrations []string) (*sql.DB, error) {
 	}
 	// One connection makes this process the one writer and gives every read the last write.
 	database.SetMaxOpenConns(1)
-	if err := prepare(database, migrations); err != nil {
+	if err := prepare(database, migrations, synchronous); err != nil {
 		return nil, errors.Join(fmt.Errorf("database %s: %w", path, err), database.Close())
 	}
 	return database, nil
 }
 
-func prepare(database *sql.DB, migrations []string) error {
+func prepare(database *sql.DB, migrations []string, synchronous string) error {
 	for _, setting := range []struct{ name, want string }{
-		{"journal_mode", "wal"}, {"synchronous", "2"}, {"foreign_keys", "1"},
+		{"journal_mode", "wal"}, {"synchronous", synchronous}, {"foreign_keys", "1"},
 	} {
 		var got string
 		if err := database.QueryRow("PRAGMA " + setting.name).Scan(&got); err != nil {

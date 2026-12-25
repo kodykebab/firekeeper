@@ -15,6 +15,7 @@ const (
 	maximumTargets = 256
 	maximumNames   = 256
 	maximumSize    = 2 << 20
+	maximumEncoded = 128 << 10
 )
 
 // Encode returns the frame as compressed JSON.
@@ -27,11 +28,17 @@ func (f Frame) Encode() ([]byte, error) {
 	if err := errors.Join(json.NewEncoder(writer).Encode(f), writer.Close()); err != nil {
 		return nil, err
 	}
+	if buffer.Len() > maximumEncoded {
+		return nil, fmt.Errorf("the metrics need %d KiB, and the limit is %d KiB", buffer.Len()>>10, maximumEncoded>>10)
+	}
 	return buffer.Bytes(), nil
 }
 
 // Decode reads the result of Encode and checks its limits.
 func Decode(content []byte) (Frame, error) {
+	if len(content) > maximumEncoded {
+		return nil, errors.New("the metrics are too large")
+	}
 	reader := flate.NewReader(bytes.NewReader(content))
 	defer reader.Close()
 	limited := &io.LimitedReader{R: reader, N: maximumSize}
