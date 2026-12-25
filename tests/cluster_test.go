@@ -1,0 +1,297 @@
+package tests
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net"
+	"net/http"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+
+	"github.com/kodykebab/firekeeper/internal/agent"
+	"github.com/kodykebab/firekeeper/internal/controller"
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
+	"github.com/kodykebab/firekeeper/internal/identity"
+	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/remote"
+	"github.com/kodykebab/firekeeper/internal/runtime"
+	"github.com/kodykebab/firekeeper/internal/runtime/fake"
+)
+
+// cluster is a controller with real listeners and one admin device.
+type cluster struct {
+	*testing.T
+	configuration controller.Configuration
+	controllerKey identity.PublicKey
+	stop          func()
+	admin         device
+	// lastID is the workload that the test looked at last.
+	lastID string
+}
+
+// device calls the API with its own key.
+type device struct {
+	key  identity.Key
+	http *http.Client
+}
+
+func (d device) stacks() pbconnect.StackServiceClient {
+	return pbconnect.NewStackServiceClient(d.http, remote.URL)
+}
+
+func (d device) workloads() pbconnect.WorkloadServiceClient {
+	return pbconnect.NewWorkloadServiceClient(d.http, remote.URL)
+}
+
+func (d device) nodes() pbconnect.NodeServiceClient {
+	return pbconnect.NewNodeServiceClient(d.http, remote.URL)
+}
+
+func (d device) jobs() pbconnect.JobServiceClient {
+	return pbconnect.NewJobServiceClient(d.http, remote.URL)
+}
+
+func (d device) identities() pbconnect.IdentityServiceClient {
+	return pbconnect.NewIdentityServiceClient(d.http, remote.URL)
+}
+
+func newCluster(t *testing.T) *cluster {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := listener.Addr().String()
+	listener.Close()
+	c := &cluster{T: t, configuration: controller.Configuration{Directory: filepath.Join(t.TempDir(), "controller"), Listen: []string{address}}}
+	key := newKey(t)
+	if c.controllerKey, err = controller.Initialize(c.configuration.Directory, "mac", key.Public()); err != nil {
+		t.Fatal(err)
+	}
+	c.admin = c.device(key)
+	c.startController()
+	t.Cleanup(func() { c.stop() })
+	return c
+}
+
+func newKey(t *testing.T) identity.Key {
+	t.Helper()
+	key, err := identity.NewKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return key
+}
+
+func (c *cluster) device(key identity.Key) device {
+	c.Helper()
+	client, err := remote.Controller{Addresses: c.configuration.Listen, PublicKey: c.controllerKey}.Client(key)
+	if err != nil {
+		c.Fatal(err)
+	}
+	c.Cleanup(client.CloseIdleConnections)
+	return device{key, client}
+}
+
+func (c *cluster) startController() {
+	c.Helper()
+	running, err := controller.Open(c.configuration, c.logger("controller"))
+	if err != nil {
+		c.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- running.Run(ctx) }()
+	c.stop = func() {
+		cancel()
+		if err := errors.Join(<-done, running.Close()); err != nil {
+			c.Error(err)
+		}
+		c.stop = func() {}
+	}
+	c.waitFor("the controller listens", func() bool {
+		connection, err := net.Dial("tcp", c.configuration.Listen[0])
+		if err == nil {
+			connection.Close()
+		}
+		return err == nil
+	})
+}
+
+func (c *cluster) logger(name string) *slog.Logger {
+	if !testing.Verbose() {
+		return slog.New(slog.DiscardHandler)
+	}
+	return slog.New(slog.NewTextHandler(c.Output(), nil)).With("program", name)
+}
+
+func change() *pb.Change { return &pb.Change{RequestId: uuid.NewString()} }
+
+// addNode enrolls a node and runs its agent on a fake runtime.
+func (c *cluster) addNode(name string) (*fake.Containers, func()) {
+	c.Helper()
+	invitation, err := c.admin.nodes().Invite(c.Context(), connect.NewRequest(&pb.NodeServiceInviteRequest{Change: change(), Name: name, WithoutApproval: true}))
+	if err != nil {
+		c.Fatal(err)
+	}
+	directory := filepath.Join(c.TempDir(), name)
+	if _, approved, err := agent.Enroll(c.Context(), directory, invitation.Msg.GetToken(), "host"); err != nil || !approved {
+		c.Fatalf("enroll: %v, approved %v", err, approved)
+	}
+	containers := fake.New()
+	return containers, c.startAgent(directory, containers)
+}
+
+func (c *cluster) startAgent(directory string, containers runtime.Containers) (stop func()) {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- agent.Run(ctx, agent.Options{
+			Directory: directory, Log: c.logger("agent"), Host: agent.Host{MemoryBytes: 8 << 30},
+			NewContainers: func(string) (runtime.Containers, error) { return containers, nil },
+			CheckVolume:   func(model.Volume) string { return "" },
+		})
+	}()
+	stop = func() {
+		cancel()
+		if err := <-done; err != nil {
+			c.Error(err)
+		}
+		done <- nil
+	}
+	c.Cleanup(stop)
+	return stop
+}
+
+func manifestOf(stack, node, image string) string {
+	return "apiVersion: firekeeper/v1\nkind: Stack\nname: " + stack + "\nnode: " + node +
+		"\nworkloads:\n  web:\n    container: { image: " + image + ", memory: 64Mi }\n"
+}
+
+func (c *cluster) apply(from device, text string) (*pb.ApplyResponse, error) {
+	c.Helper()
+	plan, err := from.stacks().Plan(c.Context(), connect.NewRequest(&pb.PlanRequest{Manifest: text}))
+	if err != nil {
+		return nil, err
+	}
+	revisions := map[string]uint64{}
+	for _, stack := range plan.Msg.GetStacks() {
+		revisions[stack.GetStack()] = stack.GetRevision()
+	}
+	response, err := from.stacks().Apply(c.Context(), connect.NewRequest(&pb.ApplyRequest{Change: change(), Manifest: text, Revisions: revisions}))
+	if err != nil {
+		return nil, err
+	}
+	return response.Msg, nil
+}
+
+func (c *cluster) workload(stack string) *pb.Workload {
+	c.Helper()
+	response, err := c.admin.stacks().Get(c.Context(), connect.NewRequest(&pb.StackServiceGetRequest{Name: stack}))
+	if err != nil {
+		c.Fatal(err)
+	}
+	workload := response.Msg.GetStack().GetWorkloads()[0]
+	c.lastID = workload.GetId()
+	return workload
+}
+
+func (c *cluster) waitFor(what string, check func() bool) {
+	c.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for !check() {
+		if time.Now().After(deadline) {
+			c.Fatalf("timeout: %s", what)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func (c *cluster) waitForSummary(stack string, want pb.Summary) {
+	c.Helper()
+	c.waitFor(stack+" is "+want.String(), func() bool { return c.workload(stack).GetSummary() == want })
+}
+
+func (c *cluster) waitForNode(name string, want pb.Connectivity) *pb.Node {
+	c.Helper()
+	var node *pb.Node
+	c.waitFor(name+" is "+want.String(), func() bool {
+		response, err := c.admin.nodes().Get(c.Context(), connect.NewRequest(&pb.NodeServiceGetRequest{Id: name}))
+		if err != nil {
+			return false
+		}
+		node = response.Msg.GetNode()
+		return node.GetConnectivity() == want
+	})
+	return node
+}
+
+func wantCode(t *testing.T, what string, err error, code connect.Code) {
+	t.Helper()
+	if connect.CodeOf(err) != code || err == nil {
+		t.Errorf("%s: got %v, want %s", what, err, code)
+	}
+}
+
+func TestFirstPath(t *testing.T) {
+	c := newCluster(t)
+	containers, _ := c.addNode("arch")
+	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+	applied, err := c.apply(c.admin, manifestOf("notes", "arch", "docker.io/library/web:1"))
+	if err != nil || len(applied.GetJobIds()) != 1 || len(applied.GetOfflineNodes()) != 0 {
+		t.Fatalf("apply: %v, %v", applied, err)
+	}
+	c.waitForSummary("notes", pb.Summary_SUMMARY_RUNNING)
+	job, err := c.admin.jobs().Get(t.Context(), connect.NewRequest(&pb.JobServiceGetRequest{Id: applied.GetJobIds()[0]}))
+	if err != nil || job.Msg.GetJob().GetState() != pb.JobState_JOB_STATE_SUCCEEDED || job.Msg.GetJob().GetActor() != "mac" {
+		t.Errorf("job: %v, %v", job, err)
+	}
+
+	// A07: the agent starts a killed container again, also without a controller.
+	c.stop()
+	id := c.lastID
+	firstStart := containers.Of(id)[0].StartedAt
+	containers.Crash(id)
+	c.waitFor("a second start", func() bool {
+		instance := containers.Of(id)[0]
+		return instance.State == model.ObservedRunning && instance.StartedAt.After(firstStart)
+	})
+	c.startController()
+	c.waitForSummary("notes", pb.Summary_SUMMARY_RUNNING)
+
+	workload := c.workload("notes")
+	target := &pb.Target{WorkloadId: workload.GetId(), ExpectedGeneration: workload.GetGeneration()}
+	if _, err := c.admin.workloads().Stop(t.Context(), connect.NewRequest(&pb.StopRequest{Change: change(), Targets: []*pb.Target{target}})); err != nil {
+		t.Fatal(err)
+	}
+	c.waitForSummary("notes", pb.Summary_SUMMARY_STOPPED)
+	_, err = c.admin.workloads().Start(t.Context(), connect.NewRequest(&pb.StartRequest{Change: change(), Targets: []*pb.Target{target}}))
+	wantCode(t, "a start with an old generation", err, connect.CodeAborted)
+
+	// An apply keeps the stopped state, because the manifest does not set it.
+	if applied, err = c.apply(c.admin, manifestOf("notes", "arch", "docker.io/library/web:1")); err != nil || len(applied.GetJobIds()) != 0 {
+		t.Errorf("the same manifest changed something: %v, %v", applied, err)
+	}
+
+	stack, err := c.admin.stacks().Get(t.Context(), connect.NewRequest(&pb.StackServiceGetRequest{Name: "notes"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.admin.stacks().Remove(t.Context(), connect.NewRequest(&pb.RemoveRequest{Change: change(), Stack: "notes", Revision: stack.Msg.GetStack().GetRevision()})); err != nil {
+		t.Fatal(err)
+	}
+	c.waitFor("the stack is gone", func() bool {
+		_, err := c.admin.stacks().Get(t.Context(), connect.NewRequest(&pb.StackServiceGetRequest{Name: "notes"}))
+		return connect.CodeOf(err) == connect.CodeNotFound
+	})
+	if violations := containers.Violations(); len(violations) > 0 {
+		t.Errorf("violations: %s", strings.Join(violations, "\n"))
+	}
+}

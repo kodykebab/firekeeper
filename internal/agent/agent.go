@@ -1,0 +1,256 @@
+// Package agent keeps the workloads of one node in their saved state and reports to the controller.
+package agent
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math/rand/v2"
+	"net/http"
+	"os"
+	"path/filepath"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+
+	"github.com/kodykebab/firekeeper/internal/agent/engine"
+	"github.com/kodykebab/firekeeper/internal/agent/store"
+	"github.com/kodykebab/firekeeper/internal/directory"
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
+	"github.com/kodykebab/firekeeper/internal/identity"
+	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/remote"
+	"github.com/kodykebab/firekeeper/internal/runtime"
+	"github.com/kodykebab/firekeeper/internal/transport"
+	"github.com/kodykebab/firekeeper/internal/wire"
+)
+
+// Version is set at build time.
+var Version = "development"
+
+const (
+	keyFile        = "agent.key"
+	controllerFile = "controller.json"
+	databaseFile   = "agent.db"
+
+	enrollTimeout     = 30 * time.Second
+	maximumRetryDelay = 30 * time.Second
+)
+
+// ErrEnrolled means that the directory already belongs to a node.
+var ErrEnrolled = errors.New("this node is already enrolled")
+
+// Agent is one running agent.
+type Agent struct {
+	store      *store.Store
+	engine     *engine.Engine
+	controller remote.Controller
+	key        identity.Key
+	log        *slog.Logger
+	processID  string
+	host       Host
+	published  chan struct{}
+}
+
+// Host describes the machine to the controller.
+type Host struct {
+	BootID          string
+	OperatingSystem string
+	MemoryBytes     int64
+	Addresses       []string
+}
+
+// Enroll uses an invitation and creates the state directory of the node. It returns the
+// fingerprint and whether an admin approved the node already.
+func Enroll(ctx context.Context, path, tokenText, hostname string) (fingerprint string, approved bool, err error) {
+	token, err := identity.ParseToken(tokenText)
+	if err != nil {
+		return "", false, err
+	}
+	if err := os.MkdirAll(path, 0o700); err != nil {
+		return "", false, err
+	}
+	final := filepath.Join(path, databaseFile)
+	if _, err := os.Stat(final); err == nil {
+		return "", false, ErrEnrolled
+	}
+	// A lost reply is repeated with the same key, so an existing key must stay.
+	key, err := identity.LoadKey(filepath.Join(path, keyFile))
+	if errors.Is(err, os.ErrNotExist) {
+		key, err = identity.CreateKey(filepath.Join(path, keyFile))
+	}
+	if err != nil {
+		return "", false, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, enrollTimeout)
+	defer cancel()
+	var response *connect.Response[pb.EnrollResponse]
+	controller, err := remote.Enroll(key, token, func(client *http.Client) (err error) {
+		response, err = pbconnect.NewAgentServiceClient(client, remote.URL).Enroll(ctx,
+			connect.NewRequest(&pb.EnrollRequest{Secret: token.Secret, Hostname: hostname}))
+		return err
+	})
+	if err != nil {
+		return "", false, err
+	}
+	if err := controller.Save(filepath.Join(path, controllerFile)); err != nil {
+		return "", false, err
+	}
+	// The database gets its final name last, so an interrupted run can start again.
+	temporary := final + ".new"
+	for _, name := range []string{temporary, temporary + "-wal", temporary + "-shm"} {
+		if err := os.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return "", false, err
+		}
+	}
+	database, err := store.Create(temporary, wire.ToAuthority(response.Msg.GetAuthority()))
+	if err != nil {
+		return "", false, err
+	}
+	if err := database.Close(); err != nil {
+		return "", false, err
+	}
+	return key.Public().Fingerprint(), response.Msg.GetApproved(), os.Rename(temporary, final)
+}
+
+// Options are the parts of an agent that depend on the host.
+type Options struct {
+	Directory     string
+	Log           *slog.Logger
+	Host          Host
+	NewContainers func(authority string) (runtime.Containers, error)
+	CheckVolume   func(model.Volume) string
+}
+
+// Run works until the context ends. Workloads keep running after it.
+func Run(ctx context.Context, options Options) error {
+	lock, err := directory.Lock(options.Directory)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	key, err := identity.LoadKey(filepath.Join(options.Directory, keyFile))
+	if err != nil {
+		return err
+	}
+	controller, err := remote.Load(filepath.Join(options.Directory, controllerFile))
+	if err != nil {
+		return err
+	}
+	database, err := store.Open(filepath.Join(options.Directory, databaseFile))
+	if err != nil {
+		return err
+	}
+	defer database.Close()
+	authority, err := database.Authority(ctx)
+	if err != nil {
+		return err
+	}
+	containers, err := options.NewContainers(authority.ID)
+	if err != nil {
+		return err
+	}
+	agent := &Agent{
+		store: database, controller: controller, key: key, log: options.Log, host: options.Host,
+		processID: uuid.NewString(), published: make(chan struct{}, 1),
+	}
+	agent.engine = engine.New(engine.Options{
+		Store: database, Containers: containers, Log: options.Log, CheckVolume: options.CheckVolume, Changed: agent.publish,
+	})
+	return agent.run(ctx)
+}
+
+func (a *Agent) run(ctx context.Context) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		a.connect(ctx)
+	}()
+	err := a.engine.Run(ctx)
+	cancel()
+	<-stopped
+	if errors.Is(err, context.Canceled) {
+		return nil
+	}
+	return err
+}
+
+func (a *Agent) publish() {
+	select {
+	case a.published <- struct{}{}:
+	default:
+	}
+}
+
+// connect keeps one session open. The loss of the controller does not stop the engine.
+func (a *Agent) connect(ctx context.Context) {
+	delay := time.Second
+	for ctx.Err() == nil {
+		opened := time.Now()
+		err := a.session(ctx)
+		if ctx.Err() != nil {
+			return
+		}
+		if time.Since(opened) > time.Minute {
+			delay = time.Second
+		}
+		pause := delay/2 + rand.N(delay/2)
+		a.log.Warn("the session ended", "error", err, "retry_in", pause.Round(time.Millisecond).String())
+		select {
+		case <-ctx.Done():
+		case <-time.After(pause):
+		}
+		delay = min(2*delay, maximumRetryDelay)
+	}
+}
+
+func (a *Agent) session(ctx context.Context) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	// A new client for each session never reuses a connection whose peer is gone.
+	client, err := a.controller.Client(a.key)
+	if err != nil {
+		return err
+	}
+	defer client.CloseIdleConnections()
+	service := pbconnect.NewAgentServiceClient(client, remote.URL, connect.WithGRPC(), connect.WithReadMaxBytes(transport.MaximumMessage))
+	stream := service.Session(ctx)
+	register, err := a.register(ctx)
+	if err != nil {
+		return err
+	}
+	live := &session{Agent: a, stream: stream, received: make(chan *pb.SessionResponse), failed: make(chan error, 1)}
+	go live.receive(ctx)
+	if err := live.send(&pb.SessionRequest{Message: &pb.SessionRequest_Register{Register: register}}); err != nil {
+		return err
+	}
+	return live.run(ctx)
+}
+
+func (a *Agent) register(ctx context.Context) (*pb.Register, error) {
+	authority, err := a.store.Authority(ctx)
+	if err != nil {
+		return nil, err
+	}
+	workloads, err := a.store.Workloads(ctx)
+	if err != nil {
+		return nil, err
+	}
+	message := &pb.Register{
+		ProtocolVersion: protocolVersion, BootId: a.host.BootID, ProcessId: a.processID, Authority: wire.FromAuthority(authority),
+		AgentVersion: Version, MemoryBytes: a.host.MemoryBytes, Addresses: a.host.Addresses, OperatingSystem: a.host.OperatingSystem,
+	}
+	for _, workload := range workloads {
+		encoded, err := model.NewEncodedIntent(workload.Intent)
+		if err != nil {
+			return nil, fmt.Errorf("workload %s: %w", workload.Intent.WorkloadID, err)
+		}
+		message.Workloads = append(message.Workloads, &pb.KnownWorkload{WorkloadId: encoded.WorkloadID, Generation: encoded.Generation, Hash: encoded.Hash})
+	}
+	return message, nil
+}

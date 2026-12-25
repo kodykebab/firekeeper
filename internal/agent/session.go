@@ -1,0 +1,159 @@
+package agent
+
+import (
+	"context"
+	"errors"
+	"io"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/durationpb"
+
+	"github.com/kodykebab/firekeeper/internal/agent/store"
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/wire"
+)
+
+const (
+	protocolVersion = 1
+	// maximumSilence is three challenge intervals.
+	maximumSilence = 30 * time.Second
+	// reportDelay joins the changes of a busy moment into one report.
+	reportDelay = 100 * time.Millisecond
+)
+
+// session is one open stream to the controller.
+type session struct {
+	*Agent
+	stream    *connect.BidiStreamForClient[pb.SessionRequest, pb.SessionResponse]
+	received  chan *pb.SessionResponse
+	failed    chan error
+	challenge []byte
+}
+
+func (s *session) receive(ctx context.Context) {
+	for {
+		message, err := s.stream.Receive()
+		if err != nil {
+			s.failed <- err
+			return
+		}
+		select {
+		case s.received <- message:
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+// send returns the error of the server, because a send only reports that the stream is closed.
+func (s *session) send(message *pb.SessionRequest) error {
+	err := s.stream.Send(message)
+	if !errors.Is(err, io.EOF) {
+		return err
+	}
+	select {
+	case reason := <-s.failed:
+		return reason
+	case <-time.After(time.Second):
+		return err
+	}
+}
+
+func (s *session) run(ctx context.Context) error {
+	silence := time.NewTimer(maximumSilence)
+	defer silence.Stop()
+	var reportDue <-chan time.Time
+	for {
+		var err error
+		select {
+		case message := <-s.received:
+			silence.Reset(maximumSilence)
+			err = s.handle(ctx, message)
+		case <-s.published:
+			if reportDue == nil {
+				reportDue = time.After(reportDelay)
+			}
+		case <-reportDue:
+			reportDue = nil
+			err = s.report(ctx)
+		case err = <-s.failed:
+		case <-silence.C:
+			err = errors.New("the controller does not answer")
+		case <-ctx.Done():
+			err = ctx.Err()
+		}
+		if err != nil {
+			return err
+		}
+	}
+}
+
+func (s *session) handle(ctx context.Context, message *pb.SessionResponse) error {
+	switch content := message.GetMessage().(type) {
+	case *pb.SessionResponse_Accepted:
+		s.log.Info("connected to the controller")
+	case *pb.SessionResponse_Challenge:
+		s.challenge = content.Challenge.GetValue()
+		// This report is the heartbeat. The pass that it wakes sends a younger sample.
+		s.engine.Wake()
+		return s.report(ctx)
+	case *pb.SessionResponse_Intent:
+		return s.accept(ctx, content.Intent)
+	}
+	// A newer controller can send a message that this version does not know.
+	return nil
+}
+
+func (s *session) accept(ctx context.Context, message *pb.NodeIntent) error {
+	reply := &pb.IntentSaved{Sequence: message.GetSequence()}
+	err := s.store.Accept(ctx, wire.ToNodeIntent(message))
+	switch {
+	case err == nil:
+		s.engine.Wake()
+	case errors.Is(err, store.ErrOldEpoch), ctx.Err() != nil:
+		return err
+	default:
+		s.log.Error("the intent was refused", "error", err)
+		reply.Error = err.Error()
+		if errors.Is(err, store.ErrConflict) {
+			if err := s.store.SetHold(ctx, model.ReasonRecoveryHold, err.Error()); err != nil {
+				return err
+			}
+			s.engine.Wake()
+		}
+	}
+	return s.send(&pb.SessionRequest{Message: &pb.SessionRequest_IntentSaved{IntentSaved: reply}})
+}
+
+func (s *session) report(ctx context.Context) error {
+	if s.challenge == nil {
+		return nil
+	}
+	statuses, problem := s.engine.Statuses()
+	message := &pb.Report{Challenge: s.challenge}
+	var age time.Duration
+	for _, status := range statuses {
+		age = max(age, sampleAge(status.SampledAt))
+		message.Workloads = append(message.Workloads, wire.FromStatus(status))
+	}
+	message.SampleAge = durationpb.New(age)
+	if problem != model.ReasonNone {
+		message.Reasons = append(message.Reasons, string(problem))
+	}
+	holds, err := s.store.Holds(ctx)
+	if err != nil {
+		return err
+	}
+	for reason := range holds {
+		message.Reasons = append(message.Reasons, string(reason))
+	}
+	return s.send(&pb.SessionRequest{Message: &pb.SessionRequest_Report{Report: message}})
+}
+
+// sampleAge also counts the time that the host slept. The monotonic clock stops during sleep,
+// and the wall clock can jump back.
+func sampleAge(at time.Time) time.Duration {
+	return max(time.Since(at), time.Now().Round(0).Sub(at.Round(0)))
+}
