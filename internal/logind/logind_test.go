@@ -168,3 +168,27 @@ func TestRealLogind(t *testing.T) {
 		t.Error("the inhibitor stayed after its release")
 	}
 }
+
+// TestLostBus checks that a sleep without a reported end does not stop the changes for good.
+func TestLostBus(t *testing.T) {
+	address := privateBus(t)
+	server := connection(t, address)
+	fake := fakeLogind{make(chan *os.File, 10)}
+	if err := server.Export(fake, path, manager); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := server.RequestName(service, 0); err != nil {
+		t.Fatal(err)
+	}
+	calls := recorder{make(chan string, 10), false}
+	client := connection(t, address)
+	go Watch(t.Context(), func() (*dbus.Conn, error) { return client, nil }, calls, slog.New(slog.DiscardHandler))
+	<-fake.inhibitors
+	<-fake.inhibitors
+	if err := server.Emit(path, manager+".PrepareForSleep", true); err != nil {
+		t.Fatal(err)
+	}
+	calls.want(t, "sleep")
+	client.Close()
+	calls.want(t, "wake")
+}

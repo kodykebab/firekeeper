@@ -70,6 +70,13 @@ func watch(ctx context.Context, connect func() (*dbus.Conn, error), handler Hand
 		return err
 	}
 	defer func() { held.release() }()
+	asleep := false
+	// Without the bus, nobody reports the end of the sleep.
+	defer func() {
+		if asleep && ctx.Err() == nil {
+			handler.Wake()
+		}
+	}()
 	for {
 		select {
 		case <-ctx.Done():
@@ -87,11 +94,13 @@ func watch(ctx context.Context, connect func() (*dbus.Conn, error), handler Hand
 				handler.Shutdown()
 				held.release()
 			case signal.Name == manager+".PrepareForSleep" && starts:
+				asleep = true
 				sleep, cancel := context.WithTimeout(ctx, releaseTimeout)
 				handler.Sleep(sleep)
 				cancel()
 				held.release()
 			default:
+				asleep = false
 				handler.Wake()
 				held.release()
 				if held, err = inhibit(ctx, connection); err != nil {
