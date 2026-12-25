@@ -115,6 +115,7 @@ func (c *Controller) handler() http.Handler {
 	mux.Handle(pbconnect.NewEventServiceHandler(eventService{c}, options...))
 	mux.Handle(pbconnect.NewNodeServiceHandler(nodeService{Controller: c}, options...))
 	mux.Handle(pbconnect.NewIdentityServiceHandler(identityService{Controller: c}, options...))
+	mux.Handle(pbconnect.NewAccessServiceHandler(accessService{c}, options...))
 	mux.Handle(pbconnect.NewSecretServiceHandler(secretService{c}, options...))
 	return withPeerKey(mux)
 }

@@ -122,6 +122,8 @@ func (s *session) handle(ctx context.Context, message *pb.SessionResponse) error
 		return s.accept(ctx, content.Intent)
 	case *pb.SessionResponse_SetMaintenance:
 		return s.setMaintenance(ctx, content.SetMaintenance.GetHold())
+	case *pb.SessionResponse_CloseTunnel:
+		s.access.Close(content.CloseTunnel.GetTunnelId())
 	case *pb.SessionResponse_OpenStream:
 		s.openLogs(ctx, content.OpenStream)
 	case *pb.SessionResponse_CloseStream:
@@ -178,7 +180,7 @@ func (s *session) report(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	message := &pb.Report{Challenge: s.challenge, SnapshotAt: wire.FromTime(snapshotAt)}
+	message := &pb.Report{Challenge: s.challenge, SnapshotAt: wire.FromTime(snapshotAt), Tunnels: s.access.report()}
 	var age time.Duration
 	for _, status := range statuses {
 		age = max(age, sampleAge(status.SampledAt))

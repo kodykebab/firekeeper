@@ -38,6 +38,8 @@ type cluster struct {
 	admin         device
 	// log replaces the default log.
 	log *slog.Logger
+	// vms is the libvirt of every node, or nil.
+	vms runtime.VMs
 	// lastID is the workload that the test looked at last.
 	lastID string
 }
@@ -198,8 +200,9 @@ func (c *cluster) startAgent(directory string, containers runtime.Containers) (s
 	go func() {
 		done <- agent.Run(ctx, agent.Options{
 			Directory: directory, Log: c.logger("agent"), Host: agent.Host{MemoryBytes: 8 << 30},
-			NewContainers: func(string) (runtime.Containers, error) { return containers, nil },
-			CheckVolume:   func(model.Volume) string { return "" },
+			NewContainers: func(string) (runtime.Containers, error) { return containers, nil }, VMs: c.vms,
+			CheckVolume: func(model.Volume) string { return "" },
+			Listen:      func() ([]string, error) { return []string{"127.0.0.1:0"}, nil },
 		})
 	}()
 	stop = func() {

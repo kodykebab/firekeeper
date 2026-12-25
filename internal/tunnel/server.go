@@ -26,7 +26,8 @@ type Session struct {
 
 // Server opens tunnels for devices with a ticket.
 type Server struct {
-	controller identity.PublicKey
+	// controller returns the key that signs the tickets now.
+	controller func() (identity.PublicKey, error)
 	security   *tls.Config
 	log        *slog.Logger
 	// dial connects to a port of a managed workload, and to nothing else.
@@ -43,7 +44,7 @@ type openTunnel struct {
 }
 
 // NewServer returns a server that trusts the tickets of one controller.
-func NewServer(key identity.Key, controller identity.PublicKey, log *slog.Logger, dial func(context.Context, string, uint16) (net.Conn, error)) (*Server, error) {
+func NewServer(key identity.Key, controller func() (identity.PublicKey, error), log *slog.Logger, dial func(context.Context, string, uint16) (net.Conn, error)) (*Server, error) {
 	security, err := key.ServerTLS()
 	if err != nil {
 		return nil, err
@@ -160,7 +161,11 @@ func (s *Server) accept(ctx context.Context, connection *tls.Conn) (Session, net
 }
 
 func (s *Server) connect(ctx context.Context, signed identity.SignedTicket, device identity.PublicKey) (Session, net.Conn, error) {
-	ticket, err := signed.Open(s.controller, device, time.Now())
+	controller, err := s.controller()
+	if err != nil {
+		return Session{}, nil, err
+	}
+	ticket, err := signed.Open(controller, device, time.Now())
 	if err != nil {
 		return Session{}, nil, err
 	}

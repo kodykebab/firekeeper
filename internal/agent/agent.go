@@ -26,6 +26,7 @@ import (
 	"github.com/kodykebab/firekeeper/internal/runtime"
 	"github.com/kodykebab/firekeeper/internal/snapshot"
 	"github.com/kodykebab/firekeeper/internal/transport"
+	"github.com/kodykebab/firekeeper/internal/tunnel"
 	"github.com/kodykebab/firekeeper/internal/wire"
 )
 
@@ -56,6 +57,7 @@ type Agent struct {
 	published  chan struct{}
 	directory  string
 	snapshots  snapshot.Directory
+	access     *access
 }
 
 // Host describes the machine to the controller.
@@ -63,7 +65,6 @@ type Host struct {
 	BootID          string
 	OperatingSystem string
 	MemoryBytes     int64
-	Addresses       []string
 }
 
 // Enroll uses an invitation and creates the state directory of the node. It returns the
@@ -128,6 +129,8 @@ type Options struct {
 	// VMs is nil on a host without libvirt.
 	VMs         runtime.VMs
 	CheckVolume func(model.Volume) string
+	// Listen returns the addresses for tunnels.
+	Listen func() ([]string, error)
 }
 
 // Run works until the context ends. Workloads keep running after it.
@@ -162,6 +165,22 @@ func Run(ctx context.Context, options Options) error {
 	agent.engine = engine.New(engine.Options{
 		Store: database, Containers: containers, VMs: options.VMs, Log: options.Log, CheckVolume: options.CheckVolume, Changed: agent.publish,
 	})
+	// A restored controller has a new key, and `set-controller` can replace the file while the agent runs.
+	controllerKey := func() (identity.PublicKey, error) {
+		controller, err := remote.Load(filepath.Join(options.Directory, controllerFile))
+		return controller.PublicKey, err
+	}
+	server, err := tunnel.NewServer(key, controllerKey, options.Log, agent.engine.Dial)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	agent.access = &access{
+		Server: server, wanted: options.Listen, log: options.Log, listeners: map[string]net.Listener{},
+		serve: func(listener net.Listener) { server.Serve(ctx, listener) },
+	}
+	defer agent.access.close()
 	return agent.run(ctx)
 }
 
@@ -256,7 +275,7 @@ func (a *Agent) register(ctx context.Context) (*pb.Register, error) {
 	}
 	message := &pb.Register{
 		ProtocolVersion: protocolVersion, BootId: a.host.BootID, ProcessId: a.processID, Authority: wire.FromAuthority(authority),
-		AgentVersion: Version, MemoryBytes: a.host.MemoryBytes, Addresses: a.host.Addresses, OperatingSystem: a.host.OperatingSystem,
+		AgentVersion: Version, MemoryBytes: a.host.MemoryBytes, Addresses: a.access.listen(ctx), OperatingSystem: a.host.OperatingSystem,
 	}
 	for _, encoded := range intents {
 		message.Workloads = append(message.Workloads, &pb.KnownWorkload{WorkloadId: encoded.WorkloadID, Generation: encoded.Generation, Hash: encoded.Hash})

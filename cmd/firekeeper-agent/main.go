@@ -118,17 +118,13 @@ func createVolume(directory string) error {
 }
 
 func run(ctx context.Context, configuration agent.Configuration) error {
-	host := agent.ThisHost()
-	if address, err := configuration.Address(); err == nil {
-		host.Addresses = []string{address}
-	}
 	var vms runtime.VMs
 	if configuration.Libvirt != "" {
 		vms = libvirt.New(configuration.Libvirt)
 	}
 	return agent.Run(ctx, agent.Options{
-		Directory: configuration.Directory, Host: host, Log: slog.New(slog.NewTextHandler(os.Stderr, nil)),
-		CheckVolume: volume.Problem, VMs: vms,
+		Directory: configuration.Directory, Host: agent.ThisHost(), Log: slog.New(slog.NewTextHandler(os.Stderr, nil)),
+		CheckVolume: volume.Problem, VMs: vms, Listen: configuration.ListenAddresses,
 		NewContainers: func(authority string) (runtime.Containers, error) {
 			return container.New(container.Options{
 				Socket: configuration.Runtime, Authority: authority,

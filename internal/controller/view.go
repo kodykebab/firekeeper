@@ -32,6 +32,9 @@ func (c *Controller) workloadView(node store.Node, workload store.Workload, vers
 		Id: intent.WorkloadID, Stack: intent.Stack, Name: intent.Name, Node: node.Name, Kind: pb.WorkloadKind_WORKLOAD_KIND_VM,
 		Desired: desiredState(intent.Desired), Generation: intent.Generation, HasSsh: intent.SSH != nil,
 	}
+	if intent.SSH != nil {
+		view.SshUser, view.SshPort = intent.SSH.User, uint32(intent.SSH.Port)
+	}
 	if intent.Container != nil {
 		view.Kind, view.Image, view.MemoryBytes = pb.WorkloadKind_WORKLOAD_KIND_CONTAINER, intent.Container.Image, intent.Container.MemoryBytes
 	}

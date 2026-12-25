@@ -55,6 +55,7 @@ message SessionResponse {
     SetMaintenance set_maintenance = 6;
     SendSavedIntents send_saved_intents = 20;
     SnapshotAvailable snapshot_available = 21;
+    CloseTunnel close_tunnel = 30;
   }
 }
 
@@ -125,6 +126,19 @@ message Report {
   repeated string reasons = 4;
   // The newest snapshot that is on disk. Not set without one.
   google.protobuf.Timestamp snapshot_at = 20;
+  // The controller answers with CloseTunnel for each device that lost its right.
+  repeated Tunnel tunnels = 30;
+}
+
+// Tunnel is one open connection of a device to a workload.
+message Tunnel {
+  string id = 1;
+  bytes device_key = 2;
+  string workload_id = 3;
+}
+
+message CloseTunnel {
+  string tunnel_id = 1;
 }
 
 message SleepAnnounced {

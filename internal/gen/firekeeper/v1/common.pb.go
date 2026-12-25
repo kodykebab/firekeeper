@@ -625,6 +625,9 @@ type Workload struct {
 	MemoryBytes   int64                `protobuf:"varint,14,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
 	HasSsh        bool                 `protobuf:"varint,15,opt,name=has_ssh,json=hasSsh,proto3" json:"has_ssh,omitempty"`
 	SecretChanged bool                 `protobuf:"varint,16,opt,name=secret_changed,json=secretChanged,proto3" json:"secret_changed,omitempty"`
+	// Set only with has_ssh.
+	SshUser       string `protobuf:"bytes,20,opt,name=ssh_user,json=sshUser,proto3" json:"ssh_user,omitempty"`
+	SshPort       uint32 `protobuf:"varint,21,opt,name=ssh_port,json=sshPort,proto3" json:"ssh_port,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -771,6 +774,20 @@ func (x *Workload) GetSecretChanged() bool {
 	return false
 }
 
+func (x *Workload) GetSshUser() string {
+	if x != nil {
+		return x.SshUser
+	}
+	return ""
+}
+
+func (x *Workload) GetSshPort() uint32 {
+	if x != nil {
+		return x.SshPort
+	}
+	return 0
+}
+
 // Change identifies one change request. A retry uses the same request ID.
 type Change struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -899,7 +916,7 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\x0fsecret_versions\x18\x12 \x03(\v21.firekeeper.v1.WorkloadStatus.SecretVersionsEntryR\x0esecretVersions\x1aA\n" +
 	"\x13SecretVersionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\x9d\x04\n" +
+	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xd3\x04\n" +
 	"\bWorkload\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05stack\x18\x02 \x01(\tR\x05stack\x12\x12\n" +
@@ -919,7 +936,9 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\x05image\x18\r \x01(\tR\x05image\x12!\n" +
 	"\fmemory_bytes\x18\x0e \x01(\x03R\vmemoryBytes\x12\x17\n" +
 	"\ahas_ssh\x18\x0f \x01(\bR\x06hasSsh\x12%\n" +
-	"\x0esecret_changed\x18\x10 \x01(\bR\rsecretChanged\"'\n" +
+	"\x0esecret_changed\x18\x10 \x01(\bR\rsecretChanged\x12\x19\n" +
+	"\bssh_user\x18\x14 \x01(\tR\asshUser\x12\x19\n" +
+	"\bssh_port\x18\x15 \x01(\rR\asshPort\"'\n" +
 	"\x06Change\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\"4\n" +

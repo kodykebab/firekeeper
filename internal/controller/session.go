@@ -268,8 +268,11 @@ func (s *agentSession) handle(ctx context.Context, message *pb.SessionRequest) e
 }
 
 func (s *agentSession) report(ctx context.Context, report *pb.Report) error {
-	if len(report.GetWorkloads()) > 1000 || len(report.GetReasons()) > 20 {
+	if len(report.GetWorkloads()) > 1000 || len(report.GetReasons()) > 20 || len(report.GetTunnels()) > 1000 {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("the report is too long"))
+	}
+	if err := s.closeTunnels(ctx, report.GetTunnels()); err != nil {
+		return err
 	}
 	var statuses []model.WorkloadStatus
 	for _, status := range report.GetWorkloads() {

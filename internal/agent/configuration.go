@@ -2,6 +2,7 @@ package agent
 
 import (
 	"fmt"
+	"net"
 	"os"
 	goruntime "runtime"
 	"strconv"
@@ -12,6 +13,8 @@ import (
 	"github.com/kodykebab/firekeeper/internal/transport"
 )
 
+const accessPort = "7444"
+
 // Configuration is the content of agent.yaml.
 type Configuration struct {
 	Directory string `yaml:"directory"`
@@ -21,6 +24,8 @@ type Configuration struct {
 	Libvirt string `yaml:"libvirt,omitempty"`
 	// LANAddress is the address for ports with `bind: lan`. The default is the address of the main route.
 	LANAddress string `yaml:"lan_address,omitempty"`
+	// Listen holds the private addresses for `fk ssh` and `fk forward`. The default is port 7444 of the LAN address.
+	Listen []string `yaml:"listen,omitempty"`
 }
 
 // LoadConfiguration reads the file and rejects unknown keys.
@@ -48,6 +53,18 @@ func (c Configuration) Address() (string, error) {
 		return c.LANAddress, nil
 	}
 	return transport.LANAddress()
+}
+
+// ListenAddresses returns the addresses for tunnels.
+func (c Configuration) ListenAddresses() ([]string, error) {
+	if len(c.Listen) > 0 {
+		return c.Listen, nil
+	}
+	address, err := c.Address()
+	if err != nil {
+		return nil, err
+	}
+	return []string{net.JoinHostPort(address, accessPort)}, nil
 }
 
 // ThisHost describes the machine. A value that cannot be read stays empty.

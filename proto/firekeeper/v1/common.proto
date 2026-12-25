@@ -114,6 +114,9 @@ message Workload {
   int64 memory_bytes = 14;
   bool has_ssh = 15;
   bool secret_changed = 16;
+  // Set only with has_ssh.
+  string ssh_user = 20;
+  uint32 ssh_port = 21;
 }
 
 // Change identifies one change request. A retry uses the same request ID.

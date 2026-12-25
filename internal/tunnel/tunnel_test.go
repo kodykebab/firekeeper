@@ -41,7 +41,7 @@ func newFixture(t *testing.T, service func(*net.TCPConn)) *fixture {
 		}
 	}()
 	var err error
-	f.server, err = NewServer(f.agent, f.controller.Public(), slog.New(slog.DiscardHandler), func(ctx context.Context, id string, port uint16) (net.Conn, error) {
+	f.server, err = NewServer(f.agent, func() (identity.PublicKey, error) { return f.controller.Public(), nil }, slog.New(slog.DiscardHandler), func(ctx context.Context, id string, port uint16) (net.Conn, error) {
 		if id != "w1" || port != 80 {
 			return nil, errors.New("no such workload")
 		}
@@ -190,4 +190,20 @@ func TestSilentConnections(t *testing.T) {
 		}
 	}
 	f.open()
+}
+
+// TestReplacedController checks that a restored controller ends the trust in the old key.
+func TestReplacedController(t *testing.T) {
+	f := newFixture(t, func(connection *net.TCPConn) { connection.Close() })
+	old, trusted := f.ticket("w1", 80), f.controller.Public()
+	f.server.controller = func() (identity.PublicKey, error) { return trusted, nil }
+	_, workload, err := f.server.connect(t.Context(), old, f.device.Public())
+	if err != nil {
+		t.Fatal(err)
+	}
+	workload.Close()
+	trusted = f.agent.Public()
+	if _, _, err := f.server.connect(t.Context(), old, f.device.Public()); err == nil {
+		t.Error("a ticket of the replaced controller was accepted")
+	}
 }

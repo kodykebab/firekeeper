@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file firekeeper/v1/agent.proto.
  */
 export const file_firekeeper_v1_agent: GenFile = /*@__PURE__*/
-  fileDesc("ChlmaXJla2VlcGVyL3YxL2FnZW50LnByb3RvEg1maXJla2VlcGVyLnYxIiYKCUF1dGhvcml0eRIKCgJpZBgBIAEoCRINCgVlcG9jaBgCIAEoBCI2Cg1FbnJvbGxSZXF1ZXN0EhMKBnNlY3JldBgBIAEoDEIDgAEBEhAKCGhvc3RuYW1lGAIgASgJImAKDkVucm9sbFJlc3BvbnNlEg8KB25vZGVfaWQYASABKAkSKwoJYXV0aG9yaXR5GAIgASgLMhguZmlyZWtlZXBlci52MS5BdXRob3JpdHkSEAoIYXBwcm92ZWQYAyABKAgilQIKDlNlc3Npb25SZXF1ZXN0EisKCHJlZ2lzdGVyGAEgASgLMhcuZmlyZWtlZXBlci52MS5SZWdpc3RlckgAEjIKDGludGVudF9zYXZlZBgCIAEoCzIaLmZpcmVrZWVwZXIudjEuSW50ZW50U2F2ZWRIABInCgZyZXBvcnQYAyABKAsyFS5maXJla2VlcGVyLnYxLlJlcG9ydEgAEjgKD3NsZWVwX2Fubm91bmNlZBgEIAEoCzIdLmZpcmVrZWVwZXIudjEuU2xlZXBBbm5vdW5jZWRIABI0Cg1zYXZlZF9pbnRlbnRzGBQgASgLMhsuZmlyZWtlZXBlci52MS5TYXZlZEludGVudHNIAEIJCgdtZXNzYWdlIsQDCg9TZXNzaW9uUmVzcG9uc2USKwoIYWNjZXB0ZWQYASABKAsyFy5maXJla2VlcGVyLnYxLkFjY2VwdGVkSAASKwoGaW50ZW50GAIgASgLMhkuZmlyZWtlZXBlci52MS5Ob2RlSW50ZW50SAASLQoJY2hhbGxlbmdlGAMgASgLMhguZmlyZWtlZXBlci52MS5DaGFsbGVuZ2VIABIwCgtvcGVuX3N0cmVhbRgEIAEoCzIZLmZpcmVrZWVwZXIudjEuT3BlblN0cmVhbUgAEjIKDGNsb3NlX3N0cmVhbRgFIAEoCzIaLmZpcmVrZWVwZXIudjEuQ2xvc2VTdHJlYW1IABI4Cg9zZXRfbWFpbnRlbmFuY2UYBiABKAsyHS5maXJla2VlcGVyLnYxLlNldE1haW50ZW5hbmNlSAASPQoSc2VuZF9zYXZlZF9pbnRlbnRzGBQgASgLMh8uZmlyZWtlZXBlci52MS5TZW5kU2F2ZWRJbnRlbnRzSAASPgoSc25hcHNob3RfYXZhaWxhYmxlGBUgASgLMiAuZmlyZWtlZXBlci52MS5TbmFwc2hvdEF2YWlsYWJsZUgAQgkKB21lc3NhZ2UigQIKCFJlZ2lzdGVyEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0SDwoHYm9vdF9pZBgCIAEoCRISCgpwcm9jZXNzX2lkGAMgASgJEisKCWF1dGhvcml0eRgEIAEoCzIYLmZpcmVrZWVwZXIudjEuQXV0aG9yaXR5Ei8KCXdvcmtsb2FkcxgFIAMoCzIcLmZpcmVrZWVwZXIudjEuS25vd25Xb3JrbG9hZBIVCg1hZ2VudF92ZXJzaW9uGAYgASgJEhQKDG1lbW9yeV9ieXRlcxgHIAEoAxIRCglhZGRyZXNzZXMYCCADKAkSGAoQb3BlcmF0aW5nX3N5c3RlbRgJIAEoCSJGCg1Lbm93bldvcmtsb2FkEhMKC3dvcmtsb2FkX2lkGAEgASgJEhIKCmdlbmVyYXRpb24YAiABKAQSDAoEaGFzaBgDIAEoCSJOCghBY2NlcHRlZBIrCglhdXRob3JpdHkYASABKAsyGC5maXJla2VlcGVyLnYxLkF1dGhvcml0eRIVCg1yZWNvdmVyeV9ob2xkGAIgASgIIqoBCgpOb2RlSW50ZW50EhAKCHNlcXVlbmNlGAEgASgEEisKCWF1dGhvcml0eRgCIAEoCzIYLmZpcmVrZWVwZXIudjEuQXV0aG9yaXR5EjAKCXdvcmtsb2FkcxgDIAMoCzIdLmZpcmVrZWVwZXIudjEuV29ya2xvYWRJbnRlbnQSKwoHc2VjcmV0cxgEIAMoCzIaLmZpcmVrZWVwZXIudjEuU2VjcmV0VmFsdWUiWAoOV29ya2xvYWRJbnRlbnQSEwoLd29ya2xvYWRfaWQYASABKAkSEgoKZ2VuZXJhdGlvbhgCIAEoBBIMCgRoYXNoGAMgASgJEg8KB2NvbnRlbnQYBCABKAwiQAoLU2VjcmV0VmFsdWUSDAoEbmFtZRgBIAEoCRIPCgd2ZXJzaW9uGAIgASgEEhIKBXZhbHVlGAMgASgMQgOAAQEiLgoLSW50ZW50U2F2ZWQSEAoIc2VxdWVuY2UYASABKAQSDQoFZXJyb3IYAiABKAkiGgoJQ2hhbGxlbmdlEg0KBXZhbHVlGAEgASgMIr4BCgZSZXBvcnQSEQoJY2hhbGxlbmdlGAEgASgMEi0KCnNhbXBsZV9hZ2UYAiABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SMAoJd29ya2xvYWRzGAMgAygLMh0uZmlyZWtlZXBlci52MS5Xb3JrbG9hZFN0YXR1cxIPCgdyZWFzb25zGAQgAygJEi8KC3NuYXBzaG90X2F0GBQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCI4Cg5TbGVlcEFubm91bmNlZBImCgJhdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiUgoKT3BlblN0cmVhbRIRCglzdHJlYW1faWQYASABKAkSEwoLd29ya2xvYWRfaWQYAiABKAkSDgoGZm9sbG93GAMgASgIEgwKBHRhaWwYBCABKAUiHgoOU2V0TWFpbnRlbmFuY2USDAoEaG9sZBgBIAEoCCIgCgtDbG9zZVN0cmVhbRIRCglzdHJlYW1faWQYASABKAkiUwoRU2VuZFN0cmVhbVJlcXVlc3QSEQoJc3RyZWFtX2lkGAEgASgJEgwKBGRhdGEYAiABKAwSDgoGc3RkZXJyGAMgASgIEg0KBWVycm9yGAQgASgJIhQKElNlbmRTdHJlYW1SZXNwb25zZSImChBTZW5kU2F2ZWRJbnRlbnRzEhIKCnJlcXVlc3RfaWQYASABKAki1QEKDFNhdmVkSW50ZW50cxISCgpyZXF1ZXN0X2lkGAEgASgJEjAKCXdvcmtsb2FkcxgCIAMoCzIdLmZpcmVrZWVwZXIudjEuV29ya2xvYWRJbnRlbnQSSAoPc2VjcmV0X3ZlcnNpb25zGAMgAygLMi8uZmlyZWtlZXBlci52MS5TYXZlZEludGVudHMuU2VjcmV0VmVyc2lvbnNFbnRyeRo1ChNTZWNyZXRWZXJzaW9uc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoBDoCOAEiOwoRU25hcHNob3RBdmFpbGFibGUSJgoCYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIj4KFEZldGNoU25hcHNob3RSZXF1ZXN0EiYKAmF0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIlChVGZXRjaFNuYXBzaG90UmVzcG9uc2USDAoEZGF0YRgBIAEoDDLWAgoMQWdlbnRTZXJ2aWNlEkUKBkVucm9sbBIcLmZpcmVrZWVwZXIudjEuRW5yb2xsUmVxdWVzdBodLmZpcmVrZWVwZXIudjEuRW5yb2xsUmVzcG9uc2USTAoHU2Vzc2lvbhIdLmZpcmVrZWVwZXIudjEuU2Vzc2lvblJlcXVlc3QaHi5maXJla2VlcGVyLnYxLlNlc3Npb25SZXNwb25zZSgBMAESUwoKU2VuZFN0cmVhbRIgLmZpcmVrZWVwZXIudjEuU2VuZFN0cmVhbVJlcXVlc3QaIS5maXJla2VlcGVyLnYxLlNlbmRTdHJlYW1SZXNwb25zZSgBElwKDUZldGNoU25hcHNob3QSIy5maXJla2VlcGVyLnYxLkZldGNoU25hcHNob3RSZXF1ZXN0GiQuZmlyZWtlZXBlci52MS5GZXRjaFNuYXBzaG90UmVzcG9uc2UwAUJJWkdnaXRodWIuY29tL2tvZHlrZWJhYi9maXJla2VlcGVyL2ludGVybmFsL2dlbi9maXJla2VlcGVyL3YxO2ZpcmVrZWVwZXJ2MWIGcHJvdG8z", [file_firekeeper_v1_common, file_google_protobuf_duration, file_google_protobuf_timestamp]);
+  fileDesc("ChlmaXJla2VlcGVyL3YxL2FnZW50LnByb3RvEg1maXJla2VlcGVyLnYxIiYKCUF1dGhvcml0eRIKCgJpZBgBIAEoCRINCgVlcG9jaBgCIAEoBCI2Cg1FbnJvbGxSZXF1ZXN0EhMKBnNlY3JldBgBIAEoDEIDgAEBEhAKCGhvc3RuYW1lGAIgASgJImAKDkVucm9sbFJlc3BvbnNlEg8KB25vZGVfaWQYASABKAkSKwoJYXV0aG9yaXR5GAIgASgLMhguZmlyZWtlZXBlci52MS5BdXRob3JpdHkSEAoIYXBwcm92ZWQYAyABKAgilQIKDlNlc3Npb25SZXF1ZXN0EisKCHJlZ2lzdGVyGAEgASgLMhcuZmlyZWtlZXBlci52MS5SZWdpc3RlckgAEjIKDGludGVudF9zYXZlZBgCIAEoCzIaLmZpcmVrZWVwZXIudjEuSW50ZW50U2F2ZWRIABInCgZyZXBvcnQYAyABKAsyFS5maXJla2VlcGVyLnYxLlJlcG9ydEgAEjgKD3NsZWVwX2Fubm91bmNlZBgEIAEoCzIdLmZpcmVrZWVwZXIudjEuU2xlZXBBbm5vdW5jZWRIABI0Cg1zYXZlZF9pbnRlbnRzGBQgASgLMhsuZmlyZWtlZXBlci52MS5TYXZlZEludGVudHNIAEIJCgdtZXNzYWdlIvgDCg9TZXNzaW9uUmVzcG9uc2USKwoIYWNjZXB0ZWQYASABKAsyFy5maXJla2VlcGVyLnYxLkFjY2VwdGVkSAASKwoGaW50ZW50GAIgASgLMhkuZmlyZWtlZXBlci52MS5Ob2RlSW50ZW50SAASLQoJY2hhbGxlbmdlGAMgASgLMhguZmlyZWtlZXBlci52MS5DaGFsbGVuZ2VIABIwCgtvcGVuX3N0cmVhbRgEIAEoCzIZLmZpcmVrZWVwZXIudjEuT3BlblN0cmVhbUgAEjIKDGNsb3NlX3N0cmVhbRgFIAEoCzIaLmZpcmVrZWVwZXIudjEuQ2xvc2VTdHJlYW1IABI4Cg9zZXRfbWFpbnRlbmFuY2UYBiABKAsyHS5maXJla2VlcGVyLnYxLlNldE1haW50ZW5hbmNlSAASPQoSc2VuZF9zYXZlZF9pbnRlbnRzGBQgASgLMh8uZmlyZWtlZXBlci52MS5TZW5kU2F2ZWRJbnRlbnRzSAASPgoSc25hcHNob3RfYXZhaWxhYmxlGBUgASgLMiAuZmlyZWtlZXBlci52MS5TbmFwc2hvdEF2YWlsYWJsZUgAEjIKDGNsb3NlX3R1bm5lbBgeIAEoCzIaLmZpcmVrZWVwZXIudjEuQ2xvc2VUdW5uZWxIAEIJCgdtZXNzYWdlIoECCghSZWdpc3RlchIYChBwcm90b2NvbF92ZXJzaW9uGAEgASgNEg8KB2Jvb3RfaWQYAiABKAkSEgoKcHJvY2Vzc19pZBgDIAEoCRIrCglhdXRob3JpdHkYBCABKAsyGC5maXJla2VlcGVyLnYxLkF1dGhvcml0eRIvCgl3b3JrbG9hZHMYBSADKAsyHC5maXJla2VlcGVyLnYxLktub3duV29ya2xvYWQSFQoNYWdlbnRfdmVyc2lvbhgGIAEoCRIUCgxtZW1vcnlfYnl0ZXMYByABKAMSEQoJYWRkcmVzc2VzGAggAygJEhgKEG9wZXJhdGluZ19zeXN0ZW0YCSABKAkiRgoNS25vd25Xb3JrbG9hZBITCgt3b3JrbG9hZF9pZBgBIAEoCRISCgpnZW5lcmF0aW9uGAIgASgEEgwKBGhhc2gYAyABKAkiTgoIQWNjZXB0ZWQSKwoJYXV0aG9yaXR5GAEgASgLMhguZmlyZWtlZXBlci52MS5BdXRob3JpdHkSFQoNcmVjb3ZlcnlfaG9sZBgCIAEoCCKqAQoKTm9kZUludGVudBIQCghzZXF1ZW5jZRgBIAEoBBIrCglhdXRob3JpdHkYAiABKAsyGC5maXJla2VlcGVyLnYxLkF1dGhvcml0eRIwCgl3b3JrbG9hZHMYAyADKAsyHS5maXJla2VlcGVyLnYxLldvcmtsb2FkSW50ZW50EisKB3NlY3JldHMYBCADKAsyGi5maXJla2VlcGVyLnYxLlNlY3JldFZhbHVlIlgKDldvcmtsb2FkSW50ZW50EhMKC3dvcmtsb2FkX2lkGAEgASgJEhIKCmdlbmVyYXRpb24YAiABKAQSDAoEaGFzaBgDIAEoCRIPCgdjb250ZW50GAQgASgMIkAKC1NlY3JldFZhbHVlEgwKBG5hbWUYASABKAkSDwoHdmVyc2lvbhgCIAEoBBISCgV2YWx1ZRgDIAEoDEIDgAEBIi4KC0ludGVudFNhdmVkEhAKCHNlcXVlbmNlGAEgASgEEg0KBWVycm9yGAIgASgJIhoKCUNoYWxsZW5nZRINCgV2YWx1ZRgBIAEoDCLmAQoGUmVwb3J0EhEKCWNoYWxsZW5nZRgBIAEoDBItCgpzYW1wbGVfYWdlGAIgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEjAKCXdvcmtsb2FkcxgDIAMoCzIdLmZpcmVrZWVwZXIudjEuV29ya2xvYWRTdGF0dXMSDwoHcmVhc29ucxgEIAMoCRIvCgtzbmFwc2hvdF9hdBgUIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJgoHdHVubmVscxgeIAMoCzIVLmZpcmVrZWVwZXIudjEuVHVubmVsIj0KBlR1bm5lbBIKCgJpZBgBIAEoCRISCgpkZXZpY2Vfa2V5GAIgASgMEhMKC3dvcmtsb2FkX2lkGAMgASgJIiAKC0Nsb3NlVHVubmVsEhEKCXR1bm5lbF9pZBgBIAEoCSI4Cg5TbGVlcEFubm91bmNlZBImCgJhdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiUgoKT3BlblN0cmVhbRIRCglzdHJlYW1faWQYASABKAkSEwoLd29ya2xvYWRfaWQYAiABKAkSDgoGZm9sbG93GAMgASgIEgwKBHRhaWwYBCABKAUiHgoOU2V0TWFpbnRlbmFuY2USDAoEaG9sZBgBIAEoCCIgCgtDbG9zZVN0cmVhbRIRCglzdHJlYW1faWQYASABKAkiUwoRU2VuZFN0cmVhbVJlcXVlc3QSEQoJc3RyZWFtX2lkGAEgASgJEgwKBGRhdGEYAiABKAwSDgoGc3RkZXJyGAMgASgIEg0KBWVycm9yGAQgASgJIhQKElNlbmRTdHJlYW1SZXNwb25zZSImChBTZW5kU2F2ZWRJbnRlbnRzEhIKCnJlcXVlc3RfaWQYASABKAki1QEKDFNhdmVkSW50ZW50cxISCgpyZXF1ZXN0X2lkGAEgASgJEjAKCXdvcmtsb2FkcxgCIAMoCzIdLmZpcmVrZWVwZXIudjEuV29ya2xvYWRJbnRlbnQSSAoPc2VjcmV0X3ZlcnNpb25zGAMgAygLMi8uZmlyZWtlZXBlci52MS5TYXZlZEludGVudHMuU2VjcmV0VmVyc2lvbnNFbnRyeRo1ChNTZWNyZXRWZXJzaW9uc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoBDoCOAEiOwoRU25hcHNob3RBdmFpbGFibGUSJgoCYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIj4KFEZldGNoU25hcHNob3RSZXF1ZXN0EiYKAmF0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIlChVGZXRjaFNuYXBzaG90UmVzcG9uc2USDAoEZGF0YRgBIAEoDDLWAgoMQWdlbnRTZXJ2aWNlEkUKBkVucm9sbBIcLmZpcmVrZWVwZXIudjEuRW5yb2xsUmVxdWVzdBodLmZpcmVrZWVwZXIudjEuRW5yb2xsUmVzcG9uc2USTAoHU2Vzc2lvbhIdLmZpcmVrZWVwZXIudjEuU2Vzc2lvblJlcXVlc3QaHi5maXJla2VlcGVyLnYxLlNlc3Npb25SZXNwb25zZSgBMAESUwoKU2VuZFN0cmVhbRIgLmZpcmVrZWVwZXIudjEuU2VuZFN0cmVhbVJlcXVlc3QaIS5maXJla2VlcGVyLnYxLlNlbmRTdHJlYW1SZXNwb25zZSgBElwKDUZldGNoU25hcHNob3QSIy5maXJla2VlcGVyLnYxLkZldGNoU25hcHNob3RSZXF1ZXN0GiQuZmlyZWtlZXBlci52MS5GZXRjaFNuYXBzaG90UmVzcG9uc2UwAUJJWkdnaXRodWIuY29tL2tvZHlrZWJhYi9maXJla2VlcGVyL2ludGVybmFsL2dlbi9maXJla2VlcGVyL3YxO2ZpcmVrZWVwZXJ2MWIGcHJvdG8z", [file_firekeeper_v1_common, file_google_protobuf_duration, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message firekeeper.v1.Authority
@@ -191,6 +191,12 @@ export type SessionResponse = Message<"firekeeper.v1.SessionResponse"> & {
      */
     value: SnapshotAvailable;
     case: "snapshotAvailable";
+  } | {
+    /**
+     * @generated from field: firekeeper.v1.CloseTunnel close_tunnel = 30;
+     */
+    value: CloseTunnel;
+    case: "closeTunnel";
   } | { case: undefined; value?: undefined };
 };
 
@@ -483,6 +489,13 @@ export type Report = Message<"firekeeper.v1.Report"> & {
    * @generated from field: google.protobuf.Timestamp snapshot_at = 20;
    */
   snapshotAt?: Timestamp | undefined;
+
+  /**
+   * The controller answers with CloseTunnel for each device that lost its right.
+   *
+   * @generated from field: repeated firekeeper.v1.Tunnel tunnels = 30;
+   */
+  tunnels: Tunnel[];
 };
 
 /**
@@ -491,6 +504,52 @@ export type Report = Message<"firekeeper.v1.Report"> & {
  */
 export const ReportSchema: GenMessage<Report> = /*@__PURE__*/
   messageDesc(file_firekeeper_v1_agent, 13);
+
+/**
+ * Tunnel is one open connection of a device to a workload.
+ *
+ * @generated from message firekeeper.v1.Tunnel
+ */
+export type Tunnel = Message<"firekeeper.v1.Tunnel"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: bytes device_key = 2;
+   */
+  deviceKey: Uint8Array;
+
+  /**
+   * @generated from field: string workload_id = 3;
+   */
+  workloadId: string;
+};
+
+/**
+ * Describes the message firekeeper.v1.Tunnel.
+ * Use `create(TunnelSchema)` to create a new message.
+ */
+export const TunnelSchema: GenMessage<Tunnel> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_agent, 14);
+
+/**
+ * @generated from message firekeeper.v1.CloseTunnel
+ */
+export type CloseTunnel = Message<"firekeeper.v1.CloseTunnel"> & {
+  /**
+   * @generated from field: string tunnel_id = 1;
+   */
+  tunnelId: string;
+};
+
+/**
+ * Describes the message firekeeper.v1.CloseTunnel.
+ * Use `create(CloseTunnelSchema)` to create a new message.
+ */
+export const CloseTunnelSchema: GenMessage<CloseTunnel> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_agent, 15);
 
 /**
  * @generated from message firekeeper.v1.SleepAnnounced
@@ -507,7 +566,7 @@ export type SleepAnnounced = Message<"firekeeper.v1.SleepAnnounced"> & {
  * Use `create(SleepAnnouncedSchema)` to create a new message.
  */
 export const SleepAnnouncedSchema: GenMessage<SleepAnnounced> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_agent, 14);
+  messageDesc(file_firekeeper_v1_agent, 16);
 
 /**
  * @generated from message firekeeper.v1.OpenStream
@@ -539,7 +598,7 @@ export type OpenStream = Message<"firekeeper.v1.OpenStream"> & {
  * Use `create(OpenStreamSchema)` to create a new message.
  */
 export const OpenStreamSchema: GenMessage<OpenStream> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_agent, 15);
+  messageDesc(file_firekeeper_v1_agent, 17);
 
 /**
  * SetMaintenance changes the maintenance hold, which the agent owns. The next report confirms it.
@@ -558,7 +617,7 @@ export type SetMaintenance = Message<"firekeeper.v1.SetMaintenance"> & {
  * Use `create(SetMaintenanceSchema)` to create a new message.
  */
 export const SetMaintenanceSchema: GenMessage<SetMaintenance> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_agent, 16);
+  messageDesc(file_firekeeper_v1_agent, 18);
 
 /**
  * @generated from message firekeeper.v1.CloseStream
@@ -575,7 +634,7 @@ export type CloseStream = Message<"firekeeper.v1.CloseStream"> & {
  * Use `create(CloseStreamSchema)` to create a new message.
  */
 export const CloseStreamSchema: GenMessage<CloseStream> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_agent, 17);
+  messageDesc(file_firekeeper_v1_agent, 19);
 
 /**
  * @generated from message firekeeper.v1.SendStreamRequest
@@ -609,7 +668,7 @@ export type SendStreamRequest = Message<"firekeeper.v1.SendStreamRequest"> & {
  * Use `create(SendStreamRequestSchema)` to create a new message.
  */
 export const SendStreamRequestSchema: GenMessage<SendStreamRequest> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_agent, 18);
+  messageDesc(file_firekeeper_v1_agent, 20);
 
 /**
  * @generated from message firekeeper.v1.SendStreamResponse
@@ -622,7 +681,7 @@ export type SendStreamResponse = Message<"firekeeper.v1.SendStreamResponse"> & {
  * Use `create(SendStreamResponseSchema)` to create a new message.
  */
 export const SendStreamResponseSchema: GenMessage<SendStreamResponse> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_agent, 19);
+  messageDesc(file_firekeeper_v1_agent, 21);
 
 /**
  * SendSavedIntents asks for the intents that the agent has on disk.
@@ -641,7 +700,7 @@ export type SendSavedIntents = Message<"firekeeper.v1.SendSavedIntents"> & {
  * Use `create(SendSavedIntentsSchema)` to create a new message.
  */
 export const SendSavedIntentsSchema: GenMessage<SendSavedIntents> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_agent, 20);
+  messageDesc(file_firekeeper_v1_agent, 22);
 
 /**
  * @generated from message firekeeper.v1.SavedIntents
@@ -670,7 +729,7 @@ export type SavedIntents = Message<"firekeeper.v1.SavedIntents"> & {
  * Use `create(SavedIntentsSchema)` to create a new message.
  */
 export const SavedIntentsSchema: GenMessage<SavedIntents> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_agent, 21);
+  messageDesc(file_firekeeper_v1_agent, 23);
 
 /**
  * @generated from message firekeeper.v1.SnapshotAvailable
@@ -687,7 +746,7 @@ export type SnapshotAvailable = Message<"firekeeper.v1.SnapshotAvailable"> & {
  * Use `create(SnapshotAvailableSchema)` to create a new message.
  */
 export const SnapshotAvailableSchema: GenMessage<SnapshotAvailable> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_agent, 22);
+  messageDesc(file_firekeeper_v1_agent, 24);
 
 /**
  * @generated from message firekeeper.v1.FetchSnapshotRequest
@@ -704,7 +763,7 @@ export type FetchSnapshotRequest = Message<"firekeeper.v1.FetchSnapshotRequest">
  * Use `create(FetchSnapshotRequestSchema)` to create a new message.
  */
 export const FetchSnapshotRequestSchema: GenMessage<FetchSnapshotRequest> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_agent, 23);
+  messageDesc(file_firekeeper_v1_agent, 25);
 
 /**
  * @generated from message firekeeper.v1.FetchSnapshotResponse
@@ -721,7 +780,7 @@ export type FetchSnapshotResponse = Message<"firekeeper.v1.FetchSnapshotResponse
  * Use `create(FetchSnapshotResponseSchema)` to create a new message.
  */
 export const FetchSnapshotResponseSchema: GenMessage<FetchSnapshotResponse> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_agent, 24);
+  messageDesc(file_firekeeper_v1_agent, 26);
 
 /**
  * AgentService is only for agents.
