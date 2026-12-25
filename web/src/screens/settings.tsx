@@ -287,8 +287,8 @@ function Snapshots({ nodes }: { nodes: Node[] }) {
         ]}
       />
       <p>To bring back a lost controller, run these commands in a terminal. The second one asks for the recovery key.</p>
-      <Command text="firekeeper-agent snapshot export controller.age" />
-      <Command text="fk controller restore controller.age" />
+      <Command text="sudo firekeeper-agent snapshot export controller.age" />
+      <Command text="sudo fk controller restore controller.age" />
     </Section>
   );
 }

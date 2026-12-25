@@ -54,7 +54,7 @@ func nodeInviteCommand() *cobra.Command {
 				return err
 			}
 			return show(command, response, func() {
-				fmt.Printf("Run this on the new node before %s:\n\n  firekeeper-agent enroll %s\n", localTime(response.GetExpiresAt()), response.GetToken())
+				fmt.Printf("Run this on the new node before %s:\n\n  sudo -u firekeeper firekeeper-agent enroll %s\n", localTime(response.GetExpiresAt()), response.GetToken())
 			})
 		}),
 	}

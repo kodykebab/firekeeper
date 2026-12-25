@@ -113,8 +113,12 @@ func (i *installation) install(create func(controller.Device) (identity.PublicKe
 	if err := saved.Save(filepath.Join(home, controllerFile)); err != nil {
 		return err
 	}
+	if err := giveToInvoker(home); err != nil {
+		return err
+	}
 	fmt.Println("The controller is ready. Its fingerprint is", public.Fingerprint())
-	fmt.Println("Start it with: firekeeper-controller -config", i.path)
+	fmt.Println("Start it with:        sudo systemctl enable --now firekeeper-controller")
+	fmt.Println("Or without a package: firekeeper-controller -config", i.path)
 	return nil
 }
 
@@ -142,7 +146,7 @@ func (i *installation) restore(path string) error {
 	}
 	fmt.Println("\nIt continues from", restored.SnapshotAt.Local().Format(time.RFC1123)+". Later changes are lost.")
 	fmt.Println("Keep the old controller off. It was at", strings.Join(restored.Addresses, ", "))
-	fmt.Println("On a node that does not connect:   firekeeper-agent set-controller", i.configuration.Listen[0])
+	fmt.Println("On a node that does not connect:   sudo -u firekeeper firekeeper-agent set-controller", i.configuration.Listen[0])
 	fmt.Println("On your other devices:             fk controller address", i.configuration.Listen[0])
 	fmt.Println("When a node shows RECOVERY_HOLD:   fk node recover NODE")
 	return nil

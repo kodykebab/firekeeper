@@ -69,7 +69,7 @@ function InviteNode() {
             {invitation ? (
               <>
                 <p>Run this command on the host. It works once, until {invitation.until}.</p>
-                <Command text={`firekeeper-agent enroll ${invitation.token}`} />
+                <Command text={`sudo -u firekeeper firekeeper-agent enroll ${invitation.token}`} />
                 <Notice kind="info" title="Then approve the node here" text="Compare the fingerprint that the command prints." />
               </>
             ) : (

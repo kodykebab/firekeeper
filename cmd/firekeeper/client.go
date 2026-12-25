@@ -6,9 +6,12 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
+	"os/user"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"connectrpc.com/connect"
@@ -54,8 +57,46 @@ func home() (string, error) {
 	if path := os.Getenv("FIREKEEPER_HOME"); path != "" {
 		return path, nil
 	}
-	user, err := os.UserHomeDir()
-	return filepath.Join(user, ".config", "firekeeper"), err
+	directory, err := os.UserHomeDir()
+	if person := invoker(); person != nil {
+		directory = person.HomeDir
+	}
+	return filepath.Join(directory, ".config", "firekeeper"), err
+}
+
+// invoker returns the person behind sudo. `sudo fk init` makes the device of this person, not
+// of root.
+func invoker() *user.User {
+	if os.Geteuid() != 0 {
+		return nil
+	}
+	person, err := user.LookupId(os.Getenv("SUDO_UID"))
+	if err != nil || person.Uid == "0" {
+		return nil
+	}
+	return person
+}
+
+// giveToInvoker makes the files of the device belong to the person behind sudo.
+func giveToInvoker(home string) error {
+	person := invoker()
+	if person == nil {
+		return nil
+	}
+	uid, err := strconv.Atoi(person.Uid)
+	if err != nil {
+		return err
+	}
+	gid, err := strconv.Atoi(person.Gid)
+	if err != nil {
+		return err
+	}
+	if err := os.Lchown(filepath.Dir(home), uid, gid); err != nil {
+		return err
+	}
+	return filepath.WalkDir(home, func(path string, _ fs.DirEntry, err error) error {
+		return errors.Join(err, os.Lchown(path, uid, gid))
+	})
 }
 
 func newClient() (*client, error) {
