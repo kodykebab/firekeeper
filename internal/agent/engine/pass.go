@@ -189,7 +189,7 @@ func untilNext(input planner.Input, decision planner.Decision) time.Duration {
 	case model.ReasonRetryLater:
 		at = input.Record.NextAttempt
 	case model.ReasonStopping:
-		at = input.Record.StopSentAt.Add(time.Duration(input.Intent.StopTimeout))
+		at = input.NextStop()
 	default:
 		return sweepInterval
 	}

@@ -1,6 +1,13 @@
 package planner
 
-import "github.com/kodykebab/firekeeper/internal/model"
+import (
+	"time"
+
+	"github.com/kodykebab/firekeeper/internal/model"
+)
+
+// startWait is the time for a start without a known result. libvirt needs about a second.
+const startWait = 30 * time.Second
 
 // decideVM implements the table of section 8.2 of the spec.
 func decideVM(in Input) Decision {
@@ -23,17 +30,26 @@ func decideVM(in Input) Decision {
 	return in.stopVM(domain)
 }
 
-// resolveVMOperation never repeats a VM call, because the first call may still take effect.
+// resolveVMOperation never repeats a call without a known result, because it may still take effect.
 func (in Input) resolveVMOperation(operation Operation, domain model.Instance) Decision {
-	reached := false
+	reached, reason, deadline := false, model.ReasonOperationUnknown, time.Time{}
 	switch operation.Action {
 	case ActionStart:
 		reached = domain.State == model.ObservedRunning
-	case ActionStop, ActionKill:
+		if starts := in.Record.Starts; len(starts) > 0 {
+			deadline = starts[len(starts)-1].Add(startWait)
+		}
+	case ActionStop:
+		reached = domain.State == model.ObservedStopped
+		reason, deadline = model.ReasonStopping, in.Record.StopSentAt.Add(time.Duration(in.Intent.StopTimeout))
+	case ActionKill:
 		reached = domain.State == model.ObservedStopped
 	}
 	if reached || in.Intent.ResolveOperation == operation.ID {
 		return Decision{Action: ActionClearOperation, Reached: reached}
+	}
+	if in.Now.Before(deadline) {
+		return wait(reason, "")
 	}
 	return block(model.ReasonOperationUnknown, "check the VM, then resolve operation "+operation.ID)
 }

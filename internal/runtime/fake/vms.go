@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/planner"
 	"github.com/kodykebab/firekeeper/internal/runtime"
 )
 
@@ -22,7 +23,7 @@ type domain struct {
 	problem    string
 	ignoreStop bool
 	allowKill  bool
-	stopSent   bool // in the current run
+	stopSentAt time.Time // in the current run
 	service    func(net.Conn)
 }
 
@@ -65,7 +66,7 @@ func (v *VMs) Start(ctx context.Context, uuid string) error {
 		if target.State != model.ObservedStopped {
 			return fmt.Errorf("%w: the domain is already active", runtime.ErrRefused)
 		}
-		target.State, target.RawState, target.StartedAt, target.stopSent = model.ObservedRunning, "running", time.Now(), false
+		target.State, target.RawState, target.StartedAt, target.stopSentAt = model.ObservedRunning, "running", time.Now(), time.Time{}
 		return nil
 	})
 }
@@ -76,10 +77,10 @@ func (v *VMs) Stop(ctx context.Context, uuid string) error {
 		if target.State != model.ObservedRunning {
 			return fmt.Errorf("%w: the domain is not running", runtime.ErrRefused)
 		}
-		if target.stopSent {
-			v.violate("%s got a second shutdown request", uuid)
+		if time.Since(target.stopSentAt) < planner.ShutdownInterval {
+			v.violate("%s got a second shutdown request too early", uuid)
 		}
-		target.stopSent = true
+		target.stopSentAt = time.Now()
 		if !target.ignoreStop {
 			target.State, target.RawState = model.ObservedStopped, "shut off"
 		}
@@ -134,9 +135,9 @@ func (v *VMs) SetProblem(uuid, problem string) {
 	v.outside(uuid, func(target *domain) { target.problem = problem })
 }
 
-// SetIgnoreStop makes a domain ignore shutdown requests.
-func (v *VMs) SetIgnoreStop(uuid string) {
-	v.outside(uuid, func(target *domain) { target.ignoreStop = true })
+// SetIgnoreStop makes a domain ignore shutdown requests, or obey them again.
+func (v *VMs) SetIgnoreStop(uuid string, ignore bool) {
+	v.outside(uuid, func(target *domain) { target.ignoreStop = ignore })
 }
 
 // AllowForce notes that the user asked for a forced stop.

@@ -116,7 +116,7 @@ func (n *node) killAtVMCall(call, moment string) {
 // TestVMLostCall covers the case that a call may have run, but has no visible effect.
 func TestVMLostCall(t *testing.T) {
 	inVMTest(t, func(n *node) {
-		n.vms.SetIgnoreStop(domainUUID)
+		n.vms.SetIgnoreStop(domainUUID, true)
 		n.wantVM(keep)
 		time.Sleep(time.Second)
 		n.vms.SetPlan(func(call string) fake.Outcome { return fake.Outcome{LoseReply: call == "stop"} })
@@ -156,7 +156,7 @@ func TestVMResolvedOperation(t *testing.T) {
 // TestVMStopTimeout covers acceptance test A10 for VMs.
 func TestVMStopTimeout(t *testing.T) {
 	inVMTest(t, func(n *node) {
-		n.vms.SetIgnoreStop(domainUUID)
+		n.vms.SetIgnoreStop(domainUUID, true)
 		n.wantVM(keep)
 		time.Sleep(time.Second)
 		n.wantVM(stopped)
@@ -168,13 +168,34 @@ func TestVMStopTimeout(t *testing.T) {
 		n.start()
 		time.Sleep(time.Hour)
 		n.checkVM(model.ObservedRunning, model.ReasonStopTimeout)
-		if calls := n.vms.Calls(); !slices.Equal(calls, []string{"start", "stop"}) {
-			n.t.Fatalf("calls %q", calls)
+		if calls := n.vms.Calls(); len(calls) != 13 {
+			n.t.Fatalf("not one start and a request every ten seconds for two minutes: %q", calls)
 		}
 		n.vms.AllowForce(domainUUID)
 		n.wantVM(func(intent *model.Intent) { intent.ForceStop = true })
 		time.Sleep(time.Second)
 		n.checkVM(model.ObservedStopped, model.ReasonNone)
+	})
+}
+
+// TestVMLosesRequest covers a guest that still starts and does not hear the first shutdown request.
+func TestVMLosesRequest(t *testing.T) {
+	inVMTest(t, func(n *node) {
+		n.vms.SetIgnoreStop(domainUUID, true)
+		n.wantVM(keep)
+		time.Sleep(time.Second)
+		n.wantVM(func(intent *model.Intent) { intent.Restart++ })
+		time.Sleep(15 * time.Second)
+		n.kill()
+		n.start()
+		n.vms.SetIgnoreStop(domainUUID, false)
+		time.Sleep(4 * time.Second)
+		n.checkVM(model.ObservedRunning, model.ReasonStopping)
+		time.Sleep(2 * time.Second)
+		n.checkVM(model.ObservedRunning, model.ReasonNone)
+		if calls := n.vms.Calls(); !slices.Equal(calls, []string{"start", "stop", "stop", "stop", "start"}) {
+			n.t.Fatalf("calls %q", calls)
+		}
 	})
 }
 

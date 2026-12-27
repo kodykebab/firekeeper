@@ -110,8 +110,14 @@ func TestHostVM(t *testing.T) {
 		h.kill()
 		h.start()
 		h.waitForGeneration(generation)
-		// A guest that still starts loses the next shutdown request.
 		h.waitFor("the web server of the VM", func() bool { return h.connects(8080, "GET / HTTP/1.0\r\n\r\n", "HTTP/1.") })
+	}
+	// The second restart meets a guest that still starts and loses the first request.
+	for generation := uint64(7); generation <= 8; generation++ {
+		if _, err := h.admin.workloads().Restart(t.Context(), connect.NewRequest(&pb.RestartRequest{Change: change(), Targets: []*pb.Target{target(h.only())}})); err != nil {
+			t.Fatal(err)
+		}
+		h.waitForGeneration(generation)
 	}
 	if blocked := h.eventText("job.blocked"); blocked != "" {
 		t.Errorf("a restart was blocked: %s", blocked)

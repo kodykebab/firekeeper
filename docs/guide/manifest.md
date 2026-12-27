@@ -40,7 +40,7 @@ A workload has either `container` or `vm`.
 | `on_unhealthy` | `none` | `restart` restarts an unhealthy container. It needs a health check. |
 | `depends_on` | None | Other workloads of the stack, such as `{ db: healthy }`. The condition is `started` or `healthy`. |
 | `state` | | `running` or `stopped`. Without it, a new workload starts, and an existing one keeps its state. |
-| `stop_timeout` | `30s`, or `120s` for a VM | How long a graceful stop may take. Firekeeper never forces the stop after it. |
+| `stop_timeout` | `30s`, or `120s` for a VM | How long a graceful stop may take. A VM gets the shutdown request every 10 seconds until then. Firekeeper never forces the stop after it. |
 | `ssh` | None | `{ user: dev, port: 22 }` allows `fk ssh`. The default port is 22. |
 
 A dependency only controls the order of the start. When it fails later, the workloads that need it continue.

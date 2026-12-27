@@ -34,8 +34,10 @@ func vmInput(desired model.DesiredState, instances ...model.Instance) Input {
 	return in
 }
 
-func with(in Input, change func(*Input)) Input {
-	change(&in)
+func with(in Input, changes ...func(*Input)) Input {
+	for _, change := range changes {
+		change(&in)
+	}
 	return in
 }
 
@@ -45,11 +47,19 @@ func fiveStarts(in *Input) {
 	}
 }
 
+func started(age time.Duration) func(*Input) {
+	return func(in *Input) { in.Record.Starts = []time.Time{now.Add(-age)} }
+}
+
 func stopSent(age time.Duration) func(*Input) {
 	return func(in *Input) {
 		in.Instances[0].StartedAt = now.Add(-time.Hour)
 		in.Record.StopSentTo, in.Record.StopSentAt = in.Instances[0].RuntimeID, now.Add(-age)
 	}
+}
+
+func stopRepeated(age time.Duration) func(*Input) {
+	return func(in *Input) { in.Record.StopRepeatedAt = now.Add(-age) }
 }
 
 type expectation struct {
@@ -122,6 +132,10 @@ func TestVMTable(t *testing.T) {
 		{"shutting down", vmInput(running, domain(model.ObservedStopping)), ActionWait, "", model.ReasonStopping},
 		{"stop a running one", vmInput(stopped, domain(model.ObservedRunning)), ActionStop, "vm", ""},
 		{"stop was sent", with(vmInput(stopped, domain(model.ObservedRunning)), stopSent(time.Second)), ActionWait, "", model.ReasonStopping},
+		{"stop was sent long ago", with(vmInput(stopped, domain(model.ObservedRunning)), stopSent(10*time.Second)), ActionStop, "vm", ""},
+		{"stop was repeated", with(vmInput(stopped, domain(model.ObservedRunning)), stopSent(29*time.Second), stopRepeated(9*time.Second)), ActionWait, "", model.ReasonStopping},
+		{"stop was repeated until the deadline", with(vmInput(stopped, domain(model.ObservedRunning)), stopSent(30*time.Second), stopRepeated(10*time.Second)), ActionBlock, "", model.ReasonStopTimeout},
+		{"stop was sent, shutting down", with(vmInput(stopped, domain(model.ObservedStopping)), stopSent(20*time.Second)), ActionWait, "", model.ReasonStopping},
 		{"stop, shut off", vmInput(stopped, domain(model.ObservedStopped)), ActionNone, "", ""},
 		{"stop, paused", vmInput(stopped, domain(model.ObservedPaused)), ActionBlock, "", model.ReasonPaused},
 		{"stop, crashed", vmInput(stopped, domain(model.ObservedCrashed)), ActionBlock, "", model.ReasonDomainCrashed},
@@ -131,8 +145,11 @@ func TestVMTable(t *testing.T) {
 		{"not fresh", with(vmInput(running), func(in *Input) { in.Fresh = false }), ActionObserve, "", model.ReasonNotObserved},
 		{"unsafe domain", with(vmInput(running, domain(model.ObservedStopped)), func(in *Input) { in.DomainProblem = "autostart is on" }), ActionBlock, "", model.ReasonDomainUnsafe},
 		{"unknown start", with(vmInput(running, domain(model.ObservedStopped)), unresolved(ActionStart)), ActionBlock, "", model.ReasonOperationUnknown},
+		{"unknown start that can still work", with(vmInput(running, domain(model.ObservedPaused)), unresolved(ActionStart), started(29*time.Second)), ActionWait, "", model.ReasonOperationUnknown},
+		{"unknown start, too long", with(vmInput(running, domain(model.ObservedStopped)), unresolved(ActionStart), started(30*time.Second)), ActionBlock, "", model.ReasonOperationUnknown},
 		{"unknown start that worked", with(vmInput(running, domain(model.ObservedRunning)), unresolved(ActionStart)), ActionClearOperation, "", ""},
 		{"unknown stop", with(vmInput(stopped, domain(model.ObservedRunning)), unresolved(ActionStop)), ActionBlock, "", model.ReasonOperationUnknown},
+		{"unknown stop that can still work", with(vmInput(stopped, domain(model.ObservedRunning)), stopSent(20*time.Second), unresolved(ActionStop)), ActionWait, "", model.ReasonStopping},
 		{"resolved by the user", with(with(vmInput(stopped, domain(model.ObservedRunning)), unresolved(ActionStop)), func(in *Input) { in.Intent.ResolveOperation = "op1" }), ActionClearOperation, "", ""},
 		{"restart", with(vmInput(running, domain(model.ObservedRunning)), func(in *Input) { in.Intent.Restart = 1 }), ActionStop, "vm", ""},
 		{"restart done", with(vmInput(running, domain(model.ObservedRunning)), func(in *Input) { in.Intent.Restart, in.Record.CompletedRestart = 1, 1 }), ActionNone, "", ""},

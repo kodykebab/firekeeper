@@ -15,6 +15,9 @@ const (
 	MaximumDelay    = 30 * time.Second
 )
 
+// ShutdownInterval is the pause between two shutdown requests to one VM.
+const ShutdownInterval = 10 * time.Second
+
 // Action is the next step for a workload.
 type Action string
 
@@ -53,6 +56,8 @@ type Decision struct {
 	Converged bool
 	// ResetCounters means that the workload ran long enough to clear its limits.
 	ResetCounters bool
+	// Repeat means that the stop request continues an earlier one, whose deadline stays.
+	Repeat bool
 	// Reached means that a cleared operation had its effect.
 	Reached bool
 }
@@ -130,7 +135,7 @@ func (in Input) attempt(action Action, target string) Decision {
 	return Decision{Action: action, Target: target}
 }
 
-// stop sends one stop request, then waits for its effect.
+// stop sends one stop request, then waits for its effect. A VM gets the request again until the deadline.
 func (in Input) stop(instance model.Instance) Decision {
 	if in.Intent.ForceStop {
 		return in.attempt(ActionKill, instance.RuntimeID)
@@ -142,7 +147,21 @@ func (in Input) stop(instance model.Instance) Decision {
 	if in.Record.StopSentTo != instance.RuntimeID || instance.StartedAt.After(in.Record.StopSentAt) {
 		return in.attempt(ActionStop, instance.RuntimeID)
 	}
-	return in.waitForStop(in.Record.StopSentAt)
+	decision := in.waitForStop(in.Record.StopSentAt)
+	// A guest that still starts loses the request. A container cannot lose its signal.
+	if in.Intent.IsVM() && decision.Action == ActionWait && !in.Now.Before(in.Record.nextShutdown()) {
+		return Decision{Action: ActionStop, Target: instance.RuntimeID, Repeat: true}
+	}
+	return decision
+}
+
+// NextStop returns when time alone changes the decision about a sent stop request.
+func (in Input) NextStop() time.Time {
+	deadline, next := in.Record.StopSentAt.Add(time.Duration(in.Intent.StopTimeout)), in.Record.nextShutdown()
+	if in.Intent.IsVM() && next.After(in.Now) && next.Before(deadline) {
+		return next
+	}
+	return deadline
 }
 
 func (in Input) waitForStop(since time.Time) Decision {

@@ -23,9 +23,10 @@ type Record struct {
 	LastError   string      `json:"last_error,omitempty"`
 	// CrashLoop stays set until a new generation or a long healthy run.
 	CrashLoop bool `json:"crash_loop,omitempty"`
-	// StopSentTo and StopSentAt describe the last stop signal.
-	StopSentTo string    `json:"stop_sent_to,omitempty"`
-	StopSentAt time.Time `json:"stop_sent_at,omitzero"`
+	// StopSentTo and StopSentAt describe the first request of the current stop. Its deadline counts from there.
+	StopSentTo     string    `json:"stop_sent_to,omitempty"`
+	StopSentAt     time.Time `json:"stop_sent_at,omitzero"`
+	StopRepeatedAt time.Time `json:"stop_repeated_at,omitzero"`
 	// HealthyID and HealthyStart name the last run that was healthy at least once.
 	HealthyID        string     `json:"healthy_id,omitempty"`
 	HealthyStart     time.Time  `json:"healthy_start,omitzero"`
@@ -45,15 +46,30 @@ func (r Record) Begin(id string, decision Decision, now time.Time) Record {
 	case ActionStart:
 		r.Starts = append(recentStarts(r.Starts, now), now)
 	case ActionStop, ActionKill:
-		r.StopSentTo, r.StopSentAt = decision.Target, now
+		if decision.Repeat {
+			r.StopRepeatedAt = now
+		} else {
+			r.StopSentTo, r.StopSentAt, r.StopRepeatedAt = decision.Target, now, time.Time{}
+		}
 	}
 	return r
+}
+
+func (r Record) nextShutdown() time.Time {
+	if r.StopRepeatedAt.After(r.StopSentAt) {
+		return r.StopRepeatedAt.Add(ShutdownInterval)
+	}
+	return r.StopSentAt.Add(ShutdownInterval)
+}
+
+func (r *Record) forgetStop() {
+	r.StopSentTo, r.StopSentAt, r.StopRepeatedAt = "", time.Time{}, time.Time{}
 }
 
 // Succeed notes that the runtime confirmed the operation.
 func (r Record) Succeed(intent model.Intent) Record {
 	if r.Operation != nil && r.Operation.Action == ActionStart {
-		r.StopSentTo, r.StopSentAt = "", time.Time{}
+		r.forgetStop()
 		r.CompletedRestart = intent.Restart
 	}
 	r.Operation = nil
@@ -63,8 +79,9 @@ func (r Record) Succeed(intent model.Intent) Record {
 // Fail notes a failed attempt. A resolved failure also ends the operation.
 func (r Record) Fail(message string, resolved bool, now time.Time) Record {
 	if resolved && r.Operation != nil {
-		if r.Operation.Target == r.StopSentTo {
-			r.StopSentTo, r.StopSentAt = "", time.Time{}
+		// After a refused repeat, the first request still counts.
+		if r.Operation.Target == r.StopSentTo && r.StopRepeatedAt.IsZero() {
+			r.forgetStop()
 		}
 		if r.Operation.Action == ActionStart && len(r.Starts) > 0 {
 			// The workload did not run, so this is no crash.
@@ -85,7 +102,7 @@ func (r Record) Clear(reached bool, intent model.Intent) Record {
 		return r.Succeed(intent)
 	}
 	if r.Operation != nil && r.Operation.Target == r.StopSentTo {
-		r.StopSentTo, r.StopSentAt = "", time.Time{}
+		r.forgetStop()
 	}
 	r.Operation = nil
 	return r
