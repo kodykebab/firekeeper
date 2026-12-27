@@ -44,8 +44,11 @@ type Engine struct {
 	statuses map[string]model.WorkloadStatus
 	problem  model.Reason
 	// paused is set while the host goes to sleep or stops. pauses counts its changes.
-	paused  model.Reason
-	pauses  int
+	paused model.Reason
+	pauses int
+	// uses counts the open connections of each workload. lastUse is the last time that somebody needed it.
+	uses    map[string]int
+	lastUse map[string]time.Time
 	changed func()
 }
 
@@ -68,6 +71,7 @@ func New(options Options) *Engine {
 		checkVolume: options.CheckVolume, changed: options.Changed,
 		wake: make(chan struct{}, 1), results: make(chan result, maximumChanges+maximumPulls),
 		busy: map[string]planner.Action{}, stoppingSince: map[string]time.Time{}, monitors: map[string]*monitor{}, statuses: map[string]model.WorkloadStatus{},
+		uses: map[string]int{}, lastUse: map[string]time.Time{},
 	}
 }
 

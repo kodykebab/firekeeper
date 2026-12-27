@@ -32,6 +32,8 @@ const (
 	ActionStop           Action = "STOP"
 	ActionKill           Action = "KILL"
 	ActionDelete         Action = "DELETE"
+	ActionFreeze         Action = "FREEZE"
+	ActionThaw           Action = "THAW"
 	ActionClearOperation Action = "CLEAR_OPERATION"
 	ActionFinish         Action = "FINISH" // the removal is complete, or the VM is no longer managed
 )
@@ -39,7 +41,7 @@ const (
 // Changes reports whether the action changes a workload in the runtime.
 func (a Action) Changes() bool {
 	switch a {
-	case ActionCreate, ActionStart, ActionStop, ActionKill, ActionDelete:
+	case ActionCreate, ActionStart, ActionStop, ActionKill, ActionDelete, ActionFreeze, ActionThaw:
 		return true
 	}
 	return false
@@ -83,6 +85,11 @@ type Input struct {
 	DependencyProblem string
 	// DependentsRunning means that workloads that need this one must stop first.
 	DependentsRunning bool
+	// InUse means that a person or an awake workload needs this one now. LastUse is the last time of that.
+	InUse   bool
+	LastUse time.Time
+	// DependencyAsleep means that a workload that this one needs must wake first.
+	DependencyAsleep bool
 	// DomainProblem is the result of the checks before the first change of a VM.
 	DomainProblem string
 }

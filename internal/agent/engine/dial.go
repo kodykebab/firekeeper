@@ -5,26 +5,103 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"sync"
+	"time"
 
 	"github.com/kodykebab/firekeeper/internal/model"
 )
 
-// Dial connects to a TCP port of a running workload. It never reaches the host or another machine.
+// Dial connects to a TCP port of a workload and wakes it first when it is asleep. It never
+// reaches the host or another machine.
 func (e *Engine) Dial(ctx context.Context, workloadID string, port uint16) (net.Conn, error) {
 	workloads, err := e.store.Workloads(ctx)
 	if err != nil {
 		return nil, err
 	}
-	statuses, _ := e.Statuses()
 	for _, workload := range workloads {
 		if workload.Intent.WorkloadID != workloadID {
 			continue
 		}
-		status := statuses[workloadID]
-		if status.State != model.ObservedRunning {
-			return nil, fmt.Errorf("the workload does not run, its state is %q", status.State)
+		done := e.use(workloadID)
+		status, err := e.awake(ctx, workloadID)
+		if err == nil {
+			var opened net.Conn
+			if opened, err = e.dialer(workload.Intent)(ctx, status.Instance.RuntimeID, port); err == nil {
+				return &usedConnection{opened, done}, nil
+			}
 		}
-		return e.dialer(workload.Intent)(ctx, status.Instance.RuntimeID, port)
+		done()
+		return nil, err
 	}
 	return nil, errors.New("this node has no such workload")
+}
+
+// awake waits until a frozen workload runs.
+func (e *Engine) awake(ctx context.Context, workloadID string) (model.WorkloadStatus, error) {
+	for {
+		statuses, _ := e.Statuses()
+		status := statuses[workloadID]
+		switch {
+		case status.State == model.ObservedRunning:
+			return status, nil
+		case status.State != model.ObservedPaused || status.Blocked:
+			return status, fmt.Errorf("the workload does not run, its state is %q", status.State)
+		}
+		select {
+		case <-ctx.Done():
+			return status, fmt.Errorf("the workload is asleep and does not wake: %s %s", status.Reason, status.Detail)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+}
+
+// use keeps a workload awake until the returned function runs. A second call of that function does nothing.
+func (e *Engine) use(workloadID string) (done func()) {
+	e.mutex.Lock()
+	e.uses[workloadID]++
+	e.mutex.Unlock()
+	e.Wake()
+	return sync.OnceFunc(func() {
+		e.mutex.Lock()
+		defer e.mutex.Unlock()
+		e.lastUse[workloadID] = time.Now()
+		if e.uses[workloadID]--; e.uses[workloadID] == 0 {
+			delete(e.uses, workloadID)
+		}
+	})
+}
+
+func (e *Engine) used(workloadID string) bool {
+	e.mutex.Lock()
+	defer e.mutex.Unlock()
+	return e.uses[workloadID] > 0
+}
+
+// noteUse returns the last use. An agent that just started knows of none, so it counts from now.
+func (e *Engine) noteUse(workloadID string, inUse bool, now time.Time) time.Time {
+	e.mutex.Lock()
+	defer e.mutex.Unlock()
+	if inUse || e.lastUse[workloadID].IsZero() {
+		e.lastUse[workloadID] = now
+	}
+	return e.lastUse[workloadID]
+}
+
+// usedConnection ends the use of a workload when it closes.
+type usedConnection struct {
+	net.Conn
+	done func()
+}
+
+func (c *usedConnection) Close() error {
+	c.done()
+	return c.Conn.Close()
+}
+
+// CloseWrite passes on the end of one direction.
+func (c *usedConnection) CloseWrite() error {
+	if half, ok := c.Conn.(interface{ CloseWrite() error }); ok {
+		return half.CloseWrite()
+	}
+	return c.Conn.Close()
 }

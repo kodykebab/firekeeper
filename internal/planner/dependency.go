@@ -18,6 +18,30 @@ type Peer struct {
 	// Current means that the running instance has the generation of the intent.
 	Current bool
 	Health  model.Health
+	// Asleep means that the agent froze the workload. InUse means that a person needs it now.
+	Asleep bool
+	InUse  bool
+}
+
+// Needed reports whether an awake workload of the stack needs this one. The dependencies have no cycle.
+func Needed(name string, peers map[string]Peer) bool {
+	for _, peer := range peers {
+		_, needs := peer.Intent.DependsOn[name]
+		if needs && peer.Intent.Desired == model.DesiredRunning && (!peer.Asleep || peer.InUse || Needed(peer.Intent.Name, peers)) {
+			return true
+		}
+	}
+	return false
+}
+
+// DependencyAsleep reports whether a workload that this one needs is frozen.
+func DependencyAsleep(intent model.Intent, peers map[string]Peer) bool {
+	for name := range intent.DependsOn {
+		if peers[name].Asleep {
+			return true
+		}
+	}
+	return false
 }
 
 // DependencyProblem returns why the dependencies of the workload are not met, or "".

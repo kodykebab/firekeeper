@@ -31,6 +31,9 @@ type Containers interface {
 	// Stop sends one stop signal. It never forces the container to stop.
 	Stop(ctx context.Context, id string) error
 	Kill(ctx context.Context, id string) error
+	// Freeze stops all processes of a running container without ending them. Its memory stays.
+	Freeze(ctx context.Context, id string) error
+	Thaw(ctx context.Context, id string) error
 	// Delete removes a container that does not run. It fails for a running one.
 	Delete(ctx context.Context, id string) error
 	// Dial connects to a TCP port inside the container.

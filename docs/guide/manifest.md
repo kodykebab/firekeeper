@@ -41,6 +41,7 @@ A workload has either `container` or `vm`.
 | `depends_on` | None | Other workloads of the stack, such as `{ db: healthy }`. The condition is `started` or `healthy`. |
 | `state` | | `running` or `stopped`. Without it, a new workload starts, and an existing one keeps its state. |
 | `stop_timeout` | `30s`, or `120s` for a VM | How long a graceful stop may take. A VM gets the shutdown request every 10 seconds until then. Firekeeper never forces the stop after it. |
+| `idle` | None | [Sleep when nobody uses the workload](#idle-workloads) |
 | `ssh` | None | `{ user: dev, port: 22 }` allows `fk ssh`. The default port is 22. |
 
 A dependency only controls the order of the start. When it fails later, the workloads that need it continue.
@@ -103,6 +104,23 @@ The VM is blocked until all of these are true:
 A health check has exactly one of `tcp`, `http` and `runtime`. The ports are the ports of the workload, not of the node.
 
 With `on_unhealthy: restart`, Firekeeper restarts a container only if it was healthy before. A slow start therefore causes no restart.
+
+## Idle workloads
+
+```yaml
+idle: { freeze_after: 10m }
+```
+
+Firekeeper freezes the container after this time without use. A frozen container keeps its memory and uses no CPU. The next `fk ssh` or `fk forward` connection wakes it, and the connection waits for that. `freeze_after` is at least 10 seconds.
+
+A workload is in use while a connection through Firekeeper is open, or while an awake workload of the stack depends on it. Firekeeper does not see other use:
+
+- Work inside the container, such as a background job, stops during the sleep. Do not set `idle` for such a container.
+- A connection from another container or straight to the address of the container does not wake it. It waits until something else does.
+
+`idle` needs a container without `ports`, because Firekeeper does not see the connections to a port of the node. The health check pauses during the sleep. A container that is not healthy yet does not sleep.
+
+A frozen container stays frozen when the agent stops. `docker unpause` or `podman unpause` wakes it by hand.
 
 ## Secrets
 

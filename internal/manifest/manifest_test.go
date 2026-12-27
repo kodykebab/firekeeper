@@ -67,7 +67,7 @@ func TestExampleOfTheSpec(t *testing.T) {
 }
 
 func TestExportGivesTheSameStack(t *testing.T) {
-	stacks, err := Parse(strings.NewReader(readExample(t)))
+	stacks, err := Parse(strings.NewReader(strings.Replace(readExample(t), "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: { freeze_after: 10m }\n", 1)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,6 +78,9 @@ func TestExportGivesTheSameStack(t *testing.T) {
 	again, err := Parse(bytes.NewReader(text))
 	if err != nil {
 		t.Fatalf("%v\n%s", err, text)
+	}
+	if idle := stacks[0].Workloads[0].Intent.FreezeAfter; time.Duration(idle) != 10*time.Minute {
+		t.Errorf("freeze after %v", time.Duration(idle))
 	}
 	if !reflect.DeepEqual(stacks, again) {
 		t.Errorf("the export changed the stack:\n%s", text)
@@ -110,6 +113,10 @@ func TestRejected(t *testing.T) {
 		{"restart for a vm", "    stop_timeout: 120s", "    health: { tcp: 22 }\n    on_unhealthy: restart", "needs a container", onlyParser},
 		{"public bind", "bind: loopback", "bind: 0.0.0.0", "bind must be loopback or lan", false},
 		{"unclean directory", "/srv/firekeeper/notes-db", "/srv/../etc", "clean absolute path", onlyParser},
+		{"idle vm", "    stop_timeout: 120s", "    idle: { freeze_after: 10m }", "idle needs a container", onlyParser},
+		{"idle with a port", "    on_unhealthy: restart", "    idle: { freeze_after: 10m }", "idle does not work with container.ports", onlyParser},
+		{"idle for a moment", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: { freeze_after: 1s }\n", "must be at least 10s", onlyParser},
+		{"idle without a time", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: {}\n", "must be at least 10s", false},
 		{"wrong version", "firekeeper/v1", "firekeeper/v2", "apiVersion must be", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {

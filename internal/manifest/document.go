@@ -32,8 +32,13 @@ type workload struct {
 	Health      *health           `yaml:"health,omitempty"`
 	OnUnhealthy string            `yaml:"on_unhealthy,omitempty"`
 	DependsOn   map[string]string `yaml:"depends_on,omitempty"`
+	Idle        *idle             `yaml:"idle,omitempty"`
 	State       string            `yaml:"state,omitempty"`
 	StopTimeout duration          `yaml:"stop_timeout,omitempty"`
+}
+
+type idle struct {
+	FreezeAfter duration `yaml:"freeze_after"`
 }
 
 type container struct {

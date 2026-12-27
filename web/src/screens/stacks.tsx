@@ -12,7 +12,7 @@ import { word } from "../words";
 const load = async () => (await stacks.list({}, deadline())).stacks;
 
 // The first one that a workload has is the state of the stack.
-const worstFirst = [Summary.BLOCKED, Summary.UNHEALTHY, Summary.UNKNOWN, Summary.WAITING, Summary.WORKING, Summary.RUNNING, Summary.STOPPED];
+const worstFirst = [Summary.BLOCKED, Summary.UNHEALTHY, Summary.UNKNOWN, Summary.WAITING, Summary.WORKING, Summary.RUNNING, Summary.ASLEEP, Summary.STOPPED];
 
 export function StackHealth({ stack }: { stack: Stack }) {
   const worst = worstFirst.find((summary) => stack.workloads.some((workload) => workload.summary === summary));

@@ -45,6 +45,7 @@ enum Summary {
   SUMMARY_UNHEALTHY = 5;
   SUMMARY_BLOCKED = 6;
   SUMMARY_UNKNOWN = 7;
+  SUMMARY_ASLEEP = 8;
 }
 
 enum WorkloadKind {

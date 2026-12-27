@@ -42,6 +42,9 @@ func exportWorkload(entry Workload) workload {
 	if intent.RestartOnUnhealthy {
 		result.OnUnhealthy = "restart"
 	}
+	if intent.FreezeAfter != 0 {
+		result.Idle = &idle{FreezeAfter: duration(intent.FreezeAfter)}
+	}
 	if intent.SSH != nil {
 		result.SSH = &ssh{User: intent.SSH.User, Port: intent.SSH.Port}
 	}

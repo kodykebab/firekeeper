@@ -1,4 +1,5 @@
 import {
+  Asleep,
   CheckmarkFilled,
   ErrorFilled,
   HelpFilled,
@@ -16,7 +17,7 @@ import { JobState } from "./gen/firekeeper/v1/workload_pb";
 import { useNow } from "./live";
 import { ageAt, word } from "./words";
 
-type Tone = "good" | "warning" | "bad" | "active" | "quiet" | "unknown" | "info";
+type Tone = "good" | "warning" | "bad" | "active" | "quiet" | "asleep" | "unknown" | "info";
 
 // Each tone has its own shape, so the color is never the only sign.
 const icons: Record<Tone, ComponentType<{ size?: number; className?: string }>> = {
@@ -25,6 +26,7 @@ const icons: Record<Tone, ComponentType<{ size?: number; className?: string }>> 
   bad: ErrorFilled,
   active: InProgress,
   quiet: StopOutline,
+  asleep: Asleep,
   unknown: HelpFilled,
   info: Information,
 };
@@ -51,6 +53,7 @@ export const summaryTones: Record<Summary, Tone> = {
   [Summary.UNHEALTHY]: "warning",
   [Summary.BLOCKED]: "bad",
   [Summary.UNKNOWN]: "unknown",
+  [Summary.ASLEEP]: "asleep",
 };
 
 /** An old observation is never shown as the current state. */

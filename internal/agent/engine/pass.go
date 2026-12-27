@@ -40,8 +40,8 @@ func (e *Engine) pass(ctx context.Context) time.Duration {
 			decision = planner.Decision{Action: action}
 		} else if e.outdated(observation) {
 			e.Wake()
-		} else if err := e.saveHealthy(ctx, &workload, inputs[index].Record); err != nil {
-			e.fail(ctx, "save the health of a workload", err)
+		} else if err := e.saveSeen(ctx, &workload, inputs[index].Record); err != nil {
+			e.fail(ctx, "save what a workload did", err)
 			return sweepInterval
 		} else if err := e.act(ctx, workload, inputs[index], decision); err != nil {
 			e.fail(ctx, "save the state of a workload", err)
@@ -54,9 +54,9 @@ func (e *Engine) pass(ctx context.Context) time.Duration {
 	return next
 }
 
-// saveHealthy saves the first healthy result of a run. It allows a later restart of the workload.
-func (e *Engine) saveHealthy(ctx context.Context, workload *store.Workload, record planner.Record) error {
-	if workload.Record.HealthyID == record.HealthyID && workload.Record.HealthyStart.Equal(record.HealthyStart) {
+// saveSeen saves the first healthy result of a run, which allows a later restart, and the end of a freeze.
+func (e *Engine) saveSeen(ctx context.Context, workload *store.Workload, record planner.Record) error {
+	if workload.Record.HealthyID == record.HealthyID && workload.Record.HealthyStart.Equal(record.HealthyStart) && workload.Record.FrozenID == record.FrozenID {
 		return nil
 	}
 	workload.Record = record
@@ -100,6 +100,7 @@ func (e *Engine) observe(ctx context.Context, workloads []store.Workload) observ
 
 func (e *Engine) inputs(ctx context.Context, workloads []store.Workload, holds map[model.Reason]string, seen observation) []planner.Input {
 	peers := map[string]map[string]planner.Peer{}
+	thawed := map[string]bool{}
 	inputs := make([]planner.Input, len(workloads))
 	for index, workload := range workloads {
 		intent := workload.Intent
@@ -122,8 +123,10 @@ func (e *Engine) inputs(ctx context.Context, workloads []store.Workload, holds m
 		input.StoppingSince = e.trackStopping(input)
 		if input.Fresh {
 			input.Health = e.health(ctx, intent, input.Instances)
-			input.Record = input.Record.SeenHealthy(input.Health, input.Instances, intent.Generation)
+			input.Record = input.Record.SeenHealthy(input.Health, input.Instances, intent.Generation).SeenAwake(input.Instances)
 		}
+		input.InUse = e.used(intent.WorkloadID)
+		thawed[intent.WorkloadID] = workload.Record.FrozenID != "" && input.Record.FrozenID == ""
 		inputs[index] = input
 		if peers[intent.Stack] == nil {
 			peers[intent.Stack] = map[string]planner.Peer{}
@@ -134,6 +137,9 @@ func (e *Engine) inputs(ctx context.Context, workloads []store.Workload, holds m
 		intent := inputs[index].Intent
 		inputs[index].DependencyProblem = planner.DependencyProblem(intent, peers[intent.Stack])
 		inputs[index].DependentsRunning = planner.DependentsRunning(intent.Name, peers[intent.Stack])
+		inputs[index].DependencyAsleep = planner.DependencyAsleep(intent, peers[intent.Stack])
+		inputs[index].InUse = inputs[index].InUse || planner.Needed(intent.Name, peers[intent.Stack])
+		inputs[index].LastUse = e.noteUse(intent.WorkloadID, inputs[index].InUse || thawed[intent.WorkloadID], seen.at)
 		if intent.Desired == model.DesiredRunning {
 			inputs[index].VolumeProblem = e.volumeProblem(intent.Volumes)
 		}
@@ -168,7 +174,7 @@ func (e *Engine) trackStopping(input planner.Input) time.Time {
 }
 
 func peer(input planner.Input) planner.Peer {
-	result := planner.Peer{Intent: input.Intent, Health: input.Health, Stopped: input.Fresh}
+	result := planner.Peer{Intent: input.Intent, Health: input.Health, Stopped: input.Fresh, Asleep: input.Asleep(), InUse: input.InUse}
 	for _, instance := range input.Instances {
 		switch instance.State {
 		case model.ObservedRunning:
@@ -191,7 +197,9 @@ func untilNext(input planner.Input, decision planner.Decision) time.Duration {
 	case model.ReasonStopping:
 		at = input.NextStop()
 	default:
-		return sweepInterval
+		if at = input.NextFreeze(); at.IsZero() || decision.Action != planner.ActionNone {
+			return sweepInterval
+		}
 	}
 	return max(at.Sub(input.Now), 100*time.Millisecond)
 }

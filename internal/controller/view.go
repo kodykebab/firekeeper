@@ -75,6 +75,8 @@ func summary(intent model.Intent, status model.WorkloadStatus, fresh, online boo
 		return pb.Summary_SUMMARY_BLOCKED
 	case status.Converged && intent.Desired == model.DesiredStopped:
 		return pb.Summary_SUMMARY_STOPPED
+	case status.Converged && intent.Desired == model.DesiredRunning && status.State == model.ObservedPaused:
+		return pb.Summary_SUMMARY_ASLEEP
 	case status.Converged && intent.Desired == model.DesiredRunning && status.Health == model.HealthUnhealthy:
 		return pb.Summary_SUMMARY_UNHEALTHY
 	case status.Converged && intent.Desired == model.DesiredRunning:

@@ -82,6 +82,39 @@ func check(t *testing.T, cases []expectation) {
 	}
 }
 
+// idleFor makes the container freeze after ten minutes without use.
+func idleFor(unused time.Duration) func(*Input) {
+	return func(in *Input) {
+		in.Intent.FreezeAfter, in.LastUse = model.Duration(10*time.Minute), now.Add(-unused)
+		in.Instances[0].StartedAt = now.Add(-time.Hour)
+	}
+}
+
+func frozen(in *Input) { in.Record.FrozenID = in.Instances[0].RuntimeID }
+
+func inUse(in *Input) { in.InUse = true }
+
+func TestFreezeTable(t *testing.T) {
+	const running, stopped, removed = model.DesiredRunning, model.DesiredStopped, model.DesiredRemoved
+	awake, paused := container("c2", 2, model.ObservedRunning), container("c2", 2, model.ObservedPaused)
+	check(t, []expectation{
+		{"idle", with(input(running, awake), idleFor(10*time.Minute)), ActionFreeze, "c2", ""},
+		{"not idle yet", with(input(running, awake), idleFor(9*time.Minute)), ActionNone, "", ""},
+		{"in use", with(input(running, awake), idleFor(time.Hour), inUse), ActionNone, "", ""},
+		{"started a moment ago", with(input(running, awake), idleFor(time.Hour), func(in *Input) { in.Instances[0].StartedAt = now }), ActionNone, "", ""},
+		{"never healthy", with(input(running, awake), idleFor(time.Hour), func(in *Input) { in.Intent.Health = &model.HealthCheck{} }), ActionNone, "", ""},
+		{"idle during a hold", with(input(running, awake), idleFor(time.Hour), func(in *Input) { in.Hold = model.ReasonMaintenance }), ActionWait, "", model.ReasonMaintenance},
+		{"asleep", with(input(running, paused), idleFor(time.Hour), frozen), ActionNone, "", ""},
+		{"asleep and needed", with(input(running, paused), idleFor(time.Hour), frozen, inUse), ActionThaw, "c2", ""},
+		{"asleep and needed, dependency asleep", with(input(running, paused), idleFor(time.Hour), frozen, inUse, func(in *Input) { in.DependencyAsleep = true }), ActionWait, "", model.ReasonDependency},
+		{"paused by another tool", with(input(running, paused), idleFor(time.Hour), inUse), ActionBlock, "", model.ReasonPaused},
+		{"stop while asleep", with(input(stopped, paused), frozen), ActionThaw, "c2", ""},
+		{"remove while asleep", with(input(removed, paused), frozen), ActionThaw, "c2", ""},
+		{"older one asleep", with(input(running, container("c1", 1, model.ObservedPaused)), frozen), ActionThaw, "c1", ""},
+		{"older one asleep, image not pulled", with(input(running, container("c1", 1, model.ObservedPaused)), frozen, func(in *Input) { in.ImageReady = false }), ActionPull, "", ""},
+	})
+}
+
 // TestContainerTable covers acceptance test A01 for section 8.1 of the spec.
 func TestContainerTable(t *testing.T) {
 	const running, stopped, removed = model.DesiredRunning, model.DesiredStopped, model.DesiredRemoved

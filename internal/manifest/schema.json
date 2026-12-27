@@ -60,6 +60,12 @@
           "propertyNames": { "$ref": "#/$defs/name" },
           "additionalProperties": { "enum": ["started", "healthy"] }
         },
+        "idle": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["freeze_after"],
+          "properties": { "freeze_after": { "$ref": "#/$defs/duration" } }
+        },
         "state": { "enum": ["running", "stopped"] },
         "stop_timeout": { "$ref": "#/$defs/duration" }
       }

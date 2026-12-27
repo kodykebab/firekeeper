@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -137,6 +138,29 @@ func TestTickets(t *testing.T) {
 	refuse("a stopped workload", operator, ticket, "does not run")
 	if c.workload("notes").GetSummary() != pb.Summary_SUMMARY_STOPPED {
 		t.Error("a tunnel started a stopped workload")
+	}
+}
+
+// TestTunnelWakesWorkload checks that an idle workload sleeps and that a connection wakes it.
+func TestTunnelWakesWorkload(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	arch, _ := c.addNode("arch")
+	if _, err := c.apply(c.admin, manifestOf("notes", "arch", "web:1")+"    idle: { freeze_after: 10s }\n"); err != nil {
+		t.Fatal(err)
+	}
+	c.waitForSummary("notes", pb.Summary_SUMMARY_ASLEEP)
+	id := c.workload("notes").GetId()
+	arch.Serve(id, answerWith(id))
+	connection := c.openTunnel(c.admin, id)
+	c.echo(connection, id)
+	c.waitForSummary("notes", pb.Summary_SUMMARY_RUNNING)
+	time.Sleep(12 * time.Second)
+	c.echo(connection, id) // an open tunnel keeps it awake
+	connection.Close()
+	c.waitForSummary("notes", pb.Summary_SUMMARY_ASLEEP)
+	if calls := arch.Calls(); !slices.Equal(calls[len(calls)-3:], []string{"freeze", "thaw", "freeze"}) {
+		t.Errorf("calls %q", calls)
 	}
 }
 

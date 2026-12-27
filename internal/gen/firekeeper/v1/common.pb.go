@@ -208,6 +208,7 @@ const (
 	Summary_SUMMARY_UNHEALTHY   Summary = 5
 	Summary_SUMMARY_BLOCKED     Summary = 6
 	Summary_SUMMARY_UNKNOWN     Summary = 7
+	Summary_SUMMARY_ASLEEP      Summary = 8
 )
 
 // Enum value maps for Summary.
@@ -221,6 +222,7 @@ var (
 		5: "SUMMARY_UNHEALTHY",
 		6: "SUMMARY_BLOCKED",
 		7: "SUMMARY_UNKNOWN",
+		8: "SUMMARY_ASLEEP",
 	}
 	Summary_value = map[string]int32{
 		"SUMMARY_UNSPECIFIED": 0,
@@ -231,6 +233,7 @@ var (
 		"SUMMARY_UNHEALTHY":   5,
 		"SUMMARY_BLOCKED":     6,
 		"SUMMARY_UNKNOWN":     7,
+		"SUMMARY_ASLEEP":      8,
 	}
 )
 
@@ -994,7 +997,7 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\x06Health\x12\x16\n" +
 	"\x12HEALTH_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eHEALTH_HEALTHY\x10\x01\x12\x14\n" +
-	"\x10HEALTH_UNHEALTHY\x10\x02*\xb7\x01\n" +
+	"\x10HEALTH_UNHEALTHY\x10\x02*\xcb\x01\n" +
 	"\aSummary\x12\x17\n" +
 	"\x13SUMMARY_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fSUMMARY_RUNNING\x10\x01\x12\x13\n" +
@@ -1003,7 +1006,8 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\x0fSUMMARY_WAITING\x10\x04\x12\x15\n" +
 	"\x11SUMMARY_UNHEALTHY\x10\x05\x12\x13\n" +
 	"\x0fSUMMARY_BLOCKED\x10\x06\x12\x13\n" +
-	"\x0fSUMMARY_UNKNOWN\x10\a*`\n" +
+	"\x0fSUMMARY_UNKNOWN\x10\a\x12\x12\n" +
+	"\x0eSUMMARY_ASLEEP\x10\b*`\n" +
 	"\fWorkloadKind\x12\x1d\n" +
 	"\x19WORKLOAD_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17WORKLOAD_KIND_CONTAINER\x10\x01\x12\x14\n" +

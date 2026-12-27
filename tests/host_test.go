@@ -3,6 +3,7 @@ package tests
 import (
 	"context"
 	"fmt"
+	"io"
 	"math/rand/v2"
 	"net"
 	"os"
@@ -300,6 +301,42 @@ func TestHostUnhealthy(t *testing.T) {
 		now := h.instances()[0]
 		return now.RuntimeID == first.RuntimeID && now.StartedAt.After(first.StartedAt) && now.State == model.ObservedRunning
 	})
+}
+
+// TestHostFreeze checks that an idle container sleeps and answers the first connection.
+func TestHostFreeze(t *testing.T) {
+	h := newHost(t)
+	h.applyWorkloads("", shell("web", "mkdir /www; echo awake > /www/index.html; httpd -p 80 -h /www; sleep 1000", ", init: true")+
+		"    health: { http: { port: 80, path: / }, interval: 1s }\n    idle: { freeze_after: 10s }\n")
+	h.waitLonger("the container sleeps", func() bool { return h.only().GetSummary() == pb.Summary_SUMMARY_ASLEEP })
+	before := h.instances()[0]
+	for round := range 3 {
+		ticket, err := h.admin.ticket(t.Context(), h.only().GetId(), 80)
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := time.Now()
+		connection, err := h.admin.open(t.Context(), ticket)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprint(connection, "GET / HTTP/1.0\r\n\r\n")
+		answer, err := io.ReadAll(connection)
+		connection.Close()
+		if err != nil || !strings.HasSuffix(string(answer), "awake\n") {
+			t.Fatalf("%q, %v", answer, err)
+		}
+		t.Logf("round %d: the first answer after a sleep took %s", round, time.Since(start).Round(time.Millisecond))
+		h.waitForSummary(h.name, pb.Summary_SUMMARY_RUNNING)
+		h.waitFor("the container sleeps again", func() bool { return h.only().GetSummary() == pb.Summary_SUMMARY_ASLEEP })
+	}
+	if after := h.instances()[0]; after.RuntimeID != before.RuntimeID || after.ProcessID != before.ProcessID {
+		t.Errorf("the container was replaced: %+v, %+v", before, after)
+	}
+	if _, err := h.admin.workloads().Stop(t.Context(), connect.NewRequest(&pb.StopRequest{Change: change(), Targets: []*pb.Target{target(h.only())}})); err != nil {
+		t.Fatal(err)
+	}
+	h.waitForSummary(h.name, pb.Summary_SUMMARY_STOPPED)
 }
 
 // TestHostExample runs the example of section 6 of the spec without its VM.

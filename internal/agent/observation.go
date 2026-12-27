@@ -118,7 +118,7 @@ func (a *Agent) managed() []observe.Target {
 		}
 		instance := statuses[workload.Intent.WorkloadID].Instance
 		target := observe.Target{
-			ID: workload.Intent.WorkloadID, Running: instance.State == model.ObservedRunning,
+			ID: workload.Intent.WorkloadID, Running: instance.State == model.ObservedRunning || instance.State == model.ObservedPaused,
 			ProcessID: instance.ProcessID, StartedAt: instance.StartedAt,
 		}
 		if workload.Intent.IsVM() {

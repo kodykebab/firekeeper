@@ -1,6 +1,10 @@
 package planner
 
-import "github.com/kodykebab/firekeeper/internal/model"
+import (
+	"time"
+
+	"github.com/kodykebab/firekeeper/internal/model"
+)
 
 // decideContainer implements the table of section 8.1 of the spec.
 func decideContainer(in Input) Decision {
@@ -47,6 +51,9 @@ func (in Input) runContainer(current *model.Instance, older []model.Instance) De
 	if current != nil && current.State == model.ObservedRunning {
 		return in.keepRunning(*current, older)
 	}
+	if current != nil && in.Record.froze(*current) {
+		return in.sleep(*current)
+	}
 	if current != nil {
 		if decision, waiting := in.waitForSettledState(*current); waiting {
 			return decision
@@ -90,7 +97,59 @@ func (in Input) keepRunning(current model.Instance, older []model.Instance) Deci
 	if len(older) > 0 {
 		return in.attempt(ActionDelete, older[0].RuntimeID)
 	}
+	if in.idle(current) {
+		return Decision{Action: ActionFreeze, Target: current.RuntimeID}
+	}
 	return in.running(current)
+}
+
+// idle reports whether the container should freeze now. A failed attempt waits until the counters reset.
+func (in Input) idle(current model.Instance) bool {
+	starting := in.Intent.Health != nil && in.Health != model.HealthHealthy
+	return in.Intent.FreezeAfter > 0 && !in.InUse && !starting && in.Record.Attempts == 0 && !in.Now.Before(in.freezeAt(current))
+}
+
+func (in Input) freezeAt(current model.Instance) time.Time {
+	last := in.LastUse
+	if current.StartedAt.After(last) {
+		last = current.StartedAt
+	}
+	return last.Add(time.Duration(in.Intent.FreezeAfter))
+}
+
+// NextFreeze returns when time alone makes a running container idle, or zero.
+func (in Input) NextFreeze() time.Time {
+	current := in.current()
+	if in.Intent.FreezeAfter == 0 || in.InUse || current == nil || current.State != model.ObservedRunning || !in.freezeAt(*current).After(in.Now) {
+		return time.Time{}
+	}
+	return in.freezeAt(*current)
+}
+
+// Asleep reports whether the agent froze the container of this generation.
+func (in Input) Asleep() bool {
+	current := in.current()
+	return in.Fresh && current != nil && in.Record.froze(*current)
+}
+
+func (in Input) current() *model.Instance {
+	for index, instance := range in.Instances {
+		if instance.Generation == in.Intent.Generation {
+			return &in.Instances[index]
+		}
+	}
+	return nil
+}
+
+// sleep keeps a frozen container as it is until somebody needs it.
+func (in Input) sleep(current model.Instance) Decision {
+	switch {
+	case !in.InUse:
+		return Decision{Action: ActionNone, Converged: true}
+	case in.DependencyAsleep:
+		return wait(model.ReasonDependency, "a workload that this one needs still wakes")
+	}
+	return in.attempt(ActionThaw, current.RuntimeID)
 }
 
 // stopContainers stops every container of the workload and can delete them.
@@ -120,6 +179,10 @@ func (in Input) stopActive(instance model.Instance) Decision {
 func (in Input) waitForSettledState(instance model.Instance) (Decision, bool) {
 	switch instance.State {
 	case model.ObservedPaused:
+		if in.Record.froze(instance) {
+			// Podman delivers a stop signal only after the thaw.
+			return in.attempt(ActionThaw, instance.RuntimeID), true
+		}
 		return block(model.ReasonPaused, "another tool paused the container"), true
 	case model.ObservedStopping:
 		return in.waitForStop(in.StoppingSince), true

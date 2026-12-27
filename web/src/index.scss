@@ -206,6 +206,7 @@ pre {
 }
 
 .state--quiet .state__icon,
+.state--asleep .state__icon,
 .state--unknown .state__icon,
 .state--info .state__icon {
   color: var(--cds-icon-secondary);

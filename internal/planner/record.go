@@ -28,15 +28,31 @@ type Record struct {
 	StopSentAt     time.Time `json:"stop_sent_at,omitzero"`
 	StopRepeatedAt time.Time `json:"stop_repeated_at,omitzero"`
 	// HealthyID and HealthyStart name the last run that was healthy at least once.
-	HealthyID        string     `json:"healthy_id,omitempty"`
-	HealthyStart     time.Time  `json:"healthy_start,omitzero"`
-	CompletedRestart uint64     `json:"completed_restart,omitempty"`
-	Operation        *Operation `json:"operation,omitempty"`
+	HealthyID        string    `json:"healthy_id,omitempty"`
+	HealthyStart     time.Time `json:"healthy_start,omitzero"`
+	CompletedRestart uint64    `json:"completed_restart,omitempty"`
+	// FrozenID names the container that the agent froze. Another tool paused any other one.
+	FrozenID  string     `json:"frozen_id,omitempty"`
+	Operation *Operation `json:"operation,omitempty"`
 }
 
 // ForNewGeneration returns the record with new limits. An unresolved operation stays.
 func (r Record) ForNewGeneration() Record {
-	return Record{CompletedRestart: r.CompletedRestart, Operation: r.Operation}
+	return Record{CompletedRestart: r.CompletedRestart, FrozenID: r.FrozenID, Operation: r.Operation}
+}
+
+func (r Record) froze(instance model.Instance) bool {
+	return instance.State == model.ObservedPaused && instance.RuntimeID == r.FrozenID
+}
+
+// SeenAwake forgets a freeze that ended. A later pause of the same container has another cause.
+func (r Record) SeenAwake(instances []model.Instance) Record {
+	for _, instance := range instances {
+		if r.Operation == nil && instance.State == model.ObservedRunning && instance.RuntimeID == r.FrozenID {
+			r.FrozenID = ""
+		}
+	}
+	return r
 }
 
 // Begin notes an operation before the runtime call.
@@ -45,6 +61,8 @@ func (r Record) Begin(id string, decision Decision, now time.Time) Record {
 	switch decision.Action {
 	case ActionStart:
 		r.Starts = append(recentStarts(r.Starts, now), now)
+	case ActionFreeze:
+		r.FrozenID = decision.Target
 	case ActionStop, ActionKill:
 		if decision.Repeat {
 			r.StopRepeatedAt = now
@@ -72,6 +90,9 @@ func (r Record) Succeed(intent model.Intent) Record {
 		r.forgetStop()
 		r.CompletedRestart = intent.Restart
 	}
+	if r.Operation != nil && r.Operation.Action == ActionThaw {
+		r.FrozenID = ""
+	}
 	r.Operation = nil
 	return r
 }
@@ -86,6 +107,9 @@ func (r Record) Fail(message string, resolved bool, now time.Time) Record {
 		if r.Operation.Action == ActionStart && len(r.Starts) > 0 {
 			// The workload did not run, so this is no crash.
 			r.Starts = slices.Clone(r.Starts[:len(r.Starts)-1])
+		}
+		if r.Operation.Action == ActionFreeze {
+			r.FrozenID = "" // another tool was faster
 		}
 		r.Operation = nil
 	}

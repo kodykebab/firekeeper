@@ -259,3 +259,39 @@ func TestImageVolumes(t *testing.T) {
 		})
 	}
 }
+
+func TestFreeze(t *testing.T) {
+	driver := newDriver(t)
+	wanted := request(driver, "trap 'exit 0' TERM; while :; do sleep 1; done")
+	var err error
+	if wanted.Image, err = driver.Pull(t.Context(), "docker.io/library/busybox:1.37"); err != nil {
+		t.Fatal(err)
+	}
+	id, err := driver.Create(t.Context(), wanted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := func() model.Instance {
+		instances, err := driver.List(t.Context())
+		if err != nil || len(instances) != 1 {
+			t.Fatalf("%+v, %v", instances, err)
+		}
+		return instances[0]
+	}
+	if err := driver.Start(t.Context(), id); err != nil {
+		t.Fatal(err)
+	}
+	before := state()
+	if err := driver.Freeze(t.Context(), id); err != nil || state().State != model.ObservedPaused {
+		t.Fatalf("freeze: %v, %+v", err, state())
+	}
+	if err := driver.Freeze(t.Context(), id); !errors.Is(err, runtime.ErrRefused) {
+		t.Errorf("a second freeze is not certainly without effect: %v", err)
+	}
+	if err := driver.Thaw(t.Context(), id); err != nil {
+		t.Fatal(err)
+	}
+	if after := state(); after.State != model.ObservedRunning || !after.StartedAt.Equal(before.StartedAt) || after.ProcessID != before.ProcessID {
+		t.Errorf("the container changed: %+v, %+v", before, after)
+	}
+}

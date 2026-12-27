@@ -55,6 +55,8 @@ type Intent struct {
 	Health             *HealthCheck         `json:"health,omitempty"`
 	RestartOnUnhealthy bool                 `json:"restart_on_unhealthy,omitempty"`
 	DependsOn          map[string]Condition `json:"depends_on,omitempty"`
+	// FreezeAfter is the time without use after which the agent freezes the container. Zero means never.
+	FreezeAfter Duration `json:"freeze_after,omitempty"`
 
 	// Restart goes up with each requested restart.
 	Restart uint64 `json:"restart,omitempty"`
@@ -184,6 +186,9 @@ func (i Intent) Validate() error {
 	}
 	if i.RestartOnUnhealthy && (i.Health == nil || i.IsVM()) {
 		return fmt.Errorf("workload %s: restart on unhealthy needs a container with a health check", i.WorkloadID)
+	}
+	if i.FreezeAfter != 0 && (i.FreezeAfter < 0 || i.IsVM() || len(i.Container.Ports) > 0) {
+		return fmt.Errorf("workload %s: only a container without ports can freeze when it is idle", i.WorkloadID)
 	}
 	return nil
 }

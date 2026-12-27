@@ -15,7 +15,7 @@ const screens: { path: string; title: string; says: Record<Condition, string[]> 
     says: { fresh: ["Awake and asleep", "Memory used"], stale: ["Unreachable", "was running 47 min ago"], blocked: ["Choose what to keep", "notes-db-password"], empty: ["arch does not exist"] },
   },
   { path: "/stacks", title: "Stacks", says: { fresh: ["Running"], stale: ["Unknown"], blocked: ["Blocked"], empty: ["No stacks yet"] } },
-  { path: "/stacks/notes", title: "notes", says: { fresh: ["Running", "/srv/firekeeper/notes-db"], stale: ["was running 47 min ago"], blocked: ["CRASH_LOOP"], empty: ["This stack has no workloads"] } },
+  { path: "/stacks/notes", title: "notes", says: { fresh: ["Running", "Asleep", "/srv/firekeeper/notes-db"], stale: ["was running 47 min ago"], blocked: ["CRASH_LOOP"], empty: ["This stack has no workloads"] } },
   {
     path: "/workloads/w-web", title: "notes/web",
     says: { fresh: ["Running", "fk forward notes/web 8080"], stale: ["Unknown", "was running 47 min ago"], blocked: ["The container ended 5 times", "Read the logs", "The image keeps data in /data"], empty: ["w-web does not exist"] },

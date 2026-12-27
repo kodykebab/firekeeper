@@ -83,8 +83,12 @@ export function clusterIn(condition: Condition): FakeController {
       ? { state: ObservedState.CRASHED, observedGeneration: 3n, blocked: true, reason: "CRASH_LOOP", detail: "The container ended 5 times with exit code 1." }
       : database.status,
   };
+  const reports = {
+    ...database, id: "w-reports", name: "reports", image: "ghcr.io/example/reports:2.0", summary: stale ? Summary.UNKNOWN : Summary.ASLEEP,
+    status: { ...database.status, state: ObservedState.PAUSED },
+  };
   const devbox = { ...database, id: "w-devbox", name: "devbox", kind: WorkloadKind.VM, image: "", memoryBytes: 0n, hasSsh: true, sshUser: "dev", sshPort: 22 };
-  const workloads = empty ? [] : [database, web, devbox];
+  const workloads = empty ? [] : [database, web, reports, devbox];
   const stack = {
     name: "notes", node: "arch", revision: 3n, workloads,
     volumes: [{ name: "notes-db", directory: "/srv/firekeeper/notes-db", filesystemUuid: "3f1c0b52-6a1e-4a6e-9f0e-0d9c5f1b7a11" }],

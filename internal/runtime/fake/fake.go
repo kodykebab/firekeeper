@@ -38,6 +38,10 @@ type instance struct {
 	environment map[string]string
 	// foreign marks a container that Firekeeper must never touch.
 	foreign bool
+	// pausedOutside marks a pause that Firekeeper must not end.
+	pausedOutside bool
+	// contested marks a pause during a call of Firekeeper. After a lost reply, nobody can tell whose pause it is.
+	contested bool
 }
 
 // New returns an empty runtime.
@@ -146,6 +150,33 @@ func (c *Containers) Kill(ctx context.Context, id string) error {
 			c.violate("%s was killed without a request", id)
 		}
 		target.State, target.RawState, target.ExitCode = model.ObservedStopped, "exited", 137
+		return nil
+	})
+}
+
+// Freeze implements runtime.Containers.
+func (c *Containers) Freeze(ctx context.Context, id string) error {
+	return c.call(ctx, "freeze", c.workload(id), func() error {
+		target := c.instances[id]
+		if target == nil || target.State != model.ObservedRunning {
+			return fmt.Errorf("%w: the container does not run", runtime.ErrRefused)
+		}
+		target.State, target.RawState = model.ObservedPaused, "paused"
+		return nil
+	})
+}
+
+// Thaw implements runtime.Containers.
+func (c *Containers) Thaw(ctx context.Context, id string) error {
+	return c.call(ctx, "thaw", c.workload(id), func() error {
+		target := c.instances[id]
+		if target == nil || target.State != model.ObservedPaused {
+			return errors.New("the container is not paused")
+		}
+		if target.pausedOutside && !target.contested {
+			c.violate("%s was paused by another tool, and Firekeeper resumed it", id)
+		}
+		target.State, target.RawState = model.ObservedRunning, "running"
 		return nil
 	})
 }

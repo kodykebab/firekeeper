@@ -102,6 +102,9 @@ func randomHistory(t *testing.T, random *rand.Rand) {
 			if name == "web" {
 				intent.DependsOn = map[string]model.Condition{"db": model.ConditionStarted}
 			}
+			if name != "cache" {
+				intent.FreezeAfter = model.Duration(20 * time.Second)
+			}
 		})
 	}
 	for range 60 {
@@ -117,7 +120,7 @@ func randomHistory(t *testing.T, random *rand.Rand) {
 	time.Sleep(2 * time.Minute)
 	for _, name := range names {
 		n.runtime.Unpause(name)
-		n.want(name, func(intent *model.Intent) { intent.Desired = model.DesiredRunning })
+		n.want(name, func(intent *model.Intent) { intent.Desired, intent.FreezeAfter = model.DesiredRunning, 0 })
 	}
 	time.Sleep(2 * time.Minute)
 	for _, name := range names {
@@ -126,7 +129,7 @@ func randomHistory(t *testing.T, random *rand.Rand) {
 }
 
 func (n *node) randomEvent(random *rand.Rand, name string) {
-	switch random.IntN(12) {
+	switch random.IntN(14) {
 	case 0:
 		n.want(name, func(intent *model.Intent) { intent.Desired = model.DesiredRunning })
 	case 1:
@@ -148,7 +151,9 @@ func (n *node) randomEvent(random *rand.Rand, name string) {
 		n.runtime.DropEvents(random.IntN(2) == 0)
 	case 10:
 		n.checkHold()
-	case 11:
+	case 11, 12:
+		time.AfterFunc(time.Duration(random.IntN(60))*time.Second, n.engine.use(name))
+	case 13:
 		old := n.intents[name]
 		if old.Generation > 1 {
 			n.sendOldGeneration(name)

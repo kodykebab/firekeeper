@@ -21,14 +21,17 @@ func (c *Containers) Crash(workload string) {
 // Pause pauses the running container of a workload, as another tool would.
 func (c *Containers) Pause(workload string) {
 	c.change(workload, model.ObservedRunning, func(target *instance) {
-		target.State, target.RawState = model.ObservedPaused, "paused"
+		target.State, target.RawState, target.pausedOutside = model.ObservedPaused, "paused", true
+		target.contested = c.inProgress[workload]
 	})
 }
 
-// Unpause resumes the paused container of a workload.
+// Unpause resumes a container that Pause stopped.
 func (c *Containers) Unpause(workload string) {
 	c.change(workload, model.ObservedPaused, func(target *instance) {
-		target.State, target.RawState = model.ObservedRunning, "running"
+		if target.pausedOutside {
+			target.State, target.RawState, target.pausedOutside = model.ObservedRunning, "running", false
+		}
 	})
 }
 

@@ -206,6 +206,22 @@ func (d *Driver) signal(ctx context.Context, id, signal string) error {
 	return refused(err)
 }
 
+// Freeze implements runtime.Containers.
+func (d *Driver) Freeze(ctx context.Context, id string) error {
+	_, err := d.client.ContainerPause(ctx, id, client.ContainerPauseOptions{})
+	// Another tool paused it first. Podman reports this as an internal error.
+	if err != nil && strings.Contains(err.Error(), "already paused") {
+		return fmt.Errorf("%w: %w", runtime.ErrRefused, err)
+	}
+	return refused(err)
+}
+
+// Thaw implements runtime.Containers.
+func (d *Driver) Thaw(ctx context.Context, id string) error {
+	_, err := d.client.ContainerUnpause(ctx, id, client.ContainerUnpauseOptions{})
+	return refused(err)
+}
+
 // Delete implements runtime.Containers. Anonymous volumes of the image stay, because they are data.
 func (d *Driver) Delete(ctx context.Context, id string) error {
 	details, err := d.client.ContainerInspect(ctx, id, client.ContainerInspectOptions{})

@@ -106,6 +106,10 @@ func (e *Engine) call(ctx context.Context, workload store.Workload, decision pla
 		return "", e.containers.Kill(ctx, decision.Target)
 	case planner.ActionDelete:
 		return "", e.containers.Delete(ctx, decision.Target)
+	case planner.ActionFreeze:
+		return "", e.containers.Freeze(ctx, decision.Target)
+	case planner.ActionThaw:
+		return "", e.containers.Thaw(ctx, decision.Target)
 	}
 	return "", fmt.Errorf("%w: %s is not a call", runtime.ErrRefused, decision.Action)
 }

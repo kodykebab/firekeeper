@@ -15,6 +15,8 @@ import (
 	"github.com/kodykebab/firekeeper/internal/model"
 )
 
+const minimumFreezeAfter = 10 * time.Second
+
 var (
 	namePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$`)
 	uuidPattern = regexp.MustCompile(`^[0-9a-fA-F-]{4,36}$`)
@@ -106,6 +108,9 @@ func (w workload) intent(d document) (model.Intent, error) {
 		}
 	}
 	if err := w.setHealth(&intent); err != nil {
+		return intent, err
+	}
+	if err := w.setIdle(&intent); err != nil {
 		return intent, err
 	}
 	return intent, w.setDependencies(&intent, d)
@@ -205,6 +210,21 @@ func (p port) model() (model.Port, error) {
 		return result, errors.New("protocol must be tcp or udp")
 	}
 	return result, nil
+}
+
+func (w workload) setIdle(intent *model.Intent) error {
+	switch {
+	case w.Idle == nil:
+		return nil
+	case w.VM != nil:
+		return errors.New("idle needs a container")
+	case len(w.Container.Ports) > 0:
+		return errors.New("idle does not work with container.ports, because Firekeeper does not see who uses a port of the node")
+	case w.Idle.FreezeAfter < duration(minimumFreezeAfter):
+		return fmt.Errorf("idle.freeze_after must be at least %s", minimumFreezeAfter)
+	}
+	intent.FreezeAfter = model.Duration(w.Idle.FreezeAfter)
+	return nil
 }
 
 func (w workload) setHealth(intent *model.Intent) error {
