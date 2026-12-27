@@ -387,7 +387,7 @@ func TestHostShutdown(t *testing.T) {
 	t.Parallel()
 	h := newSleepyHost(t)
 	workload := h.running("notes")
-	h.handler.Shutdown()
+	h.handler.Shutdown(t.Context())
 	h.takeCalls()
 	h.containers.Crash(workload.GetId()) // the host stops its containers
 	h.waitFor("the reason", func() bool { return h.workload("notes").GetStatus().GetReason() == "HOST_STOPPING" })

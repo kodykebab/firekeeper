@@ -78,13 +78,21 @@ stack() {
 			      env: { KEY: { secret: demo-key } }
 			      mounts: [{ volume: notes, path: /data }]
 			    depends_on: { web: healthy }
+			  sleeper:
+			    container:
+			      image: docker.io/library/busybox:1.37
+			      memory: 32Mi
+			      command: [sh, -c, "trap 'echo stopped >> /data/sleeper; exit 0' TERM; while :; do sleep 1; done"]
+			      mounts: [{ volume: notes, path: /data }]
+			    idle: { freeze_after: 10s }
 		EOF
 	} >demo.yaml
 	fk apply -f demo.yaml --yes --wait
 }
 
 check() {
-	wait_for "both workloads run" "[ \$(fk status | grep -c 'demo/.* running') = 2 ]"
+	wait_for "both workloads run" "[ \$(fk status | grep -cE 'demo/(web|writer).* running') = 2 ]"
+	wait_for "the idle workload sleeps" "fk status | grep 'demo/sleeper.* asleep'"
 	wait_for "the page of web" "curl -sf localhost:8080 | grep nginx"
 	wait_for "the writer writes to its volume" "a=\$(sudo wc -l </srv/data/notes/log); sleep 2; [ \$(sudo wc -l </srv/data/notes/log) -gt \$a ]"
 	wait_for "logs" "fk logs demo/writer | grep tick"
@@ -92,6 +100,11 @@ check() {
 	wait_for "a tunnel to web" "curl -sf localhost:9090 | grep nginx"
 	kill %1
 	wait_for "metrics with disk writes" "fk top | grep demo/writer | grep 'iB'"
+}
+
+# stopped checks that the shutdown let a frozen container end by itself.
+stopped() {
+	wait_for "a clean stop of the frozen container" "sudo grep stopped /srv/data/notes/sleeper"
 }
 
 discover() {

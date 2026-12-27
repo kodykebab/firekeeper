@@ -1,8 +1,11 @@
 package engine
 
 import (
+	"context"
+	"slices"
 	"time"
 
+	"github.com/kodykebab/firekeeper/internal/agent/store"
 	"github.com/kodykebab/firekeeper/internal/model"
 )
 
@@ -15,6 +18,22 @@ func (e *Engine) Pause(reason model.Reason) { e.setPause(reason) }
 
 // Resume allows changes again. The next change needs a scan that starts after this call.
 func (e *Engine) Resume() { e.setPause(model.ReasonNone) }
+
+// PrepareForStop stops new changes and waits until no container is frozen.
+func (e *Engine) PrepareForStop(ctx context.Context) {
+	e.Pause(model.ReasonHostStopping)
+	for ctx.Err() == nil {
+		workloads, err := e.store.Workloads(ctx)
+		frozen := func(workload store.Workload) bool { return workload.Record.FrozenID != "" }
+		if err != nil || !slices.ContainsFunc(workloads, frozen) {
+			return
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+}
 
 func (e *Engine) setPause(reason model.Reason) {
 	e.mutex.Lock()

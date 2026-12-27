@@ -97,6 +97,14 @@ type Input struct {
 // Decide returns the next step. A hold turns every step into a wait, but not the view of the state.
 func Decide(in Input) Decision {
 	decision := decide(in)
+	if in.Hold == model.ReasonHostStopping && in.Fresh && in.Record.Operation == nil {
+		for _, instance := range in.Instances {
+			if in.Record.froze(instance) {
+				// A frozen container cannot react to the stop signal of the host, and the host would kill it.
+				return in.attempt(ActionThaw, instance.RuntimeID)
+			}
+		}
+	}
 	if in.Hold == model.ReasonNone || decision.Action == ActionNone || decision.Action == ActionObserve {
 		return decision
 	}

@@ -29,11 +29,12 @@ setup_podman() {
 		rm "$file.firekeeper"
 	done
 	# Without the io controller, the containers have no disk metrics. A change restarts the user
-	# session, so this comes before the first container.
+	# session, so this comes before the first container. Ubuntu kills a user session 5 seconds after
+	# the start of a shutdown, and the containers with it. The last file name wins, so this one has a zz.
 	directory=/etc/systemd/system/user@$uid.service.d
-	if [ ! -e "$directory/firekeeper.conf" ]; then
+	if [ ! -e "$directory/zz-firekeeper.conf" ]; then
 		mkdir -p "$directory"
-		printf '[Service]\nDelegate=cpu cpuset io memory pids\n' >"$directory/firekeeper.conf"
+		printf '[Service]\nDelegate=cpu cpuset io memory pids\nTimeoutStopSec=120\n' >"$directory/zz-firekeeper.conf"
 	fi
 	# The containers live in the user session, so the agent must stop before it.
 	mkdir -p /etc/systemd/system/firekeeper-agent.service.d

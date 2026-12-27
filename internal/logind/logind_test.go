@@ -26,8 +26,8 @@ func (r recorder) Sleep(ctx context.Context) {
 		<-ctx.Done()
 	}
 }
-func (r recorder) Wake()     { r.calls <- "wake" }
-func (r recorder) Shutdown() { r.calls <- "shutdown" }
+func (r recorder) Wake()                    { r.calls <- "wake" }
+func (r recorder) Shutdown(context.Context) { r.calls <- "shutdown" }
 
 func (r recorder) want(t *testing.T, name string) {
 	t.Helper()

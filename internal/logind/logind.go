@@ -19,8 +19,9 @@ const (
 
 	callTimeout   = 5 * time.Second
 	retryInterval = time.Minute
-	// releaseTimeout is the longest time for which the agent delays the host.
-	releaseTimeout = time.Second
+	// These are the longest times for which the agent delays the host. logind itself waits for 5 seconds.
+	sleepTimeout    = time.Second
+	shutdownTimeout = 4 * time.Second
 )
 
 // Handler gets the changes of the host.
@@ -29,8 +30,8 @@ type Handler interface {
 	Sleep(ctx context.Context)
 	// Wake runs after the host resumed, and also when a sleep failed.
 	Wake()
-	// Shutdown runs before the host shuts down or restarts.
-	Shutdown()
+	// Shutdown runs before the host shuts down or restarts. The context ends as for Sleep.
+	Shutdown(ctx context.Context)
 }
 
 // Watch calls the handler until the context ends. Without logind it only logs that fact.
@@ -91,11 +92,13 @@ func watch(ctx context.Context, connect func() (*dbus.Conn, error), handler Hand
 			}
 			switch {
 			case signal.Name == manager+".PrepareForShutdown" && starts:
-				handler.Shutdown()
+				shutdown, cancel := context.WithTimeout(ctx, shutdownTimeout)
+				handler.Shutdown(shutdown)
+				cancel()
 				held.release()
 			case signal.Name == manager+".PrepareForSleep" && starts:
 				asleep = true
-				sleep, cancel := context.WithTimeout(ctx, releaseTimeout)
+				sleep, cancel := context.WithTimeout(ctx, sleepTimeout)
 				handler.Sleep(sleep)
 				cancel()
 				held.release()

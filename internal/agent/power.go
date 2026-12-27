@@ -49,7 +49,7 @@ func (p *power) Wake() {
 }
 
 // Shutdown implements logind.Handler.
-func (p *power) Shutdown() { p.engine.Pause(model.ReasonHostStopping) }
+func (p *power) Shutdown(ctx context.Context) { p.engine.PrepareForStop(ctx) }
 
 // sleep announces the sleep. A report after it would tell the controller that the host is
 // awake. The session ends after the resume, because its connection is probably dead.

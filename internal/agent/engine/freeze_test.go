@@ -61,6 +61,42 @@ func TestFreezeWhenIdle(t *testing.T) {
 	})
 }
 
+// TestHostStopWakesFrozen covers a shutdown of the host. Only an awake container can end cleanly.
+func TestHostStopWakesFrozen(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := newNode(t)
+		defer n.stop()
+		names := []string{"a", "b", "c", "d", "e", "f"}
+		for _, name := range names {
+			n.want(name, freezes)
+		}
+		n.want("paused", freezes)
+		time.Sleep(time.Minute)
+		n.runtime.Pause("paused")
+		time.Sleep(10 * time.Minute)
+		n.checkAsleep("a")
+
+		start := time.Now()
+		n.engine.PrepareForStop(t.Context())
+		if time.Since(start) > time.Second {
+			t.Errorf("the host waited for %s", time.Since(start))
+		}
+		for _, name := range names {
+			if state := n.runtime.Of(name)[0].State; state != model.ObservedRunning {
+				t.Errorf("%s is %s", name, state)
+			}
+		}
+		if state := n.runtime.Of("paused")[0].State; state != model.ObservedPaused {
+			t.Errorf("the container that another tool paused is %s", state)
+		}
+		time.Sleep(time.Hour)
+		n.checkRunning("a") // it does not freeze again
+		n.engine.Resume()
+		time.Sleep(time.Second)
+		n.checkAsleep("a")
+	})
+}
+
 func TestFreezeKeepsDependenciesAwake(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		n := newNode(t)
