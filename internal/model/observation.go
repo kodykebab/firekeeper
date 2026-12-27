@@ -45,6 +45,8 @@ type Instance struct {
 	ProcessID   int           `json:"process_id,omitempty"`
 	StartedAt   time.Time     `json:"started_at,omitzero"`
 	ImageDigest string        `json:"image_digest,omitempty"`
+	// MemoryBytes is the maximum memory of a VM. The intent holds the limit of a container.
+	MemoryBytes int64 `json:"memory_bytes,omitempty"`
 	// Health is the result of the check that belongs to the image.
 	Health Health `json:"health,omitempty"`
 	// Secrets holds the versions that the container got when it was created.

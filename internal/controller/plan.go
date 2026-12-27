@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -42,7 +43,7 @@ func parseManifest(text string) ([]manifest.Stack, error) {
 	return stacks, nil
 }
 
-func planStack(tx *store.Tx, wanted manifest.Stack, pull bool) (stackPlan, error) {
+func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifest.Stack, pull bool) (stackPlan, error) {
 	node, err := tx.Node(wanted.Node)
 	if errors.Is(err, store.ErrNotFound) {
 		return stackPlan{}, invalid("the node %q does not exist", wanted.Node)
@@ -85,7 +86,10 @@ func planStack(tx *store.Tx, wanted manifest.Stack, pull bool) (stackPlan, error
 			plan.changes = append(plan.changes, plannedChange{kind: pb.PlannedChange_PLANNED_CHANGE_NOT_IN_MANIFEST, intent: workload.Intent})
 		}
 	}
-	return plan, plan.check(tx)
+	if err := plan.check(tx); err != nil {
+		return stackPlan{}, err
+	}
+	return plan, c.checkMemory(ctx, tx, &plan)
 }
 
 func planWorkload(existing map[string]model.Intent, wanted manifest.Workload, pull bool) (plannedChange, error) {
@@ -132,17 +136,7 @@ func (p *stackPlan) check(tx *store.Tx) error {
 	if err != nil {
 		return err
 	}
-	planned := map[string]bool{}
-	var intents []model.Intent
-	for _, change := range p.changes {
-		planned[change.intent.WorkloadID] = true
-		intents = append(intents, change.intent)
-	}
-	for _, other := range others {
-		if !planned[other.Intent.WorkloadID] && other.Intent.Desired != model.DesiredRemoved {
-			intents = append(intents, other.Intent)
-		}
-	}
+	intents := p.together(others)
 	if len(intents) > 64 {
 		return invalid("the node %s would have %d workloads, and the limit is 64", p.node.Name, len(intents))
 	}
@@ -160,7 +154,23 @@ func (p *stackPlan) check(tx *store.Tx) error {
 			}
 		}
 	}
-	return p.checkMemory(intents)
+	return nil
+}
+
+// together returns the intents of the node after the plan.
+func (p *stackPlan) together(saved []store.Workload) []model.Intent {
+	planned := map[string]bool{}
+	var intents []model.Intent
+	for _, change := range p.changes {
+		planned[change.intent.WorkloadID] = true
+		intents = append(intents, change.intent)
+	}
+	for _, other := range saved {
+		if !planned[other.Intent.WorkloadID] && other.Intent.Desired != model.DesiredRemoved {
+			intents = append(intents, other.Intent)
+		}
+	}
+	return intents
 }
 
 func checkPorts(intents []model.Intent) error {
@@ -176,26 +186,6 @@ func checkPorts(intents []model.Intent) error {
 			}
 			owners[key] = name
 		}
-	}
-	return nil
-}
-
-func (p *stackPlan) checkMemory(intents []model.Intent) error {
-	total := p.node.Information.MemoryBytes
-	if total == 0 {
-		p.warnings = append(p.warnings, "the memory of the node is not known yet, so nothing checked the limits")
-		return nil
-	}
-	reserve := max(1<<30, total/10)
-	var needed int64
-	for _, intent := range intents {
-		if intent.Container != nil {
-			needed += intent.Container.MemoryBytes
-		}
-	}
-	if needed+reserve > total {
-		return invalid("the containers of the node need %d MiB. The node has %d MiB, and %d MiB stay reserved for the host",
-			needed>>20, total>>20, reserve>>20)
 	}
 	return nil
 }

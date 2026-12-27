@@ -443,8 +443,10 @@ type WorkloadStatus struct {
 	ImageDigest        string                 `protobuf:"bytes,17,opt,name=image_digest,json=imageDigest,proto3" json:"image_digest,omitempty"`
 	// The versions of the secrets that the container got.
 	SecretVersions map[string]uint64 `protobuf:"bytes,18,rep,name=secret_versions,json=secretVersions,proto3" json:"secret_versions,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The maximum memory of a VM.
+	MemoryBytes   int64 `protobuf:"varint,19,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *WorkloadStatus) Reset() {
@@ -601,6 +603,13 @@ func (x *WorkloadStatus) GetSecretVersions() map[string]uint64 {
 		return x.SecretVersions
 	}
 	return nil
+}
+
+func (x *WorkloadStatus) GetMemoryBytes() int64 {
+	if x != nil {
+		return x.MemoryBytes
+	}
+	return 0
 }
 
 // Workload is the current view of one workload. It holds no secret value.
@@ -890,7 +899,7 @@ var File_firekeeper_v1_common_proto protoreflect.FileDescriptor
 
 const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\n" +
-	"\x1afirekeeper/v1/common.proto\x12\rfirekeeper.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa0\x06\n" +
+	"\x1afirekeeper/v1/common.proto\x12\rfirekeeper.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc3\x06\n" +
 	"\x0eWorkloadStatus\x12\x1f\n" +
 	"\vworkload_id\x18\x01 \x01(\tR\n" +
 	"workloadId\x12/\n" +
@@ -913,7 +922,8 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\n" +
 	"started_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12!\n" +
 	"\fimage_digest\x18\x11 \x01(\tR\vimageDigest\x12Z\n" +
-	"\x0fsecret_versions\x18\x12 \x03(\v21.firekeeper.v1.WorkloadStatus.SecretVersionsEntryR\x0esecretVersions\x1aA\n" +
+	"\x0fsecret_versions\x18\x12 \x03(\v21.firekeeper.v1.WorkloadStatus.SecretVersionsEntryR\x0esecretVersions\x12!\n" +
+	"\fmemory_bytes\x18\x13 \x01(\x03R\vmemoryBytes\x1aA\n" +
 	"\x13SecretVersionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xd3\x04\n" +

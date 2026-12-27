@@ -29,11 +29,11 @@ type domain struct {
 // NewVMs returns a libvirt without domains.
 func NewVMs() *VMs { return &VMs{recorder: newRecorder(), domains: map[string]*domain{}} }
 
-// Define adds a domain that is shut off.
+// Define adds a domain with 4 GiB of memory that is shut off.
 func (v *VMs) Define(uuid string) {
 	v.mutex.Lock()
 	defer v.mutex.Unlock()
-	v.domains[uuid] = &domain{Instance: model.Instance{RuntimeID: uuid, State: model.ObservedStopped, RawState: "shut off"}}
+	v.domains[uuid] = &domain{Instance: model.Instance{RuntimeID: uuid, State: model.ObservedStopped, RawState: "shut off", MemoryBytes: 4 << 30}}
 }
 
 // List implements runtime.VMs.

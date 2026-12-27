@@ -28,6 +28,12 @@ func TestVMStack(t *testing.T) {
 	if workload.GetSshUser() != "dev" || workload.GetSshPort() != 22 {
 		t.Errorf("ssh: %v", workload)
 	}
+	// Acceptance test A23: the VM has 4 GiB, and the node has 8 GiB.
+	_, err := c.apply(c.admin, strings.Replace(manifestOf("notes", "arch", "web:1"), "64Mi", "4Gi", 1))
+	wantCode(t, "too much memory", err, connect.CodeInvalidArgument)
+	if text := err.Error(); !strings.Contains(text, "containers need 4096 MiB, its VMs 4096 MiB") {
+		t.Errorf("the refusal is %q", text)
+	}
 	vms.Serve(uuid, answerWith(workload.GetId()))
 	c.echo(c.openTunnel(c.admin, workload.GetId()), workload.GetId())
 

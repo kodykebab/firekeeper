@@ -91,6 +91,8 @@ message WorkloadStatus {
   string image_digest = 17;
   // The versions of the secrets that the container got.
   map<string, uint64> secret_versions = 18;
+  // The maximum memory of a VM.
+  int64 memory_bytes = 19;
 }
 
 // Workload is the current view of one workload. It holds no secret value.

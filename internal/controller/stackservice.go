@@ -23,7 +23,7 @@ func (s stackService) Plan(ctx context.Context, request *connect.Request[pb.Plan
 	response := &pb.PlanResponse{}
 	err = s.store.Read(ctx, func(tx *store.Tx) error {
 		for _, stack := range stacks {
-			plan, err := planStack(tx, stack, request.Msg.GetPull())
+			plan, err := s.planStack(ctx, tx, stack, request.Msg.GetPull())
 			if err != nil {
 				return err
 			}
@@ -45,7 +45,7 @@ func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.App
 	response := &pb.ApplyResponse{}
 	err = s.change(ctx, request.Msg, response, func(tx *store.Tx) (nodeIDs []string, err error) {
 		for _, stack := range stacks {
-			plan, err := planStack(tx, stack, request.Msg.GetPull())
+			plan, err := s.planStack(ctx, tx, stack, request.Msg.GetPull())
 			if err != nil {
 				return nil, err
 			}
