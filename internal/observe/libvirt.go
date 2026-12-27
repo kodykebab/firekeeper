@@ -5,12 +5,12 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"net"
 	"strings"
 
 	"github.com/digitalocean/go-libvirt"
 	"github.com/google/uuid"
 
+	"github.com/kodykebab/firekeeper/internal/libvirtsocket"
 	"github.com/kodykebab/firekeeper/internal/model"
 )
 
@@ -33,7 +33,7 @@ func NewLibvirt(socket string) *Libvirt { return &Libvirt{socket + "-ro"} }
 
 // List implements Domains.
 func (l *Libvirt) List(ctx context.Context) ([]Domain, error) {
-	client, disconnect, err := l.connect(ctx)
+	client, disconnect, err := libvirtsocket.Connect(ctx, l.socket)
 	if err != nil {
 		return nil, err
 	}
@@ -43,37 +43,12 @@ func (l *Libvirt) List(ctx context.Context) ([]Domain, error) {
 
 // Counters implements Domains.
 func (l *Libvirt) Counters(ctx context.Context, id string) (DomainCounters, error) {
-	client, disconnect, err := l.connect(ctx)
+	client, disconnect, err := libvirtsocket.Connect(ctx, l.socket)
 	if err != nil {
 		return DomainCounters{}, err
 	}
 	defer disconnect()
 	return readCounters(client, id)
-}
-
-type openConnection struct{ net.Conn }
-
-// Dial lets the library use an open connection.
-func (c openConnection) Dial() (net.Conn, error) { return c.Conn, nil }
-
-// connect ties the connection to the context, because the library has no timeouts.
-func (l *Libvirt) connect(ctx context.Context) (client domainReader, disconnect func(), err error) {
-	socket, err := new(net.Dialer).DialContext(ctx, "unix", l.socket)
-	if err != nil {
-		return nil, nil, err
-	}
-	release := context.AfterFunc(ctx, func() { socket.Close() })
-	full := libvirt.NewWithDialer(openConnection{socket})
-	if err := full.ConnectToURI(libvirt.QEMUSystem); err != nil {
-		release()
-		socket.Close()
-		return nil, nil, err
-	}
-	return full, func() {
-		release()
-		socket.Close()
-		<-full.Disconnected()
-	}, nil
 }
 
 func listDomains(client domainReader) ([]Domain, error) {

@@ -11,6 +11,7 @@ import (
 	"github.com/digitalocean/go-libvirt"
 
 	"github.com/kodykebab/firekeeper/internal/agent/volume"
+	"github.com/kodykebab/firekeeper/internal/libvirtsocket"
 	"github.com/kodykebab/firekeeper/internal/model"
 )
 
@@ -33,7 +34,7 @@ type disk struct {
 
 // Problem implements runtime.VMs with the checks of section 8.2 of the spec.
 func (d *Driver) Problem(ctx context.Context, id string, volumes []model.Volume) (string, error) {
-	client, disconnect, err := d.connect(ctx)
+	client, disconnect, err := libvirtsocket.Connect(ctx, d.socket)
 	if err != nil {
 		return "", err
 	}

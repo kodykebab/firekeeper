@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"os"
 	"path/filepath"
 	"time"
@@ -14,6 +13,7 @@ import (
 	"github.com/digitalocean/go-libvirt"
 	"github.com/google/uuid"
 
+	"github.com/kodykebab/firekeeper/internal/libvirtsocket"
 	"github.com/kodykebab/firekeeper/internal/model"
 	"github.com/kodykebab/firekeeper/internal/runtime"
 )
@@ -34,7 +34,7 @@ func New(socket string) *Driver { return &Driver{socket: socket} }
 
 // List implements runtime.VMs.
 func (d *Driver) List(ctx context.Context, uuids []string) ([]model.Instance, error) {
-	client, disconnect, err := d.connect(ctx)
+	client, disconnect, err := libvirtsocket.Connect(ctx, d.socket)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +80,7 @@ func (d *Driver) Kill(ctx context.Context, id string) error {
 }
 
 func (d *Driver) change(ctx context.Context, id string, call func(*libvirt.Libvirt, libvirt.Domain) error) error {
-	client, disconnect, err := d.connect(ctx)
+	client, disconnect, err := libvirtsocket.Connect(ctx, d.socket)
 	if err != nil {
 		return fmt.Errorf("%w: %w", runtime.ErrRefused, err)
 	}
@@ -94,7 +94,7 @@ func (d *Driver) change(ctx context.Context, id string, call func(*libvirt.Libvi
 
 // Watch implements runtime.VMs.
 func (d *Driver) Watch(ctx context.Context, changed func()) error {
-	client, disconnect, err := d.connect(ctx)
+	client, disconnect, err := libvirtsocket.Connect(ctx, d.socket)
 	if err != nil {
 		return err
 	}
@@ -111,32 +111,6 @@ func (d *Driver) Watch(ctx context.Context, changed func()) error {
 		return ctx.Err()
 	}
 	return io.EOF
-}
-
-type connection struct{ net.Conn }
-
-// Dial lets the library use an open connection.
-func (c connection) Dial() (net.Conn, error) { return c.Conn, nil }
-
-// connect ties the connection to the context, because the library has no timeouts. A read
-// deadline does not work, because the library repeats a read that times out.
-func (d *Driver) connect(ctx context.Context) (client *libvirt.Libvirt, disconnect func(), err error) {
-	socket, err := new(net.Dialer).DialContext(ctx, "unix", d.socket)
-	if err != nil {
-		return nil, nil, err
-	}
-	release := context.AfterFunc(ctx, func() { socket.Close() })
-	client = libvirt.NewWithDialer(connection{socket})
-	if err := client.ConnectToURI(libvirt.QEMUSystem); err != nil {
-		release()
-		socket.Close()
-		return nil, nil, err
-	}
-	return client, func() {
-		release()
-		socket.Close()
-		<-client.Disconnected()
-	}, nil
 }
 
 func lookup(client *libvirt.Libvirt, id string) (libvirt.Domain, error) {

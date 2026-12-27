@@ -10,6 +10,7 @@ import (
 
 	"github.com/digitalocean/go-libvirt"
 
+	"github.com/kodykebab/firekeeper/internal/libvirtsocket"
 	"github.com/kodykebab/firekeeper/internal/model"
 )
 
@@ -37,7 +38,7 @@ func (d *Driver) Dial(ctx context.Context, id string, port uint16) (net.Conn, er
 // addresses returns where the network cards of a running domain answer. It does not ask the
 // guest agent, because the guest could then send the connection to any host.
 func (d *Driver) addresses(ctx context.Context, id string) ([]netip.Addr, error) {
-	client, disconnect, err := d.connect(ctx)
+	client, disconnect, err := libvirtsocket.Connect(ctx, d.socket)
 	if err != nil {
 		return nil, err
 	}
