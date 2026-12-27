@@ -20,6 +20,7 @@ import (
 
 const (
 	savedIntentsTimeout = 10 * time.Second
+	releaseTimeout      = 10 * time.Second
 	announceInterval    = 30 * time.Second
 )
 
@@ -139,7 +140,29 @@ func (s nodeService) Recover(ctx context.Context, request *connect.Request[pb.Re
 		}
 		return []string{node.ID}, recovery.resolve(tx, request.Msg.GetWinners())
 	})
-	return connect.NewResponse(response), err
+	if err != nil {
+		return nil, err
+	}
+	s.waitForRelease(ctx, node.ID)
+	return connect.NewResponse(response), nil
+}
+
+// waitForRelease waits until the agent reports that its hold is over. The decision is saved, so
+// a slow agent is no error.
+func (c *Controller) waitForRelease(ctx context.Context, nodeID string) {
+	ctx, cancel := context.WithTimeout(ctx, releaseTimeout)
+	defer cancel()
+	for {
+		changed := c.fleet.changed()
+		if !slices.Contains(c.fleet.node(nodeID).reasons, string(model.ReasonRecoveryHold)) {
+			return
+		}
+		select {
+		case <-changed:
+		case <-ctx.Done():
+			return
+		}
+	}
 }
 
 // savedIntents asks the agent for its intents and waits for the answer.

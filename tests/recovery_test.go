@@ -171,6 +171,9 @@ func TestRestore(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	if node := c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE); slices.Contains(node.GetReasons(), "RECOVERY_HOLD") {
+		t.Error("the answer came before the end of the hold")
+	}
 	for stack, expected := range map[string]struct {
 		id, image  string
 		generation uint64
