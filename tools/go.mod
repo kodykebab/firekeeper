@@ -1,6 +1,6 @@
 module github.com/kodykebab/firekeeper/tools
 
-go 1.27
+go 1.27.5
 
 tool github.com/bufbuild/buf/cmd/buf
 
