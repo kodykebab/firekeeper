@@ -34,29 +34,49 @@ type host struct {
 
 func newHost(t *testing.T) *host {
 	t.Helper()
-	socket, program := os.Getenv("FIREKEEPER_TEST_RUNTIME"), os.Getenv("FIREKEEPER_TEST_AGENT")
-	if socket == "" || program == "" {
+	socket := runtimeSocket(t)
+	t.Parallel()
+	return newHostIn(newCluster(t), socket, os.Getenv("FIREKEEPER_TEST_LIBVIRT"))
+}
+
+func runtimeSocket(t *testing.T) string {
+	t.Helper()
+	socket := os.Getenv("FIREKEEPER_TEST_RUNTIME")
+	if socket == "" || os.Getenv("FIREKEEPER_TEST_AGENT") == "" {
 		t.Skip("FIREKEEPER_TEST_RUNTIME or FIREKEEPER_TEST_AGENT is not set")
 	}
-	t.Parallel()
-	h := &host{cluster: newCluster(t), directory: filepath.Join(t.TempDir(), "agent"), name: strings.ToLower(t.Name())}
+	return socket
+}
+
+// newHostIn adds a host to the cluster. Its agent uses these two sockets.
+func newHostIn(c *cluster, runtimeSocket, libvirtSocket string) *host {
+	c.Helper()
+	h := &host{cluster: c, directory: filepath.Join(c.TempDir(), "agent"), name: strings.ToLower(c.Name())}
 	h.enroll("arch", h.directory)
-	configuration := fmt.Appendf(nil, "directory: %s\nruntime: %s\nlibvirt: %q\nlisten: [\"127.0.0.1:0\"]\n", h.directory, socket, os.Getenv("FIREKEEPER_TEST_LIBVIRT"))
+	configuration := fmt.Appendf(nil, "directory: %s\nruntime: %s\nlibvirt: %q\nlisten: [\"127.0.0.1:0\"]\n", h.directory, runtimeSocket, libvirtSocket)
 	if err := os.WriteFile(h.directory+".yaml", configuration, 0o600); err != nil {
-		t.Fatal(err)
+		h.Fatal(err)
 	}
-	h.process = exec.Command(program, "-config", h.directory+".yaml", "run")
+	h.process = exec.Command(os.Getenv("FIREKEEPER_TEST_AGENT"), "-config", h.directory+".yaml", "run")
 	h.start()
-	me, err := h.admin.identities().WhoAmI(t.Context(), connect.NewRequest(&pb.WhoAmIRequest{}))
+	me, err := h.admin.identities().WhoAmI(h.Context(), connect.NewRequest(&pb.WhoAmIRequest{}))
 	if err != nil {
-		t.Fatal(err)
+		h.Fatal(err)
 	}
-	if h.runtime, err = container.New(container.Options{Socket: socket, Authority: me.Msg.GetAuthorityId()}); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.clean)
+	h.runtime = h.driver(me.Msg.GetAuthorityId())
+	h.Cleanup(h.clean)
 	h.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
 	return h
+}
+
+// driver controls the containers of one authority without the agent.
+func (h *host) driver(authority string) *container.Driver {
+	h.Helper()
+	driver, err := container.New(container.Options{Socket: os.Getenv("FIREKEEPER_TEST_RUNTIME"), Authority: authority})
+	if err != nil {
+		h.Fatal(err)
+	}
+	return driver
 }
 
 func (h *host) start() {

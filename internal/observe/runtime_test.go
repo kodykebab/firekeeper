@@ -108,7 +108,7 @@ func TestDiscoveredContainerHasNoSecret(t *testing.T) {
 	}
 }
 
-// TestNoChangeReachesTheRuntime covers acceptance test A20 without the 24 hours.
+// TestNoChangeReachesTheRuntime covers acceptance test A20 without its 30 minutes.
 func TestNoChangeReachesTheRuntime(t *testing.T) {
 	runtime, requests := fakeRuntime(t)
 	full := runtime.client.(*client.Client)

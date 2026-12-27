@@ -27,16 +27,26 @@ type killable struct {
 func newKillable(t *testing.T) *killable {
 	c := newCluster(t)
 	c.addNode("arch")
+	return c.runApart()
+}
+
+// runApart replaces the controller in the test process. FIREKEEPER_TEST_CONTROLLER names the
+// program for a host without Go.
+func (c *cluster) runApart() *killable {
+	c.Helper()
 	c.stop()
-	k := &killable{cluster: c, program: filepath.Join(t.TempDir(), "controller"), path: filepath.Join(t.TempDir(), "controller.yaml")}
-	if output, err := exec.Command("go", "build", "-o", k.program, "../cmd/firekeeper-controller").CombinedOutput(); err != nil {
-		t.Fatalf("%v: %s", err, output)
+	k := &killable{cluster: c, program: os.Getenv("FIREKEEPER_TEST_CONTROLLER"), path: filepath.Join(c.TempDir(), "controller.yaml")}
+	if k.program == "" {
+		k.program = filepath.Join(c.TempDir(), "controller")
+		if output, err := exec.Command("go", "build", "-o", k.program, "../cmd/firekeeper-controller").CombinedOutput(); err != nil {
+			c.Fatalf("%v: %s", err, output)
+		}
 	}
 	if err := c.configuration.Save(k.path); err != nil {
-		t.Fatal(err)
+		c.Fatal(err)
 	}
 	k.start()
-	t.Cleanup(k.kill)
+	c.Cleanup(k.kill)
 	return k
 }
 
