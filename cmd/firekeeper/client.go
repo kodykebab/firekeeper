@@ -228,9 +228,12 @@ func enrollDevice(ctx context.Context, text, name string) (fingerprint string, a
 	if err != nil {
 		return "", false, exitError{exitUsage, err}
 	}
-	path, key, err := deviceKey()
+	path, key, known, err := deviceKey()
 	if err != nil {
 		return "", false, err
+	}
+	if known != nil {
+		return "", false, errKnownController
 	}
 	controller, err := remote.Enroll(key, token, func(connection *http.Client) error {
 		response, err := read(ctx, pbconnect.NewIdentityServiceClient(connection, remote.URL).EnrollDevice, &pb.EnrollDeviceRequest{Secret: token.Secret, Name: name})
@@ -243,20 +246,23 @@ func enrollDevice(ctx context.Context, text, name string) (fingerprint string, a
 	return key.Public().Fingerprint(), approved, controller.Save(filepath.Join(path, controllerFile))
 }
 
-// deviceKey returns the key of a device that has no controller yet.
-func deviceKey() (path string, key identity.Key, err error) {
+var errKnownController = usageError("this device already belongs to a controller. FIREKEEPER_HOME can name another directory for a second one")
+
+// deviceKey returns the key of this device, and the key of its controller or nil.
+func deviceKey() (path string, key identity.Key, known identity.PublicKey, err error) {
 	if path, err = home(); err != nil {
-		return "", key, err
+		return "", key, nil, err
 	}
-	if _, err := os.Stat(filepath.Join(path, controllerFile)); err == nil {
-		return "", key, usageError("this device already belongs to a controller. Its files are in %s", path)
+	saved, err := remote.Load(filepath.Join(path, controllerFile))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", key, nil, err
 	}
 	if err := os.MkdirAll(path, 0o700); err != nil {
-		return "", key, err
+		return "", key, nil, err
 	}
 	key, err = identity.LoadKey(filepath.Join(path, keyFile))
 	if errors.Is(err, os.ErrNotExist) {
 		key, err = identity.CreateKey(filepath.Join(path, keyFile))
 	}
-	return path, key, err
+	return path, key, saved.PublicKey, err
 }

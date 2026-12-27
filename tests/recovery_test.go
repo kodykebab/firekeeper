@@ -1,9 +1,11 @@
 package tests
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -67,7 +69,7 @@ func (c *recoverable) restore(path string) (oldConfiguration controller.Configur
 	defer file.Close()
 	c.configuration = controller.Configuration{Directory: filepath.Join(c.TempDir(), "restored"), Listen: []string{freeAddress(c.T)}}
 	key := newKey(c.T) // the only admin device is lost too
-	restored, err := controller.Restore(c.configuration.Directory, file, c.recovery, controller.Device{Name: "new", Key: key.Public()})
+	restored, err := controller.Restore(c.configuration.Directory, file, c.recovery, controller.Device{Name: "new", Key: key.Public(), Controller: c.controllerKey})
 	if err != nil {
 		c.Fatal(err)
 	}
@@ -225,6 +227,13 @@ func TestRestoreNeedsTheRecoveryKey(t *testing.T) {
 	directory := filepath.Join(t.TempDir(), "restored")
 	if _, err := controller.Restore(directory, content, other.recovery, controller.Device{Name: "new", Key: newKey(t).Public()}); err == nil {
 		t.Error("another key opened the snapshot")
+	}
+	if _, err := content.Seek(0, io.SeekStart); err != nil {
+		t.Fatal(err)
+	}
+	foreign := controller.Device{Name: "new", Key: newKey(t).Public(), Controller: other.controllerKey}
+	if _, err := controller.Restore(directory, content, c.recovery, foreign); err == nil || !strings.Contains(err.Error(), "another controller") {
+		t.Errorf("a device of another cluster: %v", err)
 	}
 	if _, err := os.Stat(directory); !os.IsNotExist(err) {
 		t.Errorf("the failed restore left files: %v", err)

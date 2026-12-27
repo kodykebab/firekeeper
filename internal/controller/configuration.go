@@ -89,6 +89,8 @@ func prepare(directory string) error {
 type Device struct {
 	Name string
 	Key  identity.PublicKey
+	// Controller is the key of the controller that the device already uses, or nil.
+	Controller identity.PublicKey
 }
 
 // Initialize creates the authority and its first admin device. It returns the controller key.
@@ -136,6 +138,13 @@ func Restore(directory string, sealed io.Reader, recovery age.Identity, device D
 	if err != nil {
 		return Restored{}, fmt.Errorf("open the snapshot: %w", err)
 	}
+	key, err := identity.ParseKey(content.Key)
+	if err != nil {
+		return Restored{}, fmt.Errorf("the key in the snapshot: %w", err)
+	}
+	if device.Controller != nil && !device.Controller.Equal(key.Public()) {
+		return Restored{}, errors.New("this device belongs to another controller than the snapshot")
+	}
 	if err := prepare(directory); err != nil {
 		return Restored{}, err
 	}
@@ -143,10 +152,6 @@ func Restore(directory string, sealed io.Reader, recovery age.Identity, device D
 		if err := os.WriteFile(filepath.Join(directory, name), *file, 0o600); err != nil {
 			return Restored{}, err
 		}
-	}
-	key, err := identity.LoadKey(filepath.Join(directory, keyFile))
-	if err != nil {
-		return Restored{}, err
 	}
 	database, err := store.Open(filepath.Join(directory, newDatabaseFile))
 	if err != nil {

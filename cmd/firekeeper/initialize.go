@@ -41,6 +41,9 @@ func initCommand() *cobra.Command {
 		Use: "init", Short: "Create a new controller on this host", Args: arguments(0, 0),
 		RunE: func(*cobra.Command, []string) error {
 			return target.install(func(device controller.Device) (identity.PublicKey, error) {
+				if device.Controller != nil {
+					return nil, errKnownController
+				}
 				recovery, err := recoveryRecipient(recipient)
 				if err != nil {
 					return nil, err
@@ -94,7 +97,7 @@ func (i *installation) install(create func(controller.Device) (identity.PublicKe
 	if _, err := os.Stat(i.path); !errors.Is(err, os.ErrNotExist) {
 		return usageError("%s already exists", i.path)
 	}
-	home, key, err := deviceKey()
+	home, key, known, err := deviceKey()
 	if err != nil {
 		return err
 	}
@@ -102,7 +105,7 @@ func (i *installation) install(create func(controller.Device) (identity.PublicKe
 	if err != nil {
 		return err
 	}
-	public, err := create(controller.Device{Name: name, Key: key.Public()})
+	public, err := create(controller.Device{Name: name, Key: key.Public(), Controller: known})
 	if err != nil {
 		return err
 	}

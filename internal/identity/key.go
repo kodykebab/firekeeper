@@ -60,17 +60,26 @@ func LoadKey(path string) (Key, error) {
 	if err != nil {
 		return Key{}, err
 	}
+	key, err := ParseKey(content)
+	if err != nil {
+		return Key{}, fmt.Errorf("%s: %w", path, err)
+	}
+	return key, nil
+}
+
+// ParseKey reads the content of a key file.
+func ParseKey(content []byte) (Key, error) {
 	block, _ := pem.Decode(content)
 	if block == nil {
-		return Key{}, fmt.Errorf("%s: not a PEM file", path)
+		return Key{}, errors.New("not a PEM file")
 	}
 	parsed, err := x509.ParsePKCS8PrivateKey(block.Bytes)
 	if err != nil {
-		return Key{}, fmt.Errorf("%s: not a private key", path)
+		return Key{}, errors.New("not a private key")
 	}
 	private, ok := parsed.(ed25519.PrivateKey)
 	if !ok {
-		return Key{}, fmt.Errorf("%s: not an Ed25519 key", path)
+		return Key{}, errors.New("not an Ed25519 key")
 	}
 	return Key{private}, nil
 }
