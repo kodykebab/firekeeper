@@ -171,7 +171,7 @@ func (c *client) wait(ctx context.Context, id string, deadline time.Time) error 
 			return exitError{exitUnfinished, fmt.Errorf("%s is %s: %s %s", name, word(job.GetState(), "JOB_STATE_"), job.GetReason(), job.GetDetail())}
 		}
 		if time.Now().After(deadline) {
-			return exitError{exitUnfinished, fmt.Errorf("%s is still %s %s. It continues", name, word(job.GetState(), "JOB_STATE_"), job.GetReason())}
+			return exitError{exitUnfinished, fmt.Errorf("%s is still %s and continues. `fk status` shows the reason", name, word(job.GetState(), "JOB_STATE_"))}
 		}
 		select {
 		case <-ctx.Done():

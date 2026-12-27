@@ -42,6 +42,8 @@ setup_podman() {
 	loginctl enable-linger firekeeper
 	systemctl start "user@$uid.service"
 	systemctl --user --machine=firekeeper@ enable --now podman.socket
+	(cd / && runuser -u firekeeper -- env XDG_RUNTIME_DIR="/run/user/$uid" podman info >/dev/null) ||
+		{ echo "Rootless Podman does not work for the user firekeeper. Fix the error above, then run this again." >&2; exit 1; }
 	runtime=unix:///run/user/$uid/podman/podman.sock
 }
 

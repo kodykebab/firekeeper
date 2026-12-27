@@ -17,7 +17,11 @@ wait_for() {
 podman() { (cd / && sudo -u firekeeper XDG_RUNTIME_DIR="/run/user/$(id -u firekeeper)" podman "$@"); }
 
 install() {
-	sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq /packages/*.deb >/dev/null
+	if command -v apt-get >/dev/null; then
+		sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq /packages/*.deb >/dev/null
+	else
+		sudo dnf install -y -q /packages/*.rpm >/dev/null
+	fi
 	sudo fk init --recovery-recipient age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p
 	sudo systemctl enable -q --now firekeeper-controller
 	sudo firekeeper-agent-setup podman
