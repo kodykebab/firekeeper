@@ -85,7 +85,7 @@ func controllerCommand() *cobra.Command {
 }
 
 // install creates the controller and then the files that point to it.
-func (i *installation) install(create func(controller.Device) (identity.PublicKey, error)) error {
+func (i *installation) install(create func(controller.Device) (identity.PublicKey, error)) (err error) {
 	if len(i.configuration.Listen) == 0 {
 		address, err := transport.LANAddress()
 		if err != nil {
@@ -101,6 +101,8 @@ func (i *installation) install(create func(controller.Device) (identity.PublicKe
 	if err != nil {
 		return err
 	}
+	// The directory of a person must not stay with root after an error.
+	defer func() { err = errors.Join(err, giveToInvoker(home)) }()
 	name, err := os.Hostname()
 	if err != nil {
 		return err
@@ -114,9 +116,6 @@ func (i *installation) install(create func(controller.Device) (identity.PublicKe
 	}
 	saved := remote.Controller{Addresses: i.configuration.Listen, PublicKey: public}
 	if err := saved.Save(filepath.Join(home, controllerFile)); err != nil {
-		return err
-	}
-	if err := giveToInvoker(home); err != nil {
 		return err
 	}
 	fmt.Println("The controller is ready. Its fingerprint is", public.Fingerprint())
@@ -160,7 +159,7 @@ func recoveryRecipient(given string) (*encryption.X25519Recipient, error) {
 	if given != "" {
 		recipient, err := encryption.ParseX25519Recipient(given)
 		if err != nil {
-			return nil, usageError("%w", err)
+			return nil, usageError("the recovery key must be an X25519 key. A newer age creates one with: age-keygen -pq=false")
 		}
 		return recipient, nil
 	}

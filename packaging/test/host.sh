@@ -22,6 +22,10 @@ install() {
 	else
 		sudo dnf install -y -q /packages/*.rpm >/dev/null
 	fi
+	if sudo fk init --recovery-recipient wrong 2>/dev/null || [ ! -O .config/firekeeper ]; then
+		echo "FAILED: a wrong recovery key" >&2
+		exit 1
+	fi
 	age-keygen 2>/dev/null >recovery.key
 	sudo fk init --recovery-recipient "$(age-keygen -y recovery.key)"
 	sudo systemctl enable -q --now firekeeper-controller
