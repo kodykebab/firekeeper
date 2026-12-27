@@ -20,7 +20,7 @@ const screens: { path: string; title: string; says: Record<Condition, string[]> 
     path: "/workloads/w-web", title: "notes/web",
     says: { fresh: ["Running", "fk forward notes/web 8080"], stale: ["Unknown", "was running 47 min ago"], blocked: ["The container ended 5 times", "Read the logs"], empty: ["w-web does not exist"] },
   },
-  { path: "/discovered", title: "Discovered", says: { fresh: ["immich", "Stop observing"], stale: ["was running"], blocked: ["Observe"], empty: ["Nothing found"] } },
+  { path: "/discovered", title: "Discovered", says: { fresh: ["immich", "Stop observing"], stale: ["was running 9 min ago"], blocked: ["Observe", "podman (alex) on arch did not answer"], empty: ["Nothing found"] } },
   { path: "/activity", title: "Activity", says: { fresh: ["restart requested"], stale: ["NODE_OFFLINE"], blocked: ["CRASH_LOOP"], empty: ["No jobs match", "No events match"] } },
   { path: "/settings", title: "Settings", says: { fresh: ["laptop (this device)", "Viewer on stack notes"], stale: ["None"], blocked: ["Waits for approval"], empty: ["No secrets"] } },
 ];

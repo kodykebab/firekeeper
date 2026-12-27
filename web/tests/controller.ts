@@ -150,10 +150,11 @@ export function clusterIn(condition: Condition): FakeController {
             {
               id: "arch/docker/immich-server", node: "arch", kind: WorkloadKind.CONTAINER, name: "immich-server", state: ObservedState.RUNNING,
               image: "ghcr.io/immich-app/immich-server:v2", composeProject: "immich", runtime: "docker", fresh: !stale, observed: !blocked,
-              ports: ["2283/tcp"], environmentNames: ["DB_PASSWORD"], memoryLimitBytes: 2n << 30n,
+              age: durationFromMs(stale ? 9 * minute : 12_000), startedAt: ago(3_000 * minute), ports: ["2283/tcp"], environmentNames: ["DB_PASSWORD"], memoryLimitBytes: 2n << 30n,
             },
-            { id: "arch/libvirt/win11", node: "arch", kind: WorkloadKind.VM, name: "win11", state: ObservedState.STOPPED, runtime: "libvirt", fresh: !stale },
+            { id: "arch/libvirt/win11", node: "arch", kind: WorkloadKind.VM, name: "win11", state: ObservedState.STOPPED, runtime: "libvirt", fresh: !stale, age: durationFromMs(stale ? 9 * minute : 12_000) },
           ],
+      failedRuntimes: blocked ? [{ node: "arch", runtime: "podman (alex)" }] : [],
     }))
     .on(MetricsService.method.query, ({ metrics, workloadId }) => ({ series: empty ? [] : metrics.map((metric) => seriesOf(metric, workloadId)) }))
     .on(IdentityService.method.whoAmI, () => ({ device: { id: "d-laptop", name: "laptop" }, authorityId: "1f0c", controllerVersion: "0.1.0" }))
