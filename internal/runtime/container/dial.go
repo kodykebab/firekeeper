@@ -8,7 +8,6 @@ import (
 	"net/netip"
 	"os"
 	"os/exec"
-	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -26,7 +25,7 @@ func (d *Driver) Dial(ctx context.Context, id string, port uint16) (net.Conn, er
 	if err != nil {
 		return nil, err
 	}
-	rootless, err := d.isRootless(ctx)
+	rootless, err := d.isRootless()
 	if err != nil {
 		return nil, err
 	}
@@ -57,18 +56,14 @@ func (d *Driver) Dial(ctx context.Context, id string, port uint16) (net.Conn, er
 	return connection, nil
 }
 
-// isRootless asks the runtime once, because Podman needs almost half a second for the answer.
-func (d *Driver) isRootless(ctx context.Context) (bool, error) {
-	if known := d.rootless.Load(); known != nil {
-		return *known, nil
+// isRootless reads the owner of the socket. The runtime itself knows it too, but a busy Podman
+// needs longer for that answer than a health check may take.
+func (d *Driver) isRootless() (bool, error) {
+	var socket syscall.Stat_t
+	if err := syscall.Stat(strings.TrimPrefix(d.client.DaemonHost(), "unix://"), &socket); err != nil {
+		return false, fmt.Errorf("read the owner of the runtime socket: %w", err)
 	}
-	result, err := d.client.Info(ctx, client.InfoOptions{})
-	if err != nil {
-		return false, err
-	}
-	rootless := slices.Contains(result.Info.SecurityOptions, "name=rootless")
-	d.rootless.Store(&rootless)
-	return rootless, nil
+	return socket.Uid != 0, nil
 }
 
 func (d *Driver) running(ctx context.Context, id string) (container.InspectResponse, error) {

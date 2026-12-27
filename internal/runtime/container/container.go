@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/containerd/errdefs"
@@ -39,7 +38,6 @@ type Driver struct {
 	secretDirectory string
 	// lanAddress returns the address for the ports with `bind: lan`.
 	lanAddress func() (string, error)
-	rootless   atomic.Pointer[bool]
 }
 
 // Options describe the runtime and the host.
