@@ -449,7 +449,11 @@ type WorkloadStatus struct {
 	// The maximum memory of a VM.
 	MemoryBytes int64 `protobuf:"varint,19,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
 	// The paths that the image keeps in volumes of its own, because no mount of the manifest covers them.
-	ImageVolumes  []string `protobuf:"bytes,20,rep,name=image_volumes,json=imageVolumes,proto3" json:"image_volumes,omitempty"`
+	ImageVolumes []string `protobuf:"bytes,20,rep,name=image_volumes,json=imageVolumes,proto3" json:"image_volumes,omitempty"`
+	// The last request to keep the workload awake.
+	LeaseId string `protobuf:"bytes,21,opt,name=lease_id,json=leaseId,proto3" json:"lease_id,omitempty"`
+	// Not set without a lease.
+	AwakeUntil    *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=awake_until,json=awakeUntil,proto3" json:"awake_until,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -624,6 +628,20 @@ func (x *WorkloadStatus) GetImageVolumes() []string {
 	return nil
 }
 
+func (x *WorkloadStatus) GetLeaseId() string {
+	if x != nil {
+		return x.LeaseId
+	}
+	return ""
+}
+
+func (x *WorkloadStatus) GetAwakeUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AwakeUntil
+	}
+	return nil
+}
+
 // Workload is the current view of one workload. It holds no secret value.
 type Workload struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
@@ -648,6 +666,8 @@ type Workload struct {
 	SecretChanged bool                 `protobuf:"varint,16,opt,name=secret_changed,json=secretChanged,proto3" json:"secret_changed,omitempty"`
 	// A risk for a workload that otherwise works.
 	Warning string `protobuf:"bytes,17,opt,name=warning,proto3" json:"warning,omitempty"`
+	// The time without use after which the workload sleeps. Not set for a workload that never sleeps.
+	FreezeAfter *durationpb.Duration `protobuf:"bytes,18,opt,name=freeze_after,json=freezeAfter,proto3" json:"freeze_after,omitempty"`
 	// Set only with has_ssh.
 	SshUser       string `protobuf:"bytes,20,opt,name=ssh_user,json=sshUser,proto3" json:"ssh_user,omitempty"`
 	SshPort       uint32 `protobuf:"varint,21,opt,name=ssh_port,json=sshPort,proto3" json:"ssh_port,omitempty"`
@@ -804,6 +824,13 @@ func (x *Workload) GetWarning() string {
 	return ""
 }
 
+func (x *Workload) GetFreezeAfter() *durationpb.Duration {
+	if x != nil {
+		return x.FreezeAfter
+	}
+	return nil
+}
+
 func (x *Workload) GetSshUser() string {
 	if x != nil {
 		return x.SshUser
@@ -920,7 +947,7 @@ var File_firekeeper_v1_common_proto protoreflect.FileDescriptor
 
 const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\n" +
-	"\x1afirekeeper/v1/common.proto\x12\rfirekeeper.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe8\x06\n" +
+	"\x1afirekeeper/v1/common.proto\x12\rfirekeeper.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc0\a\n" +
 	"\x0eWorkloadStatus\x12\x1f\n" +
 	"\vworkload_id\x18\x01 \x01(\tR\n" +
 	"workloadId\x12/\n" +
@@ -945,10 +972,13 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\fimage_digest\x18\x11 \x01(\tR\vimageDigest\x12Z\n" +
 	"\x0fsecret_versions\x18\x12 \x03(\v21.firekeeper.v1.WorkloadStatus.SecretVersionsEntryR\x0esecretVersions\x12!\n" +
 	"\fmemory_bytes\x18\x13 \x01(\x03R\vmemoryBytes\x12#\n" +
-	"\rimage_volumes\x18\x14 \x03(\tR\fimageVolumes\x1aA\n" +
+	"\rimage_volumes\x18\x14 \x03(\tR\fimageVolumes\x12\x19\n" +
+	"\blease_id\x18\x15 \x01(\tR\aleaseId\x12;\n" +
+	"\vawake_until\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"awakeUntil\x1aA\n" +
 	"\x13SecretVersionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xed\x04\n" +
+	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xab\x05\n" +
 	"\bWorkload\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05stack\x18\x02 \x01(\tR\x05stack\x12\x12\n" +
@@ -969,7 +999,8 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\fmemory_bytes\x18\x0e \x01(\x03R\vmemoryBytes\x12\x17\n" +
 	"\ahas_ssh\x18\x0f \x01(\bR\x06hasSsh\x12%\n" +
 	"\x0esecret_changed\x18\x10 \x01(\bR\rsecretChanged\x12\x18\n" +
-	"\awarning\x18\x11 \x01(\tR\awarning\x12\x19\n" +
+	"\awarning\x18\x11 \x01(\tR\awarning\x12<\n" +
+	"\ffreeze_after\x18\x12 \x01(\v2\x19.google.protobuf.DurationR\vfreezeAfter\x12\x19\n" +
 	"\bssh_user\x18\x14 \x01(\tR\asshUser\x12\x19\n" +
 	"\bssh_port\x18\x15 \x01(\rR\asshPort\"'\n" +
 	"\x06Change\x12\x1d\n" +
@@ -1061,16 +1092,18 @@ var file_firekeeper_v1_common_proto_depIdxs = []int32{
 	2,  // 1: firekeeper.v1.WorkloadStatus.health:type_name -> firekeeper.v1.Health
 	12, // 2: firekeeper.v1.WorkloadStatus.started_at:type_name -> google.protobuf.Timestamp
 	11, // 3: firekeeper.v1.WorkloadStatus.secret_versions:type_name -> firekeeper.v1.WorkloadStatus.SecretVersionsEntry
-	4,  // 4: firekeeper.v1.Workload.kind:type_name -> firekeeper.v1.WorkloadKind
-	0,  // 5: firekeeper.v1.Workload.desired:type_name -> firekeeper.v1.DesiredState
-	3,  // 6: firekeeper.v1.Workload.summary:type_name -> firekeeper.v1.Summary
-	7,  // 7: firekeeper.v1.Workload.status:type_name -> firekeeper.v1.WorkloadStatus
-	13, // 8: firekeeper.v1.Workload.age:type_name -> google.protobuf.Duration
-	9,  // [9:9] is the sub-list for method output_type
-	9,  // [9:9] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	12, // 4: firekeeper.v1.WorkloadStatus.awake_until:type_name -> google.protobuf.Timestamp
+	4,  // 5: firekeeper.v1.Workload.kind:type_name -> firekeeper.v1.WorkloadKind
+	0,  // 6: firekeeper.v1.Workload.desired:type_name -> firekeeper.v1.DesiredState
+	3,  // 7: firekeeper.v1.Workload.summary:type_name -> firekeeper.v1.Summary
+	7,  // 8: firekeeper.v1.Workload.status:type_name -> firekeeper.v1.WorkloadStatus
+	13, // 9: firekeeper.v1.Workload.age:type_name -> google.protobuf.Duration
+	13, // 10: firekeeper.v1.Workload.freeze_after:type_name -> google.protobuf.Duration
+	11, // [11:11] is the sub-list for method output_type
+	11, // [11:11] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_common_proto_init() }

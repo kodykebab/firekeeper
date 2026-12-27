@@ -47,7 +47,11 @@ func (e *Engine) pass(ctx context.Context) time.Duration {
 			e.fail(ctx, "save the state of a workload", err)
 			return sweepInterval
 		}
-		statuses[id] = status(inputs[index], decision, observation.at)
+		result := status(inputs[index], decision, observation.at)
+		if result.LeaseID = workload.LeaseID; workload.AwakeUntil.After(observation.at) {
+			result.AwakeUntil = workload.AwakeUntil
+		}
+		statuses[id] = result
 		next = min(next, untilNext(inputs[index], decision))
 	}
 	e.publish(statuses, observation.problem)
@@ -125,7 +129,7 @@ func (e *Engine) inputs(ctx context.Context, workloads []store.Workload, holds m
 			input.Health = e.health(ctx, intent, input.Instances)
 			input.Record = input.Record.SeenHealthy(input.Health, input.Instances, intent.Generation).SeenAwake(input.Instances)
 		}
-		input.InUse = e.used(intent.WorkloadID)
+		input.InUse = e.used(intent.WorkloadID) || workload.AwakeUntil.After(seen.at)
 		thawed[intent.WorkloadID] = workload.Record.FrozenID != "" && input.Record.FrozenID == ""
 		inputs[index] = input
 		if peers[intent.Stack] == nil {

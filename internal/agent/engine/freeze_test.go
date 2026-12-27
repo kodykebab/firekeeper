@@ -61,6 +61,46 @@ func TestFreezeWhenIdle(t *testing.T) {
 	})
 }
 
+func TestLeaseKeepsAwake(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := newNode(t)
+		defer func() { n.stop() }()
+		n.want("web", freezes)
+		time.Sleep(11 * time.Minute)
+		n.checkAsleep("web")
+
+		lease := func(id string, duration time.Duration) {
+			t.Helper()
+			if err := n.store.SetLease(t.Context(), "web", id, time.Now().Add(duration)); err != nil {
+				t.Fatal(err)
+			}
+			n.engine.Wake()
+			time.Sleep(time.Second)
+		}
+		lease("first", 2*time.Hour)
+		n.checkRunning("web")
+		n.want("web", freezes) // a new generation keeps the lease
+		time.Sleep(time.Hour)
+		n.kill()
+		n.start()
+		time.Sleep(59 * time.Minute)
+		n.checkRunning("web")
+		if status := n.status("web"); status.LeaseID != "first" || time.Until(status.AwakeUntil) > time.Minute {
+			t.Errorf("%+v", status)
+		}
+		time.Sleep(12 * time.Minute)
+		n.checkAsleep("web")
+
+		lease("second", time.Hour)
+		lease("third", 0)
+		if status := n.status("web"); status.LeaseID != "third" || !status.AwakeUntil.IsZero() {
+			t.Errorf("%+v", status)
+		}
+		time.Sleep(11 * time.Minute)
+		n.checkAsleep("web")
+	})
+}
+
 // TestHostStopWakesFrozen covers a shutdown of the host. Only an awake container can end cleanly.
 func TestHostStopWakesFrozen(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

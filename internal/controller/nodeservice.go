@@ -17,9 +17,6 @@ import (
 	"github.com/kodykebab/firekeeper/internal/wire"
 )
 
-// holdTimeout leaves the caller time to get the reply.
-const holdTimeout = 10 * time.Second
-
 type nodeService struct {
 	pbconnect.UnimplementedNodeServiceHandler
 	*Controller
@@ -130,29 +127,22 @@ func (s nodeService) SetHold(ctx context.Context, request *connect.Request[pb.Se
 		return nil, err
 	}
 	hold := request.Msg.GetHold()
-	err := s.fleet.send(node.ID, &pb.SessionResponse{Message: &pb.SessionResponse_SetMaintenance{SetMaintenance: &pb.SetMaintenance{Hold: hold}}})
+	message := &pb.SessionResponse{Message: &pb.SessionResponse_SetMaintenance{SetMaintenance: &pb.SetMaintenance{Hold: hold}}}
+	err := s.fleet.request(ctx, node.ID, message, func() bool {
+		return slices.Contains(s.fleet.node(node.ID).reasons, string(model.ReasonMaintenance)) == hold
+	})
+	if errors.Is(err, errNotConnected) {
+		err = fmt.Errorf("%w. On the host, run: firekeeper-agent hold", err)
+	}
 	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%w. On the host, run: firekeeper-agent hold", err))
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
-	ctx, cancel := context.WithTimeout(ctx, holdTimeout)
-	defer cancel()
-	for {
-		changed := s.fleet.changed()
-		if slices.Contains(s.fleet.node(node.ID).reasons, string(model.ReasonMaintenance)) == hold {
-			break
-		}
-		select {
-		case <-changed:
-		case <-ctx.Done():
-			return nil, connect.NewError(connect.CodeUnavailable, errors.New("the agent did not confirm the change"))
-		}
-	}
-	message := "the maintenance hold ended"
+	event := "the maintenance hold ended"
 	if hold {
-		message = "the maintenance hold started, the agent only observes"
+		event = "the maintenance hold started, the agent only observes"
 	}
 	err = s.store.Write(ctx, callerOf(ctx).Name, func(tx *store.Tx) error {
-		return tx.AddEvent(store.Event{Kind: "node.hold", Node: node.Name, Message: message})
+		return tx.AddEvent(store.Event{Kind: "node.hold", Node: node.Name, Message: event})
 	})
 	return connect.NewResponse(&pb.SetHoldResponse{}), err
 }

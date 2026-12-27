@@ -20,4 +20,7 @@ type WorkloadStatus struct {
 	Detail    string    `json:"detail,omitempty"`
 	Operation string    `json:"operation,omitempty"`
 	SampledAt time.Time `json:"sampled_at"`
+	// LeaseID names the last request to keep the workload awake. AwakeUntil is zero without a lease.
+	LeaseID    string    `json:"lease_id,omitempty"`
+	AwakeUntil time.Time `json:"awake_until,omitzero"`
 }

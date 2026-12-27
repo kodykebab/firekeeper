@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/kodykebab/firekeeper/internal/model"
 	"github.com/kodykebab/firekeeper/internal/planner"
@@ -46,6 +47,12 @@ CREATE TABLE secrets (
 CREATE TABLE holds (
 	reason TEXT PRIMARY KEY,
 	detail TEXT NOT NULL
+) STRICT;
+`, `
+CREATE TABLE leases (
+	workload_id TEXT PRIMARY KEY REFERENCES intents ON DELETE CASCADE,
+	id TEXT NOT NULL,
+	ends_at INTEGER NOT NULL
 ) STRICT;
 `}
 
@@ -98,6 +105,9 @@ type Workload struct {
 	// ImageMissing means that the host lost the image. A pull of the digest brings it back.
 	ImageMissing bool
 	Finished     bool // a removal that is complete
+	// LeaseID names the last request to keep the workload awake until AwakeUntil.
+	LeaseID    string
+	AwakeUntil time.Time
 }
 
 // Workloads returns every saved workload.
@@ -105,8 +115,9 @@ func (s *Store) Workloads(ctx context.Context) ([]Workload, error) {
 	rows, err := s.database.QueryContext(ctx, `
 		SELECT intents.workload_id, intents.generation, hash, content, finished,
 			COALESCE(records.generation, 0), COALESCE(record, '{}'),
-			COALESCE(reference, ''), COALESCE(pull, 0), COALESCE(digest, ''), COALESCE(missing, 0)
-		FROM intents LEFT JOIN records USING (workload_id) LEFT JOIN images USING (workload_id)
+			COALESCE(reference, ''), COALESCE(pull, 0), COALESCE(digest, ''), COALESCE(missing, 0),
+			COALESCE(leases.id, ''), COALESCE(ends_at, 0)
+		FROM intents LEFT JOIN records USING (workload_id) LEFT JOIN images USING (workload_id) LEFT JOIN leases USING (workload_id)
 		ORDER BY intents.workload_id`)
 	if err != nil {
 		return nil, err
@@ -118,8 +129,9 @@ func (s *Store) Workloads(ctx context.Context) ([]Workload, error) {
 		var workload Workload
 		var recordGeneration, pull uint64
 		var record, reference, digest string
+		var leaseEnd int64
 		if err := rows.Scan(&encoded.WorkloadID, &encoded.Generation, &encoded.Hash, &encoded.Content, &workload.Finished,
-			&recordGeneration, &record, &reference, &pull, &digest, &workload.ImageMissing); err != nil {
+			&recordGeneration, &record, &reference, &pull, &digest, &workload.ImageMissing, &workload.LeaseID, &leaseEnd); err != nil {
 			return nil, err
 		}
 		if workload.Intent, err = encoded.Decode(); err != nil {
@@ -134,6 +146,7 @@ func (s *Store) Workloads(ctx context.Context) ([]Workload, error) {
 		if container := workload.Intent.Container; container != nil && container.Image == reference && container.Pull == pull {
 			workload.Digest = digest
 		}
+		workload.AwakeUntil = time.Unix(leaseEnd, 0)
 		workloads = append(workloads, workload)
 	}
 	return workloads, rows.Err()
@@ -190,6 +203,13 @@ func (s *Store) ForgetImage(ctx context.Context, intent model.Intent) error {
 func (s *Store) Finish(ctx context.Context, intent model.Intent) error {
 	_, err := s.database.ExecContext(ctx, "UPDATE intents SET finished = 1 WHERE workload_id = ? AND generation = ?",
 		intent.WorkloadID, intent.Generation)
+	return err
+}
+
+// SetLease keeps a workload awake until the time, and replaces its last lease.
+func (s *Store) SetLease(ctx context.Context, workloadID, id string, until time.Time) error {
+	_, err := s.database.ExecContext(ctx, `INSERT INTO leases VALUES (?, ?, ?)
+		ON CONFLICT (workload_id) DO UPDATE SET id = excluded.id, ends_at = excluded.ends_at`, workloadID, id, until.Unix())
 	return err
 }
 

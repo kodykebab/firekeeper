@@ -81,7 +81,7 @@ func TestEveryProcedureNeedsARight(t *testing.T) {
 	}
 	forOperator := map[string]bool{
 		"WorkloadService/Start": true, "WorkloadService/Stop": true, "WorkloadService/Restart": true, "WorkloadService/Retry": true,
-		"AccessService/CreateTicket": true,
+		"WorkloadService/KeepAwake": true, "AccessService/CreateTicket": true,
 	}
 	denied := func(status int, text string) bool {
 		return status == http.StatusUnauthorized || status == http.StatusForbidden || status == http.StatusNotFound && !strings.Contains(text, "not_found")

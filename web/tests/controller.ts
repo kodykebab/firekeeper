@@ -85,7 +85,7 @@ export function clusterIn(condition: Condition): FakeController {
   };
   const reports = {
     ...database, id: "w-reports", name: "reports", image: "ghcr.io/example/reports:2.0", summary: stale ? Summary.UNKNOWN : Summary.ASLEEP,
-    status: { ...database.status, state: ObservedState.PAUSED },
+    status: { ...database.status, state: ObservedState.PAUSED }, freezeAfter: { seconds: 600n, nanos: 0 },
   };
   const devbox = { ...database, id: "w-devbox", name: "devbox", kind: WorkloadKind.VM, image: "", memoryBytes: 0n, hasSsh: true, sshUser: "dev", sshPort: 22 };
   const workloads = empty ? [] : [database, web, reports, devbox];
@@ -145,6 +145,7 @@ export function clusterIn(condition: Condition): FakeController {
       const workload = workloads.find((workload) => workload.id === id);
       return workload ? { workload, configuration: "container:\n  image: ghcr.io/example/notes:1.4\n  memory: 256Mi\n" } : missing(id);
     })
+    .on(WorkloadService.method.keepAwake, () => ({}))
     .on(WorkloadService.method.restart, () => ({ jobIds: ["j-4"] }))
     .on(JobService.method.list, () => ({ jobs }))
     .on(EventService.method.list, () => ({ events }))

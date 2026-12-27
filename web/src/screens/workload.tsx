@@ -1,5 +1,5 @@
 import { Button } from "@carbon/react";
-import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { durationFromMs, durationMs, timestampDate } from "@bufbuild/protobuf/wkt";
 import { Link, useParams } from "react-router";
 
 import { DesiredState, Health, ObservedState, Summary, type Workload, WorkloadKind } from "../gen/firekeeper/v1/common_pb";
@@ -74,6 +74,8 @@ function Status({ workload, receivedAt, refresh }: { workload: Workload; receive
           ["Health", workload.fresh && status?.health ? word(Health, status.health) : "No result"],
           ["Running for", started ? short(now - timestampDate(status.startedAt!).getTime()) : ""],
           ["Generation", `${status?.observedGeneration ?? 0} of ${workload.generation}`],
+          ["Sleeps after", workload.freezeAfter ? `${short(durationMs(workload.freezeAfter))} without use` : ""],
+          ["Awake until", workload.fresh && status?.awakeUntil ? timestampDate(status.awakeUntil).toLocaleString() : ""],
           ["Memory limit", workload.memoryBytes ? bytes(workload.memoryBytes) : ""],
           ["Image", workload.image && <code>{workload.image}</code>],
           ["Digest", status?.imageDigest && <code>{status.imageDigest}</code>],
@@ -88,6 +90,7 @@ function Actions({ workload, refresh }: { workload: Workload; refresh: () => voi
   const targets = [targetOf(workload)];
   const name = `${workload.stack}/${workload.name}`;
   const blocked = workload.summary === Summary.BLOCKED;
+  const lease = workload.status?.awakeUntil;
   const operation = workload.status?.operationId ?? "";
   const uncertain = blocked && workload.status?.reason === "OPERATION_UNKNOWN";
   const ignoresStop = blocked && workload.status?.reason === "STOP_TIMEOUT";
@@ -114,6 +117,11 @@ function Actions({ workload, refresh }: { workload: Workload; refresh: () => voi
               <p>It stays stopped until somebody starts it, also after a restart of the node.</p>
             </Confirm>
           </>
+        )}
+        {workload.freezeAfter && workload.desired === DesiredState.RUNNING && (
+          <Button size="md" kind="tertiary" disabled={running} onClick={() => run(lease ? "Let it sleep" : "Keep awake", () => change((id) => workloads.keepAwake({ change: id, workloadId: workload.id, duration: durationFromMs(lease ? 0 : 2 * 60 * 60 * 1000) }, deadline())))}>
+            {lease ? "Let it sleep" : "Keep awake for 2 hours"}
+          </Button>
         )}
         {blocked && !uncertain && (
           <Button size="md" kind="tertiary" disabled={running} onClick={() => run("Retry", () => change((id) => workloads.retry({ change: id, targets }, deadline())))}>

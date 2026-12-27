@@ -56,6 +56,7 @@ message SessionResponse {
     OpenStream open_stream = 4;
     CloseStream close_stream = 5;
     SetMaintenance set_maintenance = 6;
+    KeepAwake keep_awake = 7;
     SendSavedIntents send_saved_intents = 20;
     SnapshotAvailable snapshot_available = 21;
     CloseTunnel close_tunnel = 30;
@@ -194,6 +195,14 @@ message OpenStream {
 // SetMaintenance changes the maintenance hold, which the agent owns. The next report confirms it.
 message SetMaintenance {
   bool hold = 1;
+}
+
+// KeepAwake replaces the lease of a workload, which the agent owns. The next report confirms it.
+message KeepAwake {
+  string workload_id = 1;
+  string lease_id = 2;
+  // Zero ends the lease.
+  google.protobuf.Duration duration = 3;
 }
 
 message CloseStream {

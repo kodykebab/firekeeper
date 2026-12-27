@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
+	"google.golang.org/protobuf/types/known/durationpb"
 
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 )
@@ -129,14 +131,47 @@ func printWorkload(workload *pb.Workload) {
 		if status.GetStartedAt() != nil {
 			add("Started", localTime(status.GetStartedAt()))
 		}
+		if status.GetAwakeUntil() != nil {
+			add("Awake until", localTime(status.GetAwakeUntil()))
+		}
 		add("Operation", status.GetOperationId())
 	} else {
 		rows[4][1] = "never"
+	}
+	if workload.GetFreezeAfter() != nil {
+		add("Sleeps after", workload.GetFreezeAfter().AsDuration().String())
 	}
 	add("Reason", reason(workload))
 	add("Next step", workload.GetAdvice())
 	add("Warning", workload.GetWarning())
 	table(rows...)
+}
+
+func keepAwakeCommand() *cobra.Command {
+	return &cobra.Command{
+		Use: "keep-awake STACK/WORKLOAD DURATION", Short: "Keep an idle workload awake, such as for 2h. 0 lets it sleep again", Args: arguments(2, 2),
+		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
+			duration, err := time.ParseDuration(given[1])
+			if err != nil {
+				return usageError("%s is not a duration such as 30m or 2h", given[1])
+			}
+			workload, err := c.findOne(command.Context(), given[0])
+			if err != nil {
+				return err
+			}
+			response, err := change(command.Context(), c, c.workloads.KeepAwake, &pb.KeepAwakeRequest{WorkloadId: workload.GetId(), Duration: durationpb.New(duration)})
+			if err != nil {
+				return err
+			}
+			return show(command, response, func() {
+				if duration == 0 {
+					fmt.Println("The workload may sleep again.")
+					return
+				}
+				fmt.Printf("The workload stays awake until %s.\n", localTime(response.GetUntil()))
+			})
+		}),
+	}
 }
 
 // changeCommand builds a command that changes all workloads of a target.

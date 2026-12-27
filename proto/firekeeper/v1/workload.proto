@@ -5,6 +5,7 @@ package firekeeper.v1;
 option go_package = "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1";
 
 import "firekeeper/v1/common.proto";
+import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 
 service WorkloadService {
@@ -15,6 +16,8 @@ service WorkloadService {
   rpc Restart(RestartRequest) returns (RestartResponse);
   rpc Retry(RetryRequest) returns (RetryResponse);
   rpc Resolve(ResolveRequest) returns (ResolveResponse);
+  // Keeps an idle workload awake. The agent saves this, so it also holds without the controller.
+  rpc KeepAwake(KeepAwakeRequest) returns (KeepAwakeResponse);
   rpc StreamLogs(StreamLogsRequest) returns (stream StreamLogsResponse);
 }
 
@@ -101,6 +104,18 @@ message ResolveRequest {
 
 message ResolveResponse {
   repeated string job_ids = 1;
+}
+
+message KeepAwakeRequest {
+  Change change = 1;
+  string workload_id = 2;
+  // At most 7 days. Zero lets the workload sleep again.
+  google.protobuf.Duration duration = 3;
+}
+
+message KeepAwakeResponse {
+  // Measured with the clock of the node. Not set after an end.
+  google.protobuf.Timestamp until = 1;
 }
 
 message StreamLogsRequest {

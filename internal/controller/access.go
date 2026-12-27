@@ -70,13 +70,14 @@ var rules = map[string]rule{
 	pbconnect.StackServiceListProcedure:   {role: store.RoleViewer, scoped: true},
 	pbconnect.StackServiceExportProcedure: {role: store.RoleViewer, scoped: true},
 
-	pbconnect.WorkloadServiceGetProcedure:     {role: store.RoleViewer, scoped: true},
-	pbconnect.WorkloadServiceListProcedure:    {role: store.RoleViewer, scoped: true},
-	pbconnect.WorkloadServiceStartProcedure:   {role: store.RoleOperator, scoped: true},
-	pbconnect.WorkloadServiceStopProcedure:    {role: store.RoleOperator, scoped: true},
-	pbconnect.WorkloadServiceRestartProcedure: {role: store.RoleOperator, scoped: true},
-	pbconnect.WorkloadServiceRetryProcedure:   {role: store.RoleOperator, scoped: true},
-	pbconnect.WorkloadServiceResolveProcedure: {role: store.RoleAdmin, scoped: true},
+	pbconnect.WorkloadServiceGetProcedure:       {role: store.RoleViewer, scoped: true},
+	pbconnect.WorkloadServiceListProcedure:      {role: store.RoleViewer, scoped: true},
+	pbconnect.WorkloadServiceStartProcedure:     {role: store.RoleOperator, scoped: true},
+	pbconnect.WorkloadServiceStopProcedure:      {role: store.RoleOperator, scoped: true},
+	pbconnect.WorkloadServiceRestartProcedure:   {role: store.RoleOperator, scoped: true},
+	pbconnect.WorkloadServiceKeepAwakeProcedure: {role: store.RoleOperator, scoped: true},
+	pbconnect.WorkloadServiceRetryProcedure:     {role: store.RoleOperator, scoped: true},
+	pbconnect.WorkloadServiceResolveProcedure:   {role: store.RoleAdmin, scoped: true},
 
 	pbconnect.WorkloadServiceStreamLogsProcedure: {role: store.RoleOperator, scoped: true},
 

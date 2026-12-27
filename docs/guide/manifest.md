@@ -118,6 +118,8 @@ A workload is in use while a connection through Firekeeper is open, or while an 
 - Work inside the container, such as a background job, stops during the sleep. Do not set `idle` for such a container.
 - A connection from another container or straight to the address of the container does not wake it. It waits until something else does.
 
+`fk keep-awake STACK/WORKLOAD 2h` keeps the workload awake for work that Firekeeper does not see. It wakes the workload when it sleeps. `0` instead of the time ends this, and 7 days is the longest time.
+
 `idle` needs a container without `ports`, because Firekeeper does not see the connections to a port of the node. The health check pauses during the sleep. A container that is not healthy yet does not sleep.
 
 A frozen container stays frozen when the agent stops. `docker unpause` or `podman unpause` wakes it by hand.

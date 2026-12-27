@@ -70,6 +70,7 @@ func FromStatus(status model.WorkloadStatus) *pb.WorkloadStatus {
 		RuntimeId: status.Instance.RuntimeID, InstanceGeneration: status.Instance.Generation, ExitCode: int32(status.Instance.ExitCode),
 		StartedAt: FromTime(status.Instance.StartedAt), ImageDigest: status.Instance.ImageDigest,
 		SecretVersions: status.Instance.Secrets, MemoryBytes: status.Instance.MemoryBytes, ImageVolumes: status.Instance.ImageVolumes,
+		LeaseId: status.LeaseID, AwakeUntil: FromTime(status.AwakeUntil),
 	}
 }
 
@@ -80,7 +81,7 @@ func ToStatus(message *pb.WorkloadStatus) model.WorkloadStatus {
 		Converged: message.GetConverged(), State: Name[model.ObservedState](message.GetState(), "OBSERVED_STATE_"),
 		Health: Name[model.Health](message.GetHealth(), "HEALTH_"),
 		Action: message.GetAction(), Blocked: message.GetBlocked(), Reason: model.Reason(message.GetReason()), Detail: message.GetDetail(),
-		Operation: message.GetOperationId(),
+		Operation: message.GetOperationId(), LeaseID: message.GetLeaseId(), AwakeUntil: ToTime(message.GetAwakeUntil()),
 		Instance: model.Instance{
 			RuntimeID: message.GetRuntimeId(), WorkloadID: message.GetWorkloadId(), Generation: message.GetInstanceGeneration(),
 			RawState: message.GetRawState(), ExitCode: int(message.GetExitCode()), StartedAt: ToTime(message.GetStartedAt()), ImageDigest: message.GetImageDigest(),

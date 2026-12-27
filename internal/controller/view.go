@@ -39,6 +39,9 @@ func (c *Controller) workloadView(node store.Node, workload store.Workload, vers
 	if intent.Container != nil {
 		view.Kind, view.Image, view.MemoryBytes = pb.WorkloadKind_WORKLOAD_KIND_CONTAINER, intent.Container.Image, intent.Container.MemoryBytes
 	}
+	if intent.FreezeAfter > 0 {
+		view.FreezeAfter = durationpb.New(time.Duration(intent.FreezeAfter))
+	}
 	status, at := workload.Status, workload.ObservedAt
 	live, fresh, found := c.fleet.observed(node.ID, intent.WorkloadID)
 	if found {

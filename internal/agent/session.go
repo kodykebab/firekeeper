@@ -130,6 +130,12 @@ func (s *session) handle(ctx context.Context, message *pb.SessionResponse) error
 		return s.accept(ctx, content.Intent)
 	case *pb.SessionResponse_SetMaintenance:
 		return s.setMaintenance(ctx, content.SetMaintenance.GetHold())
+	case *pb.SessionResponse_KeepAwake:
+		lease := content.KeepAwake
+		if err := s.store.SetLease(ctx, lease.GetWorkloadId(), lease.GetLeaseId(), time.Now().Add(lease.GetDuration().AsDuration())); err != nil {
+			s.log.Error("the lease was not saved", "error", err)
+		}
+		s.engine.Wake()
 	case *pb.SessionResponse_CloseTunnel:
 		s.access.Close(content.CloseTunnel.GetTunnelId())
 	case *pb.SessionResponse_ObservedSet:

@@ -40,6 +40,15 @@ test("a restart needs only the keyboard, and the focus comes back", async ({ pag
   expect(request.targets).toMatchObject([{ workloadId: "w-web", expectedGeneration: 3n }]);
 });
 
+test("a sleeping workload can stay awake for two hours", async ({ page }) => {
+  const controller = clusterIn("fresh");
+  await controller.attach(page);
+  await page.goto("/workloads/w-reports");
+  await expect(page.getByText("10 min without use")).toBeVisible();
+  await page.getByRole("button", { name: "Keep awake for 2 hours" }).click();
+  await expect.poll(() => controller.sent("KeepAwake")).toMatchObject([{ workloadId: "w-reports", duration: { seconds: 7200n } }]);
+});
+
 test("a change without a reply is repeated under the same request ID", async ({ page }) => {
   const controller = clusterIn("fresh");
   let calls = 0;

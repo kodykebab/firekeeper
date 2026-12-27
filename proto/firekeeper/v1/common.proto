@@ -96,6 +96,10 @@ message WorkloadStatus {
   int64 memory_bytes = 19;
   // The paths that the image keeps in volumes of its own, because no mount of the manifest covers them.
   repeated string image_volumes = 20;
+  // The last request to keep the workload awake.
+  string lease_id = 21;
+  // Not set without a lease.
+  google.protobuf.Timestamp awake_until = 22;
 }
 
 // Workload is the current view of one workload. It holds no secret value.
@@ -121,6 +125,8 @@ message Workload {
   bool secret_changed = 16;
   // A risk for a workload that otherwise works.
   string warning = 17;
+  // The time without use after which the workload sleeps. Not set for a workload that never sleeps.
+  google.protobuf.Duration freeze_after = 18;
   // Set only with has_ssh.
   string ssh_user = 20;
   uint32 ssh_port = 21;

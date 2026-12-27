@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -11,7 +12,11 @@ import (
 	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
 	"github.com/kodykebab/firekeeper/internal/manifest"
 	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/wire"
 )
+
+// maximumLease ends a lease that somebody forgot.
+const maximumLease = 7 * 24 * time.Hour
 
 type workloadService struct {
 	pbconnect.UnimplementedWorkloadServiceHandler
@@ -155,6 +160,48 @@ func (s workloadService) Resolve(ctx context.Context, request *connect.Request[p
 			intent.ResolveOperation = request.Msg.GetOperationId()
 			return true, nil
 		},
+	})
+	return connect.NewResponse(response), err
+}
+
+// KeepAwake asks the agent to save a lease and waits until a report confirms it. A repeat has the
+// same ID and only starts the time again, so no request record is needed.
+func (s workloadService) KeepAwake(ctx context.Context, request *connect.Request[pb.KeepAwakeRequest]) (*connect.Response[pb.KeepAwakeResponse], error) {
+	duration := request.Msg.GetDuration().AsDuration()
+	if request.Msg.GetChange().GetRequestId() == "" {
+		return nil, invalid("the request ID is missing")
+	}
+	if duration < 0 || duration > maximumLease {
+		return nil, invalid("a workload can stay awake for at most 7 days")
+	}
+	var node store.Node
+	var intent model.Intent
+	if err := s.store.Read(ctx, func(tx *store.Tx) error {
+		workload, itsNode, err := s.workload(ctx, tx, request.Msg.GetWorkloadId(), store.RoleOperator)
+		node, intent = itsNode, workload.Intent
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	if intent.FreezeAfter == 0 {
+		return nil, invalid("%s/%s never sleeps, because its manifest has no idle", intent.Stack, intent.Name)
+	}
+	lease := &pb.KeepAwake{WorkloadId: intent.WorkloadID, LeaseId: request.Msg.GetChange().GetRequestId(), Duration: request.Msg.GetDuration()}
+	response := &pb.KeepAwakeResponse{}
+	err := s.fleet.request(ctx, node.ID, &pb.SessionResponse{Message: &pb.SessionResponse_KeepAwake{KeepAwake: lease}}, func() bool {
+		last, _, _ := s.fleet.observed(node.ID, intent.WorkloadID)
+		response.Until = wire.FromTime(last.status.AwakeUntil)
+		return last.status.LeaseID == lease.LeaseId
+	})
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	message := "the workload may sleep again"
+	if duration > 0 {
+		message = "the workload stays awake for " + duration.String()
+	}
+	err = s.store.Write(ctx, callerOf(ctx).Name, func(tx *store.Tx) error {
+		return tx.AddEvent(store.Event{Kind: "workload.lease", Node: node.Name, Stack: intent.Stack, Workload: intent.Name, Message: message})
 	})
 	return connect.NewResponse(response), err
 }

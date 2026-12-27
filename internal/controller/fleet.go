@@ -2,6 +2,7 @@ package controller
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"errors"
 	"slices"
@@ -19,6 +20,9 @@ const (
 	unreachableAge    = 60 * time.Second
 	freshAge          = 45 * time.Second
 )
+
+// confirmTimeout leaves the caller time to get the reply.
+const confirmTimeout = 10 * time.Second
 
 var (
 	errSecondAgent  = errors.New("another agent with the same key is connected")
@@ -284,6 +288,26 @@ func (f *fleet) send(nodeID string, message *pb.SessionResponse) error {
 		return nil
 	default:
 		return errors.New("the agent does not take more messages")
+	}
+}
+
+// request sends a message and waits until a report of the agent confirms it.
+func (f *fleet) request(ctx context.Context, nodeID string, message *pb.SessionResponse, confirmed func() bool) error {
+	if err := f.send(nodeID, message); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, confirmTimeout)
+	defer cancel()
+	for {
+		changed := f.changed()
+		if confirmed() {
+			return nil
+		}
+		select {
+		case <-changed:
+		case <-ctx.Done():
+			return errors.New("the agent did not confirm the change")
+		}
 	}
 }
 

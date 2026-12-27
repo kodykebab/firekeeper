@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/durationpb"
 
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
@@ -161,6 +162,45 @@ func TestTunnelWakesWorkload(t *testing.T) {
 	c.waitForSummary("notes", pb.Summary_SUMMARY_ASLEEP)
 	if calls := arch.Calls(); !slices.Equal(calls[len(calls)-3:], []string{"freeze", "thaw", "freeze"}) {
 		t.Errorf("calls %q", calls)
+	}
+}
+
+func TestKeepAwake(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	c.addNode("arch")
+	c.running("shop")
+	if _, err := c.apply(c.admin, manifestOf("notes", "arch", "web:1")+"    idle: { freeze_after: 10s }\n"); err != nil {
+		t.Fatal(err)
+	}
+	c.waitForSummary("notes", pb.Summary_SUMMARY_ASLEEP)
+	keepAwake := func(stack string, duration time.Duration) (*pb.KeepAwakeResponse, error) {
+		response, err := c.admin.workloads().KeepAwake(t.Context(), connect.NewRequest(&pb.KeepAwakeRequest{
+			Change: change(), WorkloadId: c.workload(stack).GetId(), Duration: durationpb.New(duration),
+		}))
+		if err != nil {
+			return nil, err
+		}
+		return response.Msg, nil
+	}
+	lease, err := keepAwake("notes", time.Hour)
+	if err != nil || time.Until(lease.GetUntil().AsTime()).Round(time.Minute) != time.Hour {
+		t.Fatalf("%v, %v", lease, err)
+	}
+	c.waitForSummary("notes", pb.Summary_SUMMARY_RUNNING)
+	time.Sleep(12 * time.Second)
+	if workload := c.workload("notes"); workload.GetSummary() != pb.Summary_SUMMARY_RUNNING || workload.GetGeneration() != 1 {
+		t.Errorf("%v", workload)
+	}
+	if end, err := keepAwake("notes", 0); err != nil || end.GetUntil() != nil {
+		t.Errorf("%v, %v", end, err)
+	}
+	c.waitForSummary("notes", pb.Summary_SUMMARY_ASLEEP)
+	if _, err := keepAwake("notes", 8*24*time.Hour); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("eight days: %v", err)
+	}
+	if _, err := keepAwake("shop", time.Hour); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("a workload without idle: %v", err)
 	}
 }
 

@@ -51,6 +51,9 @@ const (
 	WorkloadServiceRetryProcedure = "/firekeeper.v1.WorkloadService/Retry"
 	// WorkloadServiceResolveProcedure is the fully-qualified name of the WorkloadService's Resolve RPC.
 	WorkloadServiceResolveProcedure = "/firekeeper.v1.WorkloadService/Resolve"
+	// WorkloadServiceKeepAwakeProcedure is the fully-qualified name of the WorkloadService's KeepAwake
+	// RPC.
+	WorkloadServiceKeepAwakeProcedure = "/firekeeper.v1.WorkloadService/KeepAwake"
 	// WorkloadServiceStreamLogsProcedure is the fully-qualified name of the WorkloadService's
 	// StreamLogs RPC.
 	WorkloadServiceStreamLogsProcedure = "/firekeeper.v1.WorkloadService/StreamLogs"
@@ -75,6 +78,8 @@ type WorkloadServiceClient interface {
 	Restart(context.Context, *connect.Request[v1.RestartRequest]) (*connect.Response[v1.RestartResponse], error)
 	Retry(context.Context, *connect.Request[v1.RetryRequest]) (*connect.Response[v1.RetryResponse], error)
 	Resolve(context.Context, *connect.Request[v1.ResolveRequest]) (*connect.Response[v1.ResolveResponse], error)
+	// Keeps an idle workload awake. The agent saves this, so it also holds without the controller.
+	KeepAwake(context.Context, *connect.Request[v1.KeepAwakeRequest]) (*connect.Response[v1.KeepAwakeResponse], error)
 	StreamLogs(context.Context, *connect.Request[v1.StreamLogsRequest]) (*connect.ServerStreamForClient[v1.StreamLogsResponse], error)
 }
 
@@ -131,6 +136,12 @@ func NewWorkloadServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(workloadServiceMethods.ByName("Resolve")),
 			connect.WithClientOptions(opts...),
 		),
+		keepAwake: connect.NewClient[v1.KeepAwakeRequest, v1.KeepAwakeResponse](
+			httpClient,
+			baseURL+WorkloadServiceKeepAwakeProcedure,
+			connect.WithSchema(workloadServiceMethods.ByName("KeepAwake")),
+			connect.WithClientOptions(opts...),
+		),
 		streamLogs: connect.NewClient[v1.StreamLogsRequest, v1.StreamLogsResponse](
 			httpClient,
 			baseURL+WorkloadServiceStreamLogsProcedure,
@@ -149,6 +160,7 @@ type workloadServiceClient struct {
 	restart    *connect.Client[v1.RestartRequest, v1.RestartResponse]
 	retry      *connect.Client[v1.RetryRequest, v1.RetryResponse]
 	resolve    *connect.Client[v1.ResolveRequest, v1.ResolveResponse]
+	keepAwake  *connect.Client[v1.KeepAwakeRequest, v1.KeepAwakeResponse]
 	streamLogs *connect.Client[v1.StreamLogsRequest, v1.StreamLogsResponse]
 }
 
@@ -187,6 +199,11 @@ func (c *workloadServiceClient) Resolve(ctx context.Context, req *connect.Reques
 	return c.resolve.CallUnary(ctx, req)
 }
 
+// KeepAwake calls firekeeper.v1.WorkloadService.KeepAwake.
+func (c *workloadServiceClient) KeepAwake(ctx context.Context, req *connect.Request[v1.KeepAwakeRequest]) (*connect.Response[v1.KeepAwakeResponse], error) {
+	return c.keepAwake.CallUnary(ctx, req)
+}
+
 // StreamLogs calls firekeeper.v1.WorkloadService.StreamLogs.
 func (c *workloadServiceClient) StreamLogs(ctx context.Context, req *connect.Request[v1.StreamLogsRequest]) (*connect.ServerStreamForClient[v1.StreamLogsResponse], error) {
 	return c.streamLogs.CallServerStream(ctx, req)
@@ -201,6 +218,8 @@ type WorkloadServiceHandler interface {
 	Restart(context.Context, *connect.Request[v1.RestartRequest]) (*connect.Response[v1.RestartResponse], error)
 	Retry(context.Context, *connect.Request[v1.RetryRequest]) (*connect.Response[v1.RetryResponse], error)
 	Resolve(context.Context, *connect.Request[v1.ResolveRequest]) (*connect.Response[v1.ResolveResponse], error)
+	// Keeps an idle workload awake. The agent saves this, so it also holds without the controller.
+	KeepAwake(context.Context, *connect.Request[v1.KeepAwakeRequest]) (*connect.Response[v1.KeepAwakeResponse], error)
 	StreamLogs(context.Context, *connect.Request[v1.StreamLogsRequest], *connect.ServerStream[v1.StreamLogsResponse]) error
 }
 
@@ -253,6 +272,12 @@ func NewWorkloadServiceHandler(svc WorkloadServiceHandler, opts ...connect.Handl
 		connect.WithSchema(workloadServiceMethods.ByName("Resolve")),
 		connect.WithHandlerOptions(opts...),
 	)
+	workloadServiceKeepAwakeHandler := connect.NewUnaryHandler(
+		WorkloadServiceKeepAwakeProcedure,
+		svc.KeepAwake,
+		connect.WithSchema(workloadServiceMethods.ByName("KeepAwake")),
+		connect.WithHandlerOptions(opts...),
+	)
 	workloadServiceStreamLogsHandler := connect.NewServerStreamHandler(
 		WorkloadServiceStreamLogsProcedure,
 		svc.StreamLogs,
@@ -275,6 +300,8 @@ func NewWorkloadServiceHandler(svc WorkloadServiceHandler, opts ...connect.Handl
 			workloadServiceRetryHandler.ServeHTTP(w, r)
 		case WorkloadServiceResolveProcedure:
 			workloadServiceResolveHandler.ServeHTTP(w, r)
+		case WorkloadServiceKeepAwakeProcedure:
+			workloadServiceKeepAwakeHandler.ServeHTTP(w, r)
 		case WorkloadServiceStreamLogsProcedure:
 			workloadServiceStreamLogsHandler.ServeHTTP(w, r)
 		default:
@@ -312,6 +339,10 @@ func (UnimplementedWorkloadServiceHandler) Retry(context.Context, *connect.Reque
 
 func (UnimplementedWorkloadServiceHandler) Resolve(context.Context, *connect.Request[v1.ResolveRequest]) (*connect.Response[v1.ResolveResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.WorkloadService.Resolve is not implemented"))
+}
+
+func (UnimplementedWorkloadServiceHandler) KeepAwake(context.Context, *connect.Request[v1.KeepAwakeRequest]) (*connect.Response[v1.KeepAwakeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.WorkloadService.KeepAwake is not implemented"))
 }
 
 func (UnimplementedWorkloadServiceHandler) StreamLogs(context.Context, *connect.Request[v1.StreamLogsRequest], *connect.ServerStream[v1.StreamLogsResponse]) error {
