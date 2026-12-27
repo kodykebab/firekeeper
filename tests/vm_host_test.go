@@ -113,6 +113,9 @@ func TestHostVM(t *testing.T) {
 		// A guest that still starts loses the next shutdown request.
 		h.waitFor("the web server of the VM", func() bool { return h.connects(8080, "GET / HTTP/1.0\r\n\r\n", "HTTP/1.") })
 	}
+	if blocked := h.eventText("job.blocked"); blocked != "" {
+		t.Errorf("a restart was blocked: %s", blocked)
+	}
 	started := h.instance().StartedAt
 	time.Sleep(3 * time.Second)
 	if after := h.instance(); after.State != model.ObservedRunning || !after.StartedAt.Equal(started) {

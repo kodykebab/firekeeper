@@ -134,7 +134,12 @@ func TestLifeOfDomain(t *testing.T) {
 	if err := driver.Stop(t.Context(), id); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, driver, id, model.ObservedStopped)
+	for stopped := false; !stopped; {
+		stopped = state(t, driver, id) == model.ObservedStopped
+		if problem, err := driver.Problem(t.Context(), id, nil); problem != "" || err != nil {
+			t.Fatalf("a shutdown looks like a problem: %q, %v", problem, err)
+		}
+	}
 	if len(events) < 2 {
 		t.Errorf("%d events", len(events))
 	}

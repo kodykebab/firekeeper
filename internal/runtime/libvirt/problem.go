@@ -56,9 +56,19 @@ func (d *Driver) Problem(ctx context.Context, id string, volumes []model.Volume)
 	if problem := defined.restartProblem(); problem != "" {
 		return problem, nil
 	}
+	active, err := client.DomainIsActive(domain)
+	if err != nil {
+		return "", err
+	}
 	for _, disk := range defined.Disks {
-		if problem, err := disk.problem(client, domain, volumes); problem != "" || err != nil {
-			return problem, err
+		// For a running domain, libvirt asks QEMU, which does not answer during a shutdown.
+		if active == 0 {
+			if problem, err := disk.readProblem(client, domain); problem != "" || err != nil {
+				return problem, err
+			}
+		}
+		if problem := disk.volumeProblem(volumes); problem != "" {
+			return problem, nil
 		}
 	}
 	return "", nil
@@ -100,31 +110,34 @@ func (d definition) restartProblem() string {
 	return ""
 }
 
-func (d disk) problem(client *libvirt.Libvirt, domain libvirt.Domain, volumes []model.Volume) (string, error) {
+// readProblem lets libvirt open the disk with its own rights. The agent often has no right to read it.
+func (d disk) readProblem(client *libvirt.Libvirt, domain libvirt.Domain) (string, error) {
 	if d.Source == nil {
 		return "", nil // an empty drive
 	}
-	// libvirt opens the disk with its own rights. The agent often has no right to read it.
-	if _, _, _, err := client.DomainGetBlockInfo(domain, d.Target.Device, 0); err != nil {
-		if errors.As(err, new(libvirt.Error)) {
-			return fmt.Sprintf("the disk %s is not readable: %s", d.Target.Device, err), nil
-		}
-		return "", err
+	_, _, _, err := client.DomainGetBlockInfo(domain, d.Target.Device, 0)
+	if errors.As(err, new(libvirt.Error)) {
+		return fmt.Sprintf("the disk %s is not readable: %s", d.Target.Device, err), nil
 	}
-	if d.Kind != "file" {
-		return "", nil
+	return "", err
+}
+
+// volumeProblem finds a disk that can be on a filesystem that is not mounted.
+func (d disk) volumeProblem(volumes []model.Volume) string {
+	if d.Source == nil || d.Kind != "file" {
+		return ""
 	}
 	root, err := volume.OnRootFilesystem(d.Source.File)
 	if err != nil {
-		return fmt.Sprintf("the filesystem of the disk %s is not known: %s", d.Source.File, err), nil
+		return fmt.Sprintf("the filesystem of the disk %s is not known: %s", d.Source.File, err)
 	}
 	if root {
-		return "", nil
+		return ""
 	}
 	for _, declared := range volumes {
 		if inside, err := filepath.Rel(declared.Directory, d.Source.File); err == nil && filepath.IsLocal(inside) {
-			return "", nil
+			return ""
 		}
 	}
-	return "the disk " + d.Source.File + " is not on the root filesystem, and no volume of the stack contains it", nil
+	return "the disk " + d.Source.File + " is not on the root filesystem, and no volume of the stack contains it"
 }
