@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"strings"
 	"time"
 
 	"google.golang.org/protobuf/types/known/durationpb"
@@ -51,6 +52,9 @@ func (c *Controller) workloadView(node store.Node, workload store.Workload, vers
 		for name, version := range status.Instance.Secrets {
 			view.SecretChanged = view.SecretChanged || versions[name] > version
 		}
+	}
+	if volumes := status.Instance.ImageVolumes; len(volumes) > 0 {
+		view.Warning = "The image keeps data in " + strings.Join(volumes, " and ") + ", and no volume of the stack is mounted there. `fk restart`, a stop and start, or an update creates a new container without this data."
 	}
 	view.Summary = summary(intent, status, fresh, c.fleet.node(node.ID).online())
 	if view.Summary == pb.Summary_SUMMARY_BLOCKED {

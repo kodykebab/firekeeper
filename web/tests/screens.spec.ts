@@ -7,7 +7,7 @@ import { clusterIn, type Condition } from "./controller";
 const screens: { path: string; title: string; says: Record<Condition, string[]> }[] = [
   {
     path: "/", title: "Overview",
-    says: { fresh: ["Nothing needs you", "arch"], stale: ["Unreachable", "heard 47 min ago"], blocked: ["CRASH_LOOP", "Read the logs", "Waits for approval"], empty: ["No nodes yet", "No stacks yet"] },
+    says: { fresh: ["Nothing needs you", "arch"], stale: ["Unreachable", "heard 47 min ago"], blocked: ["CRASH_LOOP", "Read the logs", "The image keeps data in /data", "Waits for approval"], empty: ["No nodes yet", "No stacks yet"] },
   },
   { path: "/nodes", title: "Nodes", says: { fresh: ["Online"], stale: ["Unreachable"], blocked: ["Online, not ready", "Waits for approval"], empty: ["No nodes yet"] } },
   {
@@ -18,7 +18,7 @@ const screens: { path: string; title: string; says: Record<Condition, string[]> 
   { path: "/stacks/notes", title: "notes", says: { fresh: ["Running", "/srv/firekeeper/notes-db"], stale: ["was running 47 min ago"], blocked: ["CRASH_LOOP"], empty: ["This stack has no workloads"] } },
   {
     path: "/workloads/w-web", title: "notes/web",
-    says: { fresh: ["Running", "fk forward notes/web 8080"], stale: ["Unknown", "was running 47 min ago"], blocked: ["The container ended 5 times", "Read the logs"], empty: ["w-web does not exist"] },
+    says: { fresh: ["Running", "fk forward notes/web 8080"], stale: ["Unknown", "was running 47 min ago"], blocked: ["The container ended 5 times", "Read the logs", "The image keeps data in /data"], empty: ["w-web does not exist"] },
   },
   { path: "/discovered", title: "Discovered", says: { fresh: ["immich", "Stop observing"], stale: ["was running 9 min ago"], blocked: ["Observe", "podman (alex) on arch did not answer"], empty: ["Nothing found"] } },
   { path: "/activity", title: "Activity", says: { fresh: ["restart requested"], stale: ["NODE_OFFLINE"], blocked: ["CRASH_LOOP"], empty: ["No jobs match", "No events match"] } },

@@ -42,6 +42,9 @@ func printProblems(workloads []*pb.Workload) {
 		if workload.GetAdvice() != "" {
 			fmt.Printf("\n%s/%s: %s\n  %s\n", workload.GetStack(), workload.GetName(), reason(workload), workload.GetAdvice())
 		}
+		if workload.GetWarning() != "" {
+			fmt.Printf("\n%s/%s: warning\n  %s\n", workload.GetStack(), workload.GetName(), workload.GetWarning())
+		}
 	}
 }
 

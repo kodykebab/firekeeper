@@ -135,6 +135,7 @@ func printWorkload(workload *pb.Workload) {
 	}
 	add("Reason", reason(workload))
 	add("Next step", workload.GetAdvice())
+	add("Warning", workload.GetWarning())
 	table(rows...)
 }
 
@@ -147,6 +148,11 @@ func changeCommand(use, summary string, run func(context.Context, *client, []*pb
 			workloads, err := c.find(command.Context(), given[0])
 			if err != nil {
 				return err
+			}
+			for _, workload := range workloads {
+				if workload.GetWarning() != "" {
+					fmt.Printf("warning: %s/%s: %s\n", workload.GetStack(), workload.GetName(), workload.GetWarning())
+				}
 			}
 			jobs, err := run(command.Context(), c, workloads)
 			if err != nil {

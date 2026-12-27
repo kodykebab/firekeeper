@@ -68,14 +68,19 @@ func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifes
 	if err != nil {
 		return stackPlan{}, err
 	}
-	existing := map[string]model.Intent{}
+	existing, imageVolumes := map[string]model.Intent{}, map[string][]string{}
 	for _, workload := range workloads {
 		existing[workload.Intent.Name] = workload.Intent
+		imageVolumes[workload.Intent.Name] = workload.Status.Instance.ImageVolumes
 	}
 	for _, workload := range wanted.Workloads {
 		change, err := planWorkload(existing, workload, pull)
 		if err != nil {
 			return stackPlan{}, err
+		}
+		if paths := imageVolumes[workload.Intent.Name]; len(paths) > 0 && change.replacesContainer() {
+			plan.warnings = append(plan.warnings, "the container of "+workload.Intent.Name+" keeps data in "+strings.Join(paths, " and ")+
+				", outside the volumes of the stack. The new container starts without this data. It stays on the host in a volume of the runtime")
 		}
 		plan.changes = append(plan.changes, change)
 		plan.changed = plan.changed || change.kind != pb.PlannedChange_PLANNED_CHANGE_NONE
@@ -90,6 +95,10 @@ func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifes
 		return stackPlan{}, err
 	}
 	return plan, c.checkMemory(ctx, tx, &plan)
+}
+
+func (c plannedChange) replacesContainer() bool {
+	return c.kind == pb.PlannedChange_PLANNED_CHANGE_UPDATE && c.intent.Container != nil && c.intent.Desired == model.DesiredRunning
 }
 
 func planWorkload(existing map[string]model.Intent, wanted manifest.Workload, pull bool) (plannedChange, error) {
@@ -219,7 +228,7 @@ func (p stackPlan) message() *pb.StackPlan {
 	for _, change := range p.changes {
 		message.Workloads = append(message.Workloads, &pb.PlannedWorkload{
 			Name: change.intent.Name, Change: change.kind, Fields: change.fields, Desired: desiredState(change.intent.Desired),
-			ReplacesContainer: change.kind == pb.PlannedChange_PLANNED_CHANGE_UPDATE && change.intent.Container != nil && change.intent.Desired == model.DesiredRunning,
+			ReplacesContainer: change.replacesContainer(),
 		})
 	}
 	return message

@@ -64,6 +64,7 @@ function Status({ workload, receivedAt, refresh }: { workload: Workload; receive
     <section className="section">
       <WorkloadState workload={workload} receivedAt={receivedAt} />
       {workload.advice && <Notice kind="warning" title={status?.detail || "Blocked"} text={workload.advice} />}
+      {workload.warning && <Notice kind="warning" title="Data outside a volume" text={workload.warning} />}
       <Actions workload={workload} refresh={refresh} />
       <Facts
         facts={[

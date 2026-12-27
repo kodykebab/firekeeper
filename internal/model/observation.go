@@ -47,6 +47,9 @@ type Instance struct {
 	ImageDigest string        `json:"image_digest,omitempty"`
 	// MemoryBytes is the maximum memory of a VM. The intent holds the limit of a container.
 	MemoryBytes int64 `json:"memory_bytes,omitempty"`
+	// ImageVolumes are the paths that the image keeps in volumes of its own, because no mount of the
+	// manifest covers them. A new container does not get this data.
+	ImageVolumes []string `json:"image_volumes,omitempty"`
 	// Health is the result of the check that belongs to the image.
 	Health Health `json:"health,omitempty"`
 	// Secrets holds the versions that the container got when it was created.

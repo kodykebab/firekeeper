@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/containerd/errdefs"
 	"github.com/distribution/reference"
 	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/client"
 
 	"github.com/kodykebab/firekeeper/internal/model"
@@ -94,8 +96,17 @@ func instance(details container.InspectResponse) model.Instance {
 	if text := labels[labelSecrets]; text != "" {
 		json.Unmarshal([]byte(text), &secrets) // a damaged label only hides the versions
 	}
+	var volumes []string
+	for _, mounted := range details.Mounts {
+		// Firekeeper itself makes only bind mounts.
+		if mounted.Type == mount.TypeVolume {
+			volumes = append(volumes, mounted.Destination)
+		}
+	}
+	slices.Sort(volumes)
 	return model.Instance{
-		Health: health(details.State.Health), Secrets: secrets,
+		ImageVolumes: volumes,
+		Health:       health(details.State.Health), Secrets: secrets,
 		RuntimeID: details.ID, WorkloadID: labels[labelWorkload], Authority: labels[labelAuthority], Generation: generation,
 		State: observed(string(details.State.Status)), RawState: string(details.State.Status), Reason: details.State.Error,
 		ExitCode: details.State.ExitCode, ProcessID: details.State.Pid, StartedAt: startedAt, ImageDigest: labels[labelImage],

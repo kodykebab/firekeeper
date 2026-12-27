@@ -98,6 +98,13 @@ func (c *Containers) ServeHTTP(workload string, status int) {
 	})
 }
 
+// SetImageVolumes names the paths that every image keeps in volumes of its own.
+func (c *Containers) SetImageVolumes(paths ...string) {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	c.volumes = paths
+}
+
 // PruneImages deletes all images from the host.
 func (c *Containers) PruneImages() {
 	c.mutex.Lock()

@@ -73,7 +73,9 @@ A port has these keys:
 
 Firekeeper looks up an image tag once and keeps that exact image. `fk apply --pull` looks for a newer one.
 
-Firekeeper replaces the container when its configuration changes. Data outside a volume is then lost.
+Firekeeper creates a new container when the configuration changes, and after `fk restart`, `fk retry` or a stop and start. The new container starts without the data that the old one kept outside a volume.
+
+Some images declare a volume of their own for their data. Add a volume to the stack and mount it at that path. Until then, `fk status`, `fk show`, `fk diff` and the UI show a warning with the path. The old data stays on the host in a volume of the runtime, and Firekeeper never deletes it.
 
 ## VMs
 

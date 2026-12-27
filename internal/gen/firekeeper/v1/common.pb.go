@@ -444,7 +444,9 @@ type WorkloadStatus struct {
 	// The versions of the secrets that the container got.
 	SecretVersions map[string]uint64 `protobuf:"bytes,18,rep,name=secret_versions,json=secretVersions,proto3" json:"secret_versions,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
 	// The maximum memory of a VM.
-	MemoryBytes   int64 `protobuf:"varint,19,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
+	MemoryBytes int64 `protobuf:"varint,19,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
+	// The paths that the image keeps in volumes of its own, because no mount of the manifest covers them.
+	ImageVolumes  []string `protobuf:"bytes,20,rep,name=image_volumes,json=imageVolumes,proto3" json:"image_volumes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -612,6 +614,13 @@ func (x *WorkloadStatus) GetMemoryBytes() int64 {
 	return 0
 }
 
+func (x *WorkloadStatus) GetImageVolumes() []string {
+	if x != nil {
+		return x.ImageVolumes
+	}
+	return nil
+}
+
 // Workload is the current view of one workload. It holds no secret value.
 type Workload struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
@@ -634,6 +643,8 @@ type Workload struct {
 	MemoryBytes   int64                `protobuf:"varint,14,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
 	HasSsh        bool                 `protobuf:"varint,15,opt,name=has_ssh,json=hasSsh,proto3" json:"has_ssh,omitempty"`
 	SecretChanged bool                 `protobuf:"varint,16,opt,name=secret_changed,json=secretChanged,proto3" json:"secret_changed,omitempty"`
+	// A risk for a workload that otherwise works.
+	Warning string `protobuf:"bytes,17,opt,name=warning,proto3" json:"warning,omitempty"`
 	// Set only with has_ssh.
 	SshUser       string `protobuf:"bytes,20,opt,name=ssh_user,json=sshUser,proto3" json:"ssh_user,omitempty"`
 	SshPort       uint32 `protobuf:"varint,21,opt,name=ssh_port,json=sshPort,proto3" json:"ssh_port,omitempty"`
@@ -783,6 +794,13 @@ func (x *Workload) GetSecretChanged() bool {
 	return false
 }
 
+func (x *Workload) GetWarning() string {
+	if x != nil {
+		return x.Warning
+	}
+	return ""
+}
+
 func (x *Workload) GetSshUser() string {
 	if x != nil {
 		return x.SshUser
@@ -899,7 +917,7 @@ var File_firekeeper_v1_common_proto protoreflect.FileDescriptor
 
 const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\n" +
-	"\x1afirekeeper/v1/common.proto\x12\rfirekeeper.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc3\x06\n" +
+	"\x1afirekeeper/v1/common.proto\x12\rfirekeeper.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe8\x06\n" +
 	"\x0eWorkloadStatus\x12\x1f\n" +
 	"\vworkload_id\x18\x01 \x01(\tR\n" +
 	"workloadId\x12/\n" +
@@ -923,10 +941,11 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"started_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12!\n" +
 	"\fimage_digest\x18\x11 \x01(\tR\vimageDigest\x12Z\n" +
 	"\x0fsecret_versions\x18\x12 \x03(\v21.firekeeper.v1.WorkloadStatus.SecretVersionsEntryR\x0esecretVersions\x12!\n" +
-	"\fmemory_bytes\x18\x13 \x01(\x03R\vmemoryBytes\x1aA\n" +
+	"\fmemory_bytes\x18\x13 \x01(\x03R\vmemoryBytes\x12#\n" +
+	"\rimage_volumes\x18\x14 \x03(\tR\fimageVolumes\x1aA\n" +
 	"\x13SecretVersionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xd3\x04\n" +
+	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xed\x04\n" +
 	"\bWorkload\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05stack\x18\x02 \x01(\tR\x05stack\x12\x12\n" +
@@ -946,7 +965,8 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\x05image\x18\r \x01(\tR\x05image\x12!\n" +
 	"\fmemory_bytes\x18\x0e \x01(\x03R\vmemoryBytes\x12\x17\n" +
 	"\ahas_ssh\x18\x0f \x01(\bR\x06hasSsh\x12%\n" +
-	"\x0esecret_changed\x18\x10 \x01(\bR\rsecretChanged\x12\x19\n" +
+	"\x0esecret_changed\x18\x10 \x01(\bR\rsecretChanged\x12\x18\n" +
+	"\awarning\x18\x11 \x01(\tR\awarning\x12\x19\n" +
 	"\bssh_user\x18\x14 \x01(\tR\asshUser\x12\x19\n" +
 	"\bssh_port\x18\x15 \x01(\rR\asshPort\"'\n" +
 	"\x06Change\x12\x1d\n" +

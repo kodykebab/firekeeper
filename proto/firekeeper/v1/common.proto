@@ -93,6 +93,8 @@ message WorkloadStatus {
   map<string, uint64> secret_versions = 18;
   // The maximum memory of a VM.
   int64 memory_bytes = 19;
+  // The paths that the image keeps in volumes of its own, because no mount of the manifest covers them.
+  repeated string image_volumes = 20;
 }
 
 // Workload is the current view of one workload. It holds no secret value.
@@ -116,6 +118,8 @@ message Workload {
   int64 memory_bytes = 14;
   bool has_ssh = 15;
   bool secret_changed = 16;
+  // A risk for a workload that otherwise works.
+  string warning = 17;
   // Set only with has_ssh.
   string ssh_user = 20;
   uint32 ssh_port = 21;

@@ -214,3 +214,35 @@ func TestSecretStaysSecret(t *testing.T) {
 		}
 	}
 }
+
+// TestImageVolume warns before data outside a volume of the stack is left behind.
+func TestImageVolume(t *testing.T) {
+	c := newCluster(t)
+	containers, _ := c.addNode("arch")
+	containers.SetImageVolumes("/data")
+	c.running("notes")
+	if warning := c.workload("notes").GetWarning(); !strings.Contains(warning, "The image keeps data in /data,") {
+		t.Errorf("the warning is %q", warning)
+	}
+	plan := func(image string) []string {
+		response, err := c.admin.stacks().Plan(t.Context(), connect.NewRequest(&pb.PlanRequest{Manifest: manifestOf("notes", "arch", image)}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return response.Msg.GetStacks()[0].GetWarnings()
+	}
+	if warnings := plan("web:1"); len(warnings) != 0 {
+		t.Errorf("no change, but %q", warnings)
+	}
+	if warnings := plan("web:2"); len(warnings) != 1 || !strings.Contains(warnings[0], "the container of web keeps data in /data") {
+		t.Errorf("the plan warns %q", warnings)
+	}
+	containers.SetImageVolumes()
+	if _, err := c.apply(c.admin, manifestOf("notes", "arch", "web:2")); err != nil {
+		t.Fatal(err)
+	}
+	c.waitFor("the warning ends with the new container", func() bool {
+		workload := c.workload("notes")
+		return workload.GetSummary() == pb.Summary_SUMMARY_RUNNING && workload.GetWarning() == ""
+	})
+}

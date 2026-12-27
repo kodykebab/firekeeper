@@ -24,6 +24,7 @@ type Containers struct {
 	names     map[string]string
 	images    map[string]bool
 	services  map[string]func(net.Conn)
+	volumes   []string
 
 	// IgnoreStop makes containers of these workloads ignore the stop signal.
 	IgnoreStop map[string]bool
@@ -94,6 +95,7 @@ func (c *Containers) Create(ctx context.Context, request runtime.CreateRequest) 
 		c.instances[id] = &instance{name: name, environment: request.Environment, Instance: model.Instance{
 			RuntimeID: id, WorkloadID: workload, Authority: request.Authority, Generation: request.Intent.Generation,
 			State: model.ObservedCreated, RawState: "created", ImageDigest: request.Image, Secrets: request.Secrets,
+			ImageVolumes: c.volumes,
 		}}
 		return nil
 	})

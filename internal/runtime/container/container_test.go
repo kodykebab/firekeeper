@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -48,7 +49,7 @@ func newDriver(t *testing.T) *Driver {
 		ctx := context.Background()
 		instances, _ := driver.List(ctx)
 		for _, instance := range instances {
-			if _, err := driver.client.ContainerRemove(ctx, instance.RuntimeID, client.ContainerRemoveOptions{Force: true}); err != nil {
+			if _, err := driver.client.ContainerRemove(ctx, instance.RuntimeID, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true}); err != nil {
 				t.Error(err)
 			}
 		}
@@ -226,5 +227,35 @@ func TestMissingVolumeIsRefused(t *testing.T) {
 	}
 	if _, err := os.Stat(missing); !errors.Is(err, os.ErrNotExist) {
 		t.Error("the runtime created the missing directory")
+	}
+}
+
+// TestImageVolumes uses an image that declares a volume for /data.
+func TestImageVolumes(t *testing.T) {
+	t.Parallel()
+	for name, mounted := range map[string]bool{"covered": true, "not covered": false} {
+		t.Run(name, func(t *testing.T) {
+			driver := newDriver(t)
+			digest, err := driver.Pull(t.Context(), "docker.io/library/redis:7-alpine")
+			if err != nil {
+				t.Fatal(err)
+			}
+			wanted := request(driver, "sleep 100")
+			wanted.Image = digest
+			var want []string
+			if mounted {
+				wanted.Intent.Volumes = []model.Volume{{Name: "data", Directory: t.TempDir()}}
+				wanted.Intent.Container.Mounts = []model.Mount{{Volume: "data", Path: "/data"}}
+			} else {
+				want = []string{"/data"}
+			}
+			if _, err := driver.Create(t.Context(), wanted); err != nil {
+				t.Fatal(err)
+			}
+			instances, err := driver.List(t.Context())
+			if err != nil || len(instances) != 1 || !slices.Equal(instances[0].ImageVolumes, want) {
+				t.Errorf("%+v, %v", instances, err)
+			}
+		})
 	}
 }

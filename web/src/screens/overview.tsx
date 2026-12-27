@@ -69,7 +69,7 @@ export function OverviewScreen() {
 
 function Problems({ nodes, workloads, receivedAt }: { nodes: Node[]; workloads: Workload[]; receivedAt: number }) {
   const badNodes = nodes.filter(nodeProblem);
-  const badWorkloads = workloads.filter((workload) => troubled.includes(workload.summary) || workload.secretChanged);
+  const badWorkloads = workloads.filter((workload) => troubled.includes(workload.summary) || workload.secretChanged || workload.warning);
   return (
     <Section title="Needs action">
       {badNodes.length + badWorkloads.length === 0 ? (
@@ -89,9 +89,16 @@ function Problems({ nodes, workloads, receivedAt }: { nodes: Node[]; workloads: 
                 {workload.stack}/{workload.name}
               </Link>
               <WorkloadState workload={workload} receivedAt={receivedAt} />
-              <p>
-                <Text text={workload.advice || (workload.secretChanged ? "Restart it to use the new secret." : "Read its logs.")} />
-              </p>
+              {(troubled.includes(workload.summary) || workload.secretChanged) && (
+                <p>
+                  <Text text={workload.advice || (workload.secretChanged ? "Restart it to use the new secret." : "Read its logs.")} />
+                </p>
+              )}
+              {workload.warning && (
+                <p>
+                  <Text text={workload.warning} />
+                </p>
+              )}
             </li>
           ))}
         </ul>
