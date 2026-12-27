@@ -1,0 +1,50 @@
+# Security limits
+
+This page says what Firekeeper protects and what it does not.
+
+## Rights on a host
+
+The agent runs as the user `firekeeper`. Its rights depend on the runtime:
+
+| Setup | What a person who controls the agent can do |
+| --- | --- |
+| `firekeeper-agent-setup podman` | Everything that the user `firekeeper` can do |
+| `firekeeper-agent-setup docker` | Everything that root can do on this host |
+| With `libvirt` | Everything that root can do on this host |
+
+Use rootless Podman when you can.
+
+An admin of the cluster decides which images run and which directories they get. With Docker, an admin therefore has the same power as root on each node.
+
+## Who can read secrets
+
+- The API and the web UI never show a secret value.
+- The controller encrypts secrets in its database, but the key is in the same state directory. A person who can read `/var/lib/firekeeper-controller` can read all secrets.
+- The agent saves the secrets of its own workloads, so that it can start them without the controller. A person with root access to a node can read the secrets of that node.
+- A secret in `env` is visible to everyone who can inspect the container. A secret file is safer, because the inspection shows only its path.
+- An app can print its secrets. Logs therefore need the operator role.
+
+## Snapshots
+
+Each node keeps the last five snapshots of the controller. They contain every secret and the key of the controller. They are encrypted, and only the recovery key or the controller key opens them. A person with the recovery key and one snapshot can take over the cluster.
+
+## Network
+
+- The controller listens on port 7443, and the agent listens on port 7444. Both refuse a public address.
+- Each connection uses mutual TLS with the keys that you approved at enrollment. Compare the fingerprint before you approve a node or a device.
+- A port of a container is open only on the node, unless the manifest says `bind: lan`.
+- Containers can reach your LAN and the internet. v0.1 does not isolate them.
+
+## Lost devices
+
+Run `fk device revoke` on another admin device. The controller refuses new calls of the lost device at once and ends its open streams within 60 seconds. An agent closes the open tunnels of this device when it next hears from the controller. A ticket for a new tunnel is valid for 60 seconds.
+
+## Roles
+
+| Role | Can do |
+| --- | --- |
+| `viewer` | See state, events and metrics |
+| `operator` | Also start, stop, restart, retry, read logs, and use `fk ssh` and `fk forward` |
+| `admin` | Everything |
+
+`fk grant DEVICE ROLE` gives a role for the whole cluster. Add `--node` or `--stack` to limit it.

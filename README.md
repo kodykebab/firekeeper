@@ -1,0 +1,46 @@
+# Firekeeper
+
+Firekeeper runs containers and VMs on your own machines. You describe a stack in a file, and Firekeeper keeps the stack in that state. It continues when the controller is offline, and it never shows an old state as if it were current.
+
+v0.1 is in development. There is no release yet.
+
+## Parts
+
+| Program | Where it runs | What it does |
+| --- | --- | --- |
+| `firekeeper-controller` | One small machine | Keeps the wanted state and the history |
+| `firekeeper-agent` | Each host with workloads | Creates, starts and stops the workloads |
+| `fk` | Your computer | Changes and shows the cluster. `fk ui` opens the web UI. |
+
+The controller and an agent can share one host.
+
+## Guides
+
+- [Quick start](docs/guide/quick-start.md)
+- [Manifest reference](docs/guide/manifest.md)
+- [Security limits](docs/guide/security.md)
+- [Restore a lost controller](docs/guide/restore.md)
+- [Troubleshooting](docs/guide/troubleshooting.md)
+
+## Development
+
+The [specification](docs/spec-v0.1.md) defines the behavior, and [decisions.md](docs/decisions.md) gives the reasons. The programs need Go, and the web UI needs Node.js 22.
+
+```sh
+npm --prefix web ci
+npm --prefix web run build
+go build -o bin/ ./cmd/...
+go test ./...
+```
+
+This command builds the packages with [GoReleaser](https://goreleaser.com). They appear in `.tmp/release`.
+
+```sh
+goreleaser release --snapshot --clean --skip=sign,docker
+```
+
+`sh packaging/test/run.sh debian` or `fedora` then installs them on a disposable host in Docker, runs a stack and restarts the host.
+
+## License
+
+[Apache License 2.0](LICENSE)

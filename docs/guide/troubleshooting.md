@@ -1,0 +1,77 @@
+# Troubleshooting
+
+Start with `fk status`. It shows each problem with its reason. `fk show STACK/WORKLOAD` adds the details and the next step.
+
+## A workload does not run
+
+| Reason | Meaning | What to do |
+| --- | --- | --- |
+| `ACTION_FAILED` | The runtime refused five times, for example because a port is in use | Fix the cause in the detail, then run `fk retry` |
+| `CRASH_LOOP` | The workload started five times in ten minutes | Read `fk logs`, fix the cause, then run `fk retry` |
+| `STOP_TIMEOUT` | The workload ignores the stop request | Wait, set `init: true`, or run `fk stop --force`, which can lose data |
+| `VOLUME_NOT_READY` | The directory or its filesystem is absent, or it is read-only | Mount the right disk. Firekeeper checks again every 30 seconds. |
+| `DEPENDENCY` | Another workload is not started or not healthy yet | Look at that workload |
+| `OPERATION_UNKNOWN` | A call to libvirt ended without a clear result | Check the VM on its host, then run `fk resolve` |
+| `PAUSED` | Another tool paused the workload | Resume or stop it with that tool |
+| `DUPLICATE` | Two containers have the same identity | Remove the wrong one on the host |
+| `NEWER_GENERATION` | The host has a newer container than the controller knows | Check whether the controller was [restored](restore.md) |
+| `DOMAIN_MISSING` | The VM does not exist on the host | Create it again, or run `fk rm` |
+| `DOMAIN_UNSAFE` | A setting of the VM is not safe | Change what the detail names. The [manifest reference](manifest.md#vms) lists the conditions. |
+| `DOMAIN_CRASHED` | The VM crashed and is not shut off | Shut it off on the host, then run `fk retry` |
+
+Firekeeper sends no forced stop by itself, and it does not go back to the old version when a new one fails. Apply the old manifest to go back.
+
+## A node is not ready
+
+| Reason | What to do |
+| --- | --- |
+| `RUNTIME_UNAVAILABLE` | Check that Podman, Docker or libvirt runs and that `/etc/firekeeper/agent.yaml` names the right socket |
+| `STATE_UNWRITABLE` | The agent cannot save its state. Check the free space of `/var/lib/firekeeper-agent`. Running workloads continue. |
+| `MAINTENANCE` | Someone set a hold. End it with `fk node unhold NODE`. |
+| `RECOVERY_HOLD` | [Resolve the differences](restore.md#5-resolve-differences) |
+
+## A node is offline
+
+`fk status` shows the last known state and its age. The workloads can still run, because the agent does not need the controller.
+
+1. Read the log on the node: `sudo journalctl -u firekeeper-agent -e`.
+2. Check that the node reaches the controller on TCP port 7443.
+3. Check that the node is approved: `fk node list`.
+4. If the address of the controller changed, run `sudo -u firekeeper firekeeper-agent set-controller ADDRESS:7443`.
+
+The agent service does not start before the node is enrolled.
+
+## The controller does not start
+
+Read its log: `sudo journalctl -u firekeeper-controller -e`.
+
+- A new LAN address breaks the `listen` entry in `/etc/firekeeper/controller.yaml`. Correct the entry, and give the host a fixed address. Then tell your [nodes and devices](restore.md#4-reconnect-the-nodes).
+- The controller refuses a database that a newer version wrote. Install the newer version.
+
+## A container cannot write to its volume
+
+The owner of the directory does not match the user in the container. With rootless Podman, root in the container is the user `firekeeper` on the host. Other users have IDs from the range of `firekeeper` in `/etc/subuid`. This command gives a directory to user 999 of the container:
+
+```sh
+cd / && sudo -u firekeeper podman unshare chown -R 999:999 /srv/data/notes
+```
+
+## `fk ssh` or `fk forward` fails
+
+- Your computer must reach the node on TCP port 7444.
+- The clocks of the controller and the node may differ by at most 60 seconds. The error names the difference.
+- For a VM in a bridged network, Firekeeper knows the address only after the VM talked to its host.
+
+## A metric is missing
+
+`NOT_SUPPORTED` for the disk use of a rootless container means that the user session has no `io` controller. `firekeeper-agent-setup podman` sets this up before the first container starts.
+
+## Stop all changes
+
+`fk node hold NODE` stops every change on a node, and the workloads continue. Without the controller, run this on the node:
+
+```sh
+sudo -u firekeeper firekeeper-agent hold
+```
+
+Then `sudo -u firekeeper firekeeper-agent unhold` ends the hold.

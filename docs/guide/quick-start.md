@@ -1,0 +1,99 @@
+# Quick start
+
+This guide installs the controller and an agent on one Linux host with systemd, and then runs a web server. The agent uses rootless Podman.
+
+There is no release yet. [Build the packages](../../README.md#development) first.
+
+## 1. Install
+
+Install Podman, then the packages `firekeeper-cli`, `firekeeper-controller` and `firekeeper-agent`. On Debian or Ubuntu:
+
+```sh
+sudo apt install podman ./firekeeper-*.deb
+```
+
+## 2. Start the controller
+
+```sh
+sudo fk init
+sudo systemctl enable --now firekeeper-controller
+fk status
+```
+
+`fk init` shows the recovery key once. Save it in a password manager. Without it, you cannot [restore a lost controller](restore.md).
+
+Run `fk init` with sudo from your own account. Your account then becomes the first admin.
+
+## 3. Add the host
+
+Prepare the host, then create an invitation:
+
+```sh
+sudo firekeeper-agent-setup podman
+fk node invite homelab
+```
+
+Run the command that `fk node invite` prints. It shows a fingerprint. Approve the node with this fingerprint, then start the agent:
+
+```sh
+fk node approve homelab FINGERPRINT
+sudo systemctl enable --now firekeeper-agent
+fk node list
+```
+
+The node is `online` after a few seconds.
+
+To add another host, install only `firekeeper-agent` there and repeat this step. The host must reach the controller on TCP port 7443. For `fk ssh` and `fk forward`, your computer must reach the host on TCP port 7444.
+
+## 4. Run a stack
+
+Save this as `hello.yaml`:
+
+```yaml
+apiVersion: firekeeper/v1
+kind: Stack
+name: hello
+node: homelab
+workloads:
+  web:
+    container:
+      image: docker.io/library/nginx:1.29-alpine
+      memory: 64Mi
+      ports:
+        - { container: 80, host: 8080 }
+    health: { http: { port: 80, path: / } }
+```
+
+```sh
+fk apply -f hello.yaml --wait
+curl http://localhost:8080
+```
+
+`fk apply` shows its plan and asks before it changes something. The port is open only on the host itself. Add `bind: lan` to the port to open it for your network.
+
+## 5. Look around
+
+| Command | Shows |
+| --- | --- |
+| `fk status` | Nodes, workloads and problems |
+| `fk logs -f hello/web` | The output of the container |
+| `fk top` | CPU, memory, network and disk use |
+| `fk ui` | The web UI in your browser |
+| `fk discover` | Containers and VMs that Firekeeper does not manage |
+
+`fk rm hello` removes the stack. Volume data always stays.
+
+## Use a second computer
+
+Run `fk device invite --role admin` on the first computer, and `fk device join TOKEN` on the second one. Then compare the fingerprint and approve it with `fk device approve`.
+
+## Keep data
+
+Create a directory on the host. The command prints the lines for the manifest:
+
+```sh
+sudo firekeeper-agent volume create /srv/data/notes
+sudo chown firekeeper: /srv/data/notes
+```
+
+With rootless Podman, root in the container is the user `firekeeper` on the host. An image that runs as another user needs a different owner. The [manifest reference](manifest.md#volumes) explains the fields.

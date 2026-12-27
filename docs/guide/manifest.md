@@ -1,0 +1,140 @@
+# Manifest reference
+
+A manifest describes one stack. A file can hold several manifests, with `---` between them. Firekeeper rejects unknown keys, duplicate keys and wrong units.
+
+The [JSON Schema](../../internal/manifest/schema.json) covers the same format. An editor can use it for completion.
+
+## Stack
+
+| Key | Required | Meaning |
+| --- | --- | --- |
+| `apiVersion` | Yes | `firekeeper/v1` |
+| `kind` | Yes | `Stack` |
+| `name` | Yes | 1 to 32 lowercase letters, digits or hyphens |
+| `node` | Yes | The node that runs the stack. It cannot change later. |
+| `volumes` | No | Directories on the node, by name |
+| `workloads` | Yes | Containers and VMs, by name |
+
+Workloads that you remove from the manifest continue to run. Only `fk rm` removes them.
+
+## Volumes
+
+| Key | Required | Meaning |
+| --- | --- | --- |
+| `directory` | Yes | An absolute path on the node |
+| `filesystem` | Yes | The UUID of the filesystem that holds the directory |
+
+`firekeeper-agent volume create DIRECTORY` creates the directory on the node and prints both values. A workload does not start when the filesystem is absent. This protects your data when a disk is not mounted.
+
+A volume needs a disk filesystem with a UUID. NFS, tmpfs and ZFS do not work in v0.1.
+
+## Workloads
+
+A workload has either `container` or `vm`.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `container` | | [A container](#containers) that Firekeeper creates |
+| `vm` | | [An existing VM](#vms) |
+| `health` | None | [A health check](#health-checks) |
+| `on_unhealthy` | `none` | `restart` restarts an unhealthy container. It needs a health check. |
+| `depends_on` | None | Other workloads of the stack, such as `{ db: healthy }`. The condition is `started` or `healthy`. |
+| `state` | | `running` or `stopped`. Without it, a new workload starts, and an existing one keeps its state. |
+| `stop_timeout` | `30s`, or `120s` for a VM | How long a graceful stop may take. Firekeeper never forces the stop after it. |
+| `ssh` | None | `{ user: dev, port: 22 }` allows `fk ssh`. The default port is 22. |
+
+A dependency only controls the order of the start. When it fails later, the workloads that need it continue.
+
+## Containers
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `image` | Required | An image with a tag or a digest. A short name means `docker.io`. |
+| `memory` | Required | A hard limit with a unit: `Ki`, `Mi`, `Gi` or `Ti`. Swap is off. |
+| `cpus` | No limit | CPU cores, such as `1.5` |
+| `command` | From the image | The program, as a list. It replaces the entry point of the image. |
+| `args` | From the image | The arguments, as a list |
+| `user` | From the image | The user in the container |
+| `init` | `false` | Adds a small init process. Use it for a program that does not handle the stop signal as process 1. |
+| `env` | None | Values, or secrets such as `{ secret: db-password }` |
+| `mounts` | None | See below |
+| `ports` | None | See below |
+
+A mount has a `path` in the container and either `volume` or `secret`. `read_only: true` protects a volume. A secret is always a read-only file.
+
+A port has these keys:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `container` | Required | The port in the container |
+| `host` | Required | The port on the node |
+| `bind` | `loopback` | `loopback` opens the port only on the node. `lan` opens it on the private network. |
+| `protocol` | `tcp` | `tcp` or `udp` |
+
+Firekeeper looks up an image tag once and keeps that exact image. `fk apply --pull` looks for a newer one.
+
+Firekeeper replaces the container when its configuration changes. Data outside a volume is then lost.
+
+## VMs
+
+`vm: { domain: UUID }` binds an existing libvirt VM. `virsh domuuid NAME` prints the UUID. Firekeeper starts and stops the VM. It never creates, changes or deletes it.
+
+The VM is blocked until all of these are true:
+
+- It is persistent and has no managed-save state.
+- Its autostart is off.
+- It does not restart by itself after a crash or a power-off.
+- libvirt can open each of its disks.
+- Each disk file outside the root filesystem has a volume in the manifest.
+
+## Health checks
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `tcp` | | A port that must accept a connection |
+| `http` | | `{ port: 8080, path: /healthz }` must answer with a status from 200 to 399 |
+| `runtime` | | `true` uses the health check of the image. Only for containers. |
+| `interval` | `15s` | The time between two checks |
+| `timeout` | `2s` | The longest wait for an answer |
+| `failures` | `3` | Failures in a row until the workload is unhealthy |
+
+A health check has exactly one of `tcp`, `http` and `runtime`. The ports are the ports of the workload, not of the node.
+
+With `on_unhealthy: restart`, Firekeeper restarts a container only if it was healthy before. A slow start therefore causes no restart.
+
+## Secrets
+
+`fk secret set NAME` reads the value from standard input. A manifest contains only the name. A new value does not restart a workload. `fk status` shows which workloads need a restart.
+
+## Example
+
+```yaml
+apiVersion: firekeeper/v1
+kind: Stack
+name: notes
+node: homelab
+volumes:
+  notes-db:
+    directory: /srv/firekeeper/notes-db
+    filesystem: 3f1c0b52-6a1e-4a6e-9f0e-0d9c5f1b7a11
+workloads:
+  db:
+    container:
+      image: docker.io/library/postgres:17
+      memory: 512Mi
+      env:
+        POSTGRES_PASSWORD: { secret: notes-db-password }
+      mounts:
+        - { volume: notes-db, path: /var/lib/postgresql/data }
+    health: { tcp: 5432 }
+  web:
+    container:
+      image: ghcr.io/example/notes:1.4
+      memory: 256Mi
+      cpus: 1.0
+      ports:
+        - { container: 8080, host: 8080, bind: lan }
+    health: { http: { port: 8080, path: /healthz } }
+    on_unhealthy: restart
+    depends_on: { db: healthy }
+```
