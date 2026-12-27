@@ -53,8 +53,9 @@ func (f fakeLogind) Inhibit(what, _, _, mode string) (dbus.UnixFD, *dbus.Error) 
 		return 0, dbus.MakeFailedError(err)
 	}
 	f.inhibitors <- read
+	descriptor := dbus.UnixFD(write.Fd())
 	time.AfterFunc(time.Second/2, func() { write.Close() }) // the reply carries a duplicate
-	return dbus.UnixFD(write.Fd()), nil
+	return descriptor, nil
 }
 
 // privateBus starts a bus for this test. It needs the program dbus-daemon.
