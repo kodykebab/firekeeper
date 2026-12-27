@@ -62,6 +62,7 @@ nfpms:
       - { src: packaging/firekeeper-agent.tmpfiles, dst: /usr/lib/tmpfiles.d/firekeeper-agent.conf }
       - { src: packaging/firekeeper-agent-setup, dst: /usr/bin/firekeeper-agent-setup, file_info: { mode: 0755 } }
     scripts: { postinstall: packaging/after-install.sh, preremove: packaging/before-remove-agent.sh }
+    archlinux: { scripts: { postupgrade: packaging/after-install.sh } }
   - <<: *package
     id: controller
     package_name: firekeeper-controller
@@ -72,6 +73,7 @@ nfpms:
       - { src: packaging/firekeeper-controller.service, dst: /usr/lib/systemd/system/firekeeper-controller.service }
       - { src: packaging/firekeeper-controller.sysusers, dst: /usr/lib/sysusers.d/firekeeper-controller.conf }
     scripts: { postinstall: packaging/after-install.sh, preremove: packaging/before-remove-controller.sh }
+    archlinux: { scripts: { postupgrade: packaging/after-install.sh } }
 
 dockers_v2:
   - ids: [fk, controller]

@@ -22,7 +22,8 @@ install() {
 	else
 		sudo dnf install -y -q /packages/*.rpm >/dev/null
 	fi
-	sudo fk init --recovery-recipient age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p
+	age-keygen 2>/dev/null >recovery.key
+	sudo fk init --recovery-recipient "$(age-keygen -y recovery.key)"
 	sudo systemctl enable -q --now firekeeper-controller
 	sudo firekeeper-agent-setup podman
 	wait_for "the controller answers" "fk status"
@@ -92,6 +93,29 @@ check() {
 discover() {
 	podman run -d --name old -e PASS=canary docker.io/library/busybox:1.37 sleep 9999 >/dev/null
 	wait_for "the existing container is found" "fk discover | grep old"
+}
+
+# restore loses the controller after a change that no snapshot has.
+restore() {
+	sudo systemctl stop firekeeper-controller
+	touch marker
+	# Without an old snapshot, the controller makes a new one when it starts.
+	sudo mv /var/lib/firekeeper-controller/snapshots /var/old-snapshots
+	sudo systemctl start firekeeper-controller
+	wait_for "the node has a new snapshot" "sudo find /var/lib/firekeeper-agent/snapshots -type f -newer marker | grep ."
+	fk stop demo/writer --wait
+	sudo systemctl stop firekeeper-controller
+	sudo mv /var/lib/firekeeper-controller /var/lost-controller
+	sudo mv /etc/firekeeper/controller.yaml /var/lost-controller.yaml
+
+	sudo firekeeper-agent snapshot export controller.age
+	grep AGE-SECRET recovery.key | sudo fk controller restore controller.age
+	sudo systemctl start firekeeper-controller
+	wait_for "the node waits for a decision" "fk status | grep 'homelab.*RECOVERY_HOLD'"
+	fk node recover homelab
+	fk node recover homelab --keep agent
+	wait_for "the later stop is kept" "fk status | grep 'demo/writer.* stopped'"
+	fk start demo/writer --wait
 }
 
 "$@"

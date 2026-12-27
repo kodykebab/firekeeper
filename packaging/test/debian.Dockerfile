@@ -2,7 +2,7 @@
 FROM debian:trixie
 RUN apt-get update -qq \
 	&& DEBIAN_FRONTEND=noninteractive apt-get install -y -qq systemd systemd-container dbus-user-session libpam-systemd polkitd \
-		podman uidmap passt iptables sudo curl e2fsprogs >/dev/null \
+		podman uidmap passt iptables sudo curl age e2fsprogs >/dev/null \
 	&& useradd --create-home --shell /bin/bash alex \
 	&& echo 'alex ALL=(ALL) NOPASSWD: ALL' >/etc/sudoers.d/alex \
 	&& printf '[network]\nfirewall_driver="iptables"\n' >/etc/containers/containers.conf

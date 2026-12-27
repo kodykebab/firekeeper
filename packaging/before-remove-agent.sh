@@ -1,7 +1,8 @@
 #!/bin/sh
 set -e
-# deb says "remove" and rpm says "0" for a removal, which is not an upgrade. The workloads and
-# the state directories stay.
-case "${1:-remove}" in
-	remove | 0) [ ! -d /run/systemd/system ] || systemctl disable --now "firekeeper-agent.service" 2>/dev/null || true ;;
+# This runs before an upgrade too: deb says "upgrade", and rpm says "1". pacman gives a version and
+# calls it only for a removal. The workloads and the state directories stay.
+case "${1:-}" in
+	upgrade | failed-upgrade | deconfigure | 1) ;;
+	*) [ ! -d /run/systemd/system ] || systemctl disable --now firekeeper-agent.service 2>/dev/null || true ;;
 esac

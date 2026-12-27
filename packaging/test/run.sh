@@ -9,7 +9,7 @@ name=firekeeper-test-$distribution
 docker build -q -t $name -f "packaging/test/$distribution.Dockerfile" packaging/test >/dev/null
 docker rm -f -v $name >/dev/null 2>&1 || true
 trap 'docker rm -f -v $name >/dev/null' EXIT
-packages=$PWD/.tmp/packages
+packages=$PWD/.tmp/packages/$distribution
 mkdir -p "$packages"
 rm -f "$packages"/*.deb "$packages"/*.rpm
 cp .tmp/release/*_linux_"$architecture".deb .tmp/release/*_linux_"$architecture".rpm "$packages"
@@ -33,5 +33,7 @@ docker exec $name systemctl poweroff || true
 docker wait $name >/dev/null
 docker start $name >/dev/null
 sleep 3
+on_host check
+on_host restore
 on_host check
 echo "PASS"
