@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -230,6 +231,7 @@ func (s *agentSession) sendIntent(ctx context.Context) error {
 	var intent model.NodeIntent
 	var registry *pb.ImageRegistry
 	var routing *pb.Routing
+	var backups model.BackupPlan
 	agreed, observed := false, &pb.ObservedSet{}
 	err := s.store.Read(ctx, func(tx *store.Tx) error {
 		node, err := tx.Node(s.node.ID)
@@ -248,6 +250,9 @@ func (s *agentSession) sendIntent(ctx context.Context) error {
 			return err
 		}
 		if routing, err = s.routingFor(tx, s.node.ID); err != nil {
+			return err
+		}
+		if backups, err = s.backupPlan(tx, s.node.ID); err != nil {
 			return err
 		}
 		intent, err = s.nodeIntent(tx, s.node.ID)
@@ -280,7 +285,15 @@ func (s *agentSession) sendIntent(ctx context.Context) error {
 		return err
 	}
 	s.sent++
-	return s.stream.Send(&pb.SessionResponse{Message: &pb.SessionResponse_Intent{Intent: wire.FromNodeIntent(intent, s.sent)}})
+	if err := s.stream.Send(&pb.SessionResponse{Message: &pb.SessionResponse_Intent{Intent: wire.FromNodeIntent(intent, s.sent)}}); err != nil {
+		return err
+	}
+	// The plan names workloads of the intent, so it comes after it.
+	content, err := json.Marshal(backups)
+	if err != nil {
+		return err
+	}
+	return s.stream.Send(&pb.SessionResponse{Message: &pb.SessionResponse_BackupPlan{BackupPlan: &pb.BackupPlan{Content: content}}})
 }
 
 func (s *agentSession) handle(ctx context.Context, message *pb.SessionRequest) error {
@@ -296,6 +309,8 @@ func (s *agentSession) handle(ctx context.Context, message *pb.SessionRequest) e
 		}
 	case *pb.SessionRequest_Report:
 		return s.report(ctx, content.Report)
+	case *pb.SessionRequest_BackupReport:
+		return s.takeBackupReport(ctx, content.BackupReport)
 	case *pb.SessionRequest_Inventory:
 		return s.inventory(ctx, content.Inventory)
 	case *pb.SessionRequest_Metrics:

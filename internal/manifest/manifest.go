@@ -29,6 +29,8 @@ type Stack struct {
 	Node      string
 	Volumes   []model.Volume
 	Workloads []Workload
+	// Backup is nil for a stack without backups.
+	Backup *model.BackupPolicy
 }
 
 // Workload is one workload of a stack. Its intent has no identity and no generation yet.

@@ -21,6 +21,7 @@ func Export(stack Stack) ([]byte, error) {
 	for _, entry := range stack.Workloads {
 		file.Workloads[entry.Intent.Name] = exportWorkload(entry)
 	}
+	file.exportBackup(stack.Backup)
 	var output bytes.Buffer
 	encoder := yaml.NewEncoder(&output)
 	encoder.SetIndent(2)

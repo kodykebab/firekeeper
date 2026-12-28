@@ -17,6 +17,7 @@ type document struct {
 	Name       string              `yaml:"name"`
 	Node       string              `yaml:"node"`
 	Volumes    map[string]volume   `yaml:"volumes,omitempty"`
+	Backup     *backup             `yaml:"backup,omitempty"`
 	Workloads  map[string]workload `yaml:"workloads"`
 }
 
@@ -36,6 +37,7 @@ type workload struct {
 	Route       *route            `yaml:"route,omitempty"`
 	State       string            `yaml:"state,omitempty"`
 	StopTimeout duration          `yaml:"stop_timeout,omitempty"`
+	Backup      *workloadBackup   `yaml:"backup,omitempty"`
 }
 
 type idle struct {

@@ -14,6 +14,28 @@
       "propertyNames": { "$ref": "#/$defs/name" },
       "additionalProperties": { "$ref": "#/$defs/volume" }
     },
+    "backup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target"],
+      "description": "The node of the stack copies its volumes to the target once a day.",
+      "properties": {
+        "target": { "$ref": "#/$defs/name", "description": "A backup target of the cluster." },
+        "at": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$", "default": "03:00", "description": "The local time of the node." },
+        "exclude": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/name" }, "description": "Volumes that no backup holds." },
+        "keep": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "How many backups stay. The default is 7 daily, 4 weekly and 6 monthly ones.",
+          "properties": {
+            "daily": { "type": "integer", "minimum": 0 },
+            "weekly": { "type": "integer", "minimum": 0 },
+            "monthly": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "freeze_limit": { "$ref": "#/$defs/duration", "default": "10m", "description": "The longest time in which a backup keeps the containers frozen." }
+      }
+    },
     "workloads": {
       "type": "object",
       "minProperties": 1,
@@ -76,7 +98,15 @@
           }
         },
         "state": { "enum": ["running", "stopped"] },
-        "stop_timeout": { "$ref": "#/$defs/duration" }
+        "stop_timeout": { "$ref": "#/$defs/duration" },
+        "backup": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["dump"],
+          "properties": {
+            "dump": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "A command in the container. Its output is a part of the backup." }
+          }
+        }
       }
     },
     "container": {

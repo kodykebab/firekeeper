@@ -30,7 +30,7 @@ func (t *Tx) AdoptIntent(nodeID string, encoded model.EncodedIntent) error {
 	if err != nil {
 		return err
 	}
-	_, err = t.tx.Exec(`INSERT INTO stacks VALUES (?, ?, 1) ON CONFLICT (name) DO UPDATE SET revision = revision + 1`, intent.Stack, nodeID)
+	_, err = t.tx.Exec(`INSERT INTO stacks (name, node_id, revision) VALUES (?, ?, 1) ON CONFLICT (name) DO UPDATE SET revision = revision + 1`, intent.Stack, nodeID)
 	if err != nil {
 		return err
 	}

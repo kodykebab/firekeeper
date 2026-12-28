@@ -9,7 +9,6 @@ import (
 
 	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
-	"github.com/kodykebab/firekeeper/internal/manifest"
 	"github.com/kodykebab/firekeeper/internal/model"
 )
 
@@ -43,6 +42,7 @@ func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.App
 		return nil, err
 	}
 	response := &pb.ApplyResponse{}
+	backupsChanged := false
 	err = s.change(ctx, request.Msg, response, func(tx *store.Tx) (nodeIDs []string, err error) {
 		for _, stack := range stacks {
 			plan, err := s.planStack(ctx, tx, stack, request.Msg.GetPull())
@@ -59,6 +59,14 @@ func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.App
 			if err != nil {
 				return nil, err
 			}
+			if plan.backupChanged {
+				backupsChanged = true
+				if plan.backup != nil {
+					if err := s.addBackupRepository(tx, plan.name, plan.backup.Target); err != nil {
+						return nil, err
+					}
+				}
+			}
 			response.JobIds = append(response.JobIds, jobs...)
 			if len(jobs) > 0 && !slices.Contains(nodeIDs, plan.node.ID) {
 				nodeIDs = append(nodeIDs, plan.node.ID)
@@ -69,6 +77,9 @@ func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.App
 		}
 		return nodeIDs, nil
 	})
+	if err == nil && backupsChanged {
+		s.fleet.allIntentsChanged() // the node with the target needs its new plan too
+	}
 	return connect.NewResponse(response), err
 }
 
@@ -212,14 +223,7 @@ func (s stackService) Export(ctx context.Context, request *connect.Request[pb.Ex
 		if err != nil {
 			return err
 		}
-		exported := manifest.Stack{Name: stack.Name, Node: node.Name, Volumes: stack.Volumes}
-		for _, workload := range workloads {
-			if workload.Intent.Desired != model.DesiredRemoved {
-				exported.Workloads = append(exported.Workloads, manifest.Workload{Intent: workload.Intent, StateSet: workload.Intent.Desired == model.DesiredStopped})
-			}
-		}
-		text, err := manifest.Export(exported)
-		response.Manifest = string(text)
+		response.Manifest, err = exportStack(stack, node, workloads)
 		return err
 	})
 	return connect.NewResponse(response), err

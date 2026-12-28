@@ -1,0 +1,194 @@
+syntax = "proto3";
+
+package firekeeper.v1;
+
+option go_package = "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1";
+
+import "firekeeper/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+// The manifest of a stack names its target. The node of the stack makes the backups on its own.
+service BackupService {
+  rpc ListBackups(ListBackupsRequest) returns (ListBackupsResponse);
+  rpc StartBackup(StartBackupRequest) returns (StartBackupResponse);
+  // Puts the volumes of a stack back. The replaced data stays in the volumes.
+  rpc RestoreBackup(RestoreBackupRequest) returns (RestoreBackupResponse);
+  // Writes a backup and a changed manifest into an empty directory.
+  rpc ExtractBackup(ExtractBackupRequest) returns (ExtractBackupResponse);
+  // Deletes the data that restores replaced.
+  rpc DiscardReplaced(DiscardReplacedRequest) returns (DiscardReplacedResponse);
+  rpc ListBackupTargets(ListBackupTargetsRequest) returns (ListBackupTargetsResponse);
+  // Adds a target or replaces its settings.
+  rpc SetBackupTarget(SetBackupTargetRequest) returns (SetBackupTargetResponse);
+  // Forgets a target and its keys. The files in it stay, but nobody can read them any more.
+  rpc RemoveBackupTarget(RemoveBackupTargetRequest) returns (RemoveBackupTargetResponse);
+}
+
+enum BackupAction {
+  BACKUP_ACTION_UNSPECIFIED = 0;
+  BACKUP_ACTION_BACKUP = 1;
+  BACKUP_ACTION_RESTORE = 2;
+  BACKUP_ACTION_EXTRACT = 3;
+  BACKUP_ACTION_DISCARD = 4;
+}
+
+message Backup {
+  string id = 1;
+  google.protobuf.Timestamp at = 2;
+  int64 files = 3;
+  // The size of the files, not of the data in the target.
+  int64 size_bytes = 4;
+  repeated string volumes = 5;
+  repeated string dumps = 6;
+  string target = 7;
+}
+
+// StackBackups is what the controller knows about the backups of one stack.
+message StackBackups {
+  string stack = 1;
+  // Empty for a stack that no longer exists.
+  string node = 2;
+  // Empty for a stack without `backup` in its manifest.
+  string target = 3;
+  // The local time of the node, such as "03:00".
+  string at = 4;
+  // The volumes that hold data, and those of them that no backup holds.
+  repeated string volumes = 5;
+  repeated string excluded_volumes = 6;
+  // Set while the node works on these backups.
+  BackupAction running = 7;
+  google.protobuf.Timestamp running_since = 8;
+  // Why the last run failed. Empty when it did not.
+  string error = 9;
+  google.protobuf.Timestamp failed_at = 10;
+  google.protobuf.Timestamp next_at = 11;
+  // Set while the volumes still hold the data that a restore replaced.
+  google.protobuf.Timestamp replaced_at = 12;
+  // The newest first.
+  repeated Backup backups = 13;
+  // The newest request of a user.
+  BackupRequest request = 14;
+}
+
+message BackupRequest {
+  string id = 1;
+  BackupAction action = 2;
+  string node = 3;
+  string actor = 4;
+  google.protobuf.Timestamp created_at = 5;
+  // Not set while the node still has to finish it.
+  google.protobuf.Timestamp finished_at = 6;
+  string error = 7;
+  string backup_id = 8;
+  string directory = 9;
+}
+
+message BackupTarget {
+  string name = 1;
+  oneof place {
+    DirectoryTarget directory = 2;
+    S3Target s3 = 3;
+    SftpTarget sftp = 4;
+  }
+  // The stacks that use it now.
+  repeated string stacks = 5;
+  // How many stacks have backups there, also those that no longer use it.
+  int32 repositories = 6;
+}
+
+// DirectoryTarget is a directory on a node of the cluster. The agent of the node must own it.
+message DirectoryTarget {
+  string node = 1;
+  string directory = 2;
+  string filesystem_uuid = 3;
+}
+
+message S3Target {
+  // A host with an optional port. "http://" in front turns TLS off.
+  string endpoint = 1;
+  string bucket = 2;
+  string prefix = 3;
+  string region = 4;
+  string access_key = 5;
+  // Never returned. Empty in a change keeps the saved one.
+  string secret_key = 6 [debug_redact = true];
+}
+
+message SftpTarget {
+  string host = 1;
+  uint32 port = 2;
+  string user = 3;
+  string directory = 4;
+  // Never returned. Empty in a change keeps the saved one.
+  string private_key = 5 [debug_redact = true];
+  // The public key of the server, such as "ssh-ed25519 AAAA...".
+  string host_key = 6;
+}
+
+message ListBackupsRequest {}
+
+message ListBackupsResponse {
+  repeated StackBackups stacks = 1;
+}
+
+message StartBackupRequest {
+  Change change = 1;
+  string stack = 2;
+}
+
+message StartBackupResponse {
+  string request_id = 1;
+}
+
+message RestoreBackupRequest {
+  Change change = 1;
+  string stack = 2;
+  string backup_id = 3;
+}
+
+message RestoreBackupResponse {
+  string request_id = 1;
+}
+
+message ExtractBackupRequest {
+  Change change = 1;
+  string stack = 2;
+  string backup_id = 3;
+  string node = 4;
+  string directory = 5;
+}
+
+message ExtractBackupResponse {
+  string request_id = 1;
+}
+
+message DiscardReplacedRequest {
+  Change change = 1;
+  string stack = 2;
+}
+
+message DiscardReplacedResponse {
+  string request_id = 1;
+}
+
+message ListBackupTargetsRequest {}
+
+message ListBackupTargetsResponse {
+  repeated BackupTarget targets = 1;
+}
+
+message SetBackupTargetRequest {
+  Change change = 1;
+  BackupTarget target = 2;
+}
+
+message SetBackupTargetResponse {}
+
+message RemoveBackupTargetRequest {
+  Change change = 1;
+  string name = 2;
+  // The caller knows that the backups of this many stacks become unreadable.
+  int32 repositories = 3;
+}
+
+message RemoveBackupTargetResponse {}

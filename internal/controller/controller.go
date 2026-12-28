@@ -147,6 +147,7 @@ func (c *Controller) api() http.Handler {
 	mux.Handle(pbconnect.NewIdentityServiceHandler(identityService{Controller: c}, options...))
 	mux.Handle(pbconnect.NewAccessServiceHandler(accessService{c}, options...))
 	mux.Handle(pbconnect.NewSecretServiceHandler(secretService{c}, options...))
+	mux.Handle(pbconnect.NewBackupServiceHandler(backupService{c}, options...))
 	mux.Handle(pbconnect.NewTailnetServiceHandler(tailnetService{c}, options...))
 	mux.Handle(pbconnect.NewCloudflareServiceHandler(cloudflareService{c}, options...))
 	return mux
@@ -155,6 +156,7 @@ func (c *Controller) api() http.Handler {
 // monitor reports nodes that become silent and deletes old history.
 func (c *Controller) monitor(ctx context.Context) {
 	lost := map[string]bool{}
+	reported := map[string]string{} // the stacks with an old backup
 	check := time.NewTicker(5 * time.Second)
 	defer check.Stop()
 	trim := time.NewTicker(time.Hour)
@@ -167,6 +169,17 @@ func (c *Controller) monitor(ctx context.Context) {
 			if err := c.store.Write(ctx, actorController, (*store.Tx).Trim); err != nil {
 				c.log.Error("cannot delete old history", "error", err)
 			}
+			stale, err := c.staleBackups(ctx)
+			if err != nil {
+				c.log.Error("cannot check the age of the backups", "error", err)
+				continue
+			}
+			for stack, nodeID := range stale {
+				if _, known := reported[stack]; !known {
+					c.nodeEvent(ctx, nodeID, store.Event{Kind: "backup.old", Severity: store.SeverityError, Stack: stack, Message: "the newest backup is older than two days"})
+				}
+			}
+			reported = stale
 		case <-check.C:
 			for nodeID, silent := range c.fleet.silent() {
 				if silent && !lost[nodeID] {

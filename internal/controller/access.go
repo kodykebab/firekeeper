@@ -62,6 +62,15 @@ var rules = map[string]rule{
 	pbconnect.CloudflareServiceConnectProcedure:    {role: store.RoleAdmin},
 	pbconnect.CloudflareServiceDisconnectProcedure: {role: store.RoleAdmin},
 
+	pbconnect.BackupServiceListBackupsProcedure:        {role: store.RoleViewer, scoped: true},
+	pbconnect.BackupServiceStartBackupProcedure:        {role: store.RoleOperator, scoped: true},
+	pbconnect.BackupServiceRestoreBackupProcedure:      {role: store.RoleAdmin, scoped: true},
+	pbconnect.BackupServiceExtractBackupProcedure:      {role: store.RoleAdmin, scoped: true},
+	pbconnect.BackupServiceDiscardReplacedProcedure:    {role: store.RoleAdmin, scoped: true},
+	pbconnect.BackupServiceListBackupTargetsProcedure:  {role: store.RoleAdmin},
+	pbconnect.BackupServiceSetBackupTargetProcedure:    {role: store.RoleAdmin},
+	pbconnect.BackupServiceRemoveBackupTargetProcedure: {role: store.RoleAdmin},
+
 	pbconnect.SecretServiceSetProcedure:    {role: store.RoleAdmin},
 	pbconnect.SecretServiceListProcedure:   {role: store.RoleAdmin},
 	pbconnect.SecretServiceRemoveProcedure: {role: store.RoleAdmin},

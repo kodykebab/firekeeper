@@ -41,6 +41,8 @@ message StackPlan {
   uint64 revision = 3;
   repeated PlannedWorkload workloads = 4;
   repeated string warnings = 5;
+  // The manifest changes the backups of the stack. This needs no job.
+  bool changes_backup = 6;
 }
 
 message PlanRequest {

@@ -69,7 +69,8 @@ func TestExampleOfTheSpec(t *testing.T) {
 func TestExportGivesTheSameStack(t *testing.T) {
 	stacks, err := Parse(strings.NewReader(strings.NewReplacer(
 		"      memory: 512Mi\n", "      memory: 512Mi\n      lan: true\n",
-		"    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: { freeze_after: 10m }\n    route: { host: notes-db.local, port: 5432 }\n",
+		"    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: { freeze_after: 10m }\n    route: { host: notes-db.local, port: 5432 }\n    backup: { dump: [pg_dump, app] }\n",
+		"node: arch\n", "node: arch\nbackup: { target: nas, at: \"04:30\", exclude: [notes-db], keep: { daily: 2, weekly: 0, monthly: 1 }, freeze_limit: 5m }\n",
 	).Replace(readExample(t))))
 	if err != nil {
 		t.Fatal(err)
@@ -87,6 +88,12 @@ func TestExportGivesTheSameStack(t *testing.T) {
 	}
 	if route := stacks[0].Workloads[0].Intent.Route; route == nil || *route != (model.Route{Host: "notes-db.local", Port: 5432}) {
 		t.Errorf("route %v", route)
+	}
+	if policy, want := stacks[0].Backup, (&model.BackupPolicy{
+		Target: "nas", At: "04:30", Exclude: []string{"notes-db"}, Keep: model.Keep{Daily: 2, Monthly: 1}, FreezeLimit: model.Duration(5 * time.Minute),
+		Dumps: map[string][]string{"db": {"pg_dump", "app"}},
+	}); !reflect.DeepEqual(policy, want) {
+		t.Errorf("backup %+v", policy)
 	}
 	if stacks[0].Workloads[0].Intent.Isolated() {
 		t.Error("lan: true does not count")
@@ -130,6 +137,11 @@ func TestRejected(t *testing.T) {
 		{"route with an address", "    stop_timeout: 120s", "    route: { host: 192.168.1.20, port: 80 }", "route.host must be a name with a dot", false},
 		{"route with two parts", "    stop_timeout: 120s", "    route: { host: a.notes.local, port: 80 }", "only one part before .local", onlyParser},
 		{"route without a port", "    stop_timeout: 120s", "    route: { host: notes.local }", "route.port is required", false},
+		{"backup without a target", "node: arch\n", "node: arch\nbackup: { at: \"04:30\" }\n", "backup.target", false},
+		{"backup at a wrong time", "node: arch\n", "node: arch\nbackup: { target: nas, at: \"4:30\" }\n", "is not a time such as 03:00", false},
+		{"backup without an unknown volume", "node: arch\n", "node: arch\nbackup: { target: nas, exclude: [other] }\n", "not a declared volume", onlyParser},
+		{"dump without a target", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    backup: { dump: [pg_dump] }\n", "the stack needs `backup` with a target", onlyParser},
+		{"empty dump", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    backup: { dump: [] }\n", "backup", false},
 		{"wrong version", "firekeeper/v1", "firekeeper/v2", "apiVersion must be", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {

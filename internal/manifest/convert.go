@@ -57,6 +57,10 @@ func (d document) stack() (Stack, error) {
 		intent.Stack, intent.Name = d.Name, name
 		stack.Workloads = append(stack.Workloads, Workload{Intent: intent, StateSet: d.Workloads[name].State != ""})
 	}
+	var err error
+	if stack.Backup, err = d.backupPolicy(); err != nil {
+		return Stack{}, err
+	}
 	if err := d.checkCycles(); err != nil {
 		return Stack{}, err
 	}

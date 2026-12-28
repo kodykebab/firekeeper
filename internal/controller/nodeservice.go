@@ -83,6 +83,15 @@ func (s nodeService) Remove(ctx context.Context, request *connect.Request[pb.Nod
 		if node, err = tx.Node(request.Msg.GetId()); err != nil {
 			return nil, err
 		}
+		targets, err := s.backupTargets(tx)
+		if err != nil {
+			return nil, err
+		}
+		for name, target := range targets {
+			if target.Directory != nil && target.Directory.NodeID == node.ID {
+				return nil, invalid("the backup target %s is a directory of the node %s", name, node.Name)
+			}
+		}
 		if err := tx.RemoveNode(node.ID); err != nil {
 			return nil, err
 		}

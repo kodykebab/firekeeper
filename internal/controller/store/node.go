@@ -162,7 +162,7 @@ func (t *Tx) ForgetMachines() error {
 	return err
 }
 
-// RemoveNode forgets a node that has no stack.
+// RemoveNode forgets a node that has no stack. Its open requests about backups go with it.
 func (t *Tx) RemoveNode(id string) error {
 	var stacks int
 	if err := t.tx.QueryRow("SELECT count(*) FROM stacks WHERE node_id = ?", id).Scan(&stacks); err != nil {

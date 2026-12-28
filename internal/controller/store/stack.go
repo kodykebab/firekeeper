@@ -16,6 +16,8 @@ type Stack struct {
 	NodeID   string
 	Revision uint64
 	Volumes  []model.Volume
+	// Backup is nil for a stack without backups.
+	Backup *model.BackupPolicy
 }
 
 // Workload is one saved intent with the last observation.
@@ -34,6 +36,9 @@ func (t *Tx) Stack(name string) (Stack, error) {
 	err := t.tx.QueryRow("SELECT node_id, revision FROM stacks WHERE name = ?", name).Scan(&stack.NodeID, &stack.Revision)
 	if err != nil {
 		return Stack{}, found(err)
+	}
+	if stack.Backup, err = t.backupPolicy(name); err != nil {
+		return Stack{}, err
 	}
 	rows, err := t.tx.Query("SELECT name, directory, filesystem_uuid FROM volumes WHERE stack = ? ORDER BY name", name)
 	if err != nil {
@@ -58,11 +63,14 @@ func (t *Tx) StackNames() ([]string, error) {
 // which is zero for a new stack.
 func (t *Tx) SaveStack(stack Stack, expected uint64) error {
 	if expected == 0 {
-		err := t.exec(ErrVersion, "INSERT INTO stacks VALUES (?, ?, 1) ON CONFLICT DO NOTHING", stack.Name, stack.NodeID)
+		err := t.exec(ErrVersion, "INSERT INTO stacks (name, node_id, revision) VALUES (?, ?, 1) ON CONFLICT DO NOTHING", stack.Name, stack.NodeID)
 		if err != nil {
 			return err
 		}
 	} else if err := t.TouchStack(stack.Name, expected); err != nil {
+		return err
+	}
+	if err := t.saveBackupPolicy(stack.Name, stack.Backup); err != nil {
 		return err
 	}
 	if _, err := t.tx.Exec("DELETE FROM volumes WHERE stack = ?", stack.Name); err != nil {

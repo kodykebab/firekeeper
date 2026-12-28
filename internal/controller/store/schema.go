@@ -159,4 +159,34 @@ ALTER TABLE nodes ADD COLUMN build_limits TEXT NOT NULL DEFAULT '{}';
 `, `
 -- null until an admin chooses
 ALTER TABLE meta ADD COLUMN shells_allowed INTEGER;
+`, `
+-- null without backups
+ALTER TABLE stacks ADD COLUMN backup TEXT;
+
+CREATE TABLE backup_targets (
+	name TEXT PRIMARY KEY,
+	content BLOB NOT NULL
+) STRICT;
+
+-- outlives its stack, so a removed stack can come back
+CREATE TABLE backup_repositories (
+	stack TEXT NOT NULL,
+	target TEXT NOT NULL REFERENCES backup_targets,
+	path TEXT NOT NULL UNIQUE,
+	password BLOB NOT NULL,
+	status TEXT NOT NULL DEFAULT '{}',
+	PRIMARY KEY (stack, target)
+) STRICT;
+
+CREATE TABLE backup_requests (
+	id TEXT PRIMARY KEY,
+	node_id TEXT NOT NULL REFERENCES nodes ON DELETE CASCADE,
+	stack TEXT NOT NULL,
+	target TEXT NOT NULL REFERENCES backup_targets,
+	content TEXT NOT NULL,
+	actor TEXT NOT NULL,
+	created_at INTEGER NOT NULL,
+	finished_at INTEGER NOT NULL DEFAULT 0,
+	error TEXT NOT NULL DEFAULT ''
+) STRICT;
 `}

@@ -160,9 +160,11 @@ type StackPlan struct {
 	Stack string                 `protobuf:"bytes,1,opt,name=stack,proto3" json:"stack,omitempty"`
 	Node  string                 `protobuf:"bytes,2,opt,name=node,proto3" json:"node,omitempty"`
 	// Apply sends this revision back. Zero means that the stack is new.
-	Revision      uint64             `protobuf:"varint,3,opt,name=revision,proto3" json:"revision,omitempty"`
-	Workloads     []*PlannedWorkload `protobuf:"bytes,4,rep,name=workloads,proto3" json:"workloads,omitempty"`
-	Warnings      []string           `protobuf:"bytes,5,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	Revision  uint64             `protobuf:"varint,3,opt,name=revision,proto3" json:"revision,omitempty"`
+	Workloads []*PlannedWorkload `protobuf:"bytes,4,rep,name=workloads,proto3" json:"workloads,omitempty"`
+	Warnings  []string           `protobuf:"bytes,5,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	// The manifest changes the backups of the stack. This needs no job.
+	ChangesBackup bool `protobuf:"varint,6,opt,name=changes_backup,json=changesBackup,proto3" json:"changes_backup,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -230,6 +232,13 @@ func (x *StackPlan) GetWarnings() []string {
 		return x.Warnings
 	}
 	return nil
+}
+
+func (x *StackPlan) GetChangesBackup() bool {
+	if x != nil {
+		return x.ChangesBackup
+	}
+	return false
 }
 
 type PlanRequest struct {
@@ -966,13 +975,14 @@ const file_firekeeper_v1_stack_proto_rawDesc = "" +
 	"\x06change\x18\x02 \x01(\x0e2\x1c.firekeeper.v1.PlannedChangeR\x06change\x12-\n" +
 	"\x12replaces_container\x18\x03 \x01(\bR\x11replacesContainer\x125\n" +
 	"\adesired\x18\x04 \x01(\x0e2\x1b.firekeeper.v1.DesiredStateR\adesired\x12\x16\n" +
-	"\x06fields\x18\x05 \x03(\tR\x06fields\"\xab\x01\n" +
+	"\x06fields\x18\x05 \x03(\tR\x06fields\"\xd2\x01\n" +
 	"\tStackPlan\x12\x14\n" +
 	"\x05stack\x18\x01 \x01(\tR\x05stack\x12\x12\n" +
 	"\x04node\x18\x02 \x01(\tR\x04node\x12\x1a\n" +
 	"\brevision\x18\x03 \x01(\x04R\brevision\x12<\n" +
 	"\tworkloads\x18\x04 \x03(\v2\x1e.firekeeper.v1.PlannedWorkloadR\tworkloads\x12\x1a\n" +
-	"\bwarnings\x18\x05 \x03(\tR\bwarnings\"=\n" +
+	"\bwarnings\x18\x05 \x03(\tR\bwarnings\x12%\n" +
+	"\x0echanges_backup\x18\x06 \x01(\bR\rchangesBackup\"=\n" +
 	"\vPlanRequest\x12\x1a\n" +
 	"\bmanifest\x18\x01 \x01(\tR\bmanifest\x12\x12\n" +
 	"\x04pull\x18\x02 \x01(\bR\x04pull\"@\n" +

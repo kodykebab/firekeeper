@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -24,6 +26,9 @@ type stackPlan struct {
 	changes  []plannedChange
 	changed  bool
 	warnings []string
+	// backup is nil for a stack without backups.
+	backup        *model.BackupPolicy
+	backupChanged bool
 	// cloudflare is the last known state of the account.
 	cloudflare *pb.Cloudflare
 }
@@ -70,7 +75,12 @@ func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifes
 		return stackPlan{}, err
 	}
 	plan.volumes = keepVolumes(wanted, workloads)
-	plan.changed = saved.Revision == 0 || !slices.Equal(saved.Volumes, plan.volumes)
+	plan.backup = keepDumps(wanted, saved, workloads)
+	plan.backupChanged = !reflect.DeepEqual(saved.Backup, plan.backup)
+	if saved.Backup != nil && plan.backup == nil {
+		plan.warnings = append(plan.warnings, "the stack has no backups any more. The present ones stay")
+	}
+	plan.changed = saved.Revision == 0 || !slices.Equal(saved.Volumes, plan.volumes) || plan.backupChanged
 	existing, imageVolumes := map[string]model.Intent{}, map[string][]string{}
 	for _, workload := range workloads {
 		existing[workload.Intent.Name] = workload.Intent
@@ -113,6 +123,24 @@ func keepVolumes(wanted manifest.Stack, saved []store.Workload) []model.Volume {
 	}
 	slices.SortFunc(volumes, func(a, b model.Volume) int { return strings.Compare(a.Name, b.Name) })
 	return volumes
+}
+
+// keepDumps adds the dumps of the workloads that the manifest leaves out.
+func keepDumps(wanted manifest.Stack, saved store.Stack, workloads []store.Workload) *model.BackupPolicy {
+	if wanted.Backup == nil || saved.Backup == nil {
+		return wanted.Backup
+	}
+	policy := *wanted.Backup
+	for _, workload := range leftOut(wanted, workloads) {
+		if command, found := saved.Backup.Dumps[workload.Intent.Name]; found {
+			policy.Dumps = maps.Clone(policy.Dumps)
+			if policy.Dumps == nil {
+				policy.Dumps = map[string][]string{}
+			}
+			policy.Dumps[workload.Intent.Name] = command
+		}
+	}
+	return &policy
 }
 
 // leftOut returns the workloads that continue although the manifest does not name them.
@@ -201,6 +229,9 @@ func (p *stackPlan) check(tx *store.Tx) error {
 	if err := p.checkRoutes(tx); err != nil {
 		return err
 	}
+	if err := p.checkBackup(tx, intents); err != nil {
+		return err
+	}
 	secrets, err := tx.Secrets()
 	if err != nil {
 		return err
@@ -213,6 +244,20 @@ func (p *stackPlan) check(tx *store.Tx) error {
 		}
 	}
 	return nil
+}
+
+func (p *stackPlan) checkBackup(tx *store.Tx, intents []model.Intent) error {
+	if p.backup == nil {
+		return nil
+	}
+	if slices.ContainsFunc(intents, func(intent model.Intent) bool { return intent.Stack == p.name && intent.IsVM() }) {
+		return invalid("the stack %s has a VM, and Firekeeper cannot back up VMs yet", p.name)
+	}
+	targets, err := tx.BackupTargets()
+	if err == nil && !slices.ContainsFunc(targets, func(target store.BackupTarget) bool { return target.Name == p.backup.Target }) {
+		return invalid("the backup target %s does not exist. Run: fk backup target set %s", p.backup.Target, p.backup.Target)
+	}
+	return err
 }
 
 // together returns the given intents after the plan.
@@ -253,7 +298,7 @@ func (p stackPlan) save(tx *store.Tx) ([]string, error) {
 	if !p.changed {
 		return nil, nil
 	}
-	if err := tx.SaveStack(store.Stack{Name: p.name, NodeID: p.node.ID, Volumes: p.volumes}, p.revision); err != nil {
+	if err := tx.SaveStack(store.Stack{Name: p.name, NodeID: p.node.ID, Volumes: p.volumes, Backup: p.backup}, p.revision); err != nil {
 		return nil, err
 	}
 	var jobs []string
@@ -273,7 +318,7 @@ func (p stackPlan) save(tx *store.Tx) ([]string, error) {
 }
 
 func (p stackPlan) message() *pb.StackPlan {
-	message := &pb.StackPlan{Stack: p.name, Node: p.node.Name, Revision: p.revision, Warnings: p.warnings}
+	message := &pb.StackPlan{Stack: p.name, Node: p.node.Name, Revision: p.revision, Warnings: p.warnings, ChangesBackup: p.backupChanged}
 	for _, change := range p.changes {
 		message.Workloads = append(message.Workloads, &pb.PlannedWorkload{
 			Name: change.intent.Name, Change: change.kind, Fields: change.fields, Desired: desiredState(change.intent.Desired),
