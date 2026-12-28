@@ -96,7 +96,7 @@ func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifes
 			if public && container.Existing != nil && !container.LAN {
 				return stackPlan{}, invalid("%s/%s needs container.lan: true, because an app of this stack is public and Firekeeper cannot keep an existing container away from your local network", wanted.Name, workload.Intent.Name)
 			}
-			container.Isolate = public && container.Existing == nil && !container.LAN && container.Build == nil && workload.Intent.Route == nil
+			container.Isolate = container.Isolate || public && container.Existing == nil && !container.LAN && container.Build == nil && workload.Intent.Route == nil
 		}
 		change, err := planWorkload(existing, workload, pull)
 		if err != nil {

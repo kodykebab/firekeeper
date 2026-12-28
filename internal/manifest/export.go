@@ -74,7 +74,10 @@ func exportWorkload(entry Workload) workload {
 func exportContainer(source model.Container) *container {
 	result := &container{
 		Image: source.Image, Command: source.Command, Arguments: source.Arguments, User: source.User,
-		Memory: size(source.MemoryBytes), CPUs: source.CPUs, Init: source.Init, LAN: source.LAN,
+		Memory: size(source.MemoryBytes), CPUs: source.CPUs, Init: source.Init,
+	}
+	if source.LAN || source.Isolate {
+		result.LAN = &source.LAN
 	}
 	if source.Existing != nil {
 		result.Existing = &existing{ID: source.Existing.ID, Restart: source.Existing.RestartPolicy}

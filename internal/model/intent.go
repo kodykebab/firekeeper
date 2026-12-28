@@ -90,7 +90,8 @@ type Container struct {
 	Mounts      []Mount          `json:"mounts,omitempty"`
 	Ports       []Port           `json:"ports,omitempty"`
 	LAN         bool             `json:"lan,omitempty"` // allows connections to private addresses
-	// Isolate blocks private addresses for a container without build or route, because an app of its stack is public.
+	// Isolate blocks private addresses for a container without build or route, because the manifest says so or an app of
+	// its stack is public.
 	Isolate bool `json:"isolate,omitempty"`
 }
 

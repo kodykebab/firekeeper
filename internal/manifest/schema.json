@@ -140,7 +140,7 @@
         "memory": { "type": "string", "pattern": "^[1-9][0-9]*(Ki|Mi|Gi|Ti)$", "description": "A hard limit such as 512Mi. Swap is off." },
         "cpus": { "type": "number", "minimum": 0 },
         "init": { "type": "boolean", "default": false },
-        "lan": { "type": "boolean", "default": false, "description": "Lets a container with build or route connect to private addresses. Other containers always can." },
+        "lan": { "type": "boolean", "description": "Whether the container can connect to private addresses. Without this key, it can, unless it has build or route or its stack is public." },
         "env": {
           "type": "object",
           "additionalProperties": {

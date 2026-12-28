@@ -85,7 +85,7 @@ A dependency only controls the order of the start. When it fails later, the work
 | `env` | None | Values, or secrets such as `{ secret: db-password }` |
 | `mounts` | None | See below |
 | `ports` | None | See below |
-| `lan` | `false` | `true` lets an [isolated container](#network) connect to your local network. Other containers always can. |
+| `lan` | | `true` lets an [isolated container](#network) connect to your local network. `false` isolates any other container. |
 
 A container has either `image` or `build`.
 
@@ -126,7 +126,7 @@ The container keeps its own settings, so `lan` is the only other key of `contain
 
 ## Network
 
-A container with `build` or `route` is isolated. It reaches the internet and the containers of its own stack. It does not reach the node, other devices in your local network, your VPN or other stacks. `fk show` and the web UI show the block. When one app of a stack is [public](routes.md#open-an-app-to-the-internet), every container of this stack is isolated, such as its database. Set `lan: true` for a container that needs your local network, such as one that controls lights.
+A container with `build` or `route` is isolated. It reaches the internet and the containers of its own stack. It does not reach the node, other devices in your local network, your VPN or other stacks. `fk show` and the web UI show the block. When one app of a stack is [public](routes.md#open-an-app-to-the-internet), every container of this stack is isolated, such as its database. `lan: false` isolates any other container. Set `lan: true` for a container that needs your local network, such as one that controls lights.
 
 When a stack has an isolated container, each container of the stack finds the others by the name of the workload:
 

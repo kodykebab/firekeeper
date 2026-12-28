@@ -172,7 +172,7 @@ func (c container) model(d document) (*model.Container, error) {
 	}
 	result := &model.Container{
 		Image: image, Build: build, Command: c.Command, Arguments: c.Arguments,
-		User: c.User, MemoryBytes: int64(c.Memory), CPUs: c.CPUs, Init: c.Init, LAN: c.LAN,
+		User: c.User, MemoryBytes: int64(c.Memory), CPUs: c.CPUs, Init: c.Init, LAN: c.LAN != nil && *c.LAN, Isolate: c.LAN != nil && !*c.LAN,
 	}
 	for name, value := range c.Env {
 		if name == "" || strings.ContainsAny(name, "=\x00") {
@@ -214,11 +214,14 @@ func (c container) model(d document) (*model.Container, error) {
 // takeover returns the binding of an existing container, which has no other settings.
 func (c container) takeover() (*model.Container, error) {
 	rest := c
-	rest.Existing, rest.LAN = nil, false
+	rest.Existing, rest.LAN = nil, nil
 	if !reflect.DeepEqual(rest, container{}) {
 		return nil, errors.New("container: an existing container keeps its own settings. Only existing and lan are possible")
 	}
-	result := &model.Container{Existing: &model.ExistingContainer{ID: c.Existing.ID, RestartPolicy: c.Existing.Restart}, LAN: c.LAN}
+	if c.LAN != nil && !*c.LAN {
+		return nil, errors.New("container.lan: false is not possible, because Firekeeper cannot isolate an existing container")
+	}
+	result := &model.Container{Existing: &model.ExistingContainer{ID: c.Existing.ID, RestartPolicy: c.Existing.Restart}, LAN: c.LAN != nil}
 	if err := result.Problem(); err != nil {
 		return nil, fmt.Errorf("container.%w", err)
 	}

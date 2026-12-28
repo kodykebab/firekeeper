@@ -70,7 +70,7 @@ type container struct {
 	Env       map[string]value `yaml:"env,omitempty"`
 	Mounts    []mount          `yaml:"mounts,omitempty"`
 	Ports     []port           `yaml:"ports,omitempty"`
-	LAN       bool             `yaml:"lan,omitempty"`
+	LAN       *bool            `yaml:"lan,omitempty"`
 }
 
 type build struct {
