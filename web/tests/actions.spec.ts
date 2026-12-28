@@ -160,6 +160,21 @@ test("a node on another machine needs a new approval", async ({ page }) => {
   expect(controller.sent("Approve")[0].id).toBe("n-arch");
 });
 
+test("the removal of a lost node names its stacks", async ({ page }) => {
+  const controller = clusterIn("fresh").on(NodeService.method.remove, () => ({}));
+  await controller.attach(page);
+  await page.goto("/nodes/arch");
+  await page.getByRole("button", { name: "Remove node" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("If the host starts again")).toBeVisible();
+  await expectUsable(page);
+  await dialog.getByRole("button", { name: "Remove" }).click();
+  await expect(dialog).toBeHidden();
+  const [request] = controller.sent("Remove");
+  expect(request).toMatchObject({ id: "n-arch" });
+  expect(request.stacks).toBeGreaterThan(0);
+});
+
 test("old data says that it is old", async ({ page }) => {
   const controller = clusterIn("fresh");
   await controller.attach(page);

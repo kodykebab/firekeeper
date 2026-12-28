@@ -566,9 +566,11 @@ func (*NodeServiceApproveResponse) Descriptor() ([]byte, []int) {
 }
 
 type NodeServiceRemoveRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Change        *Change                `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
-	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Change *Change                `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
+	Id     string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	// The host is lost, and the caller knows that the controller forgets this many stacks of it.
+	Stacks        int32 `protobuf:"varint,3,opt,name=stacks,proto3" json:"stacks,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -615,6 +617,13 @@ func (x *NodeServiceRemoveRequest) GetId() string {
 		return x.Id
 	}
 	return ""
+}
+
+func (x *NodeServiceRemoveRequest) GetStacks() int32 {
+	if x != nil {
+		return x.Stacks
+	}
+	return 0
 }
 
 type NodeServiceRemoveResponse struct {
@@ -2333,10 +2342,11 @@ const file_firekeeper_v1_node_proto_rawDesc = "" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12 \n" +
 	"\vfingerprint\x18\x03 \x01(\tR\vfingerprint\"\x1c\n" +
-	"\x1aNodeServiceApproveResponse\"Y\n" +
+	"\x1aNodeServiceApproveResponse\"q\n" +
 	"\x18NodeServiceRemoveRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x0e\n" +
-	"\x02id\x18\x02 \x01(\tR\x02id\"\x1b\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x16\n" +
+	"\x06stacks\x18\x03 \x01(\x05R\x06stacks\"\x1b\n" +
 	"\x19NodeServiceRemoveResponse\"'\n" +
 	"\x15NodeServiceGetRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"A\n" +

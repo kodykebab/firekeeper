@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -83,13 +84,16 @@ func (s nodeService) Remove(ctx context.Context, request *connect.Request[pb.Nod
 		if node, err = tx.Node(request.Msg.GetId()); err != nil {
 			return nil, err
 		}
+		if err := s.checkLostStacks(tx, node, request.Msg.GetStacks()); err != nil {
+			return nil, err
+		}
 		targets, err := s.backupTargets(tx)
 		if err != nil {
 			return nil, err
 		}
 		for name, target := range targets {
 			if target.Directory != nil && target.Directory.NodeID == node.ID {
-				return nil, invalid("the backup target %s is a directory of the node %s", name, node.Name)
+				return nil, invalid("the backup target %s is a directory of the node %s. Move the target to another place first: fk backup target set", name, node.Name)
 			}
 		}
 		if err := tx.RemoveNode(node.ID); err != nil {
@@ -102,6 +106,30 @@ func (s nodeService) Remove(ctx context.Context, request *connect.Request[pb.Nod
 		s.fleet.allIntentsChanged() // the node must no longer get images
 	}
 	return connect.NewResponse(response), err
+}
+
+// checkLostStacks refuses to forget stacks that the caller did not name, or that can still run.
+func (s nodeService) checkLostStacks(tx *store.Tx, node store.Node, known int32) error {
+	workloads, err := tx.NodeWorkloads(node.ID)
+	if err != nil {
+		return err
+	}
+	stacks := map[string]bool{}
+	for _, workload := range workloads {
+		stacks[workload.Intent.Stack] = true
+	}
+	if len(stacks) != int(known) {
+		return invalid("the node %s has %d stacks. Remove them first, or declare the node lost", node.Name, len(stacks))
+	}
+	if state := s.fleet.node(node.ID); known > 0 && state.heard && state.heartbeatAge <= unreachableAge {
+		return invalid("the node %s was connected in the last minute, so it is not lost. Remove its stacks with fk rm", node.Name)
+	}
+	for _, name := range slices.Sorted(maps.Keys(stacks)) {
+		if err := tx.AddEvent(store.Event{Kind: "stack.lost", Severity: store.SeverityWarning, Node: node.Name, Stack: name, Message: "forgotten together with its lost node"}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s nodeService) Get(ctx context.Context, request *connect.Request[pb.NodeServiceGetRequest]) (*connect.Response[pb.NodeServiceGetResponse], error) {

@@ -91,6 +91,8 @@ message NodeServiceApproveResponse {}
 message NodeServiceRemoveRequest {
   Change change = 1;
   string id = 2;
+  // The host is lost, and the caller knows that the controller forgets this many stacks of it.
+  int32 stacks = 3;
 }
 
 message NodeServiceRemoveResponse {}

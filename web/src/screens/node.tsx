@@ -37,7 +37,7 @@ export function NodeScreen() {
                   text="If you moved the node, approve it again. If not, remove the node, because somebody has its key."
                 />
               )}
-              <NodeActions node={node} refresh={live.refresh} />
+              <NodeActions node={node} stacks={[...new Set(workloads.map((workload) => workload.stack))]} refresh={live.refresh} />
               <Facts
                 facts={[
                   ["System", node.operatingSystem],
@@ -74,7 +74,7 @@ export function NodeScreen() {
   );
 }
 
-function NodeActions({ node, refresh }: { node: Node; refresh: () => void }) {
+function NodeActions({ node, stacks, refresh }: { node: Node; stacks: string[]; refresh: () => void }) {
   const navigate = useNavigate();
   const { run, running, status } = useAction(refresh);
   const held = node.reasons.includes("MAINTENANCE");
@@ -109,10 +109,17 @@ function NodeActions({ node, refresh }: { node: Node; refresh: () => void }) {
           confirm="Remove"
           danger
           kind="danger--ghost"
-          action={() => change((id) => nodes.remove({ change: id, id: node.id }, deadline()))}
+          action={() => change((id) => nodes.remove({ change: id, id: node.id, stacks: stacks.length }, deadline()))}
           done={() => navigate("/nodes")}
         >
-          <p>The node can no longer connect. A node with stacks cannot be removed.</p>
+          {stacks.length === 0 ? (
+            <p>The node can no longer connect.</p>
+          ) : (
+            <>
+              <p>Firekeeper also forgets its stacks: {stacks.join(", ")}. Do this only when the host is gone for good. Their backups stay, so they can start on another node.</p>
+              <p>If the host starts again, it still runs them, and Firekeeper cannot stop them.</p>
+            </>
+          )}
         </Confirm>
       </div>
       {status}

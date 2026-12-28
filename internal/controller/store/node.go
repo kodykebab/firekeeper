@@ -162,14 +162,19 @@ func (t *Tx) ForgetMachines() error {
 	return err
 }
 
-// RemoveNode forgets a node that has no stack. Its open requests about backups go with it.
+// RemoveNode forgets a node, its stacks and its open requests about backups.
 func (t *Tx) RemoveNode(id string) error {
-	var stacks int
-	if err := t.tx.QueryRow("SELECT count(*) FROM stacks WHERE node_id = ?", id).Scan(&stacks); err != nil {
+	workloads, err := t.NodeWorkloads(id)
+	if err != nil {
 		return err
 	}
-	if stacks > 0 {
-		return fmt.Errorf("%w: the node still has %d stacks", ErrInvalid, stacks)
+	for _, workload := range workloads {
+		if err := t.supersedeJobs(workload.Intent.WorkloadID); err != nil {
+			return err
+		}
+		if err := t.deleteWorkload(workload.Intent); err != nil {
+			return err
+		}
 	}
 	return t.exec(ErrNotFound, "DELETE FROM nodes WHERE id = ?", id)
 }

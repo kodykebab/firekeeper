@@ -277,6 +277,51 @@ func TestBackupOnAnotherNode(t *testing.T) {
 	c.checkRules()
 }
 
+// TestLostNode moves an app to another node after its host is gone.
+func TestLostNode(t *testing.T) {
+	c := newBackupCluster(t)
+	c.applyNotes("backup: { target: disk }\n", "")
+	backup := c.waitForBackups(1).GetBackups()[0]
+	remove := func(node string, stacks int32) error {
+		_, err := c.admin.nodes().Remove(t.Context(), connect.NewRequest(&pb.NodeServiceRemoveRequest{Change: change(), Id: node, Stacks: stacks}))
+		return err
+	}
+	wantCode(t, "a node with a target", remove("nas", 0), connect.CodeInvalidArgument)
+	c.arch.stop()
+	wantCode(t, "a node that was just there", remove("arch", 1), connect.CodeInvalidArgument)
+	c.stop()
+	c.startController()
+	wantCode(t, "a stack that the caller does not know", remove("arch", 0), connect.CodeInvalidArgument)
+	if output, err := c.commandLine(pb.Role_ROLE_ADMIN).command("node", "remove", "arch", "--lost", "--yes").CombinedOutput(); err != nil || !strings.Contains(string(output), "its stacks: notes") {
+		t.Fatalf("%v: %s", err, output)
+	}
+	if c.eventText("stack.lost") == "" {
+		t.Error("no event names the forgotten stack")
+	}
+	c.start(c.arch)
+
+	directory := t.TempDir()
+	if problem := c.extract(backup.GetId(), "nas", directory); problem != "" {
+		t.Fatal(problem)
+	}
+	manifest, err := os.ReadFile(filepath.Join(directory, "manifest.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.apply(c.admin, string(manifest)); err != nil {
+		t.Fatal(err)
+	}
+	c.waitForSummary("notes", pb.Summary_SUMMARY_RUNNING)
+	c.waitForBackups(2)
+	if len(c.nas.containers.Of(c.lastID)) != 1 {
+		t.Error("the app does not run on the other node")
+	}
+	if _, err := c.admin.nodes().Get(t.Context(), connect.NewRequest(&pb.NodeServiceGetRequest{Id: "arch"})); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("the lost node came back: %v", err)
+	}
+	c.checkRules()
+}
+
 // TestRestoreSurvivesTheAgent ends the agent between the copy and the moves, and after them.
 func TestRestoreSurvivesTheAgent(t *testing.T) {
 	for name, fault := range map[string]fake.Outcome{"before the moves": {Refuse: true}, "after the moves": {LoseReply: true}} {

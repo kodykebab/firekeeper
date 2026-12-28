@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -176,16 +177,49 @@ func nodeApproveCommand() *cobra.Command {
 }
 
 func nodeRemoveCommand() *cobra.Command {
-	return &cobra.Command{
-		Use: "remove NODE", Short: "Forget a node that has no stack", Args: arguments(1, 1),
+	var lost, yes bool
+	command := &cobra.Command{
+		Use: "remove NODE", Short: "Forget a node that has no stack, or a lost node with its stacks", Args: arguments(1, 1),
+		Long: "Forget a node that has no stack.\n\n" +
+			"With --lost, Firekeeper also forgets the stacks of the node. Use it when the host is gone for good. Their backups stay, so the stacks can start on another node.",
 		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
-			_, err := change(command.Context(), c, c.nodes.Remove, &pb.NodeServiceRemoveRequest{Id: given[0]})
+			request := &pb.NodeServiceRemoveRequest{Id: given[0]}
+			if lost {
+				names, err := c.stacksOf(command.Context(), given[0])
+				if err != nil {
+					return err
+				}
+				request.Stacks = int32(len(names))
+				fmt.Printf("Firekeeper forgets %s and its stacks: %s\nIf the host starts again, it still runs them, and Firekeeper cannot stop them. Two copies of an app have different data.\n",
+					given[0], orDash(strings.Join(names, ", ")))
+				if err := confirm("Is the host lost?", yes); err != nil {
+					return err
+				}
+			}
+			_, err := change(command.Context(), c, c.nodes.Remove, request)
 			if err == nil {
 				fmt.Println("The node is removed.")
 			}
 			return err
 		}),
 	}
+	command.Flags().BoolVar(&lost, "lost", false, "the host is gone, so forget its stacks too")
+	command.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask")
+	return command
+}
+
+func (c *client) stacksOf(ctx context.Context, node string) ([]string, error) {
+	response, err := read(ctx, c.stacks.List, &pb.StackServiceListRequest{})
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, stack := range response.GetStacks() {
+		if stack.GetNode() == node {
+			names = append(names, stack.GetName())
+		}
+	}
+	return names, nil
 }
 
 func nodeHoldCommand(use, summary string, hold bool) *cobra.Command {
