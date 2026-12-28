@@ -22,6 +22,174 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type GetShellsAllowedRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetShellsAllowedRequest) Reset() {
+	*x = GetShellsAllowedRequest{}
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetShellsAllowedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetShellsAllowedRequest) ProtoMessage() {}
+
+func (x *GetShellsAllowedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetShellsAllowedRequest.ProtoReflect.Descriptor instead.
+func (*GetShellsAllowedRequest) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{0}
+}
+
+type GetShellsAllowedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Allowed       bool                   `protobuf:"varint,1,opt,name=allowed,proto3" json:"allowed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetShellsAllowedResponse) Reset() {
+	*x = GetShellsAllowedResponse{}
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetShellsAllowedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetShellsAllowedResponse) ProtoMessage() {}
+
+func (x *GetShellsAllowedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetShellsAllowedResponse.ProtoReflect.Descriptor instead.
+func (*GetShellsAllowedResponse) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *GetShellsAllowedResponse) GetAllowed() bool {
+	if x != nil {
+		return x.Allowed
+	}
+	return false
+}
+
+type AllowShellsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Change        *Change                `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
+	Allowed       bool                   `protobuf:"varint,2,opt,name=allowed,proto3" json:"allowed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AllowShellsRequest) Reset() {
+	*x = AllowShellsRequest{}
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AllowShellsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AllowShellsRequest) ProtoMessage() {}
+
+func (x *AllowShellsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AllowShellsRequest.ProtoReflect.Descriptor instead.
+func (*AllowShellsRequest) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *AllowShellsRequest) GetChange() *Change {
+	if x != nil {
+		return x.Change
+	}
+	return nil
+}
+
+func (x *AllowShellsRequest) GetAllowed() bool {
+	if x != nil {
+		return x.Allowed
+	}
+	return false
+}
+
+type AllowShellsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AllowShellsResponse) Reset() {
+	*x = AllowShellsResponse{}
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AllowShellsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AllowShellsResponse) ProtoMessage() {}
+
+func (x *AllowShellsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AllowShellsResponse.ProtoReflect.Descriptor instead.
+func (*AllowShellsResponse) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{3}
+}
+
 type Device struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -36,7 +204,7 @@ type Device struct {
 
 func (x *Device) Reset() {
 	*x = Device{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[0]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -48,7 +216,7 @@ func (x *Device) String() string {
 func (*Device) ProtoMessage() {}
 
 func (x *Device) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[0]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -61,7 +229,7 @@ func (x *Device) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Device.ProtoReflect.Descriptor instead.
 func (*Device) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{0}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Device) GetId() string {
@@ -118,7 +286,7 @@ type GrantEntry struct {
 
 func (x *GrantEntry) Reset() {
 	*x = GrantEntry{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[1]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -130,7 +298,7 @@ func (x *GrantEntry) String() string {
 func (*GrantEntry) ProtoMessage() {}
 
 func (x *GrantEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[1]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -143,7 +311,7 @@ func (x *GrantEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantEntry.ProtoReflect.Descriptor instead.
 func (*GrantEntry) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{1}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GrantEntry) GetRole() Role {
@@ -177,7 +345,7 @@ type EnrollDeviceRequest struct {
 
 func (x *EnrollDeviceRequest) Reset() {
 	*x = EnrollDeviceRequest{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[2]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -189,7 +357,7 @@ func (x *EnrollDeviceRequest) String() string {
 func (*EnrollDeviceRequest) ProtoMessage() {}
 
 func (x *EnrollDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[2]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -202,7 +370,7 @@ func (x *EnrollDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnrollDeviceRequest.ProtoReflect.Descriptor instead.
 func (*EnrollDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{2}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *EnrollDeviceRequest) GetSecret() []byte {
@@ -229,7 +397,7 @@ type EnrollDeviceResponse struct {
 
 func (x *EnrollDeviceResponse) Reset() {
 	*x = EnrollDeviceResponse{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[3]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -241,7 +409,7 @@ func (x *EnrollDeviceResponse) String() string {
 func (*EnrollDeviceResponse) ProtoMessage() {}
 
 func (x *EnrollDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[3]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -254,7 +422,7 @@ func (x *EnrollDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnrollDeviceResponse.ProtoReflect.Descriptor instead.
 func (*EnrollDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{3}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *EnrollDeviceResponse) GetDeviceId() string {
@@ -279,7 +447,7 @@ type WhoAmIRequest struct {
 
 func (x *WhoAmIRequest) Reset() {
 	*x = WhoAmIRequest{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[4]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -291,7 +459,7 @@ func (x *WhoAmIRequest) String() string {
 func (*WhoAmIRequest) ProtoMessage() {}
 
 func (x *WhoAmIRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[4]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -304,7 +472,7 @@ func (x *WhoAmIRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WhoAmIRequest.ProtoReflect.Descriptor instead.
 func (*WhoAmIRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{4}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{8}
 }
 
 type WhoAmIResponse struct {
@@ -318,7 +486,7 @@ type WhoAmIResponse struct {
 
 func (x *WhoAmIResponse) Reset() {
 	*x = WhoAmIResponse{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[5]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -330,7 +498,7 @@ func (x *WhoAmIResponse) String() string {
 func (*WhoAmIResponse) ProtoMessage() {}
 
 func (x *WhoAmIResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[5]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -343,7 +511,7 @@ func (x *WhoAmIResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WhoAmIResponse.ProtoReflect.Descriptor instead.
 func (*WhoAmIResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{5}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *WhoAmIResponse) GetDevice() *Device {
@@ -378,7 +546,7 @@ type InviteDeviceRequest struct {
 
 func (x *InviteDeviceRequest) Reset() {
 	*x = InviteDeviceRequest{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[6]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -390,7 +558,7 @@ func (x *InviteDeviceRequest) String() string {
 func (*InviteDeviceRequest) ProtoMessage() {}
 
 func (x *InviteDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[6]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -403,7 +571,7 @@ func (x *InviteDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InviteDeviceRequest.ProtoReflect.Descriptor instead.
 func (*InviteDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{6}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *InviteDeviceRequest) GetChange() *Change {
@@ -440,7 +608,7 @@ type InviteDeviceResponse struct {
 
 func (x *InviteDeviceResponse) Reset() {
 	*x = InviteDeviceResponse{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[7]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -452,7 +620,7 @@ func (x *InviteDeviceResponse) String() string {
 func (*InviteDeviceResponse) ProtoMessage() {}
 
 func (x *InviteDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[7]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -465,7 +633,7 @@ func (x *InviteDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InviteDeviceResponse.ProtoReflect.Descriptor instead.
 func (*InviteDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{7}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *InviteDeviceResponse) GetToken() string {
@@ -500,7 +668,7 @@ type IdentityServiceApproveRequest struct {
 
 func (x *IdentityServiceApproveRequest) Reset() {
 	*x = IdentityServiceApproveRequest{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[8]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -512,7 +680,7 @@ func (x *IdentityServiceApproveRequest) String() string {
 func (*IdentityServiceApproveRequest) ProtoMessage() {}
 
 func (x *IdentityServiceApproveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[8]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -525,7 +693,7 @@ func (x *IdentityServiceApproveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IdentityServiceApproveRequest.ProtoReflect.Descriptor instead.
 func (*IdentityServiceApproveRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{8}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *IdentityServiceApproveRequest) GetChange() *Change {
@@ -557,7 +725,7 @@ type IdentityServiceApproveResponse struct {
 
 func (x *IdentityServiceApproveResponse) Reset() {
 	*x = IdentityServiceApproveResponse{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[9]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -569,7 +737,7 @@ func (x *IdentityServiceApproveResponse) String() string {
 func (*IdentityServiceApproveResponse) ProtoMessage() {}
 
 func (x *IdentityServiceApproveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[9]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -582,7 +750,7 @@ func (x *IdentityServiceApproveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IdentityServiceApproveResponse.ProtoReflect.Descriptor instead.
 func (*IdentityServiceApproveResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{9}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{13}
 }
 
 type RevokeRequest struct {
@@ -595,7 +763,7 @@ type RevokeRequest struct {
 
 func (x *RevokeRequest) Reset() {
 	*x = RevokeRequest{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[10]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -607,7 +775,7 @@ func (x *RevokeRequest) String() string {
 func (*RevokeRequest) ProtoMessage() {}
 
 func (x *RevokeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[10]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -620,7 +788,7 @@ func (x *RevokeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeRequest.ProtoReflect.Descriptor instead.
 func (*RevokeRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{10}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RevokeRequest) GetChange() *Change {
@@ -645,7 +813,7 @@ type RevokeResponse struct {
 
 func (x *RevokeResponse) Reset() {
 	*x = RevokeResponse{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[11]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -657,7 +825,7 @@ func (x *RevokeResponse) String() string {
 func (*RevokeResponse) ProtoMessage() {}
 
 func (x *RevokeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[11]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -670,7 +838,7 @@ func (x *RevokeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeResponse.ProtoReflect.Descriptor instead.
 func (*RevokeResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{11}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{15}
 }
 
 type IdentityServiceListRequest struct {
@@ -681,7 +849,7 @@ type IdentityServiceListRequest struct {
 
 func (x *IdentityServiceListRequest) Reset() {
 	*x = IdentityServiceListRequest{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[12]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -693,7 +861,7 @@ func (x *IdentityServiceListRequest) String() string {
 func (*IdentityServiceListRequest) ProtoMessage() {}
 
 func (x *IdentityServiceListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[12]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -706,7 +874,7 @@ func (x *IdentityServiceListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IdentityServiceListRequest.ProtoReflect.Descriptor instead.
 func (*IdentityServiceListRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{12}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{16}
 }
 
 type IdentityServiceListResponse struct {
@@ -718,7 +886,7 @@ type IdentityServiceListResponse struct {
 
 func (x *IdentityServiceListResponse) Reset() {
 	*x = IdentityServiceListResponse{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[13]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -730,7 +898,7 @@ func (x *IdentityServiceListResponse) String() string {
 func (*IdentityServiceListResponse) ProtoMessage() {}
 
 func (x *IdentityServiceListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[13]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -743,7 +911,7 @@ func (x *IdentityServiceListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IdentityServiceListResponse.ProtoReflect.Descriptor instead.
 func (*IdentityServiceListResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{13}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *IdentityServiceListResponse) GetDevices() []*Device {
@@ -764,7 +932,7 @@ type GrantRequest struct {
 
 func (x *GrantRequest) Reset() {
 	*x = GrantRequest{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[14]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -776,7 +944,7 @@ func (x *GrantRequest) String() string {
 func (*GrantRequest) ProtoMessage() {}
 
 func (x *GrantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[14]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -789,7 +957,7 @@ func (x *GrantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantRequest.ProtoReflect.Descriptor instead.
 func (*GrantRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{14}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GrantRequest) GetChange() *Change {
@@ -821,7 +989,7 @@ type GrantResponse struct {
 
 func (x *GrantResponse) Reset() {
 	*x = GrantResponse{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[15]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -833,7 +1001,7 @@ func (x *GrantResponse) String() string {
 func (*GrantResponse) ProtoMessage() {}
 
 func (x *GrantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[15]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -846,7 +1014,7 @@ func (x *GrantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantResponse.ProtoReflect.Descriptor instead.
 func (*GrantResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{15}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{19}
 }
 
 type RevokeGrantRequest struct {
@@ -860,7 +1028,7 @@ type RevokeGrantRequest struct {
 
 func (x *RevokeGrantRequest) Reset() {
 	*x = RevokeGrantRequest{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[16]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -872,7 +1040,7 @@ func (x *RevokeGrantRequest) String() string {
 func (*RevokeGrantRequest) ProtoMessage() {}
 
 func (x *RevokeGrantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[16]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -885,7 +1053,7 @@ func (x *RevokeGrantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeGrantRequest.ProtoReflect.Descriptor instead.
 func (*RevokeGrantRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{16}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *RevokeGrantRequest) GetChange() *Change {
@@ -917,7 +1085,7 @@ type RevokeGrantResponse struct {
 
 func (x *RevokeGrantResponse) Reset() {
 	*x = RevokeGrantResponse{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[17]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -929,7 +1097,7 @@ func (x *RevokeGrantResponse) String() string {
 func (*RevokeGrantResponse) ProtoMessage() {}
 
 func (x *RevokeGrantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[17]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -942,7 +1110,7 @@ func (x *RevokeGrantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeGrantResponse.ProtoReflect.Descriptor instead.
 func (*RevokeGrantResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{17}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{21}
 }
 
 type Secret struct {
@@ -956,7 +1124,7 @@ type Secret struct {
 
 func (x *Secret) Reset() {
 	*x = Secret{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[18]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -968,7 +1136,7 @@ func (x *Secret) String() string {
 func (*Secret) ProtoMessage() {}
 
 func (x *Secret) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[18]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -981,7 +1149,7 @@ func (x *Secret) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Secret.ProtoReflect.Descriptor instead.
 func (*Secret) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{18}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *Secret) GetName() string {
@@ -1016,7 +1184,7 @@ type SetRequest struct {
 
 func (x *SetRequest) Reset() {
 	*x = SetRequest{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[19]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1028,7 +1196,7 @@ func (x *SetRequest) String() string {
 func (*SetRequest) ProtoMessage() {}
 
 func (x *SetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[19]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1041,7 +1209,7 @@ func (x *SetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRequest.ProtoReflect.Descriptor instead.
 func (*SetRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{19}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *SetRequest) GetChange() *Change {
@@ -1074,7 +1242,7 @@ type SetResponse struct {
 
 func (x *SetResponse) Reset() {
 	*x = SetResponse{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[20]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1086,7 +1254,7 @@ func (x *SetResponse) String() string {
 func (*SetResponse) ProtoMessage() {}
 
 func (x *SetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[20]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1099,7 +1267,7 @@ func (x *SetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetResponse.ProtoReflect.Descriptor instead.
 func (*SetResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{20}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *SetResponse) GetVersion() uint64 {
@@ -1117,7 +1285,7 @@ type SecretServiceListRequest struct {
 
 func (x *SecretServiceListRequest) Reset() {
 	*x = SecretServiceListRequest{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[21]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1129,7 +1297,7 @@ func (x *SecretServiceListRequest) String() string {
 func (*SecretServiceListRequest) ProtoMessage() {}
 
 func (x *SecretServiceListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[21]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1142,7 +1310,7 @@ func (x *SecretServiceListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretServiceListRequest.ProtoReflect.Descriptor instead.
 func (*SecretServiceListRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{21}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{25}
 }
 
 type SecretServiceListResponse struct {
@@ -1154,7 +1322,7 @@ type SecretServiceListResponse struct {
 
 func (x *SecretServiceListResponse) Reset() {
 	*x = SecretServiceListResponse{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[22]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1166,7 +1334,7 @@ func (x *SecretServiceListResponse) String() string {
 func (*SecretServiceListResponse) ProtoMessage() {}
 
 func (x *SecretServiceListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[22]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1179,7 +1347,7 @@ func (x *SecretServiceListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretServiceListResponse.ProtoReflect.Descriptor instead.
 func (*SecretServiceListResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{22}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SecretServiceListResponse) GetSecrets() []*Secret {
@@ -1199,7 +1367,7 @@ type SecretServiceRemoveRequest struct {
 
 func (x *SecretServiceRemoveRequest) Reset() {
 	*x = SecretServiceRemoveRequest{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[23]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1211,7 +1379,7 @@ func (x *SecretServiceRemoveRequest) String() string {
 func (*SecretServiceRemoveRequest) ProtoMessage() {}
 
 func (x *SecretServiceRemoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[23]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1224,7 +1392,7 @@ func (x *SecretServiceRemoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretServiceRemoveRequest.ProtoReflect.Descriptor instead.
 func (*SecretServiceRemoveRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{23}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SecretServiceRemoveRequest) GetChange() *Change {
@@ -1249,7 +1417,7 @@ type SecretServiceRemoveResponse struct {
 
 func (x *SecretServiceRemoveResponse) Reset() {
 	*x = SecretServiceRemoveResponse{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[24]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1261,7 +1429,7 @@ func (x *SecretServiceRemoveResponse) String() string {
 func (*SecretServiceRemoveResponse) ProtoMessage() {}
 
 func (x *SecretServiceRemoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[24]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1274,7 +1442,7 @@ func (x *SecretServiceRemoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretServiceRemoveResponse.ProtoReflect.Descriptor instead.
 func (*SecretServiceRemoveResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{24}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{28}
 }
 
 type CreateTicketRequest struct {
@@ -1289,7 +1457,7 @@ type CreateTicketRequest struct {
 
 func (x *CreateTicketRequest) Reset() {
 	*x = CreateTicketRequest{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[25]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1301,7 +1469,7 @@ func (x *CreateTicketRequest) String() string {
 func (*CreateTicketRequest) ProtoMessage() {}
 
 func (x *CreateTicketRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[25]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1314,7 +1482,7 @@ func (x *CreateTicketRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTicketRequest.ProtoReflect.Descriptor instead.
 func (*CreateTicketRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{25}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *CreateTicketRequest) GetWorkloadId() string {
@@ -1350,7 +1518,7 @@ type CreateTicketResponse struct {
 
 func (x *CreateTicketResponse) Reset() {
 	*x = CreateTicketResponse{}
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[26]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1362,7 +1530,7 @@ func (x *CreateTicketResponse) String() string {
 func (*CreateTicketResponse) ProtoMessage() {}
 
 func (x *CreateTicketResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_identity_proto_msgTypes[26]
+	mi := &file_firekeeper_v1_identity_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1375,7 +1543,7 @@ func (x *CreateTicketResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTicketResponse.ProtoReflect.Descriptor instead.
 func (*CreateTicketResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{26}
+	return file_firekeeper_v1_identity_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CreateTicketResponse) GetAgentAddresses() []string {
@@ -1410,7 +1578,14 @@ var File_firekeeper_v1_identity_proto protoreflect.FileDescriptor
 
 const file_firekeeper_v1_identity_proto_rawDesc = "" +
 	"\n" +
-	"\x1cfirekeeper/v1/identity.proto\x12\rfirekeeper.v1\x1a\x1afirekeeper/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd8\x01\n" +
+	"\x1cfirekeeper/v1/identity.proto\x12\rfirekeeper.v1\x1a\x1afirekeeper/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x19\n" +
+	"\x17GetShellsAllowedRequest\"4\n" +
+	"\x18GetShellsAllowedResponse\x12\x18\n" +
+	"\aallowed\x18\x01 \x01(\bR\aallowed\"]\n" +
+	"\x12AllowShellsRequest\x12-\n" +
+	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x18\n" +
+	"\aallowed\x18\x02 \x01(\bR\aallowed\"\x15\n" +
+	"\x13AllowShellsResponse\"\xd8\x01\n" +
 	"\x06Device\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -1507,9 +1682,11 @@ const file_firekeeper_v1_identity_proto_rawDesc = "" +
 	"\rSecretService\x12<\n" +
 	"\x03Set\x12\x19.firekeeper.v1.SetRequest\x1a\x1a.firekeeper.v1.SetResponse\x12Y\n" +
 	"\x04List\x12'.firekeeper.v1.SecretServiceListRequest\x1a(.firekeeper.v1.SecretServiceListResponse\x12_\n" +
-	"\x06Remove\x12).firekeeper.v1.SecretServiceRemoveRequest\x1a*.firekeeper.v1.SecretServiceRemoveResponse2h\n" +
+	"\x06Remove\x12).firekeeper.v1.SecretServiceRemoveRequest\x1a*.firekeeper.v1.SecretServiceRemoveResponse2\xa3\x02\n" +
 	"\rAccessService\x12W\n" +
-	"\fCreateTicket\x12\".firekeeper.v1.CreateTicketRequest\x1a#.firekeeper.v1.CreateTicketResponseBIZGgithub.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1b\x06proto3"
+	"\fCreateTicket\x12\".firekeeper.v1.CreateTicketRequest\x1a#.firekeeper.v1.CreateTicketResponse\x12c\n" +
+	"\x10GetShellsAllowed\x12&.firekeeper.v1.GetShellsAllowedRequest\x1a'.firekeeper.v1.GetShellsAllowedResponse\x12T\n" +
+	"\vAllowShells\x12!.firekeeper.v1.AllowShellsRequest\x1a\".firekeeper.v1.AllowShellsResponseBIZGgithub.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1b\x06proto3"
 
 var (
 	file_firekeeper_v1_identity_proto_rawDescOnce sync.Once
@@ -1523,87 +1700,96 @@ func file_firekeeper_v1_identity_proto_rawDescGZIP() []byte {
 	return file_firekeeper_v1_identity_proto_rawDescData
 }
 
-var file_firekeeper_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_firekeeper_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_firekeeper_v1_identity_proto_goTypes = []any{
-	(*Device)(nil),                         // 0: firekeeper.v1.Device
-	(*GrantEntry)(nil),                     // 1: firekeeper.v1.GrantEntry
-	(*EnrollDeviceRequest)(nil),            // 2: firekeeper.v1.EnrollDeviceRequest
-	(*EnrollDeviceResponse)(nil),           // 3: firekeeper.v1.EnrollDeviceResponse
-	(*WhoAmIRequest)(nil),                  // 4: firekeeper.v1.WhoAmIRequest
-	(*WhoAmIResponse)(nil),                 // 5: firekeeper.v1.WhoAmIResponse
-	(*InviteDeviceRequest)(nil),            // 6: firekeeper.v1.InviteDeviceRequest
-	(*InviteDeviceResponse)(nil),           // 7: firekeeper.v1.InviteDeviceResponse
-	(*IdentityServiceApproveRequest)(nil),  // 8: firekeeper.v1.IdentityServiceApproveRequest
-	(*IdentityServiceApproveResponse)(nil), // 9: firekeeper.v1.IdentityServiceApproveResponse
-	(*RevokeRequest)(nil),                  // 10: firekeeper.v1.RevokeRequest
-	(*RevokeResponse)(nil),                 // 11: firekeeper.v1.RevokeResponse
-	(*IdentityServiceListRequest)(nil),     // 12: firekeeper.v1.IdentityServiceListRequest
-	(*IdentityServiceListResponse)(nil),    // 13: firekeeper.v1.IdentityServiceListResponse
-	(*GrantRequest)(nil),                   // 14: firekeeper.v1.GrantRequest
-	(*GrantResponse)(nil),                  // 15: firekeeper.v1.GrantResponse
-	(*RevokeGrantRequest)(nil),             // 16: firekeeper.v1.RevokeGrantRequest
-	(*RevokeGrantResponse)(nil),            // 17: firekeeper.v1.RevokeGrantResponse
-	(*Secret)(nil),                         // 18: firekeeper.v1.Secret
-	(*SetRequest)(nil),                     // 19: firekeeper.v1.SetRequest
-	(*SetResponse)(nil),                    // 20: firekeeper.v1.SetResponse
-	(*SecretServiceListRequest)(nil),       // 21: firekeeper.v1.SecretServiceListRequest
-	(*SecretServiceListResponse)(nil),      // 22: firekeeper.v1.SecretServiceListResponse
-	(*SecretServiceRemoveRequest)(nil),     // 23: firekeeper.v1.SecretServiceRemoveRequest
-	(*SecretServiceRemoveResponse)(nil),    // 24: firekeeper.v1.SecretServiceRemoveResponse
-	(*CreateTicketRequest)(nil),            // 25: firekeeper.v1.CreateTicketRequest
-	(*CreateTicketResponse)(nil),           // 26: firekeeper.v1.CreateTicketResponse
-	(*timestamppb.Timestamp)(nil),          // 27: google.protobuf.Timestamp
-	(Role)(0),                              // 28: firekeeper.v1.Role
-	(*Change)(nil),                         // 29: firekeeper.v1.Change
+	(*GetShellsAllowedRequest)(nil),        // 0: firekeeper.v1.GetShellsAllowedRequest
+	(*GetShellsAllowedResponse)(nil),       // 1: firekeeper.v1.GetShellsAllowedResponse
+	(*AllowShellsRequest)(nil),             // 2: firekeeper.v1.AllowShellsRequest
+	(*AllowShellsResponse)(nil),            // 3: firekeeper.v1.AllowShellsResponse
+	(*Device)(nil),                         // 4: firekeeper.v1.Device
+	(*GrantEntry)(nil),                     // 5: firekeeper.v1.GrantEntry
+	(*EnrollDeviceRequest)(nil),            // 6: firekeeper.v1.EnrollDeviceRequest
+	(*EnrollDeviceResponse)(nil),           // 7: firekeeper.v1.EnrollDeviceResponse
+	(*WhoAmIRequest)(nil),                  // 8: firekeeper.v1.WhoAmIRequest
+	(*WhoAmIResponse)(nil),                 // 9: firekeeper.v1.WhoAmIResponse
+	(*InviteDeviceRequest)(nil),            // 10: firekeeper.v1.InviteDeviceRequest
+	(*InviteDeviceResponse)(nil),           // 11: firekeeper.v1.InviteDeviceResponse
+	(*IdentityServiceApproveRequest)(nil),  // 12: firekeeper.v1.IdentityServiceApproveRequest
+	(*IdentityServiceApproveResponse)(nil), // 13: firekeeper.v1.IdentityServiceApproveResponse
+	(*RevokeRequest)(nil),                  // 14: firekeeper.v1.RevokeRequest
+	(*RevokeResponse)(nil),                 // 15: firekeeper.v1.RevokeResponse
+	(*IdentityServiceListRequest)(nil),     // 16: firekeeper.v1.IdentityServiceListRequest
+	(*IdentityServiceListResponse)(nil),    // 17: firekeeper.v1.IdentityServiceListResponse
+	(*GrantRequest)(nil),                   // 18: firekeeper.v1.GrantRequest
+	(*GrantResponse)(nil),                  // 19: firekeeper.v1.GrantResponse
+	(*RevokeGrantRequest)(nil),             // 20: firekeeper.v1.RevokeGrantRequest
+	(*RevokeGrantResponse)(nil),            // 21: firekeeper.v1.RevokeGrantResponse
+	(*Secret)(nil),                         // 22: firekeeper.v1.Secret
+	(*SetRequest)(nil),                     // 23: firekeeper.v1.SetRequest
+	(*SetResponse)(nil),                    // 24: firekeeper.v1.SetResponse
+	(*SecretServiceListRequest)(nil),       // 25: firekeeper.v1.SecretServiceListRequest
+	(*SecretServiceListResponse)(nil),      // 26: firekeeper.v1.SecretServiceListResponse
+	(*SecretServiceRemoveRequest)(nil),     // 27: firekeeper.v1.SecretServiceRemoveRequest
+	(*SecretServiceRemoveResponse)(nil),    // 28: firekeeper.v1.SecretServiceRemoveResponse
+	(*CreateTicketRequest)(nil),            // 29: firekeeper.v1.CreateTicketRequest
+	(*CreateTicketResponse)(nil),           // 30: firekeeper.v1.CreateTicketResponse
+	(*Change)(nil),                         // 31: firekeeper.v1.Change
+	(*timestamppb.Timestamp)(nil),          // 32: google.protobuf.Timestamp
+	(Role)(0),                              // 33: firekeeper.v1.Role
 }
 var file_firekeeper_v1_identity_proto_depIdxs = []int32{
-	27, // 0: firekeeper.v1.Device.created_at:type_name -> google.protobuf.Timestamp
-	1,  // 1: firekeeper.v1.Device.grants:type_name -> firekeeper.v1.GrantEntry
-	28, // 2: firekeeper.v1.GrantEntry.role:type_name -> firekeeper.v1.Role
-	0,  // 3: firekeeper.v1.WhoAmIResponse.device:type_name -> firekeeper.v1.Device
-	29, // 4: firekeeper.v1.InviteDeviceRequest.change:type_name -> firekeeper.v1.Change
-	28, // 5: firekeeper.v1.InviteDeviceRequest.role:type_name -> firekeeper.v1.Role
-	27, // 6: firekeeper.v1.InviteDeviceResponse.expires_at:type_name -> google.protobuf.Timestamp
-	29, // 7: firekeeper.v1.IdentityServiceApproveRequest.change:type_name -> firekeeper.v1.Change
-	29, // 8: firekeeper.v1.RevokeRequest.change:type_name -> firekeeper.v1.Change
-	0,  // 9: firekeeper.v1.IdentityServiceListResponse.devices:type_name -> firekeeper.v1.Device
-	29, // 10: firekeeper.v1.GrantRequest.change:type_name -> firekeeper.v1.Change
-	1,  // 11: firekeeper.v1.GrantRequest.grant:type_name -> firekeeper.v1.GrantEntry
-	29, // 12: firekeeper.v1.RevokeGrantRequest.change:type_name -> firekeeper.v1.Change
-	1,  // 13: firekeeper.v1.RevokeGrantRequest.grant:type_name -> firekeeper.v1.GrantEntry
-	27, // 14: firekeeper.v1.Secret.updated_at:type_name -> google.protobuf.Timestamp
-	29, // 15: firekeeper.v1.SetRequest.change:type_name -> firekeeper.v1.Change
-	18, // 16: firekeeper.v1.SecretServiceListResponse.secrets:type_name -> firekeeper.v1.Secret
-	29, // 17: firekeeper.v1.SecretServiceRemoveRequest.change:type_name -> firekeeper.v1.Change
-	2,  // 18: firekeeper.v1.IdentityService.EnrollDevice:input_type -> firekeeper.v1.EnrollDeviceRequest
-	4,  // 19: firekeeper.v1.IdentityService.WhoAmI:input_type -> firekeeper.v1.WhoAmIRequest
-	6,  // 20: firekeeper.v1.IdentityService.InviteDevice:input_type -> firekeeper.v1.InviteDeviceRequest
-	8,  // 21: firekeeper.v1.IdentityService.Approve:input_type -> firekeeper.v1.IdentityServiceApproveRequest
-	10, // 22: firekeeper.v1.IdentityService.Revoke:input_type -> firekeeper.v1.RevokeRequest
-	12, // 23: firekeeper.v1.IdentityService.List:input_type -> firekeeper.v1.IdentityServiceListRequest
-	14, // 24: firekeeper.v1.IdentityService.Grant:input_type -> firekeeper.v1.GrantRequest
-	16, // 25: firekeeper.v1.IdentityService.RevokeGrant:input_type -> firekeeper.v1.RevokeGrantRequest
-	19, // 26: firekeeper.v1.SecretService.Set:input_type -> firekeeper.v1.SetRequest
-	21, // 27: firekeeper.v1.SecretService.List:input_type -> firekeeper.v1.SecretServiceListRequest
-	23, // 28: firekeeper.v1.SecretService.Remove:input_type -> firekeeper.v1.SecretServiceRemoveRequest
-	25, // 29: firekeeper.v1.AccessService.CreateTicket:input_type -> firekeeper.v1.CreateTicketRequest
-	3,  // 30: firekeeper.v1.IdentityService.EnrollDevice:output_type -> firekeeper.v1.EnrollDeviceResponse
-	5,  // 31: firekeeper.v1.IdentityService.WhoAmI:output_type -> firekeeper.v1.WhoAmIResponse
-	7,  // 32: firekeeper.v1.IdentityService.InviteDevice:output_type -> firekeeper.v1.InviteDeviceResponse
-	9,  // 33: firekeeper.v1.IdentityService.Approve:output_type -> firekeeper.v1.IdentityServiceApproveResponse
-	11, // 34: firekeeper.v1.IdentityService.Revoke:output_type -> firekeeper.v1.RevokeResponse
-	13, // 35: firekeeper.v1.IdentityService.List:output_type -> firekeeper.v1.IdentityServiceListResponse
-	15, // 36: firekeeper.v1.IdentityService.Grant:output_type -> firekeeper.v1.GrantResponse
-	17, // 37: firekeeper.v1.IdentityService.RevokeGrant:output_type -> firekeeper.v1.RevokeGrantResponse
-	20, // 38: firekeeper.v1.SecretService.Set:output_type -> firekeeper.v1.SetResponse
-	22, // 39: firekeeper.v1.SecretService.List:output_type -> firekeeper.v1.SecretServiceListResponse
-	24, // 40: firekeeper.v1.SecretService.Remove:output_type -> firekeeper.v1.SecretServiceRemoveResponse
-	26, // 41: firekeeper.v1.AccessService.CreateTicket:output_type -> firekeeper.v1.CreateTicketResponse
-	30, // [30:42] is the sub-list for method output_type
-	18, // [18:30] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	31, // 0: firekeeper.v1.AllowShellsRequest.change:type_name -> firekeeper.v1.Change
+	32, // 1: firekeeper.v1.Device.created_at:type_name -> google.protobuf.Timestamp
+	5,  // 2: firekeeper.v1.Device.grants:type_name -> firekeeper.v1.GrantEntry
+	33, // 3: firekeeper.v1.GrantEntry.role:type_name -> firekeeper.v1.Role
+	4,  // 4: firekeeper.v1.WhoAmIResponse.device:type_name -> firekeeper.v1.Device
+	31, // 5: firekeeper.v1.InviteDeviceRequest.change:type_name -> firekeeper.v1.Change
+	33, // 6: firekeeper.v1.InviteDeviceRequest.role:type_name -> firekeeper.v1.Role
+	32, // 7: firekeeper.v1.InviteDeviceResponse.expires_at:type_name -> google.protobuf.Timestamp
+	31, // 8: firekeeper.v1.IdentityServiceApproveRequest.change:type_name -> firekeeper.v1.Change
+	31, // 9: firekeeper.v1.RevokeRequest.change:type_name -> firekeeper.v1.Change
+	4,  // 10: firekeeper.v1.IdentityServiceListResponse.devices:type_name -> firekeeper.v1.Device
+	31, // 11: firekeeper.v1.GrantRequest.change:type_name -> firekeeper.v1.Change
+	5,  // 12: firekeeper.v1.GrantRequest.grant:type_name -> firekeeper.v1.GrantEntry
+	31, // 13: firekeeper.v1.RevokeGrantRequest.change:type_name -> firekeeper.v1.Change
+	5,  // 14: firekeeper.v1.RevokeGrantRequest.grant:type_name -> firekeeper.v1.GrantEntry
+	32, // 15: firekeeper.v1.Secret.updated_at:type_name -> google.protobuf.Timestamp
+	31, // 16: firekeeper.v1.SetRequest.change:type_name -> firekeeper.v1.Change
+	22, // 17: firekeeper.v1.SecretServiceListResponse.secrets:type_name -> firekeeper.v1.Secret
+	31, // 18: firekeeper.v1.SecretServiceRemoveRequest.change:type_name -> firekeeper.v1.Change
+	6,  // 19: firekeeper.v1.IdentityService.EnrollDevice:input_type -> firekeeper.v1.EnrollDeviceRequest
+	8,  // 20: firekeeper.v1.IdentityService.WhoAmI:input_type -> firekeeper.v1.WhoAmIRequest
+	10, // 21: firekeeper.v1.IdentityService.InviteDevice:input_type -> firekeeper.v1.InviteDeviceRequest
+	12, // 22: firekeeper.v1.IdentityService.Approve:input_type -> firekeeper.v1.IdentityServiceApproveRequest
+	14, // 23: firekeeper.v1.IdentityService.Revoke:input_type -> firekeeper.v1.RevokeRequest
+	16, // 24: firekeeper.v1.IdentityService.List:input_type -> firekeeper.v1.IdentityServiceListRequest
+	18, // 25: firekeeper.v1.IdentityService.Grant:input_type -> firekeeper.v1.GrantRequest
+	20, // 26: firekeeper.v1.IdentityService.RevokeGrant:input_type -> firekeeper.v1.RevokeGrantRequest
+	23, // 27: firekeeper.v1.SecretService.Set:input_type -> firekeeper.v1.SetRequest
+	25, // 28: firekeeper.v1.SecretService.List:input_type -> firekeeper.v1.SecretServiceListRequest
+	27, // 29: firekeeper.v1.SecretService.Remove:input_type -> firekeeper.v1.SecretServiceRemoveRequest
+	29, // 30: firekeeper.v1.AccessService.CreateTicket:input_type -> firekeeper.v1.CreateTicketRequest
+	0,  // 31: firekeeper.v1.AccessService.GetShellsAllowed:input_type -> firekeeper.v1.GetShellsAllowedRequest
+	2,  // 32: firekeeper.v1.AccessService.AllowShells:input_type -> firekeeper.v1.AllowShellsRequest
+	7,  // 33: firekeeper.v1.IdentityService.EnrollDevice:output_type -> firekeeper.v1.EnrollDeviceResponse
+	9,  // 34: firekeeper.v1.IdentityService.WhoAmI:output_type -> firekeeper.v1.WhoAmIResponse
+	11, // 35: firekeeper.v1.IdentityService.InviteDevice:output_type -> firekeeper.v1.InviteDeviceResponse
+	13, // 36: firekeeper.v1.IdentityService.Approve:output_type -> firekeeper.v1.IdentityServiceApproveResponse
+	15, // 37: firekeeper.v1.IdentityService.Revoke:output_type -> firekeeper.v1.RevokeResponse
+	17, // 38: firekeeper.v1.IdentityService.List:output_type -> firekeeper.v1.IdentityServiceListResponse
+	19, // 39: firekeeper.v1.IdentityService.Grant:output_type -> firekeeper.v1.GrantResponse
+	21, // 40: firekeeper.v1.IdentityService.RevokeGrant:output_type -> firekeeper.v1.RevokeGrantResponse
+	24, // 41: firekeeper.v1.SecretService.Set:output_type -> firekeeper.v1.SetResponse
+	26, // 42: firekeeper.v1.SecretService.List:output_type -> firekeeper.v1.SecretServiceListResponse
+	28, // 43: firekeeper.v1.SecretService.Remove:output_type -> firekeeper.v1.SecretServiceRemoveResponse
+	30, // 44: firekeeper.v1.AccessService.CreateTicket:output_type -> firekeeper.v1.CreateTicketResponse
+	1,  // 45: firekeeper.v1.AccessService.GetShellsAllowed:output_type -> firekeeper.v1.GetShellsAllowedResponse
+	3,  // 46: firekeeper.v1.AccessService.AllowShells:output_type -> firekeeper.v1.AllowShellsResponse
+	33, // [33:47] is the sub-list for method output_type
+	19, // [19:33] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_identity_proto_init() }
@@ -1618,7 +1804,7 @@ func file_firekeeper_v1_identity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_firekeeper_v1_identity_proto_rawDesc), len(file_firekeeper_v1_identity_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   27,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   3,
 		},

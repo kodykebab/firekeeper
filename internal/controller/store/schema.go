@@ -156,4 +156,7 @@ CREATE TABLE cloudflare (
 ) STRICT;
 `, `
 ALTER TABLE nodes ADD COLUMN build_limits TEXT NOT NULL DEFAULT '{}';
+`, `
+-- null until an admin chooses
+ALTER TABLE meta ADD COLUMN shells_allowed INTEGER;
 `}

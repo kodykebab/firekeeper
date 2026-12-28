@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { DiscoveryService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
 import { StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { EventService, WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
-import { IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
+import { AccessService, IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
 import { clusterIn, lost, Refusal } from "./controller";
 import { expectUsable } from "./usable";
 
@@ -226,6 +226,28 @@ test("the chart gives its values to the keyboard", async ({ page }) => {
   await expect(chart.locator("[aria-live]")).toHaveText(/ \d+\.\d GiB$/);
   for (let presses = 0; presses < 55; presses++) await page.keyboard.press("ArrowLeft");
   await expect(chart.locator("[aria-live]")).toHaveText(/asleep$/);
+});
+
+test("shells turn on only after a question", async ({ page }) => {
+  let allowed = false;
+  const controller = clusterIn("empty")
+    .on(AccessService.method.getShellsAllowed, () => ({ allowed }))
+    .on(AccessService.method.allowShells, (request) => {
+      allowed = request.allowed;
+      return {};
+    });
+  await controller.attach(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Turn shells on" }).click();
+  await expect(page.getByText("also its secrets")).toBeVisible();
+  await expectUsable(page);
+  expect(controller.sent("AllowShells")).toHaveLength(0);
+  await page.getByRole("button", { name: "Turn on", exact: true }).click();
+  await expect(page.getByText("Shells are on.")).toBeVisible();
+  await page.getByRole("button", { name: "Turn shells off" }).click();
+  await page.getByRole("button", { name: "Turn off", exact: true }).click();
+  await expect(page.getByText("Shells are off.")).toBeVisible();
+  expect(controller.sent("AllowShells")).toMatchObject([{ allowed: true }, { allowed: false }]);
 });
 
 test("a terminal takes the keys and shows how the shell ended", async ({ page }) => {

@@ -4,14 +4,14 @@ import type { Page } from "@playwright/test";
 
 import { Connectivity, DesiredState, ObservedState, Role, Summary, WorkloadKind } from "../src/gen/firekeeper/v1/common_pb";
 import { DeployService } from "../src/gen/firekeeper/v1/deploy_pb";
-import { IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
+import { AccessService, IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
 import { DiscoveryService, MetricsService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
 import { PlannedChange, StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { CloudflareService } from "../src/gen/firekeeper/v1/cloudflare_pb";
 import { TailnetService, TailnetState } from "../src/gen/firekeeper/v1/tailnet_pb";
 import { EventService, JobService, JobState, WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
 
-const services = [StackService, WorkloadService, DeployService, NodeService, DiscoveryService, MetricsService, JobService, EventService, IdentityService, SecretService, TailnetService, CloudflareService];
+const services = [StackService, WorkloadService, DeployService, NodeService, DiscoveryService, MetricsService, JobService, EventService, IdentityService, SecretService, AccessService, TailnetService, CloudflareService];
 
 export type Condition = "fresh" | "stale" | "blocked" | "empty";
 
@@ -209,6 +209,7 @@ export function clusterIn(condition: Condition): FakeController {
         ...(empty ? [] : [{ id: "d-phone", name: "phone", approved: !blocked, fingerprint, createdAt: ago(90 * minute), grants: [{ role: Role.VIEWER, stack: "notes" }] }]),
       ],
     }))
+    .on(AccessService.method.getShellsAllowed, () => ({ allowed: condition === "fresh" }))
     .on(SecretService.method.list, () => ({ secrets: empty ? [] : [{ name: "notes-db-password", version: 2n, updatedAt: ago(9_000 * minute) }] }));
 }
 

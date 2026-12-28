@@ -51,7 +51,7 @@ sudo fk controller restore SNAPSHOT.age
 sudo systemctl start firekeeper-controller
 ```
 
-Then [check the nodes](restore.md#4-reconnect-the-nodes) as after a restore. A new `controller.yaml` has only the default settings, so copy a line such as `shell: true` from the old file.
+Then [check the nodes](restore.md#4-reconnect-the-nodes) as after a restore. A new `controller.yaml` has only the default settings, so copy your own changes from the old file.
 
 ## Limits
 

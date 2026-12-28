@@ -4,13 +4,13 @@
 
 ## 1. Turn the shell on
 
-The shell is off in a new cluster, because it gives an admin everything that the app can read, also its secrets. Turn it on where the controller runs. Add this line to `/etc/firekeeper/controller.yaml`:
+The shell is off in a new cluster, because it gives an admin everything that the app can read, also its secrets. An admin of the cluster turns it on, here or on the page Settings of the web UI:
 
-```yaml
-shell: true
+```sh
+fk shell-access on
 ```
 
-Then restart the controller with `sudo systemctl restart firekeeper-controller`. Your workloads continue. Nobody can turn the shell on through the API.
+`fk shell-access off` turns it off again. Each change is an event. The line `shell: true` in the `controller.yaml` of an older version counts until somebody uses this switch.
 
 ## 2. Use it
 

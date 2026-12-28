@@ -65,6 +65,12 @@ const (
 	// AccessServiceCreateTicketProcedure is the fully-qualified name of the AccessService's
 	// CreateTicket RPC.
 	AccessServiceCreateTicketProcedure = "/firekeeper.v1.AccessService/CreateTicket"
+	// AccessServiceGetShellsAllowedProcedure is the fully-qualified name of the AccessService's
+	// GetShellsAllowed RPC.
+	AccessServiceGetShellsAllowedProcedure = "/firekeeper.v1.AccessService/GetShellsAllowed"
+	// AccessServiceAllowShellsProcedure is the fully-qualified name of the AccessService's AllowShells
+	// RPC.
+	AccessServiceAllowShellsProcedure = "/firekeeper.v1.AccessService/AllowShells"
 )
 
 // IdentityServiceClient is a client for the firekeeper.v1.IdentityService service.
@@ -446,6 +452,9 @@ func (UnimplementedSecretServiceHandler) Remove(context.Context, *connect.Reques
 // AccessServiceClient is a client for the firekeeper.v1.AccessService service.
 type AccessServiceClient interface {
 	CreateTicket(context.Context, *connect.Request[v1.CreateTicketRequest]) (*connect.Response[v1.CreateTicketResponse], error)
+	GetShellsAllowed(context.Context, *connect.Request[v1.GetShellsAllowedRequest]) (*connect.Response[v1.GetShellsAllowedResponse], error)
+	// Turns shells in containers on or off for the cluster. Open shells end soon after it is off.
+	AllowShells(context.Context, *connect.Request[v1.AllowShellsRequest]) (*connect.Response[v1.AllowShellsResponse], error)
 }
 
 // NewAccessServiceClient constructs a client for the firekeeper.v1.AccessService service. By
@@ -465,12 +474,26 @@ func NewAccessServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(accessServiceMethods.ByName("CreateTicket")),
 			connect.WithClientOptions(opts...),
 		),
+		getShellsAllowed: connect.NewClient[v1.GetShellsAllowedRequest, v1.GetShellsAllowedResponse](
+			httpClient,
+			baseURL+AccessServiceGetShellsAllowedProcedure,
+			connect.WithSchema(accessServiceMethods.ByName("GetShellsAllowed")),
+			connect.WithClientOptions(opts...),
+		),
+		allowShells: connect.NewClient[v1.AllowShellsRequest, v1.AllowShellsResponse](
+			httpClient,
+			baseURL+AccessServiceAllowShellsProcedure,
+			connect.WithSchema(accessServiceMethods.ByName("AllowShells")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // accessServiceClient implements AccessServiceClient.
 type accessServiceClient struct {
-	createTicket *connect.Client[v1.CreateTicketRequest, v1.CreateTicketResponse]
+	createTicket     *connect.Client[v1.CreateTicketRequest, v1.CreateTicketResponse]
+	getShellsAllowed *connect.Client[v1.GetShellsAllowedRequest, v1.GetShellsAllowedResponse]
+	allowShells      *connect.Client[v1.AllowShellsRequest, v1.AllowShellsResponse]
 }
 
 // CreateTicket calls firekeeper.v1.AccessService.CreateTicket.
@@ -478,9 +501,22 @@ func (c *accessServiceClient) CreateTicket(ctx context.Context, req *connect.Req
 	return c.createTicket.CallUnary(ctx, req)
 }
 
+// GetShellsAllowed calls firekeeper.v1.AccessService.GetShellsAllowed.
+func (c *accessServiceClient) GetShellsAllowed(ctx context.Context, req *connect.Request[v1.GetShellsAllowedRequest]) (*connect.Response[v1.GetShellsAllowedResponse], error) {
+	return c.getShellsAllowed.CallUnary(ctx, req)
+}
+
+// AllowShells calls firekeeper.v1.AccessService.AllowShells.
+func (c *accessServiceClient) AllowShells(ctx context.Context, req *connect.Request[v1.AllowShellsRequest]) (*connect.Response[v1.AllowShellsResponse], error) {
+	return c.allowShells.CallUnary(ctx, req)
+}
+
 // AccessServiceHandler is an implementation of the firekeeper.v1.AccessService service.
 type AccessServiceHandler interface {
 	CreateTicket(context.Context, *connect.Request[v1.CreateTicketRequest]) (*connect.Response[v1.CreateTicketResponse], error)
+	GetShellsAllowed(context.Context, *connect.Request[v1.GetShellsAllowedRequest]) (*connect.Response[v1.GetShellsAllowedResponse], error)
+	// Turns shells in containers on or off for the cluster. Open shells end soon after it is off.
+	AllowShells(context.Context, *connect.Request[v1.AllowShellsRequest]) (*connect.Response[v1.AllowShellsResponse], error)
 }
 
 // NewAccessServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -496,10 +532,26 @@ func NewAccessServiceHandler(svc AccessServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(accessServiceMethods.ByName("CreateTicket")),
 		connect.WithHandlerOptions(opts...),
 	)
+	accessServiceGetShellsAllowedHandler := connect.NewUnaryHandler(
+		AccessServiceGetShellsAllowedProcedure,
+		svc.GetShellsAllowed,
+		connect.WithSchema(accessServiceMethods.ByName("GetShellsAllowed")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accessServiceAllowShellsHandler := connect.NewUnaryHandler(
+		AccessServiceAllowShellsProcedure,
+		svc.AllowShells,
+		connect.WithSchema(accessServiceMethods.ByName("AllowShells")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/firekeeper.v1.AccessService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AccessServiceCreateTicketProcedure:
 			accessServiceCreateTicketHandler.ServeHTTP(w, r)
+		case AccessServiceGetShellsAllowedProcedure:
+			accessServiceGetShellsAllowedHandler.ServeHTTP(w, r)
+		case AccessServiceAllowShellsProcedure:
+			accessServiceAllowShellsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -511,4 +563,12 @@ type UnimplementedAccessServiceHandler struct{}
 
 func (UnimplementedAccessServiceHandler) CreateTicket(context.Context, *connect.Request[v1.CreateTicketRequest]) (*connect.Response[v1.CreateTicketResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.AccessService.CreateTicket is not implemented"))
+}
+
+func (UnimplementedAccessServiceHandler) GetShellsAllowed(context.Context, *connect.Request[v1.GetShellsAllowedRequest]) (*connect.Response[v1.GetShellsAllowedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.AccessService.GetShellsAllowed is not implemented"))
+}
+
+func (UnimplementedAccessServiceHandler) AllowShells(context.Context, *connect.Request[v1.AllowShellsRequest]) (*connect.Response[v1.AllowShellsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.AccessService.AllowShells is not implemented"))
 }

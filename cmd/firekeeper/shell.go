@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"os"
@@ -27,6 +28,33 @@ func (c *client) openShell(ctx context.Context, workloadID string, terminal bool
 	ticket := identity.SignedTicket{Content: response.GetTicket(), Signature: response.GetSignature()}
 	shell, err := tunnel.OpenShell(ctx, c.key, tunnel.Node{Key: response.GetAgentPublicKey(), Addresses: response.GetAgentAddresses()}, ticket, terminal, command)
 	return shell, tunnelError(err)
+}
+
+func shellAccessCommand() *cobra.Command {
+	return &cobra.Command{
+		Use: "shell-access [on|off]", Short: "Show or change whether admins can open shells in containers", Args: arguments(0, 1),
+		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
+			if len(given) == 1 {
+				if given[0] != "on" && given[0] != "off" {
+					return usageError("use on or off")
+				}
+				if _, err := change(command.Context(), c, c.access.AllowShells, &pb.AllowShellsRequest{Allowed: given[0] == "on"}); err != nil {
+					return err
+				}
+			}
+			response, err := read(command.Context(), c.access.GetShellsAllowed, &pb.GetShellsAllowedRequest{})
+			if err != nil {
+				return err
+			}
+			return show(command, response, func() {
+				if response.GetAllowed() {
+					fmt.Println("Shells are on. Admins can use `fk shell`.")
+				} else {
+					fmt.Println("Shells are off.")
+				}
+			})
+		}),
+	}
 }
 
 func shellCommand() *cobra.Command {

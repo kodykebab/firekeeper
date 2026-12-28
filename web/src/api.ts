@@ -3,7 +3,7 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 
 import type { Change } from "./gen/firekeeper/v1/common_pb";
 import { DeployService } from "./gen/firekeeper/v1/deploy_pb";
-import { IdentityService, SecretService } from "./gen/firekeeper/v1/identity_pb";
+import { AccessService, IdentityService, SecretService } from "./gen/firekeeper/v1/identity_pb";
 import { DiscoveryService, MetricsService, NodeService } from "./gen/firekeeper/v1/node_pb";
 import { StackService } from "./gen/firekeeper/v1/stack_pb";
 import { CloudflareService } from "./gen/firekeeper/v1/cloudflare_pb";
@@ -30,6 +30,7 @@ export const metrics = createClient(MetricsService, transport);
 export const jobs = createClient(JobService, transport);
 export const events = createClient(EventService, transport);
 export const identities = createClient(IdentityService, transport);
+export const access = createClient(AccessService, transport);
 export const secrets = createClient(SecretService, transport);
 export const tailnet = createClient(TailnetService, transport);
 export const cloudflare = createClient(CloudflareService, transport);

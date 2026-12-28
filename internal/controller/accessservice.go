@@ -22,8 +22,6 @@ func (s accessService) CreateTicket(ctx context.Context, request *connect.Reques
 	switch {
 	case shell && port != 0:
 		return nil, invalid("a shell has no port")
-	case shell && !s.configuration.Shell:
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the shell is off in this cluster. Set shell: true in controller.yaml and restart the controller"))
 	case shell:
 		role = store.RoleAdmin
 	case port == 0 || port > math.MaxUint16:
@@ -32,8 +30,13 @@ func (s accessService) CreateTicket(ctx context.Context, request *connect.Reques
 	var workload store.Workload
 	var node store.Node
 	err := s.store.Read(ctx, func(tx *store.Tx) (err error) {
-		workload, node, err = s.workload(ctx, tx, request.Msg.GetWorkloadId(), role)
-		return err
+		if workload, node, err = s.workload(ctx, tx, request.Msg.GetWorkloadId(), role); err != nil || !shell {
+			return err
+		}
+		if allowed, err := tx.ShellsAllowed(); err != nil || allowed {
+			return err
+		}
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("shells are off in this cluster. An admin can turn them on in the settings of the web UI or with `fk shell-access on`"))
 	})
 	if err != nil {
 		return nil, err
@@ -63,6 +66,32 @@ func (s accessService) CreateTicket(ctx context.Context, request *connect.Reques
 	return connect.NewResponse(&pb.CreateTicketResponse{
 		AgentAddresses: node.Information.Addresses, AgentPublicKey: node.Key, Ticket: ticket.Content, Signature: ticket.Signature,
 	}), err
+}
+
+func (s accessService) GetShellsAllowed(ctx context.Context, _ *connect.Request[pb.GetShellsAllowedRequest]) (*connect.Response[pb.GetShellsAllowedResponse], error) {
+	response := &pb.GetShellsAllowedResponse{}
+	err := s.store.Read(ctx, func(tx *store.Tx) (err error) {
+		response.Allowed, err = tx.ShellsAllowed()
+		return err
+	})
+	return connect.NewResponse(response), err
+}
+
+func (s accessService) AllowShells(ctx context.Context, request *connect.Request[pb.AllowShellsRequest]) (*connect.Response[pb.AllowShellsResponse], error) {
+	response := &pb.AllowShellsResponse{}
+	err := s.change(ctx, request.Msg, response, func(tx *store.Tx) ([]string, error) {
+		allowed := request.Msg.GetAllowed()
+		before, err := tx.ShellsAllowed()
+		if err != nil || before == allowed {
+			return nil, err
+		}
+		message := "shells in containers are off"
+		if allowed {
+			message = "admins can open shells in containers"
+		}
+		return nil, errors.Join(tx.AllowShells(allowed), tx.AddEvent(store.Event{Kind: "cluster.shells", Severity: store.SeverityWarning, Message: message}))
+	})
+	return connect.NewResponse(response), err
 }
 
 // closeTunnels ends the tunnels of devices that could not get their ticket again.
@@ -104,8 +133,8 @@ func (s *agentSession) mayStay(tx *store.Tx, tunnel *pb.Tunnel) (bool, error) {
 	}
 	role := store.RoleOperator
 	if tunnel.GetShell() {
-		if !s.configuration.Shell {
-			return false, nil
+		if allowed, err := tx.ShellsAllowed(); err != nil || !allowed {
+			return false, err
 		}
 		role = store.RoleAdmin
 	}

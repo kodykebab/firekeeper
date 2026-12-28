@@ -32,7 +32,7 @@ type Configuration struct {
 	Listen    []string `yaml:"listen"`
 	// Addresses are the addresses in invitations. The default is Listen.
 	Addresses []string `yaml:"addresses,omitempty"`
-	// Shell lets admins open a shell in a container.
+	// Shell is the old switch for shells. It counts until an admin uses the new one.
 	Shell bool `yaml:"shell,omitempty"`
 }
 

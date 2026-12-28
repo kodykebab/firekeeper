@@ -18,7 +18,7 @@ import (
 )
 
 func (d device) shellTicket(ctx context.Context, workloadID string) (*pb.CreateTicketResponse, error) {
-	response, err := pbconnect.NewAccessServiceClient(d.http, remote.URL).CreateTicket(ctx, connect.NewRequest(&pb.CreateTicketRequest{WorkloadId: workloadID, Shell: true}))
+	response, err := d.access().CreateTicket(ctx, connect.NewRequest(&pb.CreateTicketRequest{WorkloadId: workloadID, Shell: true}))
 	if err != nil {
 		return nil, err
 	}
@@ -46,10 +46,19 @@ func (c *cluster) shell(from device, workloadID string, terminal bool, command .
 func newShellCluster(t *testing.T) *cluster {
 	t.Helper()
 	c := newCluster(t)
-	c.stop()
-	c.configuration.Shell = true
-	c.startController()
+	c.allowShells(true)
 	return c
+}
+
+func (c *cluster) allowShells(allowed bool) {
+	c.Helper()
+	if _, err := c.admin.access().AllowShells(c.Context(), connect.NewRequest(&pb.AllowShellsRequest{Change: change(), Allowed: allowed})); err != nil {
+		c.Fatal(err)
+	}
+}
+
+func (d device) access() pbconnect.AccessServiceClient {
+	return pbconnect.NewAccessServiceClient(d.http, remote.URL)
 }
 
 func TestShell(t *testing.T) {
@@ -137,17 +146,14 @@ func TestShellRights(t *testing.T) {
 	c := newCluster(t)
 	c.addNode("arch")
 	id := c.running("notes").GetId()
-	if _, err := c.admin.shellTicket(t.Context(), id); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "controller.yaml") {
+	if _, err := c.admin.shellTicket(t.Context(), id); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "fk shell-access on") {
 		t.Errorf("the shell is off, but: %v", err)
 	}
 	if _, err := c.admin.openShell(t.Context(), must(c.admin.ticket(t.Context(), id, 80)), false, "exit", "3"); err == nil || !strings.Contains(err.Error(), "another kind") {
 		t.Errorf("a ticket for a port: %v", err)
 	}
 
-	c.stop()
-	c.configuration.Shell = true
-	c.startController()
-	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+	c.allowShells(true)
 	key := newKey(t)
 	if _, err := enroll(c, key, c.invite(pb.Role_ROLE_OPERATOR, true)); err != nil {
 		t.Fatal(err)
@@ -155,6 +161,8 @@ func TestShellRights(t *testing.T) {
 	if _, err := c.device(key).shellTicket(t.Context(), id); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("an operator: %v", err)
 	}
+	_, err := c.device(key).access().AllowShells(t.Context(), connect.NewRequest(&pb.AllowShellsRequest{Change: change()}))
+	wantCode(t, "an operator uses the switch", err, connect.CodePermissionDenied)
 	ticket := must(c.admin.shellTicket(t.Context(), id))
 	if _, err := c.device(key).openShell(t.Context(), ticket, false, "exit", "3"); err == nil || !strings.Contains(err.Error(), "another device") {
 		t.Errorf("a stolen ticket: %v", err)
@@ -195,4 +203,47 @@ func must[Value any](value Value, err error) Value {
 		panic(err)
 	}
 	return value
+}
+
+// TestShellSwitch turns shells off while one is open, and starts with the setting of an old controller.yaml.
+func TestShellSwitch(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	c.stop()
+	c.configuration.Shell = true
+	c.startController()
+	arch, _ := c.addNode("arch")
+	id := c.running("notes").GetId()
+	fk := c.commandLine(pb.Role_ROLE_ADMIN)
+	run := func(want string, arguments ...string) {
+		t.Helper()
+		if output, _ := fk.command(append([]string{"shell-access"}, arguments...)...).CombinedOutput(); !strings.Contains(string(output), want) {
+			t.Errorf("%q: %s", arguments, output)
+		}
+	}
+	run("Shells are on")
+	run("use on or off", "yes")
+	open := c.shell(c.admin, id, false, "cat")
+	run("Shells are off", "off")
+	if _, err := open.Output(io.Discard, io.Discard); err == nil {
+		t.Error("a shell stays open after the switch is off")
+	}
+	c.waitFor("the end of the command", func() bool { return arch.Hangups() == 1 })
+
+	// The old line in the file must not turn shells on again.
+	c.stop()
+	c.startController()
+	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+	run("Shells are off")
+	if _, err := c.admin.shellTicket(t.Context(), id); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("a ticket while shells are off: %v", err)
+	}
+	run("Shells are on", "on")
+	run("Shells are on", "on")
+	if _, err := c.admin.shellTicket(t.Context(), id); err != nil {
+		t.Error(err)
+	}
+	if events := c.eventText("cluster.shells"); strings.Count(events, "shells in containers") != 2 {
+		t.Errorf("events %q", events)
+	}
 }

@@ -66,6 +66,11 @@ func Open(configuration Configuration, tailnet Tailnet, cloudflareURL string, lo
 	if err != nil {
 		return nil, errors.Join(err, database.Close())
 	}
+	if configuration.Shell {
+		if err := database.Write(context.Background(), actorController, func(tx *store.Tx) error { return tx.AllowShellsAsBefore() }); err != nil {
+			return nil, errors.Join(err, database.Close())
+		}
+	}
 	history, err := metricstore.Open(filepath.Join(configuration.Directory, metricsFile), time.Now())
 	if err != nil {
 		return nil, errors.Join(err, database.Close())

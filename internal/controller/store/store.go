@@ -37,7 +37,7 @@ func Create(path string, authority model.Authority) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := database.Exec("INSERT INTO meta VALUES (1, ?, ?)", authority.ID, authority.Epoch); err != nil {
+	if _, err := database.Exec("INSERT INTO meta (one, authority_id, epoch) VALUES (1, ?, ?)", authority.ID, authority.Epoch); err != nil {
 		return nil, errors.Join(err, database.Close())
 	}
 	return &Store{database}, nil

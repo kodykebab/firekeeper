@@ -27,7 +27,23 @@ service SecretService {
 
 service AccessService {
   rpc CreateTicket(CreateTicketRequest) returns (CreateTicketResponse);
+  rpc GetShellsAllowed(GetShellsAllowedRequest) returns (GetShellsAllowedResponse);
+  // Turns shells in containers on or off for the cluster. Open shells end soon after it is off.
+  rpc AllowShells(AllowShellsRequest) returns (AllowShellsResponse);
 }
+
+message GetShellsAllowedRequest {}
+
+message GetShellsAllowedResponse {
+  bool allowed = 1;
+}
+
+message AllowShellsRequest {
+  Change change = 1;
+  bool allowed = 2;
+}
+
+message AllowShellsResponse {}
 
 message Device {
   string id = 1;
