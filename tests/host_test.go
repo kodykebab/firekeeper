@@ -357,6 +357,46 @@ func TestHostFreeze(t *testing.T) {
 	h.waitForSummary(h.name, pb.Summary_SUMMARY_STOPPED)
 }
 
+// TestHostStopAfter checks that a long sleep stops the container and that a connection starts the same one.
+func TestHostStopAfter(t *testing.T) {
+	h := newHost(t)
+	h.applyWorkloads("", shell("web", "mkdir -p /www; echo awake > /www/index.html; httpd -p 80 -h /www; sleep 1000", ", init: true")+
+		"    health: { http: { port: 80, path: / }, interval: 1s }\n    idle: { freeze_after: 10s, stop_after: 10s }\n")
+	before := model.Instance{}
+	for round := range 3 {
+		h.waitLonger("the container stops", func() bool { return h.only().GetStatus().GetState() == pb.ObservedState_OBSERVED_STATE_STOPPED })
+		h.waitForSummary(h.name, pb.Summary_SUMMARY_ASLEEP)
+		stopped := h.instances()[0]
+		if stopped.ExitCode == 137 {
+			t.Error("the container was killed")
+		}
+		if round > 0 && stopped.RuntimeID != before.RuntimeID {
+			t.Errorf("the container was replaced: %+v, %+v", before, stopped)
+		}
+		before = stopped
+		ticket, err := h.admin.ticket(t.Context(), h.only().GetId(), 80)
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := time.Now()
+		connection, err := h.admin.open(t.Context(), ticket)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprint(connection, "GET / HTTP/1.0\r\n\r\n")
+		answer, err := io.ReadAll(connection)
+		connection.Close()
+		if err != nil || !strings.HasSuffix(string(answer), "awake\n") {
+			t.Fatalf("%q, %v", answer, err)
+		}
+		t.Logf("round %d: the first answer after a stop took %s", round, time.Since(start).Round(time.Millisecond))
+		h.waitForSummary(h.name, pb.Summary_SUMMARY_RUNNING)
+	}
+	if text := h.eventText("workload.crashed"); text != "" {
+		t.Errorf("the sleep looks like a crash: %s", text)
+	}
+}
+
 // TestHostExample runs the example of section 6 of the spec without its VM.
 func TestHostExample(t *testing.T) {
 	h := newHost(t)

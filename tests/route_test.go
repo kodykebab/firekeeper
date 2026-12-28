@@ -209,3 +209,42 @@ func TestRouteWakesWorkload(t *testing.T) {
 		t.Errorf("calls %q", calls)
 	}
 }
+
+// TestRouteStartsRestedWorkload checks that a long sleep stops the container and that a visit starts the same one.
+func TestRouteStartsRestedWorkload(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	address := freeAddress(t)
+	c.addNode("arch", runsRouter(address))
+	pi, _ := c.addNode("pi")
+	if _, err := c.apply(c.admin, routeManifest("notes", "pi", "notes.local")+"    idle: { freeze_after: 10s, stop_after: 10s }\n"); err != nil {
+		t.Fatal(err)
+	}
+	stopped := func() bool {
+		return c.workload("notes").GetStatus().GetState() == pb.ObservedState_OBSERVED_STATE_STOPPED
+	}
+	c.waitLong("the container stops", stopped)
+	time.Sleep(time.Second)
+	workload := c.workload("notes")
+	if workload.GetSummary() != pb.Summary_SUMMARY_ASLEEP || !stopped() {
+		t.Errorf("a stopped idle workload: %v", workload)
+	}
+	id := workload.GetId()
+	pi.Serve(id, answerHTTP(id))
+	var requests sync.WaitGroup
+	for range 10 {
+		requests.Go(func() {
+			if status, body := visit(t, address, "notes.local"); status != http.StatusOK || body != id {
+				t.Errorf("%d %s", status, body)
+			}
+		})
+	}
+	requests.Wait()
+	c.waitForSummary("notes", pb.Summary_SUMMARY_RUNNING)
+	if calls := pi.Calls(); !slices.Equal(calls, []string{"create", "start", "freeze", "thaw", "stop", "start"}) {
+		t.Errorf("calls %q", calls)
+	}
+	if text := c.eventText("workload.crashed"); text != "" {
+		t.Errorf("the sleep looks like a crash: %s", text)
+	}
+}

@@ -19,50 +19,65 @@ const (
 	startPeriod = 30 * time.Second
 )
 
-// Dial connects to a TCP port of a workload and wakes it first when it is asleep. It never
-// reaches the host or another machine.
+// Dial connects to a TCP port of a workload and wakes it first when it is asleep. While the workload starts, it tries
+// again until the context ends. It never reaches the host or another machine.
 func (e *Engine) Dial(ctx context.Context, workloadID string, port uint16) (net.Conn, error) {
-	workloads, err := e.store.Workloads(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, workload := range workloads {
-		if workload.Intent.WorkloadID != workloadID {
-			continue
+	return e.dial(ctx, workloadID, func(model.Intent) (uint16, error) { return port, nil })
+}
+
+// DialRoute is Dial for the port of the route.
+func (e *Engine) DialRoute(ctx context.Context, workloadID string) (net.Conn, error) {
+	return e.dial(ctx, workloadID, func(intent model.Intent) (uint16, error) {
+		if intent.Route == nil {
+			return 0, errors.New("this workload has no route")
 		}
-		done := e.use(workloadID)
-		opened, err := e.dialServing(ctx, workload.Intent, port)
+		return intent.Route.Port, nil
+	})
+}
+
+func (e *Engine) dial(ctx context.Context, workloadID string, portOf func(model.Intent) (uint16, error)) (net.Conn, error) {
+	done := func() {}
+	for used := false; ; {
+		intent, err := e.intent(ctx, workloadID)
 		if err != nil {
 			done()
 			return nil, err
 		}
-		return &usedConnection{opened, done}, nil
-	}
-	return nil, errors.New("this node has no such workload")
-}
-
-// DialRoute connects to the port of the route. While the workload starts, it tries again until the context ends.
-func (e *Engine) DialRoute(ctx context.Context, workloadID string) (net.Conn, error) {
-	for {
-		workloads, err := e.store.Workloads(ctx)
+		port, err := portOf(intent)
 		if err != nil {
+			done()
 			return nil, err
 		}
-		index := slices.IndexFunc(workloads, func(workload store.Workload) bool { return workload.Intent.WorkloadID == workloadID })
-		if index < 0 || workloads[index].Intent.Route == nil {
-			return nil, errors.New("this node has no such route")
+		if !used {
+			used, done = true, e.use(workloadID)
 		}
-		intent := workloads[index].Intent
-		opened, err := e.Dial(ctx, workloadID, intent.Route.Port)
-		if err == nil || !e.starts(intent) {
-			return opened, err
+		opened, err := e.dialServing(ctx, intent, port)
+		if err == nil {
+			return &usedConnection{opened, done}, nil
+		}
+		if !e.starts(intent) {
+			done()
+			return nil, err
 		}
 		select {
 		case <-ctx.Done():
+			done()
 			return nil, err
 		case <-time.After(startPoll):
 		}
 	}
+}
+
+func (e *Engine) intent(ctx context.Context, workloadID string) (model.Intent, error) {
+	workloads, err := e.store.Workloads(ctx)
+	if err != nil {
+		return model.Intent{}, err
+	}
+	index := slices.IndexFunc(workloads, func(workload store.Workload) bool { return workload.Intent.WorkloadID == workloadID })
+	if index < 0 {
+		return model.Intent{}, errors.New("this node has no such workload")
+	}
+	return workloads[index].Intent, nil
 }
 
 // starts reports whether the workload can answer soon.
@@ -72,7 +87,7 @@ func (e *Engine) starts(intent model.Intent) bool {
 	if intent.Desired != model.DesiredRunning || problem != model.ReasonNone || status.Blocked {
 		return false
 	}
-	return status.State != model.ObservedRunning || time.Since(status.Instance.StartedAt) < startPeriod
+	return status.State != model.ObservedRunning || status.Stopping || time.Since(status.Instance.StartedAt) < startPeriod
 }
 
 // dialServing connects to the container that serves now. A new version can take over during the call, so after a failure it
@@ -105,6 +120,8 @@ func (e *Engine) awake(ctx context.Context, workloadID string, after time.Time) 
 		status := statuses[workloadID]
 		switch {
 		case status.SampledAt.Before(after):
+		case status.Stopping:
+			return status, errors.New("the workload stops")
 		case status.State == model.ObservedRunning:
 			return status, nil
 		case status.State != model.ObservedPaused || status.Blocked:

@@ -17,7 +17,7 @@ import (
 	"github.com/kodykebab/firekeeper/internal/model"
 )
 
-const minimumFreezeAfter = 10 * time.Second
+const minimumIdle = 10 * time.Second
 
 var (
 	namePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$`)
@@ -248,10 +248,12 @@ func (w workload) setIdle(intent *model.Intent) error {
 		return errors.New("idle needs a container")
 	case len(w.Container.Ports) > 0:
 		return errors.New("idle does not work with container.ports, because Firekeeper does not see who uses a port of the node")
-	case w.Idle.FreezeAfter < duration(minimumFreezeAfter):
-		return fmt.Errorf("idle.freeze_after must be at least %s", minimumFreezeAfter)
+	case w.Idle.FreezeAfter < duration(minimumIdle):
+		return fmt.Errorf("idle.freeze_after must be at least %s", minimumIdle)
+	case w.Idle.StopAfter != 0 && w.Idle.StopAfter < duration(minimumIdle):
+		return fmt.Errorf("idle.stop_after must be at least %s", minimumIdle)
 	}
-	intent.FreezeAfter = model.Duration(w.Idle.FreezeAfter)
+	intent.FreezeAfter, intent.StopAfter = model.Duration(w.Idle.FreezeAfter), model.Duration(w.Idle.StopAfter)
 	return nil
 }
 

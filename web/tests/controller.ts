@@ -86,7 +86,7 @@ export function clusterIn(condition: Condition): FakeController {
   };
   const reports = {
     ...database, id: "w-reports", name: "reports", image: "ghcr.io/example/reports:2.0", summary: stale ? Summary.UNKNOWN : Summary.ASLEEP,
-    status: { ...database.status, state: ObservedState.PAUSED }, freezeAfter: { seconds: 600n, nanos: 0 },
+    status: { ...database.status, state: ObservedState.PAUSED }, freezeAfter: { seconds: 600n, nanos: 0 }, stopAfter: { seconds: 86_400n, nanos: 0 },
   };
   const versions = [
     { image: builtImage("9f2c41d07be3"), at: ago(20 * minute), actor: "laptop", current: true },

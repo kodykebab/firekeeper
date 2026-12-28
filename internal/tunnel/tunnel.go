@@ -21,8 +21,12 @@ import (
 
 const (
 	protocol = "firekeeper-tunnel/1"
-	// openTimeout covers the handshake, the ticket and the connection to the workload.
+	// openTimeout covers the connection to the node and the handshake.
 	openTimeout = 15 * time.Second
+	// WakeTimeout is how long a connection waits for a workload that wakes or starts.
+	WakeTimeout = 30 * time.Second
+	// answerTimeout is longer, so that the reason of the node still arrives.
+	answerTimeout = WakeTimeout + 5*time.Second
 	// maximumMessage is far above the size of a ticket.
 	maximumMessage = 4 << 10
 )
@@ -37,7 +41,7 @@ type reply struct {
 
 // Open connects a device to the workload and the port of its ticket.
 func Open(ctx context.Context, key identity.Key, agent identity.PublicKey, addresses []string, ticket identity.SignedTicket) (net.Conn, error) {
-	return connect(ctx, key, agent, addresses, protocol, ticket, openTimeout)
+	return connect(ctx, key, agent, addresses, protocol, ticket, answerTimeout)
 }
 
 func connect(ctx context.Context, key identity.Key, agent identity.PublicKey, addresses []string, protocol string, message any, timeout time.Duration) (net.Conn, error) {

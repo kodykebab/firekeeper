@@ -40,6 +40,7 @@ type workload struct {
 
 type idle struct {
 	FreezeAfter duration `yaml:"freeze_after"`
+	StopAfter   duration `yaml:"stop_after,omitempty"`
 }
 
 type route struct {

@@ -132,6 +132,8 @@ message Workload {
   uint32 ssh_port = 21;
   // The address for a browser. Empty without a route or without a router.
   string url = 22;
+  // The time in the freezer after which the container stops. Not set when it stays frozen.
+  google.protobuf.Duration stop_after = 23;
 }
 
 // Change identifies one change request. A retry uses the same request ID.

@@ -672,7 +672,9 @@ type Workload struct {
 	SshUser string `protobuf:"bytes,20,opt,name=ssh_user,json=sshUser,proto3" json:"ssh_user,omitempty"`
 	SshPort uint32 `protobuf:"varint,21,opt,name=ssh_port,json=sshPort,proto3" json:"ssh_port,omitempty"`
 	// The address for a browser. Empty without a route or without a router.
-	Url           string `protobuf:"bytes,22,opt,name=url,proto3" json:"url,omitempty"`
+	Url string `protobuf:"bytes,22,opt,name=url,proto3" json:"url,omitempty"`
+	// The time in the freezer after which the container stops. Not set when it stays frozen.
+	StopAfter     *durationpb.Duration `protobuf:"bytes,23,opt,name=stop_after,json=stopAfter,proto3" json:"stop_after,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -854,6 +856,13 @@ func (x *Workload) GetUrl() string {
 	return ""
 }
 
+func (x *Workload) GetStopAfter() *durationpb.Duration {
+	if x != nil {
+		return x.StopAfter
+	}
+	return nil
+}
+
 // Change identifies one change request. A retry uses the same request ID.
 type Change struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -987,7 +996,7 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"awakeUntil\x1aA\n" +
 	"\x13SecretVersionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xbd\x05\n" +
+	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xf7\x05\n" +
 	"\bWorkload\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05stack\x18\x02 \x01(\tR\x05stack\x12\x12\n" +
@@ -1012,7 +1021,9 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\ffreeze_after\x18\x12 \x01(\v2\x19.google.protobuf.DurationR\vfreezeAfter\x12\x19\n" +
 	"\bssh_user\x18\x14 \x01(\tR\asshUser\x12\x19\n" +
 	"\bssh_port\x18\x15 \x01(\rR\asshPort\x12\x10\n" +
-	"\x03url\x18\x16 \x01(\tR\x03url\"'\n" +
+	"\x03url\x18\x16 \x01(\tR\x03url\x128\n" +
+	"\n" +
+	"stop_after\x18\x17 \x01(\v2\x19.google.protobuf.DurationR\tstopAfter\"'\n" +
 	"\x06Change\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\"4\n" +
@@ -1109,11 +1120,12 @@ var file_firekeeper_v1_common_proto_depIdxs = []int32{
 	7,  // 8: firekeeper.v1.Workload.status:type_name -> firekeeper.v1.WorkloadStatus
 	13, // 9: firekeeper.v1.Workload.age:type_name -> google.protobuf.Duration
 	13, // 10: firekeeper.v1.Workload.freeze_after:type_name -> google.protobuf.Duration
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	13, // 11: firekeeper.v1.Workload.stop_after:type_name -> google.protobuf.Duration
+	12, // [12:12] is the sub-list for method output_type
+	12, // [12:12] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_common_proto_init() }

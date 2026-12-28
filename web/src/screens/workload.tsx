@@ -81,6 +81,7 @@ function Status({ workload, receivedAt, refresh }: { workload: Workload; receive
           ["Running for", started ? short(now - timestampDate(status.startedAt!).getTime()) : ""],
           ["Generation", `${status?.observedGeneration ?? 0} of ${workload.generation}`],
           ["Sleeps after", workload.freezeAfter ? `${short(durationMs(workload.freezeAfter))} without use` : ""],
+          ["Stops after", workload.stopAfter ? `${short(durationMs(workload.stopAfter))} of sleep` : ""],
           ["Awake until", workload.fresh && status?.awakeUntil ? timestampDate(status.awakeUntil).toLocaleString() : ""],
           ["Memory limit", workload.memoryBytes ? bytes(workload.memoryBytes) : ""],
           ["Image", workload.image && <code>{workload.image}</code>],

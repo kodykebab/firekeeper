@@ -94,6 +94,40 @@ func frozen(in *Input) { in.Record.FrozenID = in.Instances[0].RuntimeID }
 
 func inUse(in *Input) { in.InUse = true }
 
+// frozenFor makes the frozen container stop after one hour in the freezer.
+func frozenFor(age time.Duration) func(*Input) {
+	return func(in *Input) {
+		frozen(in)
+		in.Intent.FreezeAfter, in.Intent.StopAfter = model.Duration(10*time.Minute), model.Duration(time.Hour)
+		in.Record.FrozenAt = now.Add(-age)
+	}
+}
+
+func resting(in *Input) { in.Record.RestingID = in.Instances[0].RuntimeID }
+
+func TestRestTable(t *testing.T) {
+	const running, stopped, removed = model.DesiredRunning, model.DesiredStopped, model.DesiredRemoved
+	awake, paused, ended := container("c2", 2, model.ObservedRunning), container("c2", 2, model.ObservedPaused), container("c2", 2, model.ObservedStopped)
+	check(t, []expectation{
+		{"frozen for a short time", with(input(running, paused), frozenFor(59*time.Minute)), ActionNone, "", ""},
+		{"frozen for long", with(input(running, paused), frozenFor(time.Hour)), ActionThaw, "c2", ""},
+		{"frozen for long, needed by a frozen one", with(input(running, paused), frozenFor(time.Hour), func(in *Input) { in.DependentUp = true }), ActionNone, "", ""},
+		{"frozen for long, dependency asleep", with(input(running, paused), frozenFor(time.Hour), func(in *Input) { in.DependencyAsleep = true }), ActionWait, "", model.ReasonDependency},
+		{"frozen for long during a hold", with(input(running, paused), frozenFor(time.Hour), func(in *Input) { in.Hold = model.ReasonMaintenance }), ActionWait, "", model.ReasonMaintenance},
+		{"awake for the stop", with(input(running, awake), resting), ActionStop, "c2", ""},
+		{"awake for the stop, then needed", with(input(running, awake), resting, inUse), ActionNone, "", ""},
+		{"stop sent, then needed", with(input(running, awake), resting, stopSent(time.Second), inUse), ActionWait, "", model.ReasonStopping},
+		{"ignores the stop", with(input(running, awake), resting, stopSent(time.Minute)), ActionBlock, "", model.ReasonStopTimeout},
+		{"at rest", with(input(running, ended), resting), ActionNone, "", ""},
+		{"at rest and needed", with(input(running, ended), resting, inUse), ActionStart, "c2", ""},
+		{"at rest and needed, dependency stopped", with(input(running, ended), resting, inUse, func(in *Input) { in.DependencyProblem = "db is not running" }), ActionWait, "", model.ReasonDependency},
+		{"ended by itself", input(running, ended), ActionStart, "c2", ""},
+		{"stop while at rest", with(input(stopped, ended), resting), ActionNone, "", ""},
+		{"remove while at rest", with(input(removed, ended), resting), ActionDelete, "c2", ""},
+		{"older one at rest", with(input(running, container("c1", 1, model.ObservedStopped)), resting), ActionCreate, "", ""},
+	})
+}
+
 func TestFreezeTable(t *testing.T) {
 	const running, stopped, removed = model.DesiredRunning, model.DesiredStopped, model.DesiredRemoved
 	awake, paused := container("c2", 2, model.ObservedRunning), container("c2", 2, model.ObservedPaused)

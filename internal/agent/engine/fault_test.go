@@ -105,7 +105,7 @@ func randomHistory(t *testing.T, random *rand.Rand) {
 			if name == "cache" {
 				intent.Container.Ports = []model.Port{{Container: 80, Host: 8080, Protocol: "tcp"}}
 			} else {
-				intent.FreezeAfter = model.Duration(20 * time.Second)
+				intent.FreezeAfter, intent.StopAfter = model.Duration(20*time.Second), model.Duration(20*time.Second)
 			}
 		})
 	}
@@ -122,7 +122,9 @@ func randomHistory(t *testing.T, random *rand.Rand) {
 	time.Sleep(2 * time.Minute)
 	for _, name := range names {
 		n.runtime.Unpause(name)
-		n.want(name, func(intent *model.Intent) { intent.Desired, intent.FreezeAfter = model.DesiredRunning, 0 })
+		n.want(name, func(intent *model.Intent) {
+			intent.Desired, intent.FreezeAfter, intent.StopAfter = model.DesiredRunning, 0, 0
+		})
 	}
 	time.Sleep(2 * time.Minute)
 	for _, name := range names {

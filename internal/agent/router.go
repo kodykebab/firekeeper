@@ -125,7 +125,7 @@ func (r *routes) listen(ctx context.Context) error {
 // dial connects the router to a workload of any node.
 func (r *routes) dial(ctx context.Context, target model.RouteTarget) (net.Conn, error) {
 	if r.key.Public().Equal(target.NodeKey) {
-		ctx, cancel := context.WithTimeout(ctx, tunnel.RouteTimeout)
+		ctx, cancel := context.WithTimeout(ctx, tunnel.WakeTimeout)
 		defer cancel()
 		connection, err := r.engine.DialRoute(ctx, target.WorkloadID)
 		if err != nil {

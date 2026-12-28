@@ -22,6 +22,8 @@ type WorkloadStatus struct {
 	SampledAt time.Time `json:"sampled_at"`
 	// FailedID is the container of a new version that failed while the old one stays. Only the agent uses it.
 	FailedID string `json:"-"`
+	// Stopping means that the running instance got a stop request, so a new connection must wait. Only the agent uses it.
+	Stopping bool `json:"-"`
 	// LeaseID names the last request to keep the workload awake. AwakeUntil is zero without a lease.
 	LeaseID    string    `json:"lease_id,omitempty"`
 	AwakeUntil time.Time `json:"awake_until,omitzero"`

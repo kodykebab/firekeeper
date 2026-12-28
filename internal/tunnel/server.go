@@ -181,26 +181,22 @@ func (s *Server) accept(server context.Context, connection *tls.Conn) (Session, 
 	if err := receive(connection, &signed); err != nil {
 		return Session{}, nil, err
 	}
-	session, workload, err := s.connect(ctx, signed, device)
-	if err != nil {
-		return Session{}, nil, errors.Join(err, send(connection, reply{Error: err.Error()}))
-	}
-	if err := send(connection, reply{}); err != nil {
-		workload.Close()
-		return Session{}, nil, err
-	}
-	return session, workload, nil
+	var session Session
+	workload, err := s.reach(server, connection, func(ctx context.Context) (net.Conn, error) {
+		ticket, err := s.check(signed, device)
+		if err != nil {
+			return nil, err
+		}
+		session = Session{ID: uuid.NewString(), Device: device, WorkloadID: ticket.WorkloadID}
+		return s.Dial(ctx, ticket.WorkloadID, ticket.Port)
+	})
+	return session, workload, err
 }
 
-func (s *Server) connect(ctx context.Context, signed identity.SignedTicket, device identity.PublicKey) (Session, net.Conn, error) {
+func (s *Server) check(signed identity.SignedTicket, device identity.PublicKey) (identity.Ticket, error) {
 	controller, err := s.Controller()
 	if err != nil {
-		return Session{}, nil, err
+		return identity.Ticket{}, err
 	}
-	ticket, err := signed.Open(controller, device, time.Now())
-	if err != nil {
-		return Session{}, nil, err
-	}
-	workload, err := s.Dial(ctx, ticket.WorkloadID, ticket.Port)
-	return Session{ID: uuid.NewString(), Device: device, WorkloadID: ticket.WorkloadID}, workload, err
+	return signed.Open(controller, device, time.Now())
 }

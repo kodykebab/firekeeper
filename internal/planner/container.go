@@ -63,6 +63,9 @@ func (in Input) runContainer(current *model.Instance, older []model.Instance) De
 	if current != nil && in.Record.froze(*current) {
 		return in.sleep(*current)
 	}
+	if current != nil && in.Record.rests(*current) && !in.InUse {
+		return Decision{Action: ActionNone, Converged: true}
+	}
 	if current != nil {
 		if decision, waiting := in.waitForSettledState(*current); waiting {
 			return decision
@@ -99,6 +102,9 @@ func (in Input) keepRunning(current model.Instance, older []model.Instance) Deci
 	if running := active(older); running != nil {
 		return in.stopActive(*running)
 	}
+	if current.RuntimeID == in.Record.RestingID && (!in.InUse || in.Record.StopSent(current)) {
+		return in.stop(current)
+	}
 	wasHealthy := in.Record.HealthyID == current.RuntimeID && in.Record.HealthyStart.Equal(current.StartedAt)
 	if in.Intent.RestartOnUnhealthy && in.Health == model.HealthUnhealthy && wasHealthy {
 		if !in.canStart() {
@@ -129,19 +135,35 @@ func (in Input) freezeAt(current model.Instance) time.Time {
 	return last.Add(time.Duration(in.Intent.FreezeAfter))
 }
 
-// NextFreeze returns when time alone makes a running container idle, or zero.
-func (in Input) NextFreeze() time.Time {
+// NextSleep returns when time alone freezes a running container or stops a frozen one, or zero.
+func (in Input) NextSleep() time.Time {
 	current := in.current()
-	if in.Intent.FreezeAfter == 0 || in.InUse || current == nil || current.State != model.ObservedRunning || !in.freezeAt(*current).After(in.Now) {
-		return time.Time{}
+	var at time.Time
+	switch {
+	case in.InUse || current == nil:
+	case in.Intent.FreezeAfter > 0 && current.State == model.ObservedRunning:
+		at = in.freezeAt(*current)
+	case in.Intent.StopAfter > 0 && in.Record.froze(*current):
+		at = in.restAt()
 	}
-	return in.freezeAt(*current)
+	if at.After(in.Now) {
+		return at
+	}
+	return time.Time{}
 }
 
-// Asleep reports whether the agent froze the container of this generation.
+func (in Input) restAt() time.Time { return in.Record.FrozenAt.Add(time.Duration(in.Intent.StopAfter)) }
+
+// RestDue reports whether the container was frozen long enough to stop.
+func (in Input) RestDue() bool {
+	current := in.current()
+	return in.Fresh && in.Intent.StopAfter > 0 && current != nil && in.Record.froze(*current) && !in.Now.Before(in.restAt())
+}
+
+// Asleep reports whether the agent froze or stopped the container of this generation, because nobody used it.
 func (in Input) Asleep() bool {
 	current := in.current()
-	return in.Fresh && current != nil && in.Record.froze(*current)
+	return in.Fresh && current != nil && (in.Record.froze(*current) || in.Record.rests(*current))
 }
 
 func (in Input) current() *model.Instance {
@@ -153,15 +175,18 @@ func (in Input) current() *model.Instance {
 	return nil
 }
 
-// sleep keeps a frozen container as it is until somebody needs it.
+// sleep keeps a frozen container as it is until somebody needs it, or until it should stop.
 func (in Input) sleep(current model.Instance) Decision {
+	rest := !in.InUse && !in.DependentUp && in.RestDue()
 	switch {
-	case !in.InUse:
+	case !in.InUse && !rest:
 		return Decision{Action: ActionNone, Converged: true}
 	case in.DependencyAsleep:
 		return wait(model.ReasonDependency, "a workload that this one needs still wakes")
 	}
-	return in.attempt(ActionThaw, current.RuntimeID)
+	decision := in.attempt(ActionThaw, current.RuntimeID)
+	decision.Rest = rest
+	return decision
 }
 
 // stopContainers stops every container of the workload and can delete them.

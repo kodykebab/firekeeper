@@ -61,6 +61,8 @@ type Decision struct {
 	ResetCounters bool
 	// Repeat means that the stop request continues an earlier one, whose deadline stays.
 	Repeat bool
+	// Rest means that the container stops after this thaw, because nobody uses it.
+	Rest bool
 	// Reached means that a cleared operation had its effect.
 	Reached bool
 }
@@ -89,6 +91,8 @@ type Input struct {
 	// InUse means that a person or an awake workload needs this one now. LastUse is the last time of that.
 	InUse   bool
 	LastUse time.Time
+	// DependentUp means that a workload that needs this one is not stopped. A stop would end its connections.
+	DependentUp bool
 	// DependencyAsleep means that a workload that this one needs must wake first.
 	DependencyAsleep bool
 	// DomainProblem is the result of the checks before the first change of a VM.
@@ -160,7 +164,7 @@ func (in Input) stop(instance model.Instance) Decision {
 		return wait(model.ReasonDependency, "workloads that need this one are still running")
 	}
 	// A start after the signal begins a new run, which needs its own signal.
-	if in.Record.StopSentTo != instance.RuntimeID || instance.StartedAt.After(in.Record.StopSentAt) {
+	if !in.Record.StopSent(instance) {
 		return in.attempt(ActionStop, instance.RuntimeID)
 	}
 	decision := in.waitForStop(in.Record.StopSentAt)

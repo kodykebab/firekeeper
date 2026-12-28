@@ -32,7 +32,10 @@ type Record struct {
 	HealthyStart     time.Time `json:"healthy_start,omitzero"`
 	CompletedRestart uint64    `json:"completed_restart,omitempty"`
 	// FrozenID names the container that the agent froze. Another tool paused any other one.
-	FrozenID string `json:"frozen_id,omitempty"`
+	FrozenID string    `json:"frozen_id,omitempty"`
+	FrozenAt time.Time `json:"frozen_at,omitzero"`
+	// RestingID names the container that the agent stops, or stopped, because nobody uses it.
+	RestingID string `json:"resting_id,omitempty"`
 	// Rejection is set when the container of this generation failed next to an older one.
 	Rejection *Rejection `json:"rejection,omitempty"`
 	Operation *Operation `json:"operation,omitempty"`
@@ -67,16 +70,40 @@ func (r Record) froze(instance model.Instance) bool {
 	return instance.State == model.ObservedPaused && instance.RuntimeID == r.FrozenID
 }
 
-// SeenAwake forgets a freeze that ended. A later pause of the same container has another cause.
+func (r Record) rests(instance model.Instance) bool {
+	return instance.State == model.ObservedStopped && instance.RuntimeID == r.RestingID
+}
+
+// SeenAwake forgets a sleep that ended. A later pause of the same container has another cause.
 func (r Record) SeenAwake(instances []model.Instance) Record {
 	for _, instance := range instances {
+		if instance.State != model.ObservedRunning {
+			continue
+		}
 		// An open thaw has worked, also when its reply is lost.
-		known := r.Operation == nil || r.Operation.Action == ActionThaw
-		if known && instance.State == model.ObservedRunning && instance.RuntimeID == r.FrozenID {
+		if instance.RuntimeID == r.FrozenID && (r.Operation == nil || r.Operation.Action == ActionThaw) {
 			r.FrozenID = ""
+		}
+		if r.Operation == nil && instance.RuntimeID == r.RestingID && r.StopSentTo == r.RestingID && !r.StopSent(instance) {
+			r.RestingID = "" // another tool started it
 		}
 	}
 	return r
+}
+
+// SeenUse keeps a container that was about to stop, unless the stop request is already out.
+func (r Record) SeenUse(instances []model.Instance) Record {
+	for _, instance := range instances {
+		if r.Operation == nil && instance.State == model.ObservedRunning && instance.RuntimeID == r.RestingID && !r.StopSent(instance) {
+			r.RestingID = ""
+		}
+	}
+	return r
+}
+
+// StopSent reports whether this run of the instance got a stop request.
+func (r Record) StopSent(instance model.Instance) bool {
+	return r.StopSentTo == instance.RuntimeID && !instance.StartedAt.After(r.StopSentAt)
 }
 
 // Begin notes an operation before the runtime call.
@@ -86,7 +113,13 @@ func (r Record) Begin(id string, decision Decision, now time.Time) Record {
 	case ActionStart:
 		r.Starts = append(recentStarts(r.Starts, now), now)
 	case ActionFreeze:
-		r.FrozenID = decision.Target
+		r.FrozenID, r.FrozenAt, r.RestingID = decision.Target, now, ""
+	case ActionThaw:
+		r.RestingID = ""
+		if decision.Rest {
+			// The container ran until nobody needed it, so its next start is no sign of a crash.
+			r.RestingID, r.Starts = decision.Target, nil
+		}
 	case ActionStop, ActionKill:
 		if decision.Repeat {
 			r.StopRepeatedAt = now
@@ -112,7 +145,7 @@ func (r *Record) forgetStop() {
 func (r Record) Succeed(intent model.Intent) Record {
 	if r.Operation != nil && r.Operation.Action == ActionStart {
 		r.forgetStop()
-		r.CompletedRestart = intent.Restart
+		r.CompletedRestart, r.RestingID = intent.Restart, ""
 	}
 	if r.Operation != nil && r.Operation.Action == ActionThaw {
 		r.FrozenID = ""

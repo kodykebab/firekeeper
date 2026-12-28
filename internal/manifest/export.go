@@ -43,7 +43,7 @@ func exportWorkload(entry Workload) workload {
 		result.OnUnhealthy = "restart"
 	}
 	if intent.FreezeAfter != 0 {
-		result.Idle = &idle{FreezeAfter: duration(intent.FreezeAfter)}
+		result.Idle = &idle{FreezeAfter: duration(intent.FreezeAfter), StopAfter: duration(intent.StopAfter)}
 	}
 	if intent.Route != nil {
 		exported := route(*intent.Route)

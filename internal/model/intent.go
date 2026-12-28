@@ -57,7 +57,9 @@ type Intent struct {
 	DependsOn          map[string]Condition `json:"depends_on,omitempty"`
 	// FreezeAfter is the time without use after which the agent freezes the container. Zero means never.
 	FreezeAfter Duration `json:"freeze_after,omitempty"`
-	Route       *Route   `json:"route,omitempty"`
+	// StopAfter is the time in the freezer after which the agent stops the container. Zero means never.
+	StopAfter Duration `json:"stop_after,omitempty"`
+	Route     *Route   `json:"route,omitempty"`
 
 	// Restart goes up with each requested restart.
 	Restart uint64 `json:"restart,omitempty"`
@@ -203,6 +205,9 @@ func (i Intent) Validate() error {
 	}
 	if i.FreezeAfter != 0 && (i.FreezeAfter < 0 || i.IsVM() || len(i.Container.Ports) > 0) {
 		return fmt.Errorf("workload %s: only a container without ports can freeze when it is idle", i.WorkloadID)
+	}
+	if i.StopAfter != 0 && (i.StopAfter < 0 || i.FreezeAfter == 0) {
+		return fmt.Errorf("workload %s: only a container that freezes can stop when it is idle", i.WorkloadID)
 	}
 	if i.Route != nil && i.Route.Problem() != "" {
 		return fmt.Errorf("workload %s: %s", i.WorkloadID, i.Route.Problem())

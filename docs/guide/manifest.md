@@ -121,10 +121,17 @@ During a switch, both containers can use their full `memory`.
 ## Idle workloads
 
 ```yaml
-idle: { freeze_after: 10m }
+idle: { freeze_after: 10m, stop_after: 1h }
 ```
 
-Firekeeper freezes the container after this time without use. A frozen container keeps its memory and uses no CPU. The next `fk ssh` or `fk forward` connection or visit through a [route](routes.md) wakes it, and the connection waits for that. `freeze_after` is at least 10 seconds.
+| Key | What happens | Next use |
+| --- | --- | --- |
+| `freeze_after` | Firekeeper freezes the container after this time without use. It keeps its memory and uses no CPU. | It continues where it was |
+| `stop_after` | Firekeeper stops the container after this time in the freeze. Its memory is free. | The same container starts again |
+
+Each time is at least 10 seconds. `stop_after` is optional and needs `freeze_after`.
+
+The next `fk ssh` or `fk forward` connection or visit through a [route](routes.md) wakes the container. The connection waits for at most 30 seconds.
 
 A workload is in use while a connection through Firekeeper is open, or while an awake workload of the stack depends on it. Firekeeper does not see other use:
 
@@ -134,6 +141,12 @@ A workload is in use while a connection through Firekeeper is open, or while an 
 `fk keep-awake STACK/WORKLOAD 2h` keeps the workload awake for work that Firekeeper does not see. It wakes the workload when it sleeps. `0` instead of the time ends this, and 7 days is the longest time.
 
 `idle` needs a container without `ports`, because Firekeeper does not see the connections to a port of the node. The health check pauses during the sleep. A container that is not healthy yet does not sleep.
+
+A stop by `stop_after` is a normal stop. These rules apply to it:
+
+- The app gets the stop signal and has `stop_timeout` to end. An app that ignores the signal continues to run, and the workload shows `STOP_TIMEOUT`. `init: true` helps most of these apps.
+- Files that are not on a volume stay, because the container stays. `docker container prune` deletes a stopped container, and Firekeeper then creates a new one at once.
+- A workload that others depend on stops only after them. If one of them has no `stop_after`, it stays frozen.
 
 A frozen container stays frozen when the agent stops. `docker unpause` or `podman unpause` wakes it by hand.
 

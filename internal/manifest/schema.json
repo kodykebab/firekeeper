@@ -64,7 +64,7 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["freeze_after"],
-          "properties": { "freeze_after": { "$ref": "#/$defs/duration" } }
+          "properties": { "freeze_after": { "$ref": "#/$defs/duration" }, "stop_after": { "$ref": "#/$defs/duration" } }
         },
         "route": {
           "type": "object",
