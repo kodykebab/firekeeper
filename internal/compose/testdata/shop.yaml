@@ -1,0 +1,86 @@
+apiVersion: firekeeper/v1
+kind: Stack
+name: my-shop
+node: arch
+volumes:
+  pgdata: {}
+  web-uploads: {}
+workloads:
+  cache:
+    container:
+      image: redis
+      args:
+        - redis-server
+        - --save
+        - ""
+        - --requirepass
+        - ""
+      memory: 64Mi
+      cpus: 0.5
+      ports:
+        - container: 6379
+          host: 6379
+          bind: loopback
+          protocol: tcp
+      lan: false
+    stop_timeout: 30s
+  db-main:
+    container:
+      image: postgres:17
+      memory: 1536Mi
+      env:
+        POSTGRES_DB: shop
+        POSTGRES_PASSWORD:
+          secret: my-shop-db-main-postgres-password
+      mounts:
+        - volume: pgdata
+          path: /var/lib/postgresql/data
+        - secret: my-shop-db-main-init-sql
+          path: /docker-entrypoint-initdb.d/init.sql
+          read_only: true
+      lan: false
+    stop_timeout: 30s
+  web:
+    container:
+      build:
+        dockerfile: Dockerfile.prod
+      memory: 512Mi
+      env:
+        API_TOKEN:
+          secret: my-shop-web-api-token
+        DATABASE_URL:
+          secret: my-shop-web-database-url
+        EMPTY: ""
+        MODE: live
+        PRICE: $5
+      mounts:
+        - volume: web-uploads
+          path: /app/uploads
+      ports:
+        - container: 3000
+          host: 8080
+          bind: lan
+          protocol: tcp
+        - container: 9229
+          host: 9229
+          bind: loopback
+          protocol: tcp
+        - container: 5000
+          host: 5000
+          bind: lan
+          protocol: udp
+        - container: 5001
+          host: 5001
+          bind: lan
+          protocol: udp
+    health:
+      http:
+        port: 3000
+        path: /health
+      interval: 30s
+      timeout: 30s
+      failures: 5
+    depends_on:
+      cache: started
+      db-main: started
+    stop_timeout: 30s

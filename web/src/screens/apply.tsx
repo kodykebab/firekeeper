@@ -8,6 +8,7 @@ import { Notice } from "../live";
 import { Rows, Screen, Section, useAction } from "../parts";
 import { word } from "../words";
 import { Editor } from "./editor";
+import { ImportCompose } from "./import";
 
 const example = `apiVersion: firekeeper/v1
 kind: Stack
@@ -36,15 +37,39 @@ export default function ApplyScreen() {
   const adopted = parameters.getAll("adopt").join(" ");
   const [start, setStart] = useState<string>();
   const [loadError, setLoadError] = useState("");
+  const [notes, setNotes] = useState<string[]>([]);
   useEffect(() => {
     setStart(stack || adopted ? undefined : example);
+    setNotes([]);
     const load = () => (adopted ? discovery.draftTakeover({ ids: adopted.split(" ") }, deadline()) : stacks.export({ name: stack! }, deadline()));
     if (stack || adopted) load().then((reply) => setStart(reply.manifest), (error) => setLoadError(messageOf(error)));
   }, [stack, adopted]);
   return (
-    <Screen title={adopted ? "Manage existing containers" : stack ? `Edit ${stack}` : "Apply manifest"}>
+    <Screen
+      title={adopted ? "Manage existing containers" : stack ? `Edit ${stack}` : "Apply manifest"}
+      action={
+        !adopted &&
+        !stack && (
+          <ImportCompose
+            done={({ manifest, notes }) => {
+              setStart(manifest);
+              setNotes(notes);
+            }}
+          />
+        )
+      }
+    >
       {adopted && <p>Firekeeper controls these containers as they are and creates no new ones. You can change the names. When you remove the stack, the containers stay.</p>}
       {loadError && <Notice kind="error" title="Cannot load the manifest" text={loadError} />}
+      {notes.length > 0 && (
+        <Section title="What differs from the compose file">
+          <ul className="notes">
+            {notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </Section>
+      )}
       {start !== undefined && <PlanAndApply key={start} start={start} />}
     </Screen>
   );

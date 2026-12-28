@@ -23,6 +23,7 @@
 @use "@carbon/react/scss/components/radio-button";
 @use "@carbon/react/scss/components/select";
 @use "@carbon/react/scss/components/skeleton-styles";
+@use "@carbon/react/scss/components/text-area";
 @use "@carbon/react/scss/components/text-input";
 @use "@carbon/react/scss/components/tooltip";
 @use "@carbon/react/scss/components/ui-shell";
@@ -671,4 +672,12 @@ main a:focus-visible {
     animation-duration: 1ms !important;
     transition-duration: 1ms !important;
   }
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-inline-start: 20px;
+  list-style: disc;
 }

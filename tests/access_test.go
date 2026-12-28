@@ -75,7 +75,7 @@ func TestEveryProcedureNeedsARight(t *testing.T) {
 	stranger, viewer, operator := c.device(newKey(t)), c.deviceWith(pb.Role_ROLE_VIEWER), c.deviceWith(pb.Role_ROLE_OPERATOR)
 	forViewer := map[string]bool{
 		"IdentityService/WhoAmI": true, "NodeService/Get": true, "NodeService/List": true, "StackService/Plan": true, "StackService/Get": true,
-		"StackService/List": true, "StackService/Export": true, "WorkloadService/Get": true, "WorkloadService/List": true, "JobService/Get": true,
+		"StackService/List": true, "StackService/Export": true, "StackService/DraftImport": true, "WorkloadService/Get": true, "WorkloadService/List": true, "JobService/Get": true,
 		"JobService/List": true, "JobService/GetRequest": true, "EventService/List": true, "DiscoveryService/List": true, "MetricsService/Query": true, "MetricsService/ListIdle": true, "DeployService/List": true,
 		"BackupService/ListBackups": true, "CatalogService/List": true, "CatalogService/ListUpdates": true,
 	}

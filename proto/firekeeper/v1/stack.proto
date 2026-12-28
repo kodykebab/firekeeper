@@ -14,6 +14,8 @@ service StackService {
   rpc Get(StackServiceGetRequest) returns (StackServiceGetResponse);
   rpc List(StackServiceListRequest) returns (StackServiceListResponse);
   rpc Export(ExportRequest) returns (ExportResponse);
+  // DraftImport turns a compose file into a manifest. It saves nothing.
+  rpc DraftImport(DraftImportRequest) returns (DraftImportResponse);
   rpc PlanMove(PlanMoveRequest) returns (PlanMoveResponse);
   // StartMove takes the stack and its data to another node. The stack returns to its node when this fails.
   rpc StartMove(StartMoveRequest) returns (StartMoveResponse);
@@ -166,4 +168,22 @@ message ExportRequest {
 
 message ExportResponse {
   string manifest = 1;
+}
+
+message DraftImportRequest {
+  string compose = 1;
+  // The lines of the .env file.
+  string variables = 2;
+  // The name of the node.
+  string node = 3;
+  // Empty takes the name in the file.
+  string stack = 4;
+}
+
+message DraftImportResponse {
+  string manifest = 1;
+  // What differs from the compose file.
+  repeated string notes = 2;
+  // The values that look like secrets, by the names in the manifest. Nobody saved them yet.
+  map<string, string> secrets = 3;
 }

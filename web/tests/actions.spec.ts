@@ -478,3 +478,30 @@ test("a move shows the new places before it starts", async ({ page }) => {
   await expect(dialog).toHaveCount(0);
   expect(started).toBe("notes attic 3");
 });
+
+test("a compose file becomes a manifest to check", async ({ page }) => {
+  const controller = clusterIn("fresh");
+  const saved: string[] = [];
+  controller
+    .on(StackService.method.draftImport, ({ node, variables }) => ({
+      manifest: `name: shop\nnode: ${node}\n`, notes: ["db: left out labels", `read ${variables}`], secrets: { "shop-db-password": "hunter2" },
+    }))
+    .on(SecretService.method.set, ({ name, value }) => {
+      saved.push(`${name}=${new TextDecoder().decode(value)}`);
+      return { version: 1n };
+    });
+  await controller.attach(page);
+  await page.goto("/apply");
+  await page.getByRole("button", { name: "Import a compose file" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "Compose file" }).fill("services: {}");
+  await dialog.getByLabel("Content of .env").fill("A=b");
+  await expectUsable(page, "[role=dialog]");
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel("Manifest")).toContainText("node: arch");
+  await expect(page.getByText("db: left out labels")).toBeVisible();
+  await expect(page.getByText("read A=b")).toBeVisible();
+  await expectUsable(page);
+  expect(saved).toEqual(["shop-db-password=hunter2"]);
+});

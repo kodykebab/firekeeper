@@ -11,7 +11,7 @@ The [JSON Schema](../../internal/manifest/schema.json) covers the same format. A
 | `apiVersion` | Yes | `firekeeper/v1` |
 | `kind` | Yes | `Stack` |
 | `name` | Yes | 1 to 32 lowercase letters, digits or hyphens |
-| `node` | Yes | The node that runs the stack. It cannot change later. |
+| `node` | Yes | The node that runs the stack. Only [`fk move`](move.md) changes it. |
 | `volumes` | No | Directories on the node, by name |
 | `backup` | No | [A copy of the volumes](#backups) every night |
 | `workloads` | Yes | Containers and VMs, by name |

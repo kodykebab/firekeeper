@@ -45,6 +45,9 @@ const (
 	StackServiceListProcedure = "/firekeeper.v1.StackService/List"
 	// StackServiceExportProcedure is the fully-qualified name of the StackService's Export RPC.
 	StackServiceExportProcedure = "/firekeeper.v1.StackService/Export"
+	// StackServiceDraftImportProcedure is the fully-qualified name of the StackService's DraftImport
+	// RPC.
+	StackServiceDraftImportProcedure = "/firekeeper.v1.StackService/DraftImport"
 	// StackServicePlanMoveProcedure is the fully-qualified name of the StackService's PlanMove RPC.
 	StackServicePlanMoveProcedure = "/firekeeper.v1.StackService/PlanMove"
 	// StackServiceStartMoveProcedure is the fully-qualified name of the StackService's StartMove RPC.
@@ -59,6 +62,8 @@ type StackServiceClient interface {
 	Get(context.Context, *connect.Request[v1.StackServiceGetRequest]) (*connect.Response[v1.StackServiceGetResponse], error)
 	List(context.Context, *connect.Request[v1.StackServiceListRequest]) (*connect.Response[v1.StackServiceListResponse], error)
 	Export(context.Context, *connect.Request[v1.ExportRequest]) (*connect.Response[v1.ExportResponse], error)
+	// DraftImport turns a compose file into a manifest. It saves nothing.
+	DraftImport(context.Context, *connect.Request[v1.DraftImportRequest]) (*connect.Response[v1.DraftImportResponse], error)
 	PlanMove(context.Context, *connect.Request[v1.PlanMoveRequest]) (*connect.Response[v1.PlanMoveResponse], error)
 	// StartMove takes the stack and its data to another node. The stack returns to its node when this fails.
 	StartMove(context.Context, *connect.Request[v1.StartMoveRequest]) (*connect.Response[v1.StartMoveResponse], error)
@@ -111,6 +116,12 @@ func NewStackServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(stackServiceMethods.ByName("Export")),
 			connect.WithClientOptions(opts...),
 		),
+		draftImport: connect.NewClient[v1.DraftImportRequest, v1.DraftImportResponse](
+			httpClient,
+			baseURL+StackServiceDraftImportProcedure,
+			connect.WithSchema(stackServiceMethods.ByName("DraftImport")),
+			connect.WithClientOptions(opts...),
+		),
 		planMove: connect.NewClient[v1.PlanMoveRequest, v1.PlanMoveResponse](
 			httpClient,
 			baseURL+StackServicePlanMoveProcedure,
@@ -128,14 +139,15 @@ func NewStackServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 
 // stackServiceClient implements StackServiceClient.
 type stackServiceClient struct {
-	plan      *connect.Client[v1.PlanRequest, v1.PlanResponse]
-	apply     *connect.Client[v1.ApplyRequest, v1.ApplyResponse]
-	remove    *connect.Client[v1.RemoveRequest, v1.RemoveResponse]
-	get       *connect.Client[v1.StackServiceGetRequest, v1.StackServiceGetResponse]
-	list      *connect.Client[v1.StackServiceListRequest, v1.StackServiceListResponse]
-	export    *connect.Client[v1.ExportRequest, v1.ExportResponse]
-	planMove  *connect.Client[v1.PlanMoveRequest, v1.PlanMoveResponse]
-	startMove *connect.Client[v1.StartMoveRequest, v1.StartMoveResponse]
+	plan        *connect.Client[v1.PlanRequest, v1.PlanResponse]
+	apply       *connect.Client[v1.ApplyRequest, v1.ApplyResponse]
+	remove      *connect.Client[v1.RemoveRequest, v1.RemoveResponse]
+	get         *connect.Client[v1.StackServiceGetRequest, v1.StackServiceGetResponse]
+	list        *connect.Client[v1.StackServiceListRequest, v1.StackServiceListResponse]
+	export      *connect.Client[v1.ExportRequest, v1.ExportResponse]
+	draftImport *connect.Client[v1.DraftImportRequest, v1.DraftImportResponse]
+	planMove    *connect.Client[v1.PlanMoveRequest, v1.PlanMoveResponse]
+	startMove   *connect.Client[v1.StartMoveRequest, v1.StartMoveResponse]
 }
 
 // Plan calls firekeeper.v1.StackService.Plan.
@@ -168,6 +180,11 @@ func (c *stackServiceClient) Export(ctx context.Context, req *connect.Request[v1
 	return c.export.CallUnary(ctx, req)
 }
 
+// DraftImport calls firekeeper.v1.StackService.DraftImport.
+func (c *stackServiceClient) DraftImport(ctx context.Context, req *connect.Request[v1.DraftImportRequest]) (*connect.Response[v1.DraftImportResponse], error) {
+	return c.draftImport.CallUnary(ctx, req)
+}
+
 // PlanMove calls firekeeper.v1.StackService.PlanMove.
 func (c *stackServiceClient) PlanMove(ctx context.Context, req *connect.Request[v1.PlanMoveRequest]) (*connect.Response[v1.PlanMoveResponse], error) {
 	return c.planMove.CallUnary(ctx, req)
@@ -186,6 +203,8 @@ type StackServiceHandler interface {
 	Get(context.Context, *connect.Request[v1.StackServiceGetRequest]) (*connect.Response[v1.StackServiceGetResponse], error)
 	List(context.Context, *connect.Request[v1.StackServiceListRequest]) (*connect.Response[v1.StackServiceListResponse], error)
 	Export(context.Context, *connect.Request[v1.ExportRequest]) (*connect.Response[v1.ExportResponse], error)
+	// DraftImport turns a compose file into a manifest. It saves nothing.
+	DraftImport(context.Context, *connect.Request[v1.DraftImportRequest]) (*connect.Response[v1.DraftImportResponse], error)
 	PlanMove(context.Context, *connect.Request[v1.PlanMoveRequest]) (*connect.Response[v1.PlanMoveResponse], error)
 	// StartMove takes the stack and its data to another node. The stack returns to its node when this fails.
 	StartMove(context.Context, *connect.Request[v1.StartMoveRequest]) (*connect.Response[v1.StartMoveResponse], error)
@@ -234,6 +253,12 @@ func NewStackServiceHandler(svc StackServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(stackServiceMethods.ByName("Export")),
 		connect.WithHandlerOptions(opts...),
 	)
+	stackServiceDraftImportHandler := connect.NewUnaryHandler(
+		StackServiceDraftImportProcedure,
+		svc.DraftImport,
+		connect.WithSchema(stackServiceMethods.ByName("DraftImport")),
+		connect.WithHandlerOptions(opts...),
+	)
 	stackServicePlanMoveHandler := connect.NewUnaryHandler(
 		StackServicePlanMoveProcedure,
 		svc.PlanMove,
@@ -260,6 +285,8 @@ func NewStackServiceHandler(svc StackServiceHandler, opts ...connect.HandlerOpti
 			stackServiceListHandler.ServeHTTP(w, r)
 		case StackServiceExportProcedure:
 			stackServiceExportHandler.ServeHTTP(w, r)
+		case StackServiceDraftImportProcedure:
+			stackServiceDraftImportHandler.ServeHTTP(w, r)
 		case StackServicePlanMoveProcedure:
 			stackServicePlanMoveHandler.ServeHTTP(w, r)
 		case StackServiceStartMoveProcedure:
@@ -295,6 +322,10 @@ func (UnimplementedStackServiceHandler) List(context.Context, *connect.Request[v
 
 func (UnimplementedStackServiceHandler) Export(context.Context, *connect.Request[v1.ExportRequest]) (*connect.Response[v1.ExportResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.StackService.Export is not implemented"))
+}
+
+func (UnimplementedStackServiceHandler) DraftImport(context.Context, *connect.Request[v1.DraftImportRequest]) (*connect.Response[v1.DraftImportResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.StackService.DraftImport is not implemented"))
 }
 
 func (UnimplementedStackServiceHandler) PlanMove(context.Context, *connect.Request[v1.PlanMoveRequest]) (*connect.Response[v1.PlanMoveResponse], error) {

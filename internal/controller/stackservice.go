@@ -7,6 +7,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/kodykebab/firekeeper/internal/compose"
 	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	"github.com/kodykebab/firekeeper/internal/model"
@@ -221,6 +222,18 @@ func (s stackService) List(ctx context.Context, _ *connect.Request[pb.StackServi
 		return nil
 	})
 	return connect.NewResponse(response), err
+}
+
+func (s stackService) DraftImport(_ context.Context, request *connect.Request[pb.DraftImportRequest]) (*connect.Response[pb.DraftImportResponse], error) {
+	variables, err := compose.ParseVariables(request.Msg.GetVariables())
+	if err != nil {
+		return nil, invalid("the variables: %v", err)
+	}
+	draft, err := compose.Convert([]byte(request.Msg.GetCompose()), compose.Options{Node: request.Msg.GetNode(), Name: request.Msg.GetStack(), Variables: variables})
+	if err != nil {
+		return nil, invalid("the compose file: %v", err)
+	}
+	return connect.NewResponse(&pb.DraftImportResponse{Manifest: draft.Manifest, Notes: draft.Notes, Secrets: draft.Secrets}), nil
 }
 
 func (s stackService) Export(ctx context.Context, request *connect.Request[pb.ExportRequest]) (*connect.Response[pb.ExportResponse], error) {

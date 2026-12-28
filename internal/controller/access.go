@@ -98,6 +98,7 @@ var rules = map[string]rule{
 	pbconnect.StackServiceGetProcedure:           {role: store.RoleViewer, scoped: true},
 	pbconnect.StackServiceListProcedure:          {role: store.RoleViewer, scoped: true},
 	pbconnect.StackServiceExportProcedure:        {role: store.RoleViewer, scoped: true},
+	pbconnect.StackServiceDraftImportProcedure:   {role: store.RoleViewer, scoped: true},
 	pbconnect.StackServicePlanMoveProcedure:      {role: store.RoleAdmin, scoped: true},
 	pbconnect.StackServiceStartMoveProcedure:     {role: store.RoleAdmin, scoped: true},
 	pbconnect.CatalogServiceListProcedure:        {role: store.RoleViewer, scoped: true},
