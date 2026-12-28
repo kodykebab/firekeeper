@@ -470,6 +470,44 @@ test("a refused app leaves no secret", async ({ page }) => {
   expect(removed).toEqual(["postgres-postgres-password"]);
 });
 
+test("an app of another catalog asks before it reads a secret", async ({ page }) => {
+  const controller = clusterIn("fresh")
+    .on(CatalogService.method.draft, ({ stack }) => ({ manifest: `name: ${stack}`, existingSecrets: stack === "wiki" ? ["wiki-key"] : [] }))
+    .on(StackService.method.plan, () => ({ stacks: [{ stack: "pages", node: "arch" }] }))
+    .on(StackService.method.apply, () => ({}));
+  await controller.attach(page);
+  await page.goto("/apps");
+  await page.getByRole("button", { name: "Install Wiki" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Install it only if you trust the author")).toBeVisible();
+  await dialog.getByRole("button", { name: "Install", exact: true }).click();
+  await expect(dialog.getByText("wiki-key. Install again to agree")).toBeVisible();
+  await expectUsable(page);
+  expect(controller.sent("Apply")).toHaveLength(0);
+  await dialog.getByLabel("Stack", { exact: true }).fill("pages");
+  await dialog.getByRole("button", { name: "Install", exact: true }).click();
+  await expect(dialog.getByText("Show the stack pages")).toBeVisible();
+});
+
+test("a catalog of somebody else", async ({ page }) => {
+  const controller = clusterIn("fresh").on(CatalogService.method.setCatalog, () => ({})).on(CatalogService.method.removeCatalog, () => ({}));
+  await controller.attach(page);
+  await page.goto("/apps");
+  await page.getByRole("button", { name: "Download now" }).click();
+  await expect.poll(() => controller.sent("SetCatalog")).toMatchObject([{ name: "friends", url: "https://example.com/apps.tar.gz" }]);
+  await page.getByRole("button", { name: "Add catalog" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name").fill("club");
+  await dialog.getByLabel("URL").fill("https://example.com/club.tar.gz");
+  await expectUsable(page);
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(controller.sent("SetCatalog")[1]).toMatchObject({ name: "club", url: "https://example.com/club.tar.gz" });
+  await page.getByRole("button", { name: "Remove" }).click();
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect.poll(() => controller.sent("RemoveCatalog")).toMatchObject([{ name: "friends" }]);
+});
+
 test("an update says what happens to the data and what changed", async ({ page }) => {
   const controller = clusterIn("fresh");
   let started = "";

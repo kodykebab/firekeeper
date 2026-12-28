@@ -17,8 +17,8 @@ import (
 
 type catalogService struct{ *Controller }
 
-func (catalogService) List(context.Context, *connect.Request[pb.CatalogServiceListRequest]) (*connect.Response[pb.CatalogServiceListResponse], error) {
-	apps, err := catalog.Apps()
+func (s catalogService) List(context.Context, *connect.Request[pb.CatalogServiceListRequest]) (*connect.Response[pb.CatalogServiceListResponse], error) {
+	apps, err := s.apps()
 	if err != nil {
 		return nil, err
 	}
@@ -26,7 +26,7 @@ func (catalogService) List(context.Context, *connect.Request[pb.CatalogServiceLi
 	for _, app := range apps {
 		stack, err := app.Draft(app.Name, app.Name, "")
 		message := &pb.App{
-			Name: app.Name, Title: app.Title, Description: app.Description, Homepage: app.Homepage, Version: app.Version, Notes: app.Notes,
+			Name: app.ID(), Catalog: app.Catalog, Title: app.Title, Description: app.Description, Homepage: app.Homepage, Version: app.Version, Notes: app.Notes,
 			HasPage: app.Page != nil, NeedsHost: errors.Is(err, catalog.ErrNoHost),
 		}
 		if message.NeedsHost {
@@ -46,11 +46,11 @@ func (catalogService) List(context.Context, *connect.Request[pb.CatalogServiceLi
 // Draft adds the app to a new or an existing stack.
 func (s catalogService) Draft(ctx context.Context, request *connect.Request[pb.CatalogServiceDraftRequest]) (*connect.Response[pb.CatalogServiceDraftResponse], error) {
 	wanted := request.Msg
-	apps, err := catalog.Apps()
+	apps, err := s.apps()
 	if err != nil {
 		return nil, err
 	}
-	index := slices.IndexFunc(apps, func(app catalog.App) bool { return app.Name == wanted.GetApp() })
+	index := slices.IndexFunc(apps, func(app catalog.App) bool { return app.ID() == wanted.GetApp() })
 	if index < 0 {
 		return nil, invalid("the catalog has no app %q", wanted.GetApp())
 	}
@@ -69,8 +69,13 @@ func (s catalogService) Draft(ctx context.Context, request *connect.Request[pb.C
 		if err != nil {
 			return invalid("%s: %v", app.Title, err)
 		}
-		if response.MissingSecrets, err = missingSecrets(tx, draft); err != nil {
+		missing, existing, err := secretsOf(tx, draft)
+		if err != nil {
 			return err
+		}
+		response.MissingSecrets = missing
+		if app.Catalog != "" {
+			response.ExistingSecrets = existing
 		}
 		stack.Backup = withDumps(stack.Backup, *draft.Backup, wanted.GetBackupTarget())
 		stack.Volumes = append(stack.Volumes, draft.Volumes...)
@@ -128,18 +133,22 @@ func withDumps(saved *model.BackupPolicy, app model.BackupPolicy, target string)
 	return &merged
 }
 
-func missingSecrets(tx *store.Tx, stack manifest.Stack) (missing []string, err error) {
+// secretsOf returns the secrets that a stack needs.
+func secretsOf(tx *store.Tx, stack manifest.Stack) (missing, existing []string, err error) {
 	secrets, err := tx.Secrets()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, workload := range stack.Workloads {
 		for _, name := range workload.Intent.SecretNames() {
-			exists := slices.ContainsFunc(secrets, func(secret store.Secret) bool { return secret.Name == name })
-			if !exists && !slices.Contains(missing, name) {
+			if slices.ContainsFunc(secrets, func(secret store.Secret) bool { return secret.Name == name }) {
+				existing = append(existing, name)
+			} else {
 				missing = append(missing, name)
 			}
 		}
 	}
-	return missing, nil
+	slices.Sort(missing)
+	slices.Sort(existing)
+	return slices.Compact(missing), slices.Compact(existing), nil
 }

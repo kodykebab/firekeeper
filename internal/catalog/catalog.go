@@ -24,7 +24,9 @@ const hostMark = "${host}"
 
 // App is one entry of the catalog.
 type App struct {
-	Name        string `yaml:"-"`
+	Name string `yaml:"-"`
+	// Catalog is empty for the catalog of Firekeeper. Nobody checked the apps of another one.
+	Catalog     string `yaml:"-"`
 	Title       string `yaml:"title"`
 	Description string `yaml:"description"`
 	Homepage    string `yaml:"homepage"`
@@ -55,16 +57,24 @@ var Apps = sync.OnceValues(func() ([]App, error) {
 		if err != nil {
 			return nil, err
 		}
-		app := App{Name: strings.TrimSuffix(entry.Name(), path.Ext(entry.Name()))}
-		decoder := yaml.NewDecoder(bytes.NewReader(content))
-		decoder.KnownFields(true)
-		if err := decoder.Decode(&app); err != nil {
+		app, err := parse(strings.TrimSuffix(entry.Name(), path.Ext(entry.Name())), content)
+		if err != nil {
 			return nil, fmt.Errorf("%s: %w", entry.Name(), err)
 		}
 		apps = append(apps, app)
 	}
 	return apps, nil
 })
+
+func parse(name string, content []byte) (App, error) {
+	app := App{Name: name}
+	decoder := yaml.NewDecoder(bytes.NewReader(content))
+	decoder.KnownFields(true)
+	return app, decoder.Decode(&app)
+}
+
+// ID is the name of an app among all catalogs.
+func (a App) ID() string { return path.Join(a.Catalog, a.Name) }
 
 // ErrNoHost means that the app must know its address.
 var ErrNoHost = errors.New("this app needs an address for the browser, such as notes.local")
@@ -94,6 +104,12 @@ func (a App) Draft(stack, node, host string) (manifest.Stack, error) {
 }
 
 func (a App) adapt(intent *model.Intent, stack, host string) error {
+	if intent.Container == nil || intent.TakesOver() || intent.Container.Build != nil {
+		return fmt.Errorf("%s must be a container with an image", intent.Name)
+	}
+	if intent.Route != nil {
+		return errors.New("an app has a page instead of a route")
+	}
 	intent.Container.Isolate = true
 	for name, value := range intent.Container.Environment {
 		if value.Secret != "" {
@@ -104,6 +120,11 @@ func (a App) adapt(intent *model.Intent, stack, host string) error {
 		}
 		value.Text = strings.ReplaceAll(value.Text, hostMark, host)
 		intent.Container.Environment[name] = value
+	}
+	for index, mount := range intent.Container.Mounts {
+		if mount.Secret != "" {
+			intent.Container.Mounts[index].Secret = stack + "-" + mount.Secret
+		}
 	}
 	if host == "" {
 		return nil

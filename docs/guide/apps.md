@@ -61,3 +61,58 @@ A stack with storage and without backups needs `--without-backup`. Its data cann
 ## What an app may do
 
 An app of the catalog cannot connect to other devices in your local network, and it is not public. Its [manifest](manifest.md#network) can allow the first with `lan: true`, and [make it public](routes.md#open-an-app-to-the-internet). Each image has a fixed digest, so its content cannot change without an update.
+
+## Add another catalog
+
+Other people can keep catalogs too. Add one with the address of its archive:
+
+```sh
+fk app catalog set friends https://git.example.com/friends/apps/archive/main.tar.gz
+fk app install friends/wiki --node homelab
+```
+
+Nobody checks these apps, so add a catalog only if you trust its author. Firekeeper refuses a catalog with an app that asks for your local network, a port, a public address or a directory of the node. The app can still reach the internet and the other containers of its stack. If it asks for a secret that exists already, Firekeeper tells you before the installation.
+
+The controller downloads each catalog once a day. A new version changes nothing until you [update](#update) the app. A catalog cannot update an app that belongs to the catalog of Firekeeper. When a download fails, the older apps stay, and `fk app catalog list` shows the reason.
+
+### Make a catalog
+
+A catalog is a `.tar.gz` archive with one file `apps/NAME.yaml` for each app. The archive of a Git repository works as it is. The address must start with `https://` and work without a login.
+
+```yaml
+title: Wiki
+description: Pages that everyone at home can edit.
+homepage: https://wiki.example.com
+version: "1.2.0"
+page: { workload: wiki, port: 8080 }
+notes: The first account is the admin.
+stack:
+  volumes:
+    wiki-data: {}
+  workloads:
+    wiki:
+      container:
+        image: docker.io/example/wiki:1.2.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+        memory: 256Mi
+        env:
+          WIKI_URL: http://${host}/
+          WIKI_PASSWORD: { secret: admin-password }
+        mounts:
+          - { volume: wiki-data, path: /data }
+      health: { http: { port: 8080, path: /healthz } }
+```
+
+| Key | Meaning |
+| --- | --- |
+| `page` | What a browser opens. Leave it out for a database |
+| `notes` | What the user must know after the installation. Optional |
+| `stack` | The keys `volumes` and `workloads` of a [manifest](manifest.md) |
+| `${host}` | The address that the user gives the app. An app with it needs an address |
+
+The rules for each app:
+
+- The name of each workload and each volume is the name of the app, or starts with it and a hyphen.
+- An image has its server, a tag with the version, and a digest.
+- Each workload has a health check, unless it is a [task](tasks.md).
+- A secret gets the name of the stack in front, and Firekeeper makes its value.
+- A file has up to 64 KiB, and a catalog has up to 200 apps.

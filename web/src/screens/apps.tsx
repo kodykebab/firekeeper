@@ -2,6 +2,7 @@ import { Button, Modal, Select, SelectItem, TextInput } from "@carbon/react";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 
+import { Catalogs } from "../catalogs";
 import { type App, type AppUpdate, type CatalogServiceDraftResponse, UpdateState } from "../gen/firekeeper/v1/catalog_pb";
 import { backups, catalog, change, deadline, ifAllowed, nodes, secrets, stacks } from "../api";
 import { Loaded, Notice, useLive } from "../live";
@@ -10,13 +11,14 @@ import { State, type Tone } from "../status";
 import { bytes, word } from "../words";
 
 const load = async () => {
-  const [list, updateList, nodeList, targetList] = await Promise.all([
+  const [list, updateList, nodeList, targetList, catalogList] = await Promise.all([
     catalog.list({}, deadline()),
     catalog.listUpdates({}, deadline()),
     nodes.list({}, deadline()),
     ifAllowed(backups.listBackupTargets({}, deadline())),
+    ifAllowed(catalog.listCatalogs({}, deadline())),
   ]);
-  return { apps: list.apps, updates: updateList.updates, places: { nodes: nodeList.nodes.map(({ name }) => name), targets: (targetList?.targets ?? []).map(({ name }) => name) } };
+  return { apps: list.apps, updates: updateList.updates, catalogs: catalogList?.catalogs, places: { nodes: nodeList.nodes.map(({ name }) => name), targets: (targetList?.targets ?? []).map(({ name }) => name) } };
 };
 
 interface Places {
@@ -30,7 +32,7 @@ export function AppsScreen() {
     <Screen title="Apps" live={live}>
       <p>Firekeeper installs these apps with their storage and passwords. An app gets no access to your local network.</p>
       <Loaded live={live}>
-        {({ apps, updates, places }) => (
+        {({ apps, updates, catalogs, places }) => (
           <>
             {updates.length > 0 && <Updates updates={updates} refresh={live.refresh} />}
             <Rows
@@ -41,11 +43,13 @@ export function AppsScreen() {
               columns={[
                 { title: "Name", cell: (app) => <a href={app.homepage} target="_blank" rel="noreferrer">{app.title}</a> },
                 { title: "What it does", cell: (app) => app.description },
+                ...(catalogs?.length ? [{ title: "Catalog", cell: (app: App) => (app.catalog ? `${app.catalog}, not checked` : "Firekeeper") }] : []),
                 { title: "Version", cell: (app) => app.version },
                 { title: "Memory", cell: (app) => bytes(app.memoryBytes) },
                 { title: "Install", cell: (app) => <Install app={app} places={places} /> },
               ]}
             />
+            {catalogs && <Catalogs catalogs={catalogs} refresh={live.refresh} />}
           </>
         )}
       </Loaded>
@@ -112,22 +116,27 @@ interface Installed {
 }
 
 function Install({ app, places }: { app: App; places: Places }) {
+  const shortName = app.name.slice(app.name.lastIndexOf("/") + 1);
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const [stack, setStack] = useState(app.name);
+  const [stack, setStack] = useState(shortName);
   const [node, setNode] = useState(places.nodes[0] ?? "");
   const [host, setHost] = useState("");
   const [target, setTarget] = useState("");
   const [installed, setInstalled] = useState<Installed>();
+  const [accepted, setAccepted] = useState("");
   const { run, running, status } = useAction(() => {});
   const close = () => {
     setOpen(false);
     setInstalled(undefined);
+    setAccepted("");
     button.current?.focus();
   };
   const install = () =>
     run("Install", async () => {
       const draft = await catalog.draft({ app: app.name, stack, node, host, backupTarget: target }, deadline());
+      const readable = draft.existingSecrets.join(", ");
+      if (readable && readable !== accepted) return setAccepted(readable);
       setInstalled({ stack, notes: draft.notes, ...(await apply(draft)) });
     });
   const field = `${app.name}-`;
@@ -152,12 +161,14 @@ function Install({ app, places }: { app: App; places: Places }) {
               <Result installed={installed} />
             ) : (
               <>
+                {app.catalog && <p>Nobody checked this app of the catalog {app.catalog}. Install it only if you trust the author. It can reach the internet, but not your local network.</p>}
+                {accepted && <Notice kind="warning" title="The app can read secrets that exist already" text={`${accepted}. Install again to agree, or choose another name for the stack.`} />}
                 <TextInput id={`${field}stack`} labelText="Stack" helperText="A new name, or a stack that gets this app too." value={stack} onChange={(event) => setStack(event.target.value)} data-modal-primary-focus />
                 <Select id={`${field}node`} labelText="Node" value={node} onChange={(event) => setNode(event.target.value)}>
                   {places.nodes.map((name) => <SelectItem key={name} value={name} text={name} />)}
                 </Select>
                 {app.hasPage && (
-                  <TextInput id={`${field}host`} labelText={app.needsHost ? "Address" : "Address (optional)"} placeholder={`${app.name}.local`} helperText="The name for the browser. The router must run on one node." value={host} onChange={(event) => setHost(event.target.value)} />
+                  <TextInput id={`${field}host`} labelText={app.needsHost ? "Address" : "Address (optional)"} placeholder={`${shortName}.local`} helperText="The name for the browser. The router must run on one node." value={host} onChange={(event) => setHost(event.target.value)} />
                 )}
                 <Select id={`${field}target`} labelText="Backup every night" value={target} onChange={(event) => setTarget(event.target.value)}>
                   <SelectItem value="" text={places.targets.length > 0 ? "As the stack has it now" : "No backup target yet"} />

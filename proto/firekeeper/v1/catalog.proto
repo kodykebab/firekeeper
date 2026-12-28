@@ -15,9 +15,16 @@ service CatalogService {
   rpc ListUpdates(ListUpdatesRequest) returns (ListUpdatesResponse);
   // StartUpdate backs up the stack and starts the new version. When that fails, the old version and its data come back.
   rpc StartUpdate(StartUpdateRequest) returns (StartUpdateResponse);
+  rpc ListCatalogs(ListCatalogsRequest) returns (ListCatalogsResponse);
+  // SetCatalog downloads a catalog of somebody else, and adds or replaces it. Nobody checks its apps, but they cannot get
+  // more access than others.
+  rpc SetCatalog(SetCatalogRequest) returns (SetCatalogResponse);
+  // RemoveCatalog keeps the installed apps.
+  rpc RemoveCatalog(RemoveCatalogRequest) returns (RemoveCatalogResponse);
 }
 
 message App {
+  // CATALOG/NAME for an app of another catalog.
   string name = 1;
   string title = 2;
   string description = 3;
@@ -31,6 +38,8 @@ message App {
   bool needs_host = 8;
   // The sum of the memory limits.
   int64 memory_bytes = 9;
+  // Empty for the catalog of Firekeeper. Nobody checked an app of another one.
+  string catalog = 10;
 }
 
 message CatalogServiceListRequest {}
@@ -56,7 +65,41 @@ message CatalogServiceDraftResponse {
   // The names of the secrets that the app needs and that do not exist yet. The client makes random values.
   repeated string missing_secrets = 2;
   string notes = 3;
+  // The secrets that exist already and that an app of another catalog can read. The user must agree.
+  repeated string existing_secrets = 4;
 }
+
+message Catalog {
+  string name = 1;
+  string url = 2;
+  int32 apps = 3;
+  // The last download, which can have failed. The controller tries again each day.
+  google.protobuf.Timestamp tried_at = 4;
+  // Why the last download failed. The older apps stay.
+  string problem = 5;
+}
+
+message ListCatalogsRequest {}
+
+message ListCatalogsResponse {
+  repeated Catalog catalogs = 1;
+}
+
+message SetCatalogRequest {
+  Change change = 1;
+  string name = 2;
+  // The https address of a .tar.gz archive with files apps/NAME.yaml.
+  string url = 3;
+}
+
+message SetCatalogResponse {}
+
+message RemoveCatalogRequest {
+  Change change = 1;
+  string name = 2;
+}
+
+message RemoveCatalogResponse {}
 
 enum UpdateState {
   UPDATE_STATE_UNSPECIFIED = 0;

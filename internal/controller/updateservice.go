@@ -24,7 +24,11 @@ var updateStates = map[store.UpdateStep]pb.UpdateState{
 
 func (s catalogService) ListUpdates(ctx context.Context, _ *connect.Request[pb.ListUpdatesRequest]) (*connect.Response[pb.ListUpdatesResponse], error) {
 	response := &pb.ListUpdatesResponse{}
-	err := s.store.Read(ctx, func(tx *store.Tx) error {
+	apps, err := s.apps()
+	if err != nil {
+		return nil, err
+	}
+	err = s.store.Read(ctx, func(tx *store.Tx) error {
 		saved, err := tx.Updates()
 		if err != nil {
 			return err
@@ -41,7 +45,7 @@ func (s catalogService) ListUpdates(ctx context.Context, _ *connect.Request[pb.L
 			if !callerOf(ctx).can(store.RoleViewer, stack.NodeID, stack.Name) {
 				continue
 			}
-			updates, err := updatesOf(tx, stack, saved)
+			updates, err := updatesOf(tx, apps, stack, saved)
 			if err != nil {
 				return err
 			}
@@ -53,8 +57,8 @@ func (s catalogService) ListUpdates(ctx context.Context, _ *connect.Request[pb.L
 }
 
 // updatesOf returns the last update of the stack and the apps that have a newer version now.
-func updatesOf(tx *store.Tx, stack store.Stack, saved []store.Update) ([]*pb.AppUpdate, error) {
-	available, err := availableUpdates(tx, stack.Name)
+func updatesOf(tx *store.Tx, apps []catalog.App, stack store.Stack, saved []store.Update) ([]*pb.AppUpdate, error) {
+	available, err := availableUpdates(tx, apps, stack.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +71,7 @@ func updatesOf(tx *store.Tx, stack store.Stack, saved []store.Update) ([]*pb.App
 		})
 	}
 	for _, update := range available {
-		message := &pb.AppUpdate{Stack: stack.Name, App: update.App.Name, State: pb.UpdateState_UPDATE_STATE_AVAILABLE}
+		message := &pb.AppUpdate{Stack: stack.Name, App: update.App.ID(), State: pb.UpdateState_UPDATE_STATE_AVAILABLE}
 		if len(result) > 0 && result[0].GetApp() == message.GetApp() && result[0].GetTo() == update.App.Version {
 			message = result[0] // the last try failed or still runs
 		} else {
@@ -79,7 +83,7 @@ func updatesOf(tx *store.Tx, stack store.Stack, saved []store.Update) ([]*pb.App
 	return result, nil
 }
 
-func availableUpdates(tx *store.Tx, stack string) ([]catalog.Update, error) {
+func availableUpdates(tx *store.Tx, apps []catalog.App, stack string) ([]catalog.Update, error) {
 	workloads, err := tx.Workloads(stack)
 	if err != nil {
 		return nil, err
@@ -90,12 +94,16 @@ func availableUpdates(tx *store.Tx, stack string) ([]catalog.Update, error) {
 			intents = append(intents, workload.Intent)
 		}
 	}
-	return catalog.Updates(intents)
+	return catalog.Updates(apps, intents), nil
 }
 
 func (s catalogService) StartUpdate(ctx context.Context, request *connect.Request[pb.StartUpdateRequest]) (*connect.Response[pb.StartUpdateResponse], error) {
 	response, wanted := &pb.StartUpdateResponse{}, request.Msg
-	err := s.change(ctx, wanted, response, func(tx *store.Tx) ([]string, error) {
+	apps, err := s.apps()
+	if err != nil {
+		return nil, err
+	}
+	err = s.change(ctx, wanted, response, func(tx *store.Tx) ([]string, error) {
 		stack, node, _, err := s.stack(ctx, tx, wanted.GetStack(), store.RoleAdmin)
 		if err != nil {
 			return nil, err
@@ -103,7 +111,7 @@ func (s catalogService) StartUpdate(ctx context.Context, request *connect.Reques
 		if err := s.checkHold(node); err != nil {
 			return nil, err
 		}
-		update, err := newUpdate(tx, stack, wanted)
+		update, err := newUpdate(tx, apps, stack, wanted)
 		if err != nil {
 			return nil, err
 		}
@@ -125,7 +133,7 @@ func (s catalogService) StartUpdate(ctx context.Context, request *connect.Reques
 	return connect.NewResponse(response), err
 }
 
-func newUpdate(tx *store.Tx, stack store.Stack, wanted *pb.StartUpdateRequest) (update store.Update, err error) {
+func newUpdate(tx *store.Tx, apps []catalog.App, stack store.Stack, wanted *pb.StartUpdateRequest) (update store.Update, err error) {
 	saved, err := tx.Updates()
 	if err != nil {
 		return update, err
@@ -133,11 +141,11 @@ func newUpdate(tx *store.Tx, stack store.Stack, wanted *pb.StartUpdateRequest) (
 	if slices.ContainsFunc(saved, func(other store.Update) bool { return other.Stack == stack.Name && !other.Finished() }) {
 		return update, connect.NewError(connect.CodeFailedPrecondition, errors.New("an app of the stack "+stack.Name+" is being updated already"))
 	}
-	available, err := availableUpdates(tx, stack.Name)
+	available, err := availableUpdates(tx, apps, stack.Name)
 	if err != nil {
 		return update, err
 	}
-	index := slices.IndexFunc(available, func(update catalog.Update) bool { return update.App.Name == wanted.GetApp() })
+	index := slices.IndexFunc(available, func(update catalog.Update) bool { return update.App.ID() == wanted.GetApp() })
 	if index < 0 {
 		return update, invalid("the stack %s has no update for %s", stack.Name, wanted.GetApp())
 	}
@@ -152,7 +160,7 @@ func newUpdate(tx *store.Tx, stack store.Stack, wanted *pb.StartUpdateRequest) (
 	if err != nil {
 		return update, err
 	}
-	update = store.Update{Stack: stack.Name, App: found.App.Name, From: found.From, To: found.App.Version, Workloads: map[string]store.UpdatedWorkload{}}
+	update = store.Update{Stack: stack.Name, App: found.App.ID(), From: found.From, To: found.App.Version, Workloads: map[string]store.UpdatedWorkload{}}
 	for name, image := range found.Images {
 		update.Workloads[name] = store.UpdatedWorkload{Old: intents[name].Container.Image, New: image}
 	}

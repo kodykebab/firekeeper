@@ -14,6 +14,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/kodykebab/firekeeper/internal/catalog"
 	"github.com/kodykebab/firekeeper/internal/controller/metricstore"
 	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
@@ -45,6 +46,9 @@ type Controller struct {
 	// wakeNow makes the loop wakeHosts look at once.
 	wakeNow   chan struct{}
 	wakeTests chan store.Node
+	// community are the apps of the catalogs in the database.
+	community    atomic.Pointer[[]catalog.App]
+	catalogsLoad sync.Mutex // keeps an older read from replacing a newer one
 }
 
 // Open loads the state of an initialized controller. cloudflareURL is the address of the API of Cloudflare.
@@ -83,7 +87,7 @@ func Open(configuration Configuration, tailnet Tailnet, cloudflareURL string, lo
 		snapshots: snapshots, tailnet: tailnet, epoch: authority.Epoch, metrics: history,
 		publicNames: publicNames{url: cloudflareURL}, wakeNow: make(chan struct{}, 1), wakeTests: make(chan store.Node, 1),
 	}
-	if err := controller.recallSleep(); err != nil {
+	if err := errors.Join(controller.recallSleep(), controller.loadCatalogs(context.Background())); err != nil {
 		return nil, errors.Join(err, controller.Close())
 	}
 	return controller, nil
@@ -145,6 +149,7 @@ func (c *Controller) Run(ctx context.Context) error {
 	workers.Go(func() { c.wakeHosts(ctx) })
 	workers.Go(func() { c.runWakeTests(ctx) })
 	workers.Go(func() { c.runProcedures(ctx) })
+	workers.Go(func() { c.refreshCatalogs(ctx) })
 	// Nothing writes into the directory after Run returns.
 	defer workers.Wait()
 	defer cancel()

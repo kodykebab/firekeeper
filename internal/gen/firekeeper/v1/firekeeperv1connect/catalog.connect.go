@@ -43,6 +43,15 @@ const (
 	// CatalogServiceStartUpdateProcedure is the fully-qualified name of the CatalogService's
 	// StartUpdate RPC.
 	CatalogServiceStartUpdateProcedure = "/firekeeper.v1.CatalogService/StartUpdate"
+	// CatalogServiceListCatalogsProcedure is the fully-qualified name of the CatalogService's
+	// ListCatalogs RPC.
+	CatalogServiceListCatalogsProcedure = "/firekeeper.v1.CatalogService/ListCatalogs"
+	// CatalogServiceSetCatalogProcedure is the fully-qualified name of the CatalogService's SetCatalog
+	// RPC.
+	CatalogServiceSetCatalogProcedure = "/firekeeper.v1.CatalogService/SetCatalog"
+	// CatalogServiceRemoveCatalogProcedure is the fully-qualified name of the CatalogService's
+	// RemoveCatalog RPC.
+	CatalogServiceRemoveCatalogProcedure = "/firekeeper.v1.CatalogService/RemoveCatalog"
 )
 
 // CatalogServiceClient is a client for the firekeeper.v1.CatalogService service.
@@ -54,6 +63,12 @@ type CatalogServiceClient interface {
 	ListUpdates(context.Context, *connect.Request[v1.ListUpdatesRequest]) (*connect.Response[v1.ListUpdatesResponse], error)
 	// StartUpdate backs up the stack and starts the new version. When that fails, the old version and its data come back.
 	StartUpdate(context.Context, *connect.Request[v1.StartUpdateRequest]) (*connect.Response[v1.StartUpdateResponse], error)
+	ListCatalogs(context.Context, *connect.Request[v1.ListCatalogsRequest]) (*connect.Response[v1.ListCatalogsResponse], error)
+	// SetCatalog downloads a catalog of somebody else, and adds or replaces it. Nobody checks its apps, but they cannot get
+	// more access than others.
+	SetCatalog(context.Context, *connect.Request[v1.SetCatalogRequest]) (*connect.Response[v1.SetCatalogResponse], error)
+	// RemoveCatalog keeps the installed apps.
+	RemoveCatalog(context.Context, *connect.Request[v1.RemoveCatalogRequest]) (*connect.Response[v1.RemoveCatalogResponse], error)
 }
 
 // NewCatalogServiceClient constructs a client for the firekeeper.v1.CatalogService service. By
@@ -91,15 +106,36 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("StartUpdate")),
 			connect.WithClientOptions(opts...),
 		),
+		listCatalogs: connect.NewClient[v1.ListCatalogsRequest, v1.ListCatalogsResponse](
+			httpClient,
+			baseURL+CatalogServiceListCatalogsProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("ListCatalogs")),
+			connect.WithClientOptions(opts...),
+		),
+		setCatalog: connect.NewClient[v1.SetCatalogRequest, v1.SetCatalogResponse](
+			httpClient,
+			baseURL+CatalogServiceSetCatalogProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("SetCatalog")),
+			connect.WithClientOptions(opts...),
+		),
+		removeCatalog: connect.NewClient[v1.RemoveCatalogRequest, v1.RemoveCatalogResponse](
+			httpClient,
+			baseURL+CatalogServiceRemoveCatalogProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("RemoveCatalog")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // catalogServiceClient implements CatalogServiceClient.
 type catalogServiceClient struct {
-	list        *connect.Client[v1.CatalogServiceListRequest, v1.CatalogServiceListResponse]
-	draft       *connect.Client[v1.CatalogServiceDraftRequest, v1.CatalogServiceDraftResponse]
-	listUpdates *connect.Client[v1.ListUpdatesRequest, v1.ListUpdatesResponse]
-	startUpdate *connect.Client[v1.StartUpdateRequest, v1.StartUpdateResponse]
+	list          *connect.Client[v1.CatalogServiceListRequest, v1.CatalogServiceListResponse]
+	draft         *connect.Client[v1.CatalogServiceDraftRequest, v1.CatalogServiceDraftResponse]
+	listUpdates   *connect.Client[v1.ListUpdatesRequest, v1.ListUpdatesResponse]
+	startUpdate   *connect.Client[v1.StartUpdateRequest, v1.StartUpdateResponse]
+	listCatalogs  *connect.Client[v1.ListCatalogsRequest, v1.ListCatalogsResponse]
+	setCatalog    *connect.Client[v1.SetCatalogRequest, v1.SetCatalogResponse]
+	removeCatalog *connect.Client[v1.RemoveCatalogRequest, v1.RemoveCatalogResponse]
 }
 
 // List calls firekeeper.v1.CatalogService.List.
@@ -122,6 +158,21 @@ func (c *catalogServiceClient) StartUpdate(ctx context.Context, req *connect.Req
 	return c.startUpdate.CallUnary(ctx, req)
 }
 
+// ListCatalogs calls firekeeper.v1.CatalogService.ListCatalogs.
+func (c *catalogServiceClient) ListCatalogs(ctx context.Context, req *connect.Request[v1.ListCatalogsRequest]) (*connect.Response[v1.ListCatalogsResponse], error) {
+	return c.listCatalogs.CallUnary(ctx, req)
+}
+
+// SetCatalog calls firekeeper.v1.CatalogService.SetCatalog.
+func (c *catalogServiceClient) SetCatalog(ctx context.Context, req *connect.Request[v1.SetCatalogRequest]) (*connect.Response[v1.SetCatalogResponse], error) {
+	return c.setCatalog.CallUnary(ctx, req)
+}
+
+// RemoveCatalog calls firekeeper.v1.CatalogService.RemoveCatalog.
+func (c *catalogServiceClient) RemoveCatalog(ctx context.Context, req *connect.Request[v1.RemoveCatalogRequest]) (*connect.Response[v1.RemoveCatalogResponse], error) {
+	return c.removeCatalog.CallUnary(ctx, req)
+}
+
 // CatalogServiceHandler is an implementation of the firekeeper.v1.CatalogService service.
 type CatalogServiceHandler interface {
 	List(context.Context, *connect.Request[v1.CatalogServiceListRequest]) (*connect.Response[v1.CatalogServiceListResponse], error)
@@ -131,6 +182,12 @@ type CatalogServiceHandler interface {
 	ListUpdates(context.Context, *connect.Request[v1.ListUpdatesRequest]) (*connect.Response[v1.ListUpdatesResponse], error)
 	// StartUpdate backs up the stack and starts the new version. When that fails, the old version and its data come back.
 	StartUpdate(context.Context, *connect.Request[v1.StartUpdateRequest]) (*connect.Response[v1.StartUpdateResponse], error)
+	ListCatalogs(context.Context, *connect.Request[v1.ListCatalogsRequest]) (*connect.Response[v1.ListCatalogsResponse], error)
+	// SetCatalog downloads a catalog of somebody else, and adds or replaces it. Nobody checks its apps, but they cannot get
+	// more access than others.
+	SetCatalog(context.Context, *connect.Request[v1.SetCatalogRequest]) (*connect.Response[v1.SetCatalogResponse], error)
+	// RemoveCatalog keeps the installed apps.
+	RemoveCatalog(context.Context, *connect.Request[v1.RemoveCatalogRequest]) (*connect.Response[v1.RemoveCatalogResponse], error)
 }
 
 // NewCatalogServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -164,6 +221,24 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		connect.WithSchema(catalogServiceMethods.ByName("StartUpdate")),
 		connect.WithHandlerOptions(opts...),
 	)
+	catalogServiceListCatalogsHandler := connect.NewUnaryHandler(
+		CatalogServiceListCatalogsProcedure,
+		svc.ListCatalogs,
+		connect.WithSchema(catalogServiceMethods.ByName("ListCatalogs")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceSetCatalogHandler := connect.NewUnaryHandler(
+		CatalogServiceSetCatalogProcedure,
+		svc.SetCatalog,
+		connect.WithSchema(catalogServiceMethods.ByName("SetCatalog")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceRemoveCatalogHandler := connect.NewUnaryHandler(
+		CatalogServiceRemoveCatalogProcedure,
+		svc.RemoveCatalog,
+		connect.WithSchema(catalogServiceMethods.ByName("RemoveCatalog")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/firekeeper.v1.CatalogService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CatalogServiceListProcedure:
@@ -174,6 +249,12 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceListUpdatesHandler.ServeHTTP(w, r)
 		case CatalogServiceStartUpdateProcedure:
 			catalogServiceStartUpdateHandler.ServeHTTP(w, r)
+		case CatalogServiceListCatalogsProcedure:
+			catalogServiceListCatalogsHandler.ServeHTTP(w, r)
+		case CatalogServiceSetCatalogProcedure:
+			catalogServiceSetCatalogHandler.ServeHTTP(w, r)
+		case CatalogServiceRemoveCatalogProcedure:
+			catalogServiceRemoveCatalogHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -197,4 +278,16 @@ func (UnimplementedCatalogServiceHandler) ListUpdates(context.Context, *connect.
 
 func (UnimplementedCatalogServiceHandler) StartUpdate(context.Context, *connect.Request[v1.StartUpdateRequest]) (*connect.Response[v1.StartUpdateResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.CatalogService.StartUpdate is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) ListCatalogs(context.Context, *connect.Request[v1.ListCatalogsRequest]) (*connect.Response[v1.ListCatalogsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.CatalogService.ListCatalogs is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) SetCatalog(context.Context, *connect.Request[v1.SetCatalogRequest]) (*connect.Response[v1.SetCatalogResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.CatalogService.SetCatalog is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) RemoveCatalog(context.Context, *connect.Request[v1.RemoveCatalogRequest]) (*connect.Response[v1.RemoveCatalogResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.CatalogService.RemoveCatalog is not implemented"))
 }

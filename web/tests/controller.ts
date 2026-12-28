@@ -195,6 +195,7 @@ export function clusterIn(condition: Condition): FakeController {
         : [
             { name: "memos", title: "Memos", description: "Short notes, like a private timeline.", homepage: "https://usememos.com", version: "26.11.3", hasPage: true, memoryBytes: 256n << 20n },
             { name: "postgres", title: "PostgreSQL", description: "A relational database.", homepage: "https://www.postgresql.org", version: "18.7", memoryBytes: 512n << 20n },
+            { name: "friends/wiki", catalog: "friends", title: "Wiki", description: "Pages that everyone at home can edit.", homepage: "https://example.com", version: "1.2.0", hasPage: true, memoryBytes: 128n << 20n },
           ],
     }))
     .on(CatalogService.method.listUpdates, () => ({
@@ -207,6 +208,9 @@ export function clusterIn(condition: Condition): FakeController {
           ],
     }))
     .on(CatalogService.method.startUpdate, () => ({}))
+    .on(CatalogService.method.listCatalogs, () => ({
+      catalogs: empty ? [] : [{ name: "friends", url: "https://example.com/apps.tar.gz", apps: 1, triedAt: ago(5 * 60 * minute), problem: blocked ? "example.com answered with the status 404" : "" }],
+    }))
     .on(CatalogService.method.draft, ({ app, stack }) => ({ manifest: `name: ${stack}`, missingSecrets: app === "postgres" ? [`${stack}-postgres-password`] : [], notes: "Another workload of the same stack connects to the host postgres." }))
     .on(WorkloadService.method.list, () => ({ workloads }))
     .on(WorkloadService.method.get, ({ id }) => {

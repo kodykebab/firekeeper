@@ -14,13 +14,15 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file firekeeper/v1/catalog.proto.
  */
 export const file_firekeeper_v1_catalog: GenFile = /*@__PURE__*/
-  fileDesc("ChtmaXJla2VlcGVyL3YxL2NhdGFsb2cucHJvdG8SDWZpcmVrZWVwZXIudjEipQEKA0FwcBIMCgRuYW1lGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhAKCGhvbWVwYWdlGAQgASgJEg8KB3ZlcnNpb24YBSABKAkSDQoFbm90ZXMYBiABKAkSEAoIaGFzX3BhZ2UYByABKAgSEgoKbmVlZHNfaG9zdBgIIAEoCBIUCgxtZW1vcnlfYnl0ZXMYCSABKAMiGwoZQ2F0YWxvZ1NlcnZpY2VMaXN0UmVxdWVzdCI+ChpDYXRhbG9nU2VydmljZUxpc3RSZXNwb25zZRIgCgRhcHBzGAEgAygLMhIuZmlyZWtlZXBlci52MS5BcHAiawoaQ2F0YWxvZ1NlcnZpY2VEcmFmdFJlcXVlc3QSCwoDYXBwGAEgASgJEg0KBXN0YWNrGAIgASgJEgwKBG5vZGUYAyABKAkSDAoEaG9zdBgEIAEoCRIVCg1iYWNrdXBfdGFyZ2V0GAUgASgJIlcKG0NhdGFsb2dTZXJ2aWNlRHJhZnRSZXNwb25zZRIQCghtYW5pZmVzdBgBIAEoCRIXCg9taXNzaW5nX3NlY3JldHMYAiADKAkSDQoFbm90ZXMYAyABKAki8wEKCUFwcFVwZGF0ZRINCgVzdGFjaxgBIAEoCRILCgNhcHAYAiABKAkSDQoFdGl0bGUYAyABKAkSDAoEZnJvbRgEIAEoCRIKCgJ0bxgFIAEoCRINCgVtYWpvchgGIAEoCBIQCghob21lcGFnZRgHIAEoCRIWCg53aXRob3V0X2JhY2t1cBgIIAEoCBIpCgVzdGF0ZRgJIAEoDjIaLmZpcmVrZWVwZXIudjEuVXBkYXRlU3RhdGUSDQoFZXJyb3IYCiABKAkSLgoKY2hhbmdlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiFAoSTGlzdFVwZGF0ZXNSZXF1ZXN0IkAKE0xpc3RVcGRhdGVzUmVzcG9uc2USKQoHdXBkYXRlcxgBIAMoCzIYLmZpcmVrZWVwZXIudjEuQXBwVXBkYXRlInsKElN0YXJ0VXBkYXRlUmVxdWVzdBIlCgZjaGFuZ2UYASABKAsyFS5maXJla2VlcGVyLnYxLkNoYW5nZRINCgVzdGFjaxgCIAEoCRILCgNhcHAYAyABKAkSCgoCdG8YBCABKAkSFgoOd2l0aG91dF9iYWNrdXAYBSABKAgiFQoTU3RhcnRVcGRhdGVSZXNwb25zZSrQAQoLVXBkYXRlU3RhdGUSHAoYVVBEQVRFX1NUQVRFX1VOU1BFQ0lGSUVEEAASGgoWVVBEQVRFX1NUQVRFX0FWQUlMQUJMRRABEhsKF1VQREFURV9TVEFURV9CQUNLSU5HX1VQEAISGQoVVVBEQVRFX1NUQVRFX1NUQVJUSU5HEAMSGgoWVVBEQVRFX1NUQVRFX1JFVFVSTklORxAEEhoKFlVQREFURV9TVEFURV9TVUNDRUVERUQQBRIXChNVUERBVEVfU1RBVEVfRkFJTEVEEAYy+QIKDkNhdGFsb2dTZXJ2aWNlElsKBExpc3QSKC5maXJla2VlcGVyLnYxLkNhdGFsb2dTZXJ2aWNlTGlzdFJlcXVlc3QaKS5maXJla2VlcGVyLnYxLkNhdGFsb2dTZXJ2aWNlTGlzdFJlc3BvbnNlEl4KBURyYWZ0EikuZmlyZWtlZXBlci52MS5DYXRhbG9nU2VydmljZURyYWZ0UmVxdWVzdBoqLmZpcmVrZWVwZXIudjEuQ2F0YWxvZ1NlcnZpY2VEcmFmdFJlc3BvbnNlElQKC0xpc3RVcGRhdGVzEiEuZmlyZWtlZXBlci52MS5MaXN0VXBkYXRlc1JlcXVlc3QaIi5maXJla2VlcGVyLnYxLkxpc3RVcGRhdGVzUmVzcG9uc2USVAoLU3RhcnRVcGRhdGUSIS5maXJla2VlcGVyLnYxLlN0YXJ0VXBkYXRlUmVxdWVzdBoiLmZpcmVrZWVwZXIudjEuU3RhcnRVcGRhdGVSZXNwb25zZUJJWkdnaXRodWIuY29tL2tvZHlrZWJhYi9maXJla2VlcGVyL2ludGVybmFsL2dlbi9maXJla2VlcGVyL3YxO2ZpcmVrZWVwZXJ2MWIGcHJvdG8z", [file_firekeeper_v1_common, file_google_protobuf_timestamp]);
+  fileDesc("ChtmaXJla2VlcGVyL3YxL2NhdGFsb2cucHJvdG8SDWZpcmVrZWVwZXIudjEitgEKA0FwcBIMCgRuYW1lGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhAKCGhvbWVwYWdlGAQgASgJEg8KB3ZlcnNpb24YBSABKAkSDQoFbm90ZXMYBiABKAkSEAoIaGFzX3BhZ2UYByABKAgSEgoKbmVlZHNfaG9zdBgIIAEoCBIUCgxtZW1vcnlfYnl0ZXMYCSABKAMSDwoHY2F0YWxvZxgKIAEoCSIbChlDYXRhbG9nU2VydmljZUxpc3RSZXF1ZXN0Ij4KGkNhdGFsb2dTZXJ2aWNlTGlzdFJlc3BvbnNlEiAKBGFwcHMYASADKAsyEi5maXJla2VlcGVyLnYxLkFwcCJrChpDYXRhbG9nU2VydmljZURyYWZ0UmVxdWVzdBILCgNhcHAYASABKAkSDQoFc3RhY2sYAiABKAkSDAoEbm9kZRgDIAEoCRIMCgRob3N0GAQgASgJEhUKDWJhY2t1cF90YXJnZXQYBSABKAkicQobQ2F0YWxvZ1NlcnZpY2VEcmFmdFJlc3BvbnNlEhAKCG1hbmlmZXN0GAEgASgJEhcKD21pc3Npbmdfc2VjcmV0cxgCIAMoCRINCgVub3RlcxgDIAEoCRIYChBleGlzdGluZ19zZWNyZXRzGAQgAygJInEKB0NhdGFsb2cSDAoEbmFtZRgBIAEoCRILCgN1cmwYAiABKAkSDAoEYXBwcxgDIAEoBRIsCgh0cmllZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHcHJvYmxlbRgFIAEoCSIVChNMaXN0Q2F0YWxvZ3NSZXF1ZXN0IkAKFExpc3RDYXRhbG9nc1Jlc3BvbnNlEigKCGNhdGFsb2dzGAEgAygLMhYuZmlyZWtlZXBlci52MS5DYXRhbG9nIlUKEVNldENhdGFsb2dSZXF1ZXN0EiUKBmNoYW5nZRgBIAEoCzIVLmZpcmVrZWVwZXIudjEuQ2hhbmdlEgwKBG5hbWUYAiABKAkSCwoDdXJsGAMgASgJIhQKElNldENhdGFsb2dSZXNwb25zZSJLChRSZW1vdmVDYXRhbG9nUmVxdWVzdBIlCgZjaGFuZ2UYASABKAsyFS5maXJla2VlcGVyLnYxLkNoYW5nZRIMCgRuYW1lGAIgASgJIhcKFVJlbW92ZUNhdGFsb2dSZXNwb25zZSLzAQoJQXBwVXBkYXRlEg0KBXN0YWNrGAEgASgJEgsKA2FwcBgCIAEoCRINCgV0aXRsZRgDIAEoCRIMCgRmcm9tGAQgASgJEgoKAnRvGAUgASgJEg0KBW1ham9yGAYgASgIEhAKCGhvbWVwYWdlGAcgASgJEhYKDndpdGhvdXRfYmFja3VwGAggASgIEikKBXN0YXRlGAkgASgOMhouZmlyZWtlZXBlci52MS5VcGRhdGVTdGF0ZRINCgVlcnJvchgKIAEoCRIuCgpjaGFuZ2VkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIUChJMaXN0VXBkYXRlc1JlcXVlc3QiQAoTTGlzdFVwZGF0ZXNSZXNwb25zZRIpCgd1cGRhdGVzGAEgAygLMhguZmlyZWtlZXBlci52MS5BcHBVcGRhdGUiewoSU3RhcnRVcGRhdGVSZXF1ZXN0EiUKBmNoYW5nZRgBIAEoCzIVLmZpcmVrZWVwZXIudjEuQ2hhbmdlEg0KBXN0YWNrGAIgASgJEgsKA2FwcBgDIAEoCRIKCgJ0bxgEIAEoCRIWCg53aXRob3V0X2JhY2t1cBgFIAEoCCIVChNTdGFydFVwZGF0ZVJlc3BvbnNlKtABCgtVcGRhdGVTdGF0ZRIcChhVUERBVEVfU1RBVEVfVU5TUEVDSUZJRUQQABIaChZVUERBVEVfU1RBVEVfQVZBSUxBQkxFEAESGwoXVVBEQVRFX1NUQVRFX0JBQ0tJTkdfVVAQAhIZChVVUERBVEVfU1RBVEVfU1RBUlRJTkcQAxIaChZVUERBVEVfU1RBVEVfUkVUVVJOSU5HEAQSGgoWVVBEQVRFX1NUQVRFX1NVQ0NFRURFRBAFEhcKE1VQREFURV9TVEFURV9GQUlMRUQQBjKBBQoOQ2F0YWxvZ1NlcnZpY2USWwoETGlzdBIoLmZpcmVrZWVwZXIudjEuQ2F0YWxvZ1NlcnZpY2VMaXN0UmVxdWVzdBopLmZpcmVrZWVwZXIudjEuQ2F0YWxvZ1NlcnZpY2VMaXN0UmVzcG9uc2USXgoFRHJhZnQSKS5maXJla2VlcGVyLnYxLkNhdGFsb2dTZXJ2aWNlRHJhZnRSZXF1ZXN0GiouZmlyZWtlZXBlci52MS5DYXRhbG9nU2VydmljZURyYWZ0UmVzcG9uc2USVAoLTGlzdFVwZGF0ZXMSIS5maXJla2VlcGVyLnYxLkxpc3RVcGRhdGVzUmVxdWVzdBoiLmZpcmVrZWVwZXIudjEuTGlzdFVwZGF0ZXNSZXNwb25zZRJUCgtTdGFydFVwZGF0ZRIhLmZpcmVrZWVwZXIudjEuU3RhcnRVcGRhdGVSZXF1ZXN0GiIuZmlyZWtlZXBlci52MS5TdGFydFVwZGF0ZVJlc3BvbnNlElcKDExpc3RDYXRhbG9ncxIiLmZpcmVrZWVwZXIudjEuTGlzdENhdGFsb2dzUmVxdWVzdBojLmZpcmVrZWVwZXIudjEuTGlzdENhdGFsb2dzUmVzcG9uc2USUQoKU2V0Q2F0YWxvZxIgLmZpcmVrZWVwZXIudjEuU2V0Q2F0YWxvZ1JlcXVlc3QaIS5maXJla2VlcGVyLnYxLlNldENhdGFsb2dSZXNwb25zZRJaCg1SZW1vdmVDYXRhbG9nEiMuZmlyZWtlZXBlci52MS5SZW1vdmVDYXRhbG9nUmVxdWVzdBokLmZpcmVrZWVwZXIudjEuUmVtb3ZlQ2F0YWxvZ1Jlc3BvbnNlQklaR2dpdGh1Yi5jb20va29keWtlYmFiL2ZpcmVrZWVwZXIvaW50ZXJuYWwvZ2VuL2ZpcmVrZWVwZXIvdjE7ZmlyZWtlZXBlcnYxYgZwcm90bzM", [file_firekeeper_v1_common, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message firekeeper.v1.App
  */
 export type App = Message<"firekeeper.v1.App"> & {
   /**
+   * CATALOG/NAME for an app of another catalog.
+   *
    * @generated from field: string name = 1;
    */
   name: string;
@@ -72,6 +74,13 @@ export type App = Message<"firekeeper.v1.App"> & {
    * @generated from field: int64 memory_bytes = 9;
    */
   memoryBytes: bigint;
+
+  /**
+   * Empty for the catalog of Firekeeper. Nobody checked an app of another one.
+   *
+   * @generated from field: string catalog = 10;
+   */
+  catalog: string;
 };
 
 /**
@@ -176,6 +185,13 @@ export type CatalogServiceDraftResponse = Message<"firekeeper.v1.CatalogServiceD
    * @generated from field: string notes = 3;
    */
   notes: string;
+
+  /**
+   * The secrets that exist already and that an app of another catalog can read. The user must agree.
+   *
+   * @generated from field: repeated string existing_secrets = 4;
+   */
+  existingSecrets: string[];
 };
 
 /**
@@ -184,6 +200,154 @@ export type CatalogServiceDraftResponse = Message<"firekeeper.v1.CatalogServiceD
  */
 export const CatalogServiceDraftResponseSchema: GenMessage<CatalogServiceDraftResponse> = /*@__PURE__*/
   messageDesc(file_firekeeper_v1_catalog, 4);
+
+/**
+ * @generated from message firekeeper.v1.Catalog
+ */
+export type Catalog = Message<"firekeeper.v1.Catalog"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string url = 2;
+   */
+  url: string;
+
+  /**
+   * @generated from field: int32 apps = 3;
+   */
+  apps: number;
+
+  /**
+   * The last download, which can have failed. The controller tries again each day.
+   *
+   * @generated from field: google.protobuf.Timestamp tried_at = 4;
+   */
+  triedAt?: Timestamp | undefined;
+
+  /**
+   * Why the last download failed. The older apps stay.
+   *
+   * @generated from field: string problem = 5;
+   */
+  problem: string;
+};
+
+/**
+ * Describes the message firekeeper.v1.Catalog.
+ * Use `create(CatalogSchema)` to create a new message.
+ */
+export const CatalogSchema: GenMessage<Catalog> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_catalog, 5);
+
+/**
+ * @generated from message firekeeper.v1.ListCatalogsRequest
+ */
+export type ListCatalogsRequest = Message<"firekeeper.v1.ListCatalogsRequest"> & {
+};
+
+/**
+ * Describes the message firekeeper.v1.ListCatalogsRequest.
+ * Use `create(ListCatalogsRequestSchema)` to create a new message.
+ */
+export const ListCatalogsRequestSchema: GenMessage<ListCatalogsRequest> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_catalog, 6);
+
+/**
+ * @generated from message firekeeper.v1.ListCatalogsResponse
+ */
+export type ListCatalogsResponse = Message<"firekeeper.v1.ListCatalogsResponse"> & {
+  /**
+   * @generated from field: repeated firekeeper.v1.Catalog catalogs = 1;
+   */
+  catalogs: Catalog[];
+};
+
+/**
+ * Describes the message firekeeper.v1.ListCatalogsResponse.
+ * Use `create(ListCatalogsResponseSchema)` to create a new message.
+ */
+export const ListCatalogsResponseSchema: GenMessage<ListCatalogsResponse> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_catalog, 7);
+
+/**
+ * @generated from message firekeeper.v1.SetCatalogRequest
+ */
+export type SetCatalogRequest = Message<"firekeeper.v1.SetCatalogRequest"> & {
+  /**
+   * @generated from field: firekeeper.v1.Change change = 1;
+   */
+  change?: Change | undefined;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * The https address of a .tar.gz archive with files apps/NAME.yaml.
+   *
+   * @generated from field: string url = 3;
+   */
+  url: string;
+};
+
+/**
+ * Describes the message firekeeper.v1.SetCatalogRequest.
+ * Use `create(SetCatalogRequestSchema)` to create a new message.
+ */
+export const SetCatalogRequestSchema: GenMessage<SetCatalogRequest> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_catalog, 8);
+
+/**
+ * @generated from message firekeeper.v1.SetCatalogResponse
+ */
+export type SetCatalogResponse = Message<"firekeeper.v1.SetCatalogResponse"> & {
+};
+
+/**
+ * Describes the message firekeeper.v1.SetCatalogResponse.
+ * Use `create(SetCatalogResponseSchema)` to create a new message.
+ */
+export const SetCatalogResponseSchema: GenMessage<SetCatalogResponse> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_catalog, 9);
+
+/**
+ * @generated from message firekeeper.v1.RemoveCatalogRequest
+ */
+export type RemoveCatalogRequest = Message<"firekeeper.v1.RemoveCatalogRequest"> & {
+  /**
+   * @generated from field: firekeeper.v1.Change change = 1;
+   */
+  change?: Change | undefined;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message firekeeper.v1.RemoveCatalogRequest.
+ * Use `create(RemoveCatalogRequestSchema)` to create a new message.
+ */
+export const RemoveCatalogRequestSchema: GenMessage<RemoveCatalogRequest> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_catalog, 10);
+
+/**
+ * @generated from message firekeeper.v1.RemoveCatalogResponse
+ */
+export type RemoveCatalogResponse = Message<"firekeeper.v1.RemoveCatalogResponse"> & {
+};
+
+/**
+ * Describes the message firekeeper.v1.RemoveCatalogResponse.
+ * Use `create(RemoveCatalogResponseSchema)` to create a new message.
+ */
+export const RemoveCatalogResponseSchema: GenMessage<RemoveCatalogResponse> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_catalog, 11);
 
 /**
  * @generated from message firekeeper.v1.AppUpdate
@@ -258,7 +422,7 @@ export type AppUpdate = Message<"firekeeper.v1.AppUpdate"> & {
  * Use `create(AppUpdateSchema)` to create a new message.
  */
 export const AppUpdateSchema: GenMessage<AppUpdate> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_catalog, 5);
+  messageDesc(file_firekeeper_v1_catalog, 12);
 
 /**
  * @generated from message firekeeper.v1.ListUpdatesRequest
@@ -271,7 +435,7 @@ export type ListUpdatesRequest = Message<"firekeeper.v1.ListUpdatesRequest"> & {
  * Use `create(ListUpdatesRequestSchema)` to create a new message.
  */
 export const ListUpdatesRequestSchema: GenMessage<ListUpdatesRequest> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_catalog, 6);
+  messageDesc(file_firekeeper_v1_catalog, 13);
 
 /**
  * @generated from message firekeeper.v1.ListUpdatesResponse
@@ -288,7 +452,7 @@ export type ListUpdatesResponse = Message<"firekeeper.v1.ListUpdatesResponse"> &
  * Use `create(ListUpdatesResponseSchema)` to create a new message.
  */
 export const ListUpdatesResponseSchema: GenMessage<ListUpdatesResponse> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_catalog, 7);
+  messageDesc(file_firekeeper_v1_catalog, 14);
 
 /**
  * @generated from message firekeeper.v1.StartUpdateRequest
@@ -329,7 +493,7 @@ export type StartUpdateRequest = Message<"firekeeper.v1.StartUpdateRequest"> & {
  * Use `create(StartUpdateRequestSchema)` to create a new message.
  */
 export const StartUpdateRequestSchema: GenMessage<StartUpdateRequest> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_catalog, 8);
+  messageDesc(file_firekeeper_v1_catalog, 15);
 
 /**
  * @generated from message firekeeper.v1.StartUpdateResponse
@@ -342,7 +506,7 @@ export type StartUpdateResponse = Message<"firekeeper.v1.StartUpdateResponse"> &
  * Use `create(StartUpdateResponseSchema)` to create a new message.
  */
 export const StartUpdateResponseSchema: GenMessage<StartUpdateResponse> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_catalog, 9);
+  messageDesc(file_firekeeper_v1_catalog, 16);
 
 /**
  * @generated from enum firekeeper.v1.UpdateState
@@ -433,6 +597,35 @@ export const CatalogService: GenService<{
     methodKind: "unary";
     input: typeof StartUpdateRequestSchema;
     output: typeof StartUpdateResponseSchema;
+  },
+  /**
+   * @generated from rpc firekeeper.v1.CatalogService.ListCatalogs
+   */
+  listCatalogs: {
+    methodKind: "unary";
+    input: typeof ListCatalogsRequestSchema;
+    output: typeof ListCatalogsResponseSchema;
+  },
+  /**
+   * SetCatalog downloads a catalog of somebody else, and adds or replaces it. Nobody checks its apps, but they cannot get
+   * more access than others.
+   *
+   * @generated from rpc firekeeper.v1.CatalogService.SetCatalog
+   */
+  setCatalog: {
+    methodKind: "unary";
+    input: typeof SetCatalogRequestSchema;
+    output: typeof SetCatalogResponseSchema;
+  },
+  /**
+   * RemoveCatalog keeps the installed apps.
+   *
+   * @generated from rpc firekeeper.v1.CatalogService.RemoveCatalog
+   */
+  removeCatalog: {
+    methodKind: "unary";
+    input: typeof RemoveCatalogRequestSchema;
+    output: typeof RemoveCatalogResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_firekeeper_v1_catalog, 0);

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"time"
@@ -36,6 +37,8 @@ type Configuration struct {
 	Shell bool `yaml:"shell,omitempty"`
 	// MessageDelay is how long a problem lasts before a message. Only tests change it.
 	MessageDelay time.Duration `yaml:"-"`
+	// CatalogClient downloads the catalogs of others. Only tests change it.
+	CatalogClient *http.Client `yaml:"-"`
 	// SleepTimes are the times around the sleep of a host. Only tests change them.
 	SleepTimes *SleepTimes `yaml:"-"`
 }

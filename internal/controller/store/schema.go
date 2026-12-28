@@ -226,4 +226,13 @@ CREATE TABLE moves (
 	stack TEXT PRIMARY KEY REFERENCES stacks ON DELETE CASCADE,
 	content TEXT NOT NULL
 ) STRICT;
+`, `
+-- the catalogs that a user added.
+CREATE TABLE catalogs (
+	name TEXT PRIMARY KEY,
+	url TEXT NOT NULL,
+	content TEXT NOT NULL,
+	tried_at INTEGER NOT NULL,
+	problem TEXT NOT NULL DEFAULT ''
+) STRICT;
 `}

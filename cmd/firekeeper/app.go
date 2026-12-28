@@ -5,6 +5,8 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -13,7 +15,7 @@ import (
 
 func appCommand() *cobra.Command {
 	command := &cobra.Command{Use: "app", Short: "Install and update apps and databases from the catalog"}
-	command.AddCommand(appListCommand(), appInstallCommand(), appUpdatesCommand(), appUpdateCommand())
+	command.AddCommand(appListCommand(), appInstallCommand(), appUpdatesCommand(), appUpdateCommand(), appCatalogCommand())
 	return command
 }
 
@@ -56,6 +58,12 @@ func appInstallCommand() *cobra.Command {
 				}
 				fmt.Print(response.GetManifest())
 				return nil
+			}
+			if catalog, _, other := strings.Cut(request.App, "/"); other {
+				fmt.Fprintf(os.Stderr, "Nobody checked this app of the catalog %s. Install it only if you trust the author.\n", catalog)
+			}
+			if names := response.GetExistingSecrets(); len(names) > 0 {
+				fmt.Fprintf(os.Stderr, "It can read secrets that exist already: %s\n", strings.Join(names, ", "))
 			}
 			return c.install(command.Context(), response, yes, waiting)
 		}),

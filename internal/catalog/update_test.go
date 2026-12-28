@@ -14,7 +14,6 @@ func intentWith(name, image string) model.Intent {
 }
 
 func TestUpdates(t *testing.T) {
-	const digest = "@sha256:" + "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 	tests := map[string]struct {
 		intents []model.Intent
 		want    string // the workloads that change
@@ -33,11 +32,12 @@ func TestUpdates(t *testing.T) {
 		"app with a database": {[]model.Intent{intentWith("miniflux", "miniflux/miniflux:2.3.0"), intentWith("miniflux-db", "postgres:18.1-alpine")}, "miniflux miniflux-db", false},
 		"only the app":        {[]model.Intent{intentWith("miniflux", "miniflux/miniflux:2.3.0"), intentWith("miniflux-db", "postgres:16.1-alpine")}, "miniflux", false},
 	}
+	apps, err := Apps()
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, test := range tests {
-		updates, err := Updates(test.intents)
-		if err != nil {
-			t.Fatal(err)
-		}
+		updates := Updates(apps, test.intents)
 		if test.want == "" {
 			if len(updates) > 0 {
 				t.Errorf("%s: %+v", name, updates)
@@ -69,7 +69,7 @@ func TestNewInstallationHasNoUpdate(t *testing.T) {
 		for _, workload := range stack.Workloads {
 			intents = append(intents, workload.Intent)
 		}
-		if update, found := app.UpdateFor(intents); found {
+		if update, found := app.UpdateFor(intents); !found || len(update.Images) > 0 {
 			t.Errorf("%s: %v", app.Name, update.Images)
 		}
 	}

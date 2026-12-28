@@ -24,7 +24,8 @@ type Update struct {
 	Major bool
 }
 
-// UpdateFor returns the update of the app in a stack, or false. It knows an app by the names and the images of its workloads.
+// UpdateFor returns the update of the app in a stack, which can have no images. It returns false when the stack does not
+// have the app. It knows an app by the names and the images of its workloads.
 func (a App) UpdateFor(intents []model.Intent) (Update, bool) {
 	stack, err := a.Draft("any", "any", "any.local")
 	if a.Page == nil {
@@ -57,7 +58,7 @@ func (a App) UpdateFor(intents []model.Intent) (Update, bool) {
 	if update.From == "" {
 		update.From = a.Version // only a database of the app changes
 	}
-	return update, len(update.Images) > 0
+	return update, true
 }
 
 // compare reports whether the present image is older than the wanted one. Two repositories are not the same app.
@@ -92,15 +93,20 @@ func parts(version string) []int {
 	return slices.Clip(result)
 }
 
-// Updates returns the updates for all apps of a stack, sorted by name.
-func Updates(intents []model.Intent) ([]Update, error) {
-	apps, err := Apps()
+// Updates returns the updates for the apps of a stack, sorted by name. An app that comes earlier in the list owns its
+// workloads, so another catalog cannot change an app of Firekeeper.
+func Updates(apps []App, intents []model.Intent) []Update {
 	var updates []Update
 	for _, app := range apps {
-		if update, found := app.UpdateFor(intents); found {
+		update, found := app.UpdateFor(intents)
+		if !found {
+			continue
+		}
+		if len(update.Images) > 0 {
 			updates = append(updates, update)
 		}
+		intents = slices.DeleteFunc(slices.Clone(intents), func(intent model.Intent) bool { return app.owns(intent.Name) })
 	}
-	slices.SortFunc(updates, func(a, b Update) int { return cmp.Compare(a.App.Name, b.App.Name) })
-	return updates, err
+	slices.SortFunc(updates, func(a, b Update) int { return cmp.Compare(a.App.ID(), b.App.ID()) })
+	return updates
 }

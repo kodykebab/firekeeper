@@ -85,12 +85,13 @@ func (UpdateState) EnumDescriptor() ([]byte, []int) {
 }
 
 type App struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	Name        string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Title       string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Description string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	Homepage    string                 `protobuf:"bytes,4,opt,name=homepage,proto3" json:"homepage,omitempty"`
-	Version     string                 `protobuf:"bytes,5,opt,name=version,proto3" json:"version,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// CATALOG/NAME for an app of another catalog.
+	Name        string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Title       string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Description string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	Homepage    string `protobuf:"bytes,4,opt,name=homepage,proto3" json:"homepage,omitempty"`
+	Version     string `protobuf:"bytes,5,opt,name=version,proto3" json:"version,omitempty"`
 	// What the user must know after the installation.
 	Notes string `protobuf:"bytes,6,opt,name=notes,proto3" json:"notes,omitempty"`
 	// The app has a web page, so it can have an address.
@@ -98,7 +99,9 @@ type App struct {
 	// The app does not work without an address.
 	NeedsHost bool `protobuf:"varint,8,opt,name=needs_host,json=needsHost,proto3" json:"needs_host,omitempty"`
 	// The sum of the memory limits.
-	MemoryBytes   int64 `protobuf:"varint,9,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
+	MemoryBytes int64 `protobuf:"varint,9,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
+	// Empty for the catalog of Firekeeper. Nobody checked an app of another one.
+	Catalog       string `protobuf:"bytes,10,opt,name=catalog,proto3" json:"catalog,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -194,6 +197,13 @@ func (x *App) GetMemoryBytes() int64 {
 		return x.MemoryBytes
 	}
 	return 0
+}
+
+func (x *App) GetCatalog() string {
+	if x != nil {
+		return x.Catalog
+	}
+	return ""
 }
 
 type CatalogServiceListRequest struct {
@@ -362,8 +372,10 @@ type CatalogServiceDraftResponse struct {
 	// The names of the secrets that the app needs and that do not exist yet. The client makes random values.
 	MissingSecrets []string `protobuf:"bytes,2,rep,name=missing_secrets,json=missingSecrets,proto3" json:"missing_secrets,omitempty"`
 	Notes          string   `protobuf:"bytes,3,opt,name=notes,proto3" json:"notes,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The secrets that exist already and that an app of another catalog can read. The user must agree.
+	ExistingSecrets []string `protobuf:"bytes,4,rep,name=existing_secrets,json=existingSecrets,proto3" json:"existing_secrets,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *CatalogServiceDraftResponse) Reset() {
@@ -417,6 +429,356 @@ func (x *CatalogServiceDraftResponse) GetNotes() string {
 	return ""
 }
 
+func (x *CatalogServiceDraftResponse) GetExistingSecrets() []string {
+	if x != nil {
+		return x.ExistingSecrets
+	}
+	return nil
+}
+
+type Catalog struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Url   string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	Apps  int32                  `protobuf:"varint,3,opt,name=apps,proto3" json:"apps,omitempty"`
+	// The last download, which can have failed. The controller tries again each day.
+	TriedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=tried_at,json=triedAt,proto3" json:"tried_at,omitempty"`
+	// Why the last download failed. The older apps stay.
+	Problem       string `protobuf:"bytes,5,opt,name=problem,proto3" json:"problem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Catalog) Reset() {
+	*x = Catalog{}
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Catalog) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Catalog) ProtoMessage() {}
+
+func (x *Catalog) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Catalog.ProtoReflect.Descriptor instead.
+func (*Catalog) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_catalog_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *Catalog) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Catalog) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *Catalog) GetApps() int32 {
+	if x != nil {
+		return x.Apps
+	}
+	return 0
+}
+
+func (x *Catalog) GetTriedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.TriedAt
+	}
+	return nil
+}
+
+func (x *Catalog) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+type ListCatalogsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCatalogsRequest) Reset() {
+	*x = ListCatalogsRequest{}
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCatalogsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCatalogsRequest) ProtoMessage() {}
+
+func (x *ListCatalogsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCatalogsRequest.ProtoReflect.Descriptor instead.
+func (*ListCatalogsRequest) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_catalog_proto_rawDescGZIP(), []int{6}
+}
+
+type ListCatalogsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Catalogs      []*Catalog             `protobuf:"bytes,1,rep,name=catalogs,proto3" json:"catalogs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCatalogsResponse) Reset() {
+	*x = ListCatalogsResponse{}
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCatalogsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCatalogsResponse) ProtoMessage() {}
+
+func (x *ListCatalogsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCatalogsResponse.ProtoReflect.Descriptor instead.
+func (*ListCatalogsResponse) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_catalog_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ListCatalogsResponse) GetCatalogs() []*Catalog {
+	if x != nil {
+		return x.Catalogs
+	}
+	return nil
+}
+
+type SetCatalogRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Change *Change                `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
+	Name   string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// The https address of a .tar.gz archive with files apps/NAME.yaml.
+	Url           string `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetCatalogRequest) Reset() {
+	*x = SetCatalogRequest{}
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetCatalogRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetCatalogRequest) ProtoMessage() {}
+
+func (x *SetCatalogRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetCatalogRequest.ProtoReflect.Descriptor instead.
+func (*SetCatalogRequest) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_catalog_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *SetCatalogRequest) GetChange() *Change {
+	if x != nil {
+		return x.Change
+	}
+	return nil
+}
+
+func (x *SetCatalogRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SetCatalogRequest) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+type SetCatalogResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetCatalogResponse) Reset() {
+	*x = SetCatalogResponse{}
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetCatalogResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetCatalogResponse) ProtoMessage() {}
+
+func (x *SetCatalogResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetCatalogResponse.ProtoReflect.Descriptor instead.
+func (*SetCatalogResponse) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_catalog_proto_rawDescGZIP(), []int{9}
+}
+
+type RemoveCatalogRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Change        *Change                `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveCatalogRequest) Reset() {
+	*x = RemoveCatalogRequest{}
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveCatalogRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveCatalogRequest) ProtoMessage() {}
+
+func (x *RemoveCatalogRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveCatalogRequest.ProtoReflect.Descriptor instead.
+func (*RemoveCatalogRequest) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_catalog_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *RemoveCatalogRequest) GetChange() *Change {
+	if x != nil {
+		return x.Change
+	}
+	return nil
+}
+
+func (x *RemoveCatalogRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type RemoveCatalogResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveCatalogResponse) Reset() {
+	*x = RemoveCatalogResponse{}
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveCatalogResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveCatalogResponse) ProtoMessage() {}
+
+func (x *RemoveCatalogResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveCatalogResponse.ProtoReflect.Descriptor instead.
+func (*RemoveCatalogResponse) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_catalog_proto_rawDescGZIP(), []int{11}
+}
+
 type AppUpdate struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Stack string                 `protobuf:"bytes,1,opt,name=stack,proto3" json:"stack,omitempty"`
@@ -440,7 +802,7 @@ type AppUpdate struct {
 
 func (x *AppUpdate) Reset() {
 	*x = AppUpdate{}
-	mi := &file_firekeeper_v1_catalog_proto_msgTypes[5]
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -452,7 +814,7 @@ func (x *AppUpdate) String() string {
 func (*AppUpdate) ProtoMessage() {}
 
 func (x *AppUpdate) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_catalog_proto_msgTypes[5]
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -465,7 +827,7 @@ func (x *AppUpdate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppUpdate.ProtoReflect.Descriptor instead.
 func (*AppUpdate) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_catalog_proto_rawDescGZIP(), []int{5}
+	return file_firekeeper_v1_catalog_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *AppUpdate) GetStack() string {
@@ -553,7 +915,7 @@ type ListUpdatesRequest struct {
 
 func (x *ListUpdatesRequest) Reset() {
 	*x = ListUpdatesRequest{}
-	mi := &file_firekeeper_v1_catalog_proto_msgTypes[6]
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -565,7 +927,7 @@ func (x *ListUpdatesRequest) String() string {
 func (*ListUpdatesRequest) ProtoMessage() {}
 
 func (x *ListUpdatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_catalog_proto_msgTypes[6]
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -578,7 +940,7 @@ func (x *ListUpdatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUpdatesRequest.ProtoReflect.Descriptor instead.
 func (*ListUpdatesRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_catalog_proto_rawDescGZIP(), []int{6}
+	return file_firekeeper_v1_catalog_proto_rawDescGZIP(), []int{13}
 }
 
 type ListUpdatesResponse struct {
@@ -590,7 +952,7 @@ type ListUpdatesResponse struct {
 
 func (x *ListUpdatesResponse) Reset() {
 	*x = ListUpdatesResponse{}
-	mi := &file_firekeeper_v1_catalog_proto_msgTypes[7]
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -602,7 +964,7 @@ func (x *ListUpdatesResponse) String() string {
 func (*ListUpdatesResponse) ProtoMessage() {}
 
 func (x *ListUpdatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_catalog_proto_msgTypes[7]
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -615,7 +977,7 @@ func (x *ListUpdatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUpdatesResponse.ProtoReflect.Descriptor instead.
 func (*ListUpdatesResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_catalog_proto_rawDescGZIP(), []int{7}
+	return file_firekeeper_v1_catalog_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListUpdatesResponse) GetUpdates() []*AppUpdate {
@@ -640,7 +1002,7 @@ type StartUpdateRequest struct {
 
 func (x *StartUpdateRequest) Reset() {
 	*x = StartUpdateRequest{}
-	mi := &file_firekeeper_v1_catalog_proto_msgTypes[8]
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -652,7 +1014,7 @@ func (x *StartUpdateRequest) String() string {
 func (*StartUpdateRequest) ProtoMessage() {}
 
 func (x *StartUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_catalog_proto_msgTypes[8]
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -665,7 +1027,7 @@ func (x *StartUpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartUpdateRequest.ProtoReflect.Descriptor instead.
 func (*StartUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_catalog_proto_rawDescGZIP(), []int{8}
+	return file_firekeeper_v1_catalog_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *StartUpdateRequest) GetChange() *Change {
@@ -711,7 +1073,7 @@ type StartUpdateResponse struct {
 
 func (x *StartUpdateResponse) Reset() {
 	*x = StartUpdateResponse{}
-	mi := &file_firekeeper_v1_catalog_proto_msgTypes[9]
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -723,7 +1085,7 @@ func (x *StartUpdateResponse) String() string {
 func (*StartUpdateResponse) ProtoMessage() {}
 
 func (x *StartUpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_catalog_proto_msgTypes[9]
+	mi := &file_firekeeper_v1_catalog_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -736,14 +1098,14 @@ func (x *StartUpdateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartUpdateResponse.ProtoReflect.Descriptor instead.
 func (*StartUpdateResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_catalog_proto_rawDescGZIP(), []int{9}
+	return file_firekeeper_v1_catalog_proto_rawDescGZIP(), []int{16}
 }
 
 var File_firekeeper_v1_catalog_proto protoreflect.FileDescriptor
 
 const file_firekeeper_v1_catalog_proto_rawDesc = "" +
 	"\n" +
-	"\x1bfirekeeper/v1/catalog.proto\x12\rfirekeeper.v1\x1a\x1afirekeeper/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xfa\x01\n" +
+	"\x1bfirekeeper/v1/catalog.proto\x12\rfirekeeper.v1\x1a\x1afirekeeper/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x94\x02\n" +
 	"\x03App\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -754,7 +1116,9 @@ const file_firekeeper_v1_catalog_proto_rawDesc = "" +
 	"\bhas_page\x18\a \x01(\bR\ahasPage\x12\x1d\n" +
 	"\n" +
 	"needs_host\x18\b \x01(\bR\tneedsHost\x12!\n" +
-	"\fmemory_bytes\x18\t \x01(\x03R\vmemoryBytes\"\x1b\n" +
+	"\fmemory_bytes\x18\t \x01(\x03R\vmemoryBytes\x12\x18\n" +
+	"\acatalog\x18\n" +
+	" \x01(\tR\acatalog\"\x1b\n" +
 	"\x19CatalogServiceListRequest\"D\n" +
 	"\x1aCatalogServiceListResponse\x12&\n" +
 	"\x04apps\x18\x01 \x03(\v2\x12.firekeeper.v1.AppR\x04apps\"\x91\x01\n" +
@@ -763,11 +1127,30 @@ const file_firekeeper_v1_catalog_proto_rawDesc = "" +
 	"\x05stack\x18\x02 \x01(\tR\x05stack\x12\x12\n" +
 	"\x04node\x18\x03 \x01(\tR\x04node\x12\x12\n" +
 	"\x04host\x18\x04 \x01(\tR\x04host\x12#\n" +
-	"\rbackup_target\x18\x05 \x01(\tR\fbackupTarget\"x\n" +
+	"\rbackup_target\x18\x05 \x01(\tR\fbackupTarget\"\xa3\x01\n" +
 	"\x1bCatalogServiceDraftResponse\x12\x1a\n" +
 	"\bmanifest\x18\x01 \x01(\tR\bmanifest\x12'\n" +
 	"\x0fmissing_secrets\x18\x02 \x03(\tR\x0emissingSecrets\x12\x14\n" +
-	"\x05notes\x18\x03 \x01(\tR\x05notes\"\xc9\x02\n" +
+	"\x05notes\x18\x03 \x01(\tR\x05notes\x12)\n" +
+	"\x10existing_secrets\x18\x04 \x03(\tR\x0fexistingSecrets\"\x94\x01\n" +
+	"\aCatalog\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\x12\x12\n" +
+	"\x04apps\x18\x03 \x01(\x05R\x04apps\x125\n" +
+	"\btried_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\atriedAt\x12\x18\n" +
+	"\aproblem\x18\x05 \x01(\tR\aproblem\"\x15\n" +
+	"\x13ListCatalogsRequest\"J\n" +
+	"\x14ListCatalogsResponse\x122\n" +
+	"\bcatalogs\x18\x01 \x03(\v2\x16.firekeeper.v1.CatalogR\bcatalogs\"h\n" +
+	"\x11SetCatalogRequest\x12-\n" +
+	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
+	"\x03url\x18\x03 \x01(\tR\x03url\"\x14\n" +
+	"\x12SetCatalogResponse\"Y\n" +
+	"\x14RemoveCatalogRequest\x12-\n" +
+	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\x17\n" +
+	"\x15RemoveCatalogResponse\"\xc9\x02\n" +
 	"\tAppUpdate\x12\x14\n" +
 	"\x05stack\x18\x01 \x01(\tR\x05stack\x12\x10\n" +
 	"\x03app\x18\x02 \x01(\tR\x03app\x12\x14\n" +
@@ -799,12 +1182,16 @@ const file_firekeeper_v1_catalog_proto_rawDesc = "" +
 	"\x15UPDATE_STATE_STARTING\x10\x03\x12\x1a\n" +
 	"\x16UPDATE_STATE_RETURNING\x10\x04\x12\x1a\n" +
 	"\x16UPDATE_STATE_SUCCEEDED\x10\x05\x12\x17\n" +
-	"\x13UPDATE_STATE_FAILED\x10\x062\xf9\x02\n" +
+	"\x13UPDATE_STATE_FAILED\x10\x062\x81\x05\n" +
 	"\x0eCatalogService\x12[\n" +
 	"\x04List\x12(.firekeeper.v1.CatalogServiceListRequest\x1a).firekeeper.v1.CatalogServiceListResponse\x12^\n" +
 	"\x05Draft\x12).firekeeper.v1.CatalogServiceDraftRequest\x1a*.firekeeper.v1.CatalogServiceDraftResponse\x12T\n" +
 	"\vListUpdates\x12!.firekeeper.v1.ListUpdatesRequest\x1a\".firekeeper.v1.ListUpdatesResponse\x12T\n" +
-	"\vStartUpdate\x12!.firekeeper.v1.StartUpdateRequest\x1a\".firekeeper.v1.StartUpdateResponseBIZGgithub.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1b\x06proto3"
+	"\vStartUpdate\x12!.firekeeper.v1.StartUpdateRequest\x1a\".firekeeper.v1.StartUpdateResponse\x12W\n" +
+	"\fListCatalogs\x12\".firekeeper.v1.ListCatalogsRequest\x1a#.firekeeper.v1.ListCatalogsResponse\x12Q\n" +
+	"\n" +
+	"SetCatalog\x12 .firekeeper.v1.SetCatalogRequest\x1a!.firekeeper.v1.SetCatalogResponse\x12Z\n" +
+	"\rRemoveCatalog\x12#.firekeeper.v1.RemoveCatalogRequest\x1a$.firekeeper.v1.RemoveCatalogResponseBIZGgithub.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1b\x06proto3"
 
 var (
 	file_firekeeper_v1_catalog_proto_rawDescOnce sync.Once
@@ -819,7 +1206,7 @@ func file_firekeeper_v1_catalog_proto_rawDescGZIP() []byte {
 }
 
 var file_firekeeper_v1_catalog_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_firekeeper_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_firekeeper_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_firekeeper_v1_catalog_proto_goTypes = []any{
 	(UpdateState)(0),                    // 0: firekeeper.v1.UpdateState
 	(*App)(nil),                         // 1: firekeeper.v1.App
@@ -827,33 +1214,50 @@ var file_firekeeper_v1_catalog_proto_goTypes = []any{
 	(*CatalogServiceListResponse)(nil),  // 3: firekeeper.v1.CatalogServiceListResponse
 	(*CatalogServiceDraftRequest)(nil),  // 4: firekeeper.v1.CatalogServiceDraftRequest
 	(*CatalogServiceDraftResponse)(nil), // 5: firekeeper.v1.CatalogServiceDraftResponse
-	(*AppUpdate)(nil),                   // 6: firekeeper.v1.AppUpdate
-	(*ListUpdatesRequest)(nil),          // 7: firekeeper.v1.ListUpdatesRequest
-	(*ListUpdatesResponse)(nil),         // 8: firekeeper.v1.ListUpdatesResponse
-	(*StartUpdateRequest)(nil),          // 9: firekeeper.v1.StartUpdateRequest
-	(*StartUpdateResponse)(nil),         // 10: firekeeper.v1.StartUpdateResponse
-	(*timestamppb.Timestamp)(nil),       // 11: google.protobuf.Timestamp
-	(*Change)(nil),                      // 12: firekeeper.v1.Change
+	(*Catalog)(nil),                     // 6: firekeeper.v1.Catalog
+	(*ListCatalogsRequest)(nil),         // 7: firekeeper.v1.ListCatalogsRequest
+	(*ListCatalogsResponse)(nil),        // 8: firekeeper.v1.ListCatalogsResponse
+	(*SetCatalogRequest)(nil),           // 9: firekeeper.v1.SetCatalogRequest
+	(*SetCatalogResponse)(nil),          // 10: firekeeper.v1.SetCatalogResponse
+	(*RemoveCatalogRequest)(nil),        // 11: firekeeper.v1.RemoveCatalogRequest
+	(*RemoveCatalogResponse)(nil),       // 12: firekeeper.v1.RemoveCatalogResponse
+	(*AppUpdate)(nil),                   // 13: firekeeper.v1.AppUpdate
+	(*ListUpdatesRequest)(nil),          // 14: firekeeper.v1.ListUpdatesRequest
+	(*ListUpdatesResponse)(nil),         // 15: firekeeper.v1.ListUpdatesResponse
+	(*StartUpdateRequest)(nil),          // 16: firekeeper.v1.StartUpdateRequest
+	(*StartUpdateResponse)(nil),         // 17: firekeeper.v1.StartUpdateResponse
+	(*timestamppb.Timestamp)(nil),       // 18: google.protobuf.Timestamp
+	(*Change)(nil),                      // 19: firekeeper.v1.Change
 }
 var file_firekeeper_v1_catalog_proto_depIdxs = []int32{
 	1,  // 0: firekeeper.v1.CatalogServiceListResponse.apps:type_name -> firekeeper.v1.App
-	0,  // 1: firekeeper.v1.AppUpdate.state:type_name -> firekeeper.v1.UpdateState
-	11, // 2: firekeeper.v1.AppUpdate.changed_at:type_name -> google.protobuf.Timestamp
-	6,  // 3: firekeeper.v1.ListUpdatesResponse.updates:type_name -> firekeeper.v1.AppUpdate
-	12, // 4: firekeeper.v1.StartUpdateRequest.change:type_name -> firekeeper.v1.Change
-	2,  // 5: firekeeper.v1.CatalogService.List:input_type -> firekeeper.v1.CatalogServiceListRequest
-	4,  // 6: firekeeper.v1.CatalogService.Draft:input_type -> firekeeper.v1.CatalogServiceDraftRequest
-	7,  // 7: firekeeper.v1.CatalogService.ListUpdates:input_type -> firekeeper.v1.ListUpdatesRequest
-	9,  // 8: firekeeper.v1.CatalogService.StartUpdate:input_type -> firekeeper.v1.StartUpdateRequest
-	3,  // 9: firekeeper.v1.CatalogService.List:output_type -> firekeeper.v1.CatalogServiceListResponse
-	5,  // 10: firekeeper.v1.CatalogService.Draft:output_type -> firekeeper.v1.CatalogServiceDraftResponse
-	8,  // 11: firekeeper.v1.CatalogService.ListUpdates:output_type -> firekeeper.v1.ListUpdatesResponse
-	10, // 12: firekeeper.v1.CatalogService.StartUpdate:output_type -> firekeeper.v1.StartUpdateResponse
-	9,  // [9:13] is the sub-list for method output_type
-	5,  // [5:9] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	18, // 1: firekeeper.v1.Catalog.tried_at:type_name -> google.protobuf.Timestamp
+	6,  // 2: firekeeper.v1.ListCatalogsResponse.catalogs:type_name -> firekeeper.v1.Catalog
+	19, // 3: firekeeper.v1.SetCatalogRequest.change:type_name -> firekeeper.v1.Change
+	19, // 4: firekeeper.v1.RemoveCatalogRequest.change:type_name -> firekeeper.v1.Change
+	0,  // 5: firekeeper.v1.AppUpdate.state:type_name -> firekeeper.v1.UpdateState
+	18, // 6: firekeeper.v1.AppUpdate.changed_at:type_name -> google.protobuf.Timestamp
+	13, // 7: firekeeper.v1.ListUpdatesResponse.updates:type_name -> firekeeper.v1.AppUpdate
+	19, // 8: firekeeper.v1.StartUpdateRequest.change:type_name -> firekeeper.v1.Change
+	2,  // 9: firekeeper.v1.CatalogService.List:input_type -> firekeeper.v1.CatalogServiceListRequest
+	4,  // 10: firekeeper.v1.CatalogService.Draft:input_type -> firekeeper.v1.CatalogServiceDraftRequest
+	14, // 11: firekeeper.v1.CatalogService.ListUpdates:input_type -> firekeeper.v1.ListUpdatesRequest
+	16, // 12: firekeeper.v1.CatalogService.StartUpdate:input_type -> firekeeper.v1.StartUpdateRequest
+	7,  // 13: firekeeper.v1.CatalogService.ListCatalogs:input_type -> firekeeper.v1.ListCatalogsRequest
+	9,  // 14: firekeeper.v1.CatalogService.SetCatalog:input_type -> firekeeper.v1.SetCatalogRequest
+	11, // 15: firekeeper.v1.CatalogService.RemoveCatalog:input_type -> firekeeper.v1.RemoveCatalogRequest
+	3,  // 16: firekeeper.v1.CatalogService.List:output_type -> firekeeper.v1.CatalogServiceListResponse
+	5,  // 17: firekeeper.v1.CatalogService.Draft:output_type -> firekeeper.v1.CatalogServiceDraftResponse
+	15, // 18: firekeeper.v1.CatalogService.ListUpdates:output_type -> firekeeper.v1.ListUpdatesResponse
+	17, // 19: firekeeper.v1.CatalogService.StartUpdate:output_type -> firekeeper.v1.StartUpdateResponse
+	8,  // 20: firekeeper.v1.CatalogService.ListCatalogs:output_type -> firekeeper.v1.ListCatalogsResponse
+	10, // 21: firekeeper.v1.CatalogService.SetCatalog:output_type -> firekeeper.v1.SetCatalogResponse
+	12, // 22: firekeeper.v1.CatalogService.RemoveCatalog:output_type -> firekeeper.v1.RemoveCatalogResponse
+	16, // [16:23] is the sub-list for method output_type
+	9,  // [9:16] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_catalog_proto_init() }
@@ -868,7 +1272,7 @@ func file_firekeeper_v1_catalog_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_firekeeper_v1_catalog_proto_rawDesc), len(file_firekeeper_v1_catalog_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   10,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
