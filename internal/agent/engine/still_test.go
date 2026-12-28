@@ -197,6 +197,33 @@ func TestStopForRestore(t *testing.T) {
 	})
 }
 
+// TestRestoreEndsCrashLoop covers an app that cannot start with its data until a restore.
+func TestRestoreEndsCrashLoop(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := newNode(t)
+		defer n.stop()
+		n.want("db", keep)
+		for range 6 {
+			time.Sleep(20 * time.Second)
+			n.runtime.Crash("db")
+		}
+		time.Sleep(20 * time.Second)
+		if status := n.status("db"); status.Reason != model.ReasonCrashLoop {
+			t.Fatalf("got %+v", status)
+		}
+		release, err := n.engine.Stop(t.Context(), []string{"db"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Second)
+		if err := release(); err != nil {
+			t.Error(err)
+		}
+		time.Sleep(5 * time.Second)
+		n.checkRunning("db")
+	})
+}
+
 // randomStill holds a workload for a backup or a restore in a random history.
 func (n *node) randomStill(random *rand.Rand, name string) {
 	hold := n.engine.Stop

@@ -45,7 +45,7 @@ func (e *Engine) act(ctx context.Context, workload store.Workload, input planner
 			return e.store.SaveRecord(ctx, workload.Intent, record)
 		}
 		return nil
-	case planner.ActionNone:
+	case planner.ActionNone, planner.ActionWait:
 		if decision.ResetCounters {
 			return e.store.SaveRecord(ctx, workload.Intent, record.ResetCounters())
 		}

@@ -26,7 +26,10 @@ func (in Input) keepStopped() Decision {
 	if decision := in.stopContainers(false); decision.Action != ActionNone {
 		return decision
 	}
-	return wait(model.ReasonRestore, "")
+	decision := wait(model.ReasonRestore, "")
+	// The app starts with other data, so its earlier failures prove nothing.
+	decision.ResetCounters = len(in.Record.Starts) > 0 || in.Record.Attempts > 0 || in.Record.CrashLoop
+	return decision
 }
 
 // Quiet reports whether the volumes are safe for the backup or the restore that this input names.
