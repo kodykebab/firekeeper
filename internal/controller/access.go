@@ -68,6 +68,7 @@ var rules = map[string]rule{
 
 	pbconnect.BackupServiceListBackupsProcedure:        {role: store.RoleViewer, scoped: true},
 	pbconnect.BackupServiceStartBackupProcedure:        {role: store.RoleOperator, scoped: true},
+	pbconnect.BackupServiceCheckBackupProcedure:        {role: store.RoleOperator, scoped: true},
 	pbconnect.BackupServiceRestoreBackupProcedure:      {role: store.RoleAdmin, scoped: true},
 	pbconnect.BackupServiceExtractBackupProcedure:      {role: store.RoleAdmin, scoped: true},
 	pbconnect.BackupServiceDiscardReplacedProcedure:    {role: store.RoleAdmin, scoped: true},

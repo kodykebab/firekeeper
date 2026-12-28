@@ -23,46 +23,58 @@ import (
 
 // Create implements runtime.Containers.
 func (d *Driver) Create(ctx context.Context, request runtime.CreateRequest) (string, error) {
-	name := runtime.ContainerName(request.Intent)
 	secrets, err := json.Marshal(request.Secrets)
 	if err != nil {
 		return "", err
 	}
-	mounts, err := d.mounts(name, request)
+	options, err := d.options(runtime.ContainerName(request.Intent), request)
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", runtime.ErrRefused, err)
 	}
-	ports, exposed, err := d.ports(request.Intent.Container.Ports)
-	if err != nil {
-		return "", fmt.Errorf("%w: %w", runtime.ErrRefused, err)
-	}
-	configuration := request.Intent.Container
-	labels := map[string]string{
+	options.Config.Labels = map[string]string{
 		labelAuthority: request.Authority, labelWorkload: request.Intent.WorkloadID,
 		labelGeneration: strconv.FormatUint(request.Intent.InstanceGeneration(), 10),
 		labelName:       request.Intent.Stack + "/" + request.Intent.Name,
 		// Podman reports the tag of the image instead of its digest.
 		labelImage: request.Image, labelSecrets: string(secrets),
 	}
-	// The default of rootless Podman is a network that the container cannot leave for the one of its stack.
-	networkName := "bridge"
 	d.networks.Lock()
 	defer d.networks.Unlock()
 	if request.Intent.Isolated() {
-		labels[labelIsolated], networkName = "true", isolatedNetwork(request.Intent.Stack)
-		if err := d.ensureNetwork(ctx, networkName, false); err != nil {
+		name := isolatedNetwork(request.Intent.Stack)
+		options.Config.Labels[labelIsolated], options.HostConfig.NetworkMode = "true", container.NetworkMode(name)
+		if err := d.ensureNetwork(ctx, name, false); err != nil {
 			return "", fmt.Errorf("%w: %w", runtime.ErrRefused, err)
 		}
 	}
-	result, err := d.client.ContainerCreate(ctx, client.ContainerCreateOptions{
+	result, err := d.client.ContainerCreate(ctx, options)
+	if errdefs.IsNotFound(err) {
+		return "", fmt.Errorf("%w: %w", runtime.ErrImageMissing, err)
+	}
+	return result.ID, refused(err)
+}
+
+// options returns the settings of the container, except its labels.
+func (d *Driver) options(name string, request runtime.CreateRequest) (options client.ContainerCreateOptions, err error) {
+	configuration := request.Intent.Container
+	mounts, err := d.mounts(name, request)
+	if err != nil {
+		return options, err
+	}
+	ports, exposed, err := d.ports(configuration.Ports)
+	if err != nil {
+		return options, err
+	}
+	return client.ContainerCreateOptions{
 		Name: name,
 		Config: &container.Config{
 			Image: request.Image, Entrypoint: configuration.Command, Cmd: configuration.Arguments, User: configuration.User,
 			Env: environment(request.Environment), ExposedPorts: exposed, Healthcheck: healthCheck(request.Intent.Health),
-			Labels: labels,
 		},
 		HostConfig: &container.HostConfig{
-			Mounts: mounts, PortBindings: ports, Init: &configuration.Init, NetworkMode: container.NetworkMode(networkName),
+			Mounts: mounts, PortBindings: ports, Init: &configuration.Init,
+			// The default of rootless Podman is a network that the container cannot leave for the one of its stack.
+			NetworkMode:   "bridge",
 			RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyDisabled},
 			// The default of Docker has no size limit. The default of Podman can be the system journal, and
 			// a rootless Podman that may not read the journal returns an empty log without an error.
@@ -73,11 +85,7 @@ func (d *Driver) Create(ctx context.Context, request runtime.CreateRequest) (str
 				NanoCPUs: int64(configuration.CPUs * 1e9),
 			},
 		},
-	})
-	if errdefs.IsNotFound(err) {
-		return "", fmt.Errorf("%w: %w", runtime.ErrImageMissing, err)
-	}
-	return result.ID, refused(err)
+	}, nil
 }
 
 func environment(values map[string]string) []string {

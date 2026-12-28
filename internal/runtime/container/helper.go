@@ -148,12 +148,12 @@ func (d *Driver) ensureHelperImage(ctx context.Context) error {
 	return copyMessages(io.Discard, response)
 }
 
-// removeHelper also ends a helper that still runs. This is safe at each step of its work.
+// removeHelper also ends a helper that still runs. This is safe at each step of its work. A copy counts as a helper.
 func (d *Driver) removeHelper(ctx context.Context, name string) error {
 	ctx, cancel := context.WithTimeout(ctx, removeTimeout)
 	defer cancel()
 	for {
-		_, err := d.client.ContainerRemove(ctx, name, client.ContainerRemoveOptions{Force: true})
+		_, err := d.client.ContainerRemove(ctx, name, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
 		if errdefs.IsNotFound(err) {
 			return nil
 		}

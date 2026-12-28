@@ -72,7 +72,7 @@ func TestExportGivesTheSameStack(t *testing.T) {
 		"    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: { freeze_after: 10m }\n    route: { host: notes-db.local, port: 5432 }\n    backup: { dump: [pg_dump, app] }\n",
 		"workloads:\n", "workloads:\n  report:\n    container: { image: example/report, memory: 64Mi }\n    depends_on: { db: healthy }\n    task: { schedule: \"30 3 * * 1-5\", timeout: 10m }\n",
 		"  devbox:\n", "  lab:\n    vm: { image: debian-13, memory: 1Gi, disk: 8Gi, keys: [\"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPnFGdxqDiLJgyxCmtnsiHSRGBV2pN1XX35EYnXaI15J me@laptop\"] }\n    ssh: { user: me }\n  devbox:\n",
-		"node: arch\n", "node: arch\nbackup: { target: nas, at: \"04:30\", exclude: [notes-db], keep: { daily: 2, weekly: 0, monthly: 1 }, freeze_limit: 5m }\n",
+		"node: arch\n", "node: arch\nbackup: { target: nas, at: \"04:30\", exclude: [notes-db], keep: { daily: 2, weekly: 0, monthly: 1 }, freeze_limit: 5m, check: false }\n",
 	).Replace(readExample(t))))
 	if err != nil {
 		t.Fatal(err)
@@ -92,7 +92,7 @@ func TestExportGivesTheSameStack(t *testing.T) {
 		t.Errorf("route %v", route)
 	}
 	if policy, want := stacks[0].Backup, (&model.BackupPolicy{
-		Target: "nas", At: "04:30", Exclude: []string{"notes-db"}, Keep: model.Keep{Daily: 2, Monthly: 1}, FreezeLimit: model.Duration(5 * time.Minute),
+		Target: "nas", At: "04:30", Exclude: []string{"notes-db"}, Keep: model.Keep{Daily: 2, Monthly: 1}, FreezeLimit: model.Duration(5 * time.Minute), SkipCheck: true,
 		Dumps: map[string][]string{"db": {"pg_dump", "app"}},
 	}); !reflect.DeepEqual(policy, want) {
 		t.Errorf("backup %+v", policy)

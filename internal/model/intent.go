@@ -161,6 +161,11 @@ type Volume struct {
 // IsVM reports whether the workload is a VM.
 func (i Intent) IsVM() bool { return i.VM != nil }
 
+// IsService reports whether the workload is a container of Firekeeper that should run all the time.
+func (i Intent) IsService() bool {
+	return i.Desired == DesiredRunning && !i.IsVM() && !i.TakesOver() && i.Task == nil
+}
+
 // NextGeneration begins a change that needs a new container.
 func (i *Intent) NextGeneration() {
 	i.Generation++

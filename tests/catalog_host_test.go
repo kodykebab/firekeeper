@@ -42,6 +42,9 @@ func (h *host) checkApp() {
 	h.waitForBackup()
 
 	if len(h.stack(h.name).GetVolumes()) > 0 {
+		if problem := h.requestEnd(h.startCheck()); problem != "" {
+			h.Errorf("the check of the backup: %s", problem)
+		}
 		h.restoreApp()
 	}
 

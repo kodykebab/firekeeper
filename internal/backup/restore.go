@@ -199,3 +199,12 @@ func enoughSpace(ctx context.Context, directory string, entries ...fs.Entry) err
 	}
 	return nil
 }
+
+func (h *Helper) clear() error {
+	target := filepath.Join(h.Root, TargetDirectory)
+	entries, err := os.ReadDir(target)
+	for _, entry := range entries {
+		err = errors.Join(err, os.RemoveAll(filepath.Join(target, entry.Name())))
+	}
+	return err
+}

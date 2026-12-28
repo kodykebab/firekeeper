@@ -46,6 +46,7 @@ A volume needs a disk filesystem with a UUID. NFS, tmpfs and ZFS do not work in 
 | `keep` | `{ daily: 7, weekly: 4, monthly: 6 }` | How many backups stay. All backups of the last 24 hours stay too. |
 | `exclude` | None | Volumes to leave out, such as `[media]` |
 | `freeze_limit` | `10m` | The backup fails when the app would be frozen for longer. |
+| `check` | `true` | [Try the newest backup](backup.md#3-check-that-a-backup-works) once a week |
 
 A backup that the node missed while it was off starts after its boot. A failed one starts again after an hour.
 

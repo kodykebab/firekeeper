@@ -58,6 +58,7 @@ The service gets a POST request:
 - An app is blocked, unhealthy, or has no volume.
 - A run of a [task](tasks.md) failed.
 - A backup failed, or the newest one is older than two days.
+- An app did not start in the [weekly check of its backup](backup.md#3-check-that-a-backup-works).
 
 You get no message about a host that goes to sleep, or a node with `fk node hold`. `fk status` and `fk events` show the details.
 

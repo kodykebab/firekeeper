@@ -229,7 +229,7 @@ func Run(ctx context.Context, options Options) error {
 		return err
 	}
 	agent.backups = &backups{
-		store: database, engine: agent.engine, containers: containers, key: key, directory: options.Directory, snapshots: agent.snapshots,
+		store: database, engine: agent.engine, containers: containers, key: key, directory: options.Directory, volumeDirectory: options.VolumeDirectory, snapshots: agent.snapshots,
 		log: options.Log, checkVolume: volumes.problem, ensureVolume: volumes.ensure, filesystem: options.Filesystem, changed: agent.publish, due: make(chan struct{}, 1),
 	}
 	if err := agent.backups.resume(ctx); err != nil {

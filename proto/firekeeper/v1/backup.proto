@@ -11,6 +11,8 @@ import "google/protobuf/timestamp.proto";
 service BackupService {
   rpc ListBackups(ListBackupsRequest) returns (ListBackupsResponse);
   rpc StartBackup(StartBackupRequest) returns (StartBackupResponse);
+  // Starts copies of the containers from the newest backup, without a network, and deletes them again.
+  rpc CheckBackup(CheckBackupRequest) returns (CheckBackupResponse);
   // Puts the volumes of a stack back. The replaced data stays in the volumes.
   rpc RestoreBackup(RestoreBackupRequest) returns (RestoreBackupResponse);
   // Writes a backup and a changed manifest into an empty directory.
@@ -30,6 +32,7 @@ enum BackupAction {
   BACKUP_ACTION_RESTORE = 2;
   BACKUP_ACTION_EXTRACT = 3;
   BACKUP_ACTION_DISCARD = 4;
+  BACKUP_ACTION_CHECK = 5;
 }
 
 message Backup {
@@ -68,6 +71,20 @@ message StackBackups {
   repeated Backup backups = 13;
   // The newest request of a user.
   BackupRequest request = 14;
+  // The last check of a backup. Not set before the first one.
+  BackupCheck check = 15;
+  // True when the manifest switches the weekly check off.
+  bool skips_check = 16;
+}
+
+// BackupCheck tells whether the apps of a stack started from a backup.
+message BackupCheck {
+  google.protobuf.Timestamp at = 1;
+  string backup_id = 2;
+  // Empty when all containers worked.
+  string error = 3;
+  // The node had too little memory or disk to try.
+  bool no_room = 4;
 }
 
 message BackupRequest {
@@ -137,6 +154,15 @@ message StartBackupRequest {
 }
 
 message StartBackupResponse {
+  string request_id = 1;
+}
+
+message CheckBackupRequest {
+  Change change = 1;
+  string stack = 2;
+}
+
+message CheckBackupResponse {
   string request_id = 1;
 }
 

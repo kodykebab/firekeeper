@@ -30,7 +30,7 @@ const screens: { path: string; title: string; says: Record<Condition, string[]> 
   { path: "/backups", title: "Backups", says: { fresh: ["Protected", "Not protected", "812 MiB", "/mnt/usb/backups on arch"], stale: ["Backup in progress"], blocked: ["Failed"], empty: ["No stack keeps data", "No target yet"] } },
   {
     path: "/backups/notes", title: "Backups of notes",
-    says: { fresh: ["Protected", "1,204", "Backup on arch, complete since"], stale: ["Backup on arch, not complete yet"], blocked: ["connection refused", "The volumes still hold the old data"], empty: ["The stack notes does not exist"] },
+    says: { fresh: ["Protected", "1,204", "Backup on arch, complete since", "the apps started from the backup"], stale: ["Backup on arch, not complete yet"], blocked: ["connection refused", "The apps did not start from the newest backup", "The volumes still hold the old data"], empty: ["The stack notes does not exist"] },
   },
   { path: "/discovered", title: "Discovered", says: { fresh: ["immich", "Stop observing"], stale: ["was running 9 min ago"], blocked: ["Observe", "podman (alex) on arch did not answer"], empty: ["Nothing found"] } },
   { path: "/activity", title: "Activity", says: { fresh: ["restart requested"], stale: ["NODE_OFFLINE"], blocked: ["CRASH_LOOP"], empty: ["No jobs match", "No events match"] } },

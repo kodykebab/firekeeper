@@ -38,6 +38,7 @@ type Job struct {
 	Swap       *SwapJob               `json:"swap,omitempty"`
 	Discard    *DiscardJob            `json:"discard,omitempty"`
 	Extract    *ExtractJob            `json:"extract,omitempty"`
+	Clear      *ClearJob              `json:"clear,omitempty"`
 }
 
 // CreateJob makes one backup.
@@ -48,6 +49,9 @@ type CreateJob struct {
 	Manifest string     `json:"manifest"`
 	Keep     model.Keep `json:"keep"`
 }
+
+// ClearJob deletes everything in the target directory.
+type ClearJob struct{}
 
 // Result is what a helper reports at its end.
 type Result struct {
@@ -108,6 +112,8 @@ func (h *Helper) do(ctx context.Context, job Job) (Result, error) {
 		return Result{}, h.discard(*job.Discard)
 	case job.Extract != nil:
 		return Result{}, h.extract(ctx, job.Repository, *job.Extract)
+	case job.Clear != nil:
+		return Result{}, h.clear()
 	}
 	return Result{}, errors.New("the helper does not know this job")
 }

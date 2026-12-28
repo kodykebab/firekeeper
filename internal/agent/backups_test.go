@@ -92,3 +92,36 @@ func TestPauseEndsDuringFreeze(t *testing.T) {
 		t.Errorf("%v, released %d times", err, released)
 	}
 }
+
+func TestCheckDue(t *testing.T) {
+	now := time.Date(2026, time.March, 10, 3, 5, 0, 0, time.UTC)
+	stack := model.StackBackup{Volumes: []model.Volume{{Name: "data"}}}
+	checked := func(age time.Duration, problem string) *model.BackupCheck {
+		return &model.BackupCheck{At: now.Add(-age), BackupID: "old", Error: problem}
+	}
+	for name, test := range map[string]struct {
+		change func(*model.StackBackup, *model.BackupStatus)
+		want   bool
+	}{
+		"never":     {func(*model.StackBackup, *model.BackupStatus) {}, true},
+		"a day ago": {func(_ *model.StackBackup, s *model.BackupStatus) { s.Check = checked(24*time.Hour, "") }, false},
+		"in the night a week ago": {func(_ *model.StackBackup, s *model.BackupStatus) {
+			s.Check = checked(7*24*time.Hour-10*time.Minute, "")
+		}, true},
+		"it failed in the last night": {func(_ *model.StackBackup, s *model.BackupStatus) { s.Check = checked(24*time.Hour-10*time.Minute, "x") }, true},
+		"it failed an hour ago":       {func(_ *model.StackBackup, s *model.BackupStatus) { s.Check = checked(time.Hour, "x") }, false},
+		"the same backup": {func(_ *model.StackBackup, s *model.BackupStatus) {
+			s.Check = checked(30*24*time.Hour, "")
+			s.Check.BackupID = "new"
+		}, false},
+		"no backup":    {func(_ *model.StackBackup, s *model.BackupStatus) { s.Backups = nil }, false},
+		"no volume":    {func(b *model.StackBackup, _ *model.BackupStatus) { b.Volumes = nil }, false},
+		"switched off": {func(b *model.StackBackup, _ *model.BackupStatus) { b.SkipCheck = true }, false},
+	} {
+		plan, status := stack, model.BackupStatus{Backups: []model.Backup{{ID: "new", At: now}}}
+		test.change(&plan, &status)
+		if due := checkDue(plan, status, now); due != test.want {
+			t.Errorf("%s: due %t", name, due)
+		}
+	}
+}

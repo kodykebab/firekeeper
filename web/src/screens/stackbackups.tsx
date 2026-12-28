@@ -7,7 +7,7 @@ import type { Node } from "../gen/firekeeper/v1/node_pb";
 import { backups, change, deadline, nodes } from "../api";
 import { Loaded, Notice, useLive } from "../live";
 import { Command, Confirm, Facts, Rows, Screen, Section, useAction } from "../parts";
-import { BackupState } from "../status";
+import { BackupState, failedCheck } from "../status";
 import { bytes, localTime, word } from "../words";
 
 const load = (name: string) => async () => {
@@ -23,6 +23,7 @@ export function StackBackupsScreen() {
   const { run, running, status } = useAction(live.refresh);
   const stack = live.data?.stack;
   const start = () => run("Request the backup", () => change((id) => backups.startBackup({ change: id, stack: name }, deadline())));
+  const check = () => run("Request the check", () => change((id) => backups.checkBackup({ change: id, stack: name }, deadline())));
   return (
     <Screen
       title={`Backups of ${name}`}
@@ -40,13 +41,23 @@ export function StackBackupsScreen() {
         {({ stack, nodes }) => (
           <>
             <Problems stack={stack} refresh={live.refresh} />
-            <Section title="Protection">
+            <Section
+              title="Protection"
+              action={
+                stack.target && stack.volumes.length > 0 && stack.backups.length > 0 && (
+                  <Button size="md" kind="ghost" disabled={running || isOpen(stack.request)} onClick={check}>
+                    Check the newest backup
+                  </Button>
+                )
+              }
+            >
               <Facts
                 facts={[
                   ["State", <BackupState stack={stack} />],
                   ["Target", stack.target],
                   ["Next backup", stack.nextAt && localTime(stack.nextAt)],
                   ["Not included", stack.excludedVolumes.join(", ")],
+                  ["Last check", stack.target && checkText(stack)],
                   ["Last request", stack.request && requestText(stack.request)],
                 ]}
               />
@@ -77,6 +88,11 @@ export function StackBackupsScreen() {
 
 const isOpen = (request?: BackupRequest) => request !== undefined && request.finishedAt === undefined;
 
+function checkText({ check, skipsCheck }: StackBackups): string {
+  if (!check) return skipsCheck ? "Off, the manifest has check: false" : "Not yet";
+  return `${localTime(check.at)}, ${check.error || "the apps started from the backup"}`;
+}
+
 function requestText(request: BackupRequest): string {
   const text = `${word(BackupAction, request.action)} on ${request.node}`;
   if (isOpen(request)) return `${text}, not complete yet`;
@@ -88,6 +104,7 @@ function Problems({ stack, refresh }: { stack: StackBackups; refresh: () => void
     <>
       {stack.error && <Notice kind="error" title={`The backup failed at ${localTime(stack.failedAt)}`} text={stack.error} />}
       {stack.request?.error && stack.request.error !== stack.error && <Notice kind="error" title="The last request failed" text={stack.request.error} />}
+      {failedCheck(stack) && <Notice kind="error" title="The apps did not start from the newest backup" text={stack.check?.error ?? ""} />}
       {stack.replacedAt && (
         <Section
           title="Replaced data"

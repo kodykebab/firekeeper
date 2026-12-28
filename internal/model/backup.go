@@ -69,6 +69,8 @@ type BackupPolicy struct {
 	FreezeLimit Duration `json:"freeze_limit"`
 	// Dumps holds the commands by the name of their workload.
 	Dumps map[string][]string `json:"dumps,omitempty"`
+	// SkipCheck switches the weekly check of the newest backup off.
+	SkipCheck bool `json:"skip_check,omitempty"`
 }
 
 // BackupRepository is the encrypted store of one stack in a target. One of Node, S3 and SFTP is set.
@@ -105,6 +107,8 @@ type StackBackup struct {
 	// Dumps holds the commands by the name of their workload.
 	Dumps    map[string][]string `json:"dumps,omitempty"`
 	Manifest string              `json:"manifest"`
+	// SkipCheck switches the weekly check of the newest backup off.
+	SkipCheck bool `json:"skip_check,omitempty"`
 }
 
 // Digest names this version of the plan.
@@ -134,6 +138,8 @@ const (
 	BackupExtract BackupAction = "EXTRACT"
 	// BackupDiscard deletes the data that a restore replaced.
 	BackupDiscard BackupAction = "DISCARD"
+	// BackupTry checks the newest backup with copies of the containers.
+	BackupTry BackupAction = "CHECK"
 )
 
 // BackupRequest is one request of a user. The agent carries it out once.
@@ -171,6 +177,18 @@ type BackupStatus struct {
 	ReplacedAt time.Time `json:"replaced_at,omitzero"`
 	// Backups are all complete backups, the newest first.
 	Backups []Backup `json:"backups,omitempty"`
+	// Check is the last try to start the apps from a backup.
+	Check *BackupCheck `json:"check,omitempty"`
+}
+
+// BackupCheck is the result of a restore into a directory of its own.
+type BackupCheck struct {
+	At       time.Time `json:"at"`
+	BackupID string    `json:"backup_id"`
+	// Error is empty when all containers worked.
+	Error string `json:"error,omitempty"`
+	// NoRoom means that the node had too little memory or disk to try.
+	NoRoom bool `json:"no_room,omitempty"`
 }
 
 // BackupRequestStatus is the progress of a request.

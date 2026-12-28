@@ -153,6 +153,7 @@ export function clusterIn(condition: Condition): FakeController {
   const stackBackups = {
     stack: "notes", node: "arch", target: "usb", at: "03:00", volumes: ["notes-db"], backups: copies, nextAt: timestampFromMs(Date.now() + 21 * 60 * minute),
     request: { ...request, finishedAt: ago(39 * minute) },
+    check: { at: ago(3 * 24 * 60 * minute), backupId: "backup-75", error: blocked ? "db: it is not healthy after 5m0s" : "" },
     ...(stale && { running: BackupAction.BACKUP, runningSince: ago(minute), request }),
     ...(blocked && { error: "the dump of db: the command ended with status 1: connection refused", failedAt: ago(20 * minute), replacedAt: ago(90 * minute) }),
   };

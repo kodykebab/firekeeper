@@ -58,7 +58,24 @@ workloads:
 
 The command runs in the container and writes the dump to its standard output. Give the database a health check, so that a backup right after a start waits until it is ready. A backup of a stopped database has no dump.
 
-## 3. Restore
+## 3. Check that a backup works
+
+Once a week, right after a backup, the node checks that the app starts from it:
+
+1. It restores the backup into a directory of its own, next to the managed volumes.
+2. It starts a copy of each container there. The copies reach each other, but not the internet, your local network or the real app.
+3. It waits until each copy is [healthy](manifest.md#health-checks). A container without a health check must run for 10 seconds. A copy that ends starts again up to three times, because an app can start before its database is ready.
+4. It deletes the copies and their data.
+
+A copy of a [task](tasks.md) or a VM does not start. A volume that the backup leaves out is empty in the check, as it would be after the loss of the host.
+
+`fk backup show notes` and the web UI show the last check. `fk backup check notes --wait` starts one now. Firekeeper can [send you a message](messages.md) when a check fails.
+
+The check needs free memory for all containers of the stack and free disk space for the whole backup. When the node has too little, it says so and tries again after the next backup. A target in the internet sends the whole backup each time, which can cost money.
+
+When a check fails, restore the backup [into a directory](#get-files-or-a-second-copy) and start a second copy of the app to read its logs. An app that needs the internet to start cannot pass. Switch the check off for its stack with `backup: { target: cloud, check: false }`.
+
+## 4. Restore
 
 `fk backup show notes` lists the backups. You can also use `latest`.
 
@@ -124,5 +141,3 @@ You need the recovery key that `fk init` showed, and a target that still exists.
 - Backups keep files, directories, symbolic links, owners and modes. They do not keep extended attributes, ACLs, sockets, pipes and devices. A hard link becomes a file of its own.
 - An app can keep data outside its volumes, in the container itself. Such data is not in a backup.
 - `fk backup target rm` also forgets the keys of the backups there. Nobody can read them after that.
-
-Try a restore into a directory once before you need it.

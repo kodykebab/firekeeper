@@ -114,11 +114,14 @@ export function JobStatus({ state, reason }: { state: JobState; reason: string }
   return <State tone={jobTones[state]} waits={state === JobState.WAITING} text={word(JobState, state)} detail={reason || undefined} />;
 }
 
+export const failedCheck = ({ check, skipsCheck }: StackBackups) => !!check?.error && !check.noRoom && !skipsCheck;
+
 export function BackupState({ stack }: { stack: StackBackups }) {
   if (stack.running) return <State tone="active" text={`${word(BackupAction, stack.running)} in progress`} />;
   if (!stack.node) return <State tone="quiet" text="The stack is gone, its backups stay" />;
   if (!stack.target) return <State tone="warning" text="Not protected" />;
   if (stack.error) return <State tone="bad" text="Failed" />;
+  if (failedCheck(stack)) return <State tone="bad" text="Check failed" />;
   if (stack.backups.length === 0) return <State tone="active" text="Waits for the first backup" waits />;
   return <State tone="good" text="Protected" />;
 }

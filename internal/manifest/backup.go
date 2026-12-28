@@ -23,6 +23,7 @@ type backup struct {
 	Exclude     []string `yaml:"exclude,omitempty"`
 	Keep        *keep    `yaml:"keep,omitempty"`
 	FreezeLimit duration `yaml:"freeze_limit,omitempty"`
+	Check       *bool    `yaml:"check,omitempty"`
 }
 
 type keep struct {
@@ -59,6 +60,7 @@ func (d document) backupPolicy() (*model.BackupPolicy, error) {
 	policy := model.BackupPolicy{
 		Target: d.Backup.Target, At: d.Backup.At, Exclude: slices.Sorted(slices.Values(d.Backup.Exclude)),
 		Keep: defaultKeep, FreezeLimit: model.Duration(d.Backup.FreezeLimit), Dumps: dumps,
+		SkipCheck: d.Backup.Check != nil && !*d.Backup.Check,
 	}
 	if policy.At == "" {
 		policy.At = defaultBackupTime
@@ -92,6 +94,9 @@ func (d *document) exportBackup(policy *model.BackupPolicy) {
 	}
 	kept := keep(policy.Keep)
 	d.Backup = &backup{Target: policy.Target, At: policy.At, Exclude: policy.Exclude, Keep: &kept, FreezeLimit: duration(policy.FreezeLimit)}
+	if policy.SkipCheck {
+		d.Backup.Check = new(bool)
+	}
 	for name, command := range policy.Dumps {
 		if workload, found := d.Workloads[name]; found {
 			workload.Backup = &workloadBackup{Dump: command}

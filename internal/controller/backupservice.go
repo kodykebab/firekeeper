@@ -81,6 +81,7 @@ func stackBackups(tx *store.Tx, name string, repositories []store.BackupReposito
 	}
 	if stack.Backup != nil {
 		view.Target, view.At, view.ExcludedVolumes = stack.Backup.Target, stack.Backup.At, stack.Backup.Exclude
+		view.SkipsCheck = stack.Backup.SkipCheck
 	}
 	for _, repository := range repositories {
 		if repository.Stack != name {
@@ -91,6 +92,9 @@ func stackBackups(tx *store.Tx, name string, repositories []store.BackupReposito
 			view.Running, view.RunningSince = backupAction(status.Running), wire.FromTime(status.Since)
 			view.Error, view.FailedAt = status.Error, wire.FromTime(status.FailedAt)
 			view.ReplacedAt = wire.FromTime(status.ReplacedAt)
+			if check := status.Check; check != nil {
+				view.Check = &pb.BackupCheck{At: wire.FromTime(check.At), BackupId: check.BackupID, Error: check.Error, NoRoom: check.NoRoom}
+			}
 			if status.NextAt.After(time.Now()) {
 				view.NextAt = wire.FromTime(status.NextAt)
 			}
@@ -127,6 +131,18 @@ func (s backupService) StartBackup(ctx context.Context, request *connect.Request
 	response := &pb.StartBackupResponse{}
 	err := s.ask(ctx, request.Msg, response, request.Msg.GetStack(), store.RoleOperator, func(_ *store.Tx, stack store.Stack) (wanted store.BackupRequest, err error) {
 		wanted.Action = model.BackupCreate
+		return wanted, nil
+	}, &response.RequestId)
+	return connect.NewResponse(response), err
+}
+
+func (s backupService) CheckBackup(ctx context.Context, request *connect.Request[pb.CheckBackupRequest]) (*connect.Response[pb.CheckBackupResponse], error) {
+	response := &pb.CheckBackupResponse{}
+	err := s.ask(ctx, request.Msg, response, request.Msg.GetStack(), store.RoleOperator, func(_ *store.Tx, stack store.Stack) (wanted store.BackupRequest, err error) {
+		if len(stack.Volumes) == 0 {
+			return wanted, invalid("the stack %s has no volume, so there is nothing to check", stack.Name)
+		}
+		wanted.Action = model.BackupTry
 		return wanted, nil
 	}, &response.RequestId)
 	return connect.NewResponse(response), err

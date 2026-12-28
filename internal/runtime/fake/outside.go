@@ -3,6 +3,7 @@ package fake
 import (
 	"bufio"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"slices"
@@ -166,4 +167,18 @@ func (c *Containers) Environment(workload string) map[string]string {
 		}
 	}
 	return nil
+}
+
+// BreakCopies makes the next starts of a copy of a workload end with status 1.
+func (c *Containers) BreakCopies(workload string, starts int) {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	c.brokenCopies[workload] = starts
+}
+
+// Copies returns the copies that exist, with the directories of their volumes.
+func (c *Containers) Copies() map[string][]model.Volume {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	return maps.Clone(c.copies)
 }

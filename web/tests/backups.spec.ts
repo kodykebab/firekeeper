@@ -39,6 +39,14 @@ test("a backup by hand and the end of replaced data", async ({ page }) => {
   await expect.poll(() => controller.sent("DiscardReplaced")).toMatchObject([{ stack: "notes" }]);
 });
 
+test("a check of the newest backup", async ({ page }) => {
+  const controller = clusterIn("fresh").on(BackupService.method.checkBackup, () => ({ requestId: "r-2" }));
+  await controller.attach(page);
+  await page.goto("/backups/notes");
+  await page.getByRole("button", { name: "Check the newest backup" }).click();
+  await expect.poll(() => controller.sent("CheckBackup")).toMatchObject([{ stack: "notes" }]);
+});
+
 test("a stack without backups says what to do", async ({ page }) => {
   await clusterIn("fresh").attach(page);
   await page.goto("/backups/photos");

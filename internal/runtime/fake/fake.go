@@ -31,6 +31,9 @@ type Containers struct {
 	broken    []string
 	volumes   []string
 	hangups   atomic.Int32
+	// copies holds the volumes of each copy by its workload.
+	copies       map[string][]model.Volume
+	brokenCopies map[string]int // starts that fail
 
 	// IgnoreStop makes containers of these workloads ignore the stop signal.
 	IgnoreStop map[string]bool
@@ -70,6 +73,7 @@ func New() *Containers {
 	return &Containers{
 		instances: map[string]*instance{}, names: map[string]string{},
 		images: map[string]bool{}, services: map[string]func(net.Conn){},
+		copies: map[string][]model.Volume{}, brokenCopies: map[string]int{},
 		recorder: newRecorder(), IgnoreStop: map[string]bool{}, AllowKill: map[string]bool{},
 	}
 }
@@ -135,6 +139,9 @@ func (c *Containers) Create(ctx context.Context, request runtime.CreateRequest) 
 
 // Start implements runtime.Containers.
 func (c *Containers) Start(ctx context.Context, id string) error {
+	if strings.HasPrefix(id, copyPrefix) {
+		return c.restartCopy(ctx, id)
+	}
 	return c.call(ctx, "start", c.workload(id), func() error {
 		target := c.instances[id]
 		if target == nil {
@@ -267,6 +274,14 @@ func (c *Containers) Dial(ctx context.Context, id string, _ uint16) (net.Conn, e
 	time.Sleep(5 * time.Millisecond)
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
+	if workload, isCopy := strings.CutPrefix(id, copyPrefix); isCopy {
+		if _, exists := c.copies[workload]; !exists || c.brokenCopies[workload] > 0 || c.services[workload] == nil {
+			return nil, errors.New("connection refused")
+		}
+		client, server := net.Pipe()
+		go c.services[workload](server)
+		return client, nil
+	}
 	target := c.instances[id]
 	if target == nil || target.State != model.ObservedRunning || c.services[target.WorkloadID] == nil || slices.Contains(c.broken, target.ImageDigest) {
 		return nil, errors.New("connection refused")

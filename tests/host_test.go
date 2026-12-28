@@ -29,6 +29,7 @@ const busybox = "docker.io/library/busybox:1.37"
 type host struct {
 	*cluster
 	directory string
+	volumes   string
 	name      string // of the stack; the tests share one runtime
 	// imageAddress is different for each host, because the tests share one loopback interface.
 	imageAddress string
@@ -57,8 +58,9 @@ func newHostIn(c *cluster, runtimeSocket, libvirtSocket string) *host {
 	c.Helper()
 	h := &host{cluster: c, directory: filepath.Join(c.TempDir(), "agent"), name: strings.ToLower(c.Name()), imageAddress: freeAddress(c.T)}
 	h.enroll("arch", h.directory)
+	h.volumes = h.directoryFor("volumes")
 	configuration := fmt.Appendf(nil, "directory: %s\nruntime: %s\nlibvirt: %q\nlisten: [\"127.0.0.1:0\"]\nimages: %s\nimage_address: %s\nvolumes: %s\n",
-		h.directory, runtimeSocket, libvirtSocket, h.TempDir(), h.imageAddress, h.directoryFor("volumes"))
+		h.directory, runtimeSocket, libvirtSocket, h.TempDir(), h.imageAddress, h.volumes)
 	if err := os.WriteFile(h.directory+".yaml", configuration, 0o600); err != nil {
 		h.Fatal(err)
 	}
@@ -106,6 +108,9 @@ func (h *host) clean() {
 	h.kill()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
+	if err := h.runtime.RemoveCopies(ctx); err != nil {
+		h.Error(err)
+	}
 	for _, instance := range h.instances() {
 		if instance.State == model.ObservedPaused {
 			h.runtime.Thaw(ctx, instance.RuntimeID)

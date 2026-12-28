@@ -127,11 +127,21 @@ func (e *Engine) call(ctx context.Context, workload store.Workload, decision pla
 }
 
 func (e *Engine) create(ctx context.Context, workload store.Workload) error {
-	secrets, err := e.store.Secrets(ctx)
+	request, err := e.request(ctx, workload)
 	if err != nil {
 		return err
 	}
-	request := runtime.CreateRequest{
+	_, err = e.containers.Create(ctx, request)
+	return err
+}
+
+// request adds the values of the secrets to the settings of a container.
+func (e *Engine) request(ctx context.Context, workload store.Workload) (request runtime.CreateRequest, err error) {
+	secrets, err := e.store.Secrets(ctx)
+	if err != nil {
+		return request, err
+	}
+	request = runtime.CreateRequest{
 		Authority: e.authority, Intent: workload.Intent, Image: workload.Digest,
 		Environment: map[string]string{}, SecretFiles: map[string][]byte{}, Secrets: map[string]uint64{},
 	}
@@ -148,7 +158,7 @@ func (e *Engine) create(ctx context.Context, workload store.Workload) error {
 		if value.Secret != "" {
 			content, err := secret(value.Secret)
 			if err != nil {
-				return err
+				return request, err
 			}
 			request.Environment[name] = string(content)
 		}
@@ -156,12 +166,11 @@ func (e *Engine) create(ctx context.Context, workload store.Workload) error {
 	for _, mount := range workload.Intent.Container.Mounts {
 		if mount.Secret != "" {
 			if request.SecretFiles[mount.Path], err = secret(mount.Secret); err != nil {
-				return err
+				return request, err
 			}
 		}
 	}
-	_, err = e.containers.Create(ctx, request)
-	return err
+	return request, nil
 }
 
 // finish saves the end of a call. A failed save leaves the operation open, so the next pass

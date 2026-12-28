@@ -84,7 +84,7 @@ Run `fk device revoke` on another admin device. The controller refuses new calls
 | Role | Can do |
 | --- | --- |
 | `viewer` | See state, events and metrics |
-| `operator` | Also start, stop, restart, retry, roll back, read logs, and use `fk ssh` and `fk forward` |
+| `operator` | Also start, stop, restart, retry, roll back, back up, check a backup, read logs, and use `fk ssh` and `fk forward` |
 | `admin` | Everything. `fk shell` works only after an admin of the cluster [turns it on](shell.md). |
 
 `fk grant DEVICE ROLE` gives a role for the whole cluster. Add `--node` or `--stack` to limit it.

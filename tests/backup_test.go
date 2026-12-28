@@ -63,6 +63,9 @@ func (c *backupCluster) backupNode(name string) *backupNode {
 }
 
 func (c *backupCluster) start(node *backupNode) {
+	if err := os.MkdirAll(node.volumes(), 0o700); err != nil {
+		c.Fatal(err)
+	}
 	node.stop = c.startAgent(node.directory, node.containers, func(options *agent.Options) {
 		options.Filesystem = func(string) (string, error) { return testFilesystem, nil }
 		options.VolumeDirectory = node.volumes()
@@ -126,7 +129,10 @@ func (c *backupCluster) state() *pb.StackBackups {
 func (c *backupCluster) waitForBackups(count int) *pb.StackBackups {
 	c.Helper()
 	var state *pb.StackBackups
-	c.waitFor("backups of notes", func() bool { state = c.state(); return len(state.GetBackups()) == count && state.GetRunning() == 0 })
+	c.waitFor("backups of notes", func() bool {
+		state = c.state()
+		return len(state.GetBackups()) == count && state.GetRunning() != pb.BackupAction_BACKUP_ACTION_BACKUP
+	})
 	return state
 }
 
@@ -137,7 +143,7 @@ func (c *backupCluster) finish(id string, err error) string {
 		c.Fatal(err)
 	}
 	var request *pb.BackupRequest
-	c.waitFor("the end of a request", func() bool {
+	c.waitLonger("the end of a request", func() bool {
 		request = c.state().GetRequest()
 		return request.GetId() == id && request.GetFinishedAt() != nil
 	})
@@ -330,7 +336,7 @@ func TestRestoreSurvivesTheAgent(t *testing.T) {
 	for name, fault := range map[string]fake.Outcome{"before the moves": {Refuse: true}, "after the moves": {LoseReply: true}} {
 		t.Run(name, func(t *testing.T) {
 			c := newBackupCluster(t)
-			c.applyNotes("backup: { target: disk }\n", "")
+			c.applyNotes("backup: { target: disk, check: false }\n", "") // a check has helpers too
 			c.waitForSummary("notes", pb.Summary_SUMMARY_RUNNING)
 			backup := c.waitForBackups(1).GetBackups()[0]
 			c.write("newer")

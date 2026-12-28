@@ -144,7 +144,7 @@ func (c *Controller) stackBackup(tx *store.Tx, stack store.Stack, node store.Nod
 		text, dumps = move.Manifest, nil // the containers are gone, and the volumes are complete
 	}
 	return model.StackBackup{
-		Stack: stack.Name, Repository: repository, At: policy.At, Keep: policy.Keep, FreezeLimit: policy.FreezeLimit, Dumps: dumps, Manifest: text,
+		Stack: stack.Name, Repository: repository, At: policy.At, Keep: policy.Keep, FreezeLimit: policy.FreezeLimit, Dumps: dumps, Manifest: text, SkipCheck: policy.SkipCheck,
 		Volumes: slices.DeleteFunc(slices.Clone(stack.Volumes), func(volume model.Volume) bool { return slices.Contains(policy.Exclude, volume.Name) }),
 	}, nil
 }
@@ -227,6 +227,16 @@ func (s *agentSession) saveBackupStatus(tx *store.Tx, saved store.BackupReposito
 		return err
 	}
 	event := store.Event{Node: s.node.Name, Stack: saved.Stack}
+	if check := status.Check; check != nil && (saved.Status.Check == nil || !saved.Status.Check.At.Equal(check.At)) {
+		event.Kind, event.Message = "backup.checked", "the apps started from the backup "+check.BackupID
+		if check.Error != "" {
+			event.Severity, event.Message = store.SeverityError, "the check of the backup "+check.BackupID+" failed: "+check.Error
+		}
+		if err := tx.AddEvent(event); err != nil {
+			return err
+		}
+		event.Severity = ""
+	}
 	switch {
 	case status.Error != "" && status.Error != saved.Status.Error:
 		event.Kind, event.Severity, event.Message = "backup.failed", store.SeverityError, "the backup failed: "+status.Error
@@ -247,6 +257,8 @@ func requestEvent(request store.BackupRequest, node, problem string) store.Event
 		event.Kind, event.Message = "backup.restored", "the volumes are back at the backup "+request.BackupID
 	case model.BackupExtract:
 		event.Kind, event.Message = "backup.extracted", "the backup "+request.BackupID+" is in "+request.Directory
+	case model.BackupTry:
+		event.Kind, event.Message = "backup.tried", "the requested check of the backup is complete"
 	case model.BackupDiscard:
 		event.Kind, event.Message = "backup.discarded", "deleted the data that a restore had replaced"
 	}

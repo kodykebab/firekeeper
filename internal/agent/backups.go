@@ -27,23 +27,27 @@ const (
 
 // backups carries out the plan of the controller, one backup or restore at a time.
 type backups struct {
-	store        *store.Store
-	engine       *engine.Engine
-	containers   runtime.Containers
-	key          identity.Key
-	directory    string
-	snapshots    snapshot.Directory
-	log          *slog.Logger
-	checkVolume  func(model.Volume) string
-	ensureVolume func(context.Context, model.Volume) error
-	filesystem   func(directory string) (uuid string, err error)
-	changed      func()
+	store      *store.Store
+	engine     *engine.Engine
+	containers runtime.Containers
+	key        identity.Key
+	directory  string
+	// volumeDirectory is where the agent creates volumes, or empty.
+	volumeDirectory string
+	snapshots       snapshot.Directory
+	log             *slog.Logger
+	checkVolume     func(model.Volume) string
+	ensureVolume    func(context.Context, model.Volume) error
+	filesystem      func(directory string) (uuid string, err error)
+	changed         func()
 	// due gets a value when the plan changed.
 	due chan struct{}
 
 	mutex sync.Mutex
 	// running is empty while nothing runs.
 	running model.BackupStatus
+	// endCheck ends the last check that nobody asked for.
+	endCheck context.CancelFunc
 }
 
 // save takes a new plan.
@@ -55,6 +59,11 @@ func (b *backups) save(ctx context.Context, message *pb.BackupPlan) error {
 	if err := b.store.SaveBackupPlan(ctx, plan); err != nil {
 		return err
 	}
+	b.mutex.Lock()
+	if len(plan.Requests) > 0 && b.endCheck != nil {
+		b.endCheck()
+	}
+	b.mutex.Unlock()
 	select {
 	case b.due <- struct{}{}:
 	default:
@@ -82,6 +91,9 @@ func (b *backups) resume(ctx context.Context) error {
 }
 
 func (b *backups) run(ctx context.Context) {
+	if err := b.cleanCheck(ctx); err != nil && ctx.Err() == nil {
+		b.log.Error("cannot remove what is left of the check of a backup", "error", err)
+	}
 	for ctx.Err() == nil {
 		worked, err := b.step(ctx)
 		if err != nil && ctx.Err() == nil {
@@ -136,6 +148,16 @@ func (b *backups) step(ctx context.Context) (worked bool, err error) {
 			b.log.Info("a backup starts", "stack", stack.Stack)
 			defer b.begin(stack.Repository.Path, model.BackupCreate)()
 			return true, b.create(ctx, stack)
+		}
+	}
+	for _, stack := range plan.Stacks {
+		if checkDue(stack, statuses[stack.Repository.Path], time.Now()) {
+			if ready, err := b.engine.HasImages(ctx, stack.Stack); err != nil || !ready {
+				return false, err // the containers of a new stack start one after the other
+			}
+			b.log.Info("the check of a backup starts", "stack", stack.Stack)
+			defer b.begin(stack.Repository.Path, model.BackupTry)()
+			return true, b.checkQuietly(ctx, stack)
 		}
 	}
 	return false, nil
@@ -193,19 +215,34 @@ func (b *backups) act(ctx context.Context, plan model.BackupPlan, progress *stor
 	request := progress.Request
 	defer b.begin(request.Repository.Path, request.Action)()
 	switch request.Action {
-	case model.BackupCreate:
+	case model.BackupCreate, model.BackupTry:
 		index := slices.IndexFunc(plan.Stacks, func(stack model.StackBackup) bool { return stack.Stack == request.Stack })
 		if index < 0 {
 			return errors.New("the manifest of the stack names no backup target any more")
 		}
-		if err := b.create(ctx, plan.Stacks[index]); err != nil {
+		work := b.create
+		if request.Action == model.BackupTry {
+			work = b.check
+		}
+		if err := work(ctx, plan.Stacks[index]); err != nil {
 			return err
 		}
 		statuses, err := b.store.BackupStatuses(ctx)
-		if text := statuses[request.Repository.Path].Error; err == nil && text != "" {
-			err = errors.New(text)
+		if err != nil {
+			return err
 		}
-		return err
+		status := statuses[request.Repository.Path]
+		text := status.Error
+		if request.Action == model.BackupTry {
+			if status.Check == nil {
+				return errors.New("the stack has no backup yet")
+			}
+			text = status.Check.Error
+		}
+		if text != "" {
+			return errors.New(text)
+		}
+		return nil
 	case model.BackupRestore:
 		return b.restore(ctx, progress)
 	case model.BackupExtract:

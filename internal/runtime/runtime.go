@@ -49,6 +49,13 @@ type Containers interface {
 	Build(ctx context.Context, request BuildRequest) (digest string, err error)
 	// RunHelper runs a command of the agent in a container of its own until it ends. The end of the context also ends it.
 	RunHelper(ctx context.Context, request HelperRequest) error
+	// StartCopy starts a second container of a workload, without its ports. All copies of a stack share a network that
+	// leads nowhere. List leaves them out.
+	StartCopy(ctx context.Context, request CreateRequest) (id string, err error)
+	// Copy returns the state of a copy.
+	Copy(ctx context.Context, id string) (model.Instance, error)
+	// RemoveCopies ends and deletes every copy.
+	RemoveCopies(ctx context.Context) error
 	// Watch calls changed after each runtime event, until the stream breaks.
 	Watch(ctx context.Context, changed func()) error
 }

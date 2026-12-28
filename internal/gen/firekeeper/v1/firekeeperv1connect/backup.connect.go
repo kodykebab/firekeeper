@@ -39,6 +39,9 @@ const (
 	// BackupServiceStartBackupProcedure is the fully-qualified name of the BackupService's StartBackup
 	// RPC.
 	BackupServiceStartBackupProcedure = "/firekeeper.v1.BackupService/StartBackup"
+	// BackupServiceCheckBackupProcedure is the fully-qualified name of the BackupService's CheckBackup
+	// RPC.
+	BackupServiceCheckBackupProcedure = "/firekeeper.v1.BackupService/CheckBackup"
 	// BackupServiceRestoreBackupProcedure is the fully-qualified name of the BackupService's
 	// RestoreBackup RPC.
 	BackupServiceRestoreBackupProcedure = "/firekeeper.v1.BackupService/RestoreBackup"
@@ -63,6 +66,8 @@ const (
 type BackupServiceClient interface {
 	ListBackups(context.Context, *connect.Request[v1.ListBackupsRequest]) (*connect.Response[v1.ListBackupsResponse], error)
 	StartBackup(context.Context, *connect.Request[v1.StartBackupRequest]) (*connect.Response[v1.StartBackupResponse], error)
+	// Starts copies of the containers from the newest backup, without a network, and deletes them again.
+	CheckBackup(context.Context, *connect.Request[v1.CheckBackupRequest]) (*connect.Response[v1.CheckBackupResponse], error)
 	// Puts the volumes of a stack back. The replaced data stays in the volumes.
 	RestoreBackup(context.Context, *connect.Request[v1.RestoreBackupRequest]) (*connect.Response[v1.RestoreBackupResponse], error)
 	// Writes a backup and a changed manifest into an empty directory.
@@ -97,6 +102,12 @@ func NewBackupServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			httpClient,
 			baseURL+BackupServiceStartBackupProcedure,
 			connect.WithSchema(backupServiceMethods.ByName("StartBackup")),
+			connect.WithClientOptions(opts...),
+		),
+		checkBackup: connect.NewClient[v1.CheckBackupRequest, v1.CheckBackupResponse](
+			httpClient,
+			baseURL+BackupServiceCheckBackupProcedure,
+			connect.WithSchema(backupServiceMethods.ByName("CheckBackup")),
 			connect.WithClientOptions(opts...),
 		),
 		restoreBackup: connect.NewClient[v1.RestoreBackupRequest, v1.RestoreBackupResponse](
@@ -142,6 +153,7 @@ func NewBackupServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 type backupServiceClient struct {
 	listBackups        *connect.Client[v1.ListBackupsRequest, v1.ListBackupsResponse]
 	startBackup        *connect.Client[v1.StartBackupRequest, v1.StartBackupResponse]
+	checkBackup        *connect.Client[v1.CheckBackupRequest, v1.CheckBackupResponse]
 	restoreBackup      *connect.Client[v1.RestoreBackupRequest, v1.RestoreBackupResponse]
 	extractBackup      *connect.Client[v1.ExtractBackupRequest, v1.ExtractBackupResponse]
 	discardReplaced    *connect.Client[v1.DiscardReplacedRequest, v1.DiscardReplacedResponse]
@@ -158,6 +170,11 @@ func (c *backupServiceClient) ListBackups(ctx context.Context, req *connect.Requ
 // StartBackup calls firekeeper.v1.BackupService.StartBackup.
 func (c *backupServiceClient) StartBackup(ctx context.Context, req *connect.Request[v1.StartBackupRequest]) (*connect.Response[v1.StartBackupResponse], error) {
 	return c.startBackup.CallUnary(ctx, req)
+}
+
+// CheckBackup calls firekeeper.v1.BackupService.CheckBackup.
+func (c *backupServiceClient) CheckBackup(ctx context.Context, req *connect.Request[v1.CheckBackupRequest]) (*connect.Response[v1.CheckBackupResponse], error) {
+	return c.checkBackup.CallUnary(ctx, req)
 }
 
 // RestoreBackup calls firekeeper.v1.BackupService.RestoreBackup.
@@ -194,6 +211,8 @@ func (c *backupServiceClient) RemoveBackupTarget(ctx context.Context, req *conne
 type BackupServiceHandler interface {
 	ListBackups(context.Context, *connect.Request[v1.ListBackupsRequest]) (*connect.Response[v1.ListBackupsResponse], error)
 	StartBackup(context.Context, *connect.Request[v1.StartBackupRequest]) (*connect.Response[v1.StartBackupResponse], error)
+	// Starts copies of the containers from the newest backup, without a network, and deletes them again.
+	CheckBackup(context.Context, *connect.Request[v1.CheckBackupRequest]) (*connect.Response[v1.CheckBackupResponse], error)
 	// Puts the volumes of a stack back. The replaced data stays in the volumes.
 	RestoreBackup(context.Context, *connect.Request[v1.RestoreBackupRequest]) (*connect.Response[v1.RestoreBackupResponse], error)
 	// Writes a backup and a changed manifest into an empty directory.
@@ -224,6 +243,12 @@ func NewBackupServiceHandler(svc BackupServiceHandler, opts ...connect.HandlerOp
 		BackupServiceStartBackupProcedure,
 		svc.StartBackup,
 		connect.WithSchema(backupServiceMethods.ByName("StartBackup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	backupServiceCheckBackupHandler := connect.NewUnaryHandler(
+		BackupServiceCheckBackupProcedure,
+		svc.CheckBackup,
+		connect.WithSchema(backupServiceMethods.ByName("CheckBackup")),
 		connect.WithHandlerOptions(opts...),
 	)
 	backupServiceRestoreBackupHandler := connect.NewUnaryHandler(
@@ -268,6 +293,8 @@ func NewBackupServiceHandler(svc BackupServiceHandler, opts ...connect.HandlerOp
 			backupServiceListBackupsHandler.ServeHTTP(w, r)
 		case BackupServiceStartBackupProcedure:
 			backupServiceStartBackupHandler.ServeHTTP(w, r)
+		case BackupServiceCheckBackupProcedure:
+			backupServiceCheckBackupHandler.ServeHTTP(w, r)
 		case BackupServiceRestoreBackupProcedure:
 			backupServiceRestoreBackupHandler.ServeHTTP(w, r)
 		case BackupServiceExtractBackupProcedure:
@@ -295,6 +322,10 @@ func (UnimplementedBackupServiceHandler) ListBackups(context.Context, *connect.R
 
 func (UnimplementedBackupServiceHandler) StartBackup(context.Context, *connect.Request[v1.StartBackupRequest]) (*connect.Response[v1.StartBackupResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.BackupService.StartBackup is not implemented"))
+}
+
+func (UnimplementedBackupServiceHandler) CheckBackup(context.Context, *connect.Request[v1.CheckBackupRequest]) (*connect.Response[v1.CheckBackupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.BackupService.CheckBackup is not implemented"))
 }
 
 func (UnimplementedBackupServiceHandler) RestoreBackup(context.Context, *connect.Request[v1.RestoreBackupRequest]) (*connect.Response[v1.RestoreBackupResponse], error) {

@@ -24,7 +24,7 @@ func backupCommand() *cobra.Command {
 			return show(command, response, func() { printBackups(response.GetStacks()) })
 		}),
 	}
-	command.AddCommand(backupShowCommand(), backupNowCommand(), backupRestoreCommand(), backupDiscardCommand(), backupTargetCommand())
+	command.AddCommand(backupShowCommand(), backupNowCommand(), backupCheckCommand(), backupRestoreCommand(), backupDiscardCommand(), backupTargetCommand())
 	return command
 }
 
@@ -61,12 +61,31 @@ func backupState(stack *pb.StackBackups) string {
 		return "NOT PROTECTED, the manifest has no `backup`"
 	case stack.GetError() != "":
 		return "FAILED " + localTime(stack.GetFailedAt()) + ": " + stack.GetError()
+	case checkFailed(stack):
+		return "CHECK FAILED " + localTime(stack.GetCheck().GetAt()) + ": " + stack.GetCheck().GetError()
 	case len(stack.GetBackups()) == 0:
 		return "waits for the first backup"
 	case stack.GetReplacedAt() != nil:
 		return "ok, and still holds the data that a restore replaced"
 	}
 	return "ok"
+}
+
+func checkFailed(stack *pb.StackBackups) bool {
+	return stack.GetCheck().GetError() != "" && !stack.GetCheck().GetNoRoom() && !stack.GetSkipsCheck()
+}
+
+func checkState(stack *pb.StackBackups) string {
+	check := stack.GetCheck()
+	switch {
+	case check == nil && stack.GetSkipsCheck():
+		return "off, the manifest has `check: false`"
+	case check == nil:
+		return "never"
+	case check.GetError() != "":
+		return localTime(check.GetAt()) + ": " + check.GetError()
+	}
+	return localTime(check.GetAt()) + ": the apps started from the backup " + check.GetBackupId()
 }
 
 func (c *client) stackBackups(ctx context.Context, name string) (*pb.StackBackups, error) {
@@ -95,7 +114,7 @@ func backupShowCommand() *cobra.Command {
 }
 
 func printStackBackups(stack *pb.StackBackups) {
-	rows := [][]string{{"State", backupState(stack)}, {"Target", orDash(stack.GetTarget())}, {"Next", localTime(stack.GetNextAt())}}
+	rows := [][]string{{"State", backupState(stack)}, {"Target", orDash(stack.GetTarget())}, {"Next", localTime(stack.GetNextAt())}, {"Last check", checkState(stack)}}
 	if len(stack.GetExcludedVolumes()) > 0 {
 		rows = append(rows, []string{"Not included", strings.Join(stack.GetExcludedVolumes(), ", ")})
 	}
@@ -134,6 +153,24 @@ func backupNowCommand() *cobra.Command {
 		Use: "now STACK", Short: "Back up a stack now", Args: arguments(1, 1),
 		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
 			response, err := change(command.Context(), c, c.backups.StartBackup, &pb.StartBackupRequest{Stack: given[0]})
+			if err != nil {
+				return err
+			}
+			return c.finishBackup(command.Context(), given[0], response.GetRequestId(), waiting)
+		}),
+	}
+	waiting.register(command)
+	return command
+}
+
+func backupCheckCommand() *cobra.Command {
+	var waiting waitOptions
+	command := &cobra.Command{
+		Use: "check STACK", Short: "Start copies of the containers from the newest backup, and delete them again", Args: arguments(1, 1),
+		Long: "Check the newest backup of a stack. The node restores it into a directory of its own, and starts copies of the containers there, which reach only each other. " +
+			"The check succeeds when all copies are healthy. The node deletes the copies and their data, and the stack does not notice anything.",
+		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
+			response, err := change(command.Context(), c, c.backups.CheckBackup, &pb.CheckBackupRequest{Stack: given[0]})
 			if err != nil {
 				return err
 			}

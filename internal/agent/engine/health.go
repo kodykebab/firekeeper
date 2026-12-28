@@ -41,7 +41,7 @@ func (m *monitor) run(ctx context.Context) {
 	interval := time.Duration(m.check.Interval)
 	failures, healthyAt := 0, time.Now()
 	for {
-		err := m.probe(ctx)
+		err := probe(ctx, m.check, m.runtimeID, m.dial)
 		if ctx.Err() != nil {
 			return
 		}
@@ -78,11 +78,12 @@ func (m *monitor) set(health model.Health) {
 	}
 }
 
-func (m *monitor) probe(ctx context.Context) error {
-	ctx, cancel := context.WithTimeout(ctx, time.Duration(m.check.Timeout))
+// probe runs a check once.
+func probe(ctx context.Context, check model.HealthCheck, runtimeID string, dial dialer) error {
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(check.Timeout))
 	defer cancel()
-	if m.check.Kind == model.HealthTCP {
-		connection, err := m.dial(ctx, m.runtimeID, m.check.Port)
+	if check.Kind == model.HealthTCP {
+		connection, err := dial(ctx, runtimeID, check.Port)
 		if err != nil {
 			return err
 		}
@@ -92,12 +93,12 @@ func (m *monitor) probe(ctx context.Context) error {
 		Transport: &http.Transport{
 			DisableKeepAlives: true,
 			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-				return m.dial(ctx, m.runtimeID, m.check.Port)
+				return dial(ctx, runtimeID, check.Port)
 			},
 		},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://localhost"+m.check.Path, nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://localhost"+check.Path, nil)
 	if err != nil {
 		return err
 	}

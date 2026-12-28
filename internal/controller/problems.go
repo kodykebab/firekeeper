@@ -209,6 +209,8 @@ func backupFindings(tx *store.Tx, now time.Time) ([]finding, error) {
 			found.condition, found.problem.Text = conditionBad, "failed"
 		case len(backups) > 0 && now.Sub(backups[0].At) > staleBackup:
 			found.condition, found.problem.Text = conditionBad, "is older than two days"
+		case saved.Status.Check != nil && saved.Status.Check.Error != "" && !saved.Status.Check.NoRoom && !stack.Backup.SkipCheck:
+			found.condition, found.problem.Text = conditionBad, "did not start in a test"
 		}
 		findings = append(findings, found)
 	}
