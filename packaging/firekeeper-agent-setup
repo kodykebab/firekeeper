@@ -5,10 +5,12 @@ set -eu
 usage() {
 	cat >&2 <<'EOF'
 Usage: firekeeper-agent-setup podman|docker [libvirt]
+       firekeeper-agent-setup router ADDRESS[:PORT]
 
   podman    run containers with rootless Podman of the user firekeeper (recommended)
   docker    run containers with the Docker of this host
   libvirt   also manage existing VMs
+  router    answer browsers for the whole cluster, on port 80 of the private address of this host
 
 Access to Docker or libvirt gives the user firekeeper the same power as root on this host.
 EOF
@@ -60,8 +62,32 @@ setup_libvirt() {
 	libvirt=/run/libvirt/libvirt-sock
 }
 
+setup_router() {
+	[ -e $configuration ] || { echo "Prepare the host with podman or docker first." >&2; exit 1; }
+	case $1 in
+		*:*) address=$1 ;;
+		*) address=$1:80 ;;
+	esac
+	if grep -q '^router:' $configuration; then
+		grep -qxF "router: $address" $configuration || { echo "$configuration already names a router. Change it there." >&2; exit 1; }
+	else
+		echo "router: $address" >>$configuration
+	fi
+	# Only root can use a port below 1024. This gives the agent the ports and nothing else.
+	mkdir -p /etc/systemd/system/firekeeper-agent.service.d
+	printf '[Service]\nAmbientCapabilities=CAP_NET_BIND_SERVICE\n' >/etc/systemd/system/firekeeper-agent.service.d/router.conf
+	systemctl daemon-reload
+	systemctl try-restart firekeeper-agent
+	echo "The router is ready. Add a route to a workload, as the guide for routes shows."
+}
+
 [ $# -ge 1 ] && [ $# -le 2 ] || usage
 [ "$(id -u)" = 0 ] || { echo "Run this as root." >&2; exit 1; }
+if [ "$1" = router ]; then
+	[ $# = 2 ] || usage
+	setup_router "$2"
+	exit
+fi
 [ "${2:-libvirt}" = libvirt ] || usage
 [ ! -e $configuration ] || { echo "$configuration already exists. Change it there." >&2; exit 1; }
 

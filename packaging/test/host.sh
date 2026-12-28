@@ -35,6 +35,9 @@ install() {
 	fk node approve homelab "$(fk node list | grep -oE '[A-Z0-9]{5}(-[A-Z0-9]{5}){3}')"
 	sudo systemctl enable -q --now firekeeper-agent
 	wait_for "the node is online" "fk node list | grep online"
+	sudo firekeeper-agent-setup router "$(hostname -I | cut -d' ' -f1)"
+	sudo firekeeper-agent-setup router "$(hostname -I | cut -d' ' -f1)" >/dev/null
+	wait_for "the router answers on port 80" "curl -s $(hostname -I | cut -d' ' -f1) | grep 'Nothing here'"
 }
 
 # disk mounts a filesystem for the volume at each boot. A container has no udev for its link.
@@ -70,6 +73,7 @@ stack() {
 			  web:
 			    container: { image: docker.io/library/nginx:1.29-alpine, memory: 64Mi, ports: [{ container: 80, host: 8080 }] }
 			    health: { http: { port: 80, path: / } }
+			    route: { host: web.local, port: 80 }
 			  writer:
 			    container:
 			      image: docker.io/library/busybox:1.37
@@ -94,6 +98,7 @@ check() {
 	wait_for "both workloads run" "[ \$(fk status | grep -cE 'demo/(web|writer).* running') = 2 ]"
 	wait_for "the idle workload sleeps" "fk status | grep 'demo/sleeper.* asleep'"
 	wait_for "the page of web" "curl -sf localhost:8080 | grep nginx"
+	wait_for "the route to web" "curl -sf -H 'Host: web.local' $(hostname -I | cut -d' ' -f1) | grep nginx"
 	wait_for "the writer writes to its volume" "a=\$(sudo wc -l </srv/data/notes/log); sleep 2; [ \$(sudo wc -l </srv/data/notes/log) -gt \$a ]"
 	wait_for "logs" "fk logs demo/writer | grep tick"
 	fk forward demo/web 9090:80 >/dev/null &
