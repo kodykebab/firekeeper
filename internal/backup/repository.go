@@ -3,6 +3,8 @@ package backup
 import (
 	"context"
 	"errors"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -30,6 +32,8 @@ const (
 	// partVolumes is written last, so a backup without it is not complete.
 	partVolumes = "/volumes"
 	partStack   = "/stack"
+	// snapshotName is short enough to stay at the top of the directory. Kopia ignores names that it does not know.
+	snapshotName = "firekeeper-snapshot"
 )
 
 // client is the same on every node, because Kopia lets only the owner clean a repository.
@@ -40,7 +44,7 @@ func source(part string) snapshot.SourceInfo {
 }
 
 // use opens the repository, and creates it when create is set and it does not exist.
-func (h *Helper) use(ctx context.Context, repository Repository, create bool, run func(context.Context, repo.DirectRepository) error) error {
+func (h *Helper) use(ctx context.Context, repository model.BackupRepository, create bool, run func(context.Context, repo.DirectRepository) error) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	storage, err := blob.NewStorage(ctx, h.connection(repository), create)
@@ -149,6 +153,26 @@ func clean(ctx context.Context, writer repo.RepositoryWriter, keep []string) err
 		}
 	}
 	return nil
+}
+
+// saveSnapshot puts the snapshot of the controller next to the blobs. The recovery key opens it without this repository.
+func (h *Helper) saveSnapshot(ctx context.Context, repository repo.DirectRepository) error {
+	response, err := h.agent.call(ctx, http.MethodGet, "/snapshot", nil)
+	var status StatusError
+	if errors.As(err, &status) && status.Code == http.StatusNotFound {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	content, err := io.ReadAll(io.LimitReader(response.Body, maximumBlobBytes))
+	if err != nil {
+		return err
+	}
+	return repo.DirectWriteSession(ctx, repository, repo.WriteSessionOptions{Purpose: "snapshot"}, func(ctx context.Context, writer repo.DirectRepositoryWriter) error {
+		return writer.BlobStorage().PutBlob(ctx, snapshotName, blobBytes(content), blob.PutOptions{})
+	})
 }
 
 // maintain deletes data that no backup needs. Kopia does this at most once a day and waits until the data is old enough.

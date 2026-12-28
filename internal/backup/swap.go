@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 )
@@ -65,17 +66,21 @@ func swapVolume(volume, id string) error {
 	return os.Remove(ready)
 }
 
-func (h *Helper) discard(job DiscardJob) error {
-	for _, name := range job.Volumes {
+func (h *Helper) discard(job DiscardJob) error { return h.remove(job.Volumes, newPrefix, beforePrefix) }
+
+// remove deletes the directories of earlier restores whose names start with one of the prefixes.
+func (h *Helper) remove(volumes []string, prefixes ...string) error {
+	for _, name := range volumes {
 		entries, err := os.ReadDir(h.volume(name))
 		if err != nil {
 			return err
 		}
 		for _, entry := range entries {
-			if strings.HasPrefix(entry.Name(), beforePrefix) || strings.HasPrefix(entry.Name(), newPrefix) {
-				if err := os.RemoveAll(filepath.Join(h.volume(name), entry.Name())); err != nil {
-					return err
-				}
+			if !slices.ContainsFunc(prefixes, func(prefix string) bool { return strings.HasPrefix(entry.Name(), prefix) }) {
+				continue
+			}
+			if err := os.RemoveAll(filepath.Join(h.volume(name), entry.Name())); err != nil {
+				return err
 			}
 		}
 	}

@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kopia/kopia/repo"
+
 	"github.com/kodykebab/firekeeper/internal/model"
 )
 
@@ -36,7 +38,7 @@ type bench struct {
 	root       string
 	volume     string
 	target     string
-	repository Repository
+	repository model.BackupRepository
 	agent      Agent
 	problem    string
 }
@@ -50,16 +52,17 @@ func newBench(t *testing.T) *bench {
 	}
 	t.Cleanup(func() { os.RemoveAll(root) })
 	b := &bench{t: t, root: root, volume: filepath.Join(root, VolumeDirectory, "data"), target: t.TempDir(),
-		repository: Repository{Path: "notes-1", Password: "a random key"}}
+		repository: model.BackupRepository{Path: "notes-1", Password: "a random key"}}
 	for _, directory := range []string{b.volume, filepath.Join(root, SocketDirectory), filepath.Join(root, TargetDirectory)} {
 		if err := os.MkdirAll(directory, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
 	b.agent = Agent{
-		Dump:   func(_ context.Context, workload string, output io.Writer) error { return errors.New("no dump") },
-		Freeze: func(context.Context) error { return nil },
-		Thaw:   func(context.Context) error { return nil },
+		Dump:     func(_ context.Context, workload string, output io.Writer) error { return errors.New("no dump") },
+		Freeze:   func(context.Context) error { return nil },
+		Thaw:     func(context.Context) error { return nil },
+		Snapshot: func() (io.ReadCloser, error) { return io.NopCloser(strings.NewReader("a sealed snapshot")), nil },
 	}
 	return b
 }
@@ -150,6 +153,10 @@ func TestBackupAndRestore(t *testing.T) {
 		t.Fatalf("got %+v", result.Backups)
 	}
 
+	if got, _ := os.ReadFile(filepath.Join(b.target, "notes-1", snapshotName+".f")); string(got) != "a sealed snapshot" {
+		t.Errorf("the snapshot of the controller is %q", got)
+	}
+
 	t.Run("nothing readable in the target", func(t *testing.T) {
 		filepath.WalkDir(b.target, func(path string, entry fs.DirEntry, err error) error {
 			if content, _ := os.ReadFile(path); bytes.Contains(content, []byte("very secret")) || strings.Contains(path, "secret") {
@@ -174,6 +181,12 @@ func TestBackupAndRestore(t *testing.T) {
 	b.must(Job{Restore: &RestoreJob{BackupID: "one", ID: "r1", Volumes: []string{"data"}}})
 	if got := tree(t, b.volume); got != second {
 		t.Errorf("the copy changed the files of the app:\n%s", got)
+	}
+	if _, err := b.do(Job{Restore: &RestoreJob{BackupID: "none", ID: "r2", Volumes: []string{"data"}}}); err == nil {
+		t.Error("an unknown backup was restored")
+	}
+	if left, _ := filepath.Glob(filepath.Join(b.volume, newPrefix+"*")); len(left) > 0 {
+		t.Errorf("a failed restore left %v", left)
 	}
 	// A second run after a lost reply starts again.
 	b.must(Job{Restore: &RestoreJob{BackupID: "one", ID: "r1", Volumes: []string{"data"}}})
@@ -232,7 +245,7 @@ func TestDumpInBackup(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 	failure = nil
-	if backups := b.must(b.create("later", "db")).Backups; len(backups) != 1 || backups[0].ID != "later" {
+	if backups := b.must(b.create("later", "db")).Backups; len(backups) != 2 || backups[0].ID != "later" || backups[1].ID != "good" {
 		t.Errorf("got %+v", backups)
 	}
 	b.must(Job{Extract: &ExtractJob{BackupID: "later", Node: "nas", Directory: "/x", FilesystemUUID: "1b2c3d4e-0000-4000-8000-000000000002"}})
@@ -297,7 +310,7 @@ func TestFailures(t *testing.T) {
 		os.Chmod(filepath.Join(b.volume, "closed"), 0o600)
 	}
 	os.Chmod(filepath.Join(b.volume, "file"), 0o600)
-	if backups := b.must(b.create("four")).Backups; len(backups) != 1 || backups[0].ID != "four" {
+	if backups := b.must(b.create("four")).Backups; len(backups) != 2 || backups[0].ID != "four" || backups[1].ID != "one" {
 		t.Errorf("got %+v", backups)
 	}
 
@@ -416,6 +429,39 @@ func TestStore(t *testing.T) {
 	}
 }
 
+// TestClean deletes a backup of another day. The remaining one must still come back.
+func TestClean(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	b.write("file", "old")
+	b.must(b.create("old"))
+	b.write("file", "new")
+	b.must(b.create("new"))
+	want := tree(t, b.volume)
+	b.agent.Freeze = func(ctx context.Context) error {
+		helper := &Helper{Root: b.root, agent: dialAgent(filepath.Join(b.root, SocketDirectory, socketName))}
+		return helper.use(ctx, b.repository, false, func(ctx context.Context, opened repo.DirectRepository) error {
+			return repo.WriteSession(ctx, opened, repo.WriteSessionOptions{}, func(ctx context.Context, writer repo.RepositoryWriter) error {
+				return clean(ctx, writer, []string{"new"})
+			})
+		})
+	}
+	b.must(b.create("third"))
+	b.agent.Freeze = func(context.Context) error { return nil }
+	if backups := b.must(b.create("fourth")).Backups; len(backups) != 3 || backups[2].ID != "new" {
+		t.Errorf("got %+v", backups)
+	}
+	extract := Job{Extract: &ExtractJob{BackupID: "old", Node: "nas", Directory: "/x", FilesystemUUID: "1b2c3d4e-0000-4000-8000-000000000002"}}
+	if _, err := b.do(extract); err == nil {
+		t.Error("the old backup is still there")
+	}
+	extract.Extract.BackupID = "new"
+	b.must(extract)
+	if got := tree(t, filepath.Join(b.root, TargetDirectory, "data")); got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
 type recorder struct {
 	strings.Builder
 	header http.Header
@@ -437,15 +483,15 @@ func TestKept(t *testing.T) {
 	for _, id := range kept(backups, model.Keep{Daily: 3, Weekly: 2, Monthly: 3}) {
 		count[id] = true
 	}
-	for _, want := range []string{"2026-12-28", "2026-12-27", "2026-12-26", "2026-11-30", "2026-10-31"} {
+	for _, want := range []string{"2026-12-28", "older on 2026-12-28", "2026-12-27", "2026-12-26", "2026-11-30", "2026-10-31"} {
 		if !count[want] {
 			t.Errorf("%s is gone", want)
 		}
 	}
-	if len(count) != 5 {
+	if len(count) != 6 {
 		t.Errorf("kept %v", count)
 	}
-	if ids := kept(backups, model.Keep{}); len(ids) != 1 || ids[0] != "2026-12-28" {
+	if ids := kept(backups, model.Keep{}); len(ids) != 2 || ids[0] != "2026-12-28" || ids[1] != "older on 2026-12-28" {
 		t.Errorf("without a rule, got %v", ids)
 	}
 	if ids := kept(nil, model.Keep{Daily: 7}); len(ids) != 0 {

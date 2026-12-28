@@ -23,6 +23,8 @@ type Agent struct {
 	// Freeze returns when no container writes to the volumes. Thaw lets them continue.
 	Freeze func(ctx context.Context) error
 	Thaw   func(ctx context.Context) error
+	// Snapshot opens the newest encrypted snapshot of the controller. It returns nil when there is none.
+	Snapshot func() (io.ReadCloser, error)
 	// Blobs keeps the repository, when it is in a directory of a node.
 	Blobs http.Handler
 }
@@ -78,9 +80,10 @@ func (w *work) routes() http.Handler {
 	routes.HandleFunc("GET /dumps/{workload}", w.sendDump)
 	routes.HandleFunc("POST /freeze", w.step(w.Freeze))
 	routes.HandleFunc("POST /thaw", w.step(w.Thaw))
+	routes.HandleFunc("GET /snapshot", w.sendSnapshot)
 	routes.HandleFunc("POST /result", w.takeResult)
 	if w.Blobs != nil {
-		routes.Handle("/blobs/{blob...}", w.Blobs)
+		routes.Handle(blobsPath, w.Blobs)
 	}
 	return routes
 }
@@ -101,6 +104,24 @@ func (w *work) sendDump(writer http.ResponseWriter, request *http.Request) {
 	if err := w.Dump(request.Context(), request.PathValue("workload"), writer); err != nil {
 		w.fail(err)
 		// The helper must see a broken stream and not a short dump.
+		panic(http.ErrAbortHandler)
+	}
+}
+
+func (w *work) sendSnapshot(writer http.ResponseWriter, request *http.Request) {
+	snapshot, err := w.Snapshot()
+	switch {
+	case err != nil:
+		w.fail(err)
+		http.Error(writer, err.Error(), http.StatusInternalServerError)
+		return
+	case snapshot == nil:
+		http.NotFound(writer, request)
+		return
+	}
+	defer snapshot.Close()
+	if _, err := io.Copy(writer, snapshot); err != nil {
+		w.fail(err)
 		panic(http.ErrAbortHandler)
 	}
 }

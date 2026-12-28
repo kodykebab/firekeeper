@@ -17,6 +17,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/kodykebab/firekeeper/internal/manifest"
+	"github.com/kodykebab/firekeeper/internal/model"
 )
 
 // TargetDirectory is where the helper finds the directory of a restore into a directory.
@@ -40,7 +41,16 @@ type ExtractJob struct {
 }
 
 // restore works inside the volumes, because the runtime often may not write next to them.
-func (h *Helper) restore(ctx context.Context, repository Repository, job RestoreJob) error {
+func (h *Helper) restore(ctx context.Context, repository model.BackupRepository, job RestoreJob) (err error) {
+	// An earlier restore that failed can have left a copy.
+	if err := h.remove(job.Volumes, newPrefix); err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, h.remove(job.Volumes, newPrefix))
+		}
+	}()
 	return h.use(ctx, repository, false, func(ctx context.Context, opened repo.DirectRepository) error {
 		saved, err := root(ctx, opened, partVolumes, job.BackupID)
 		if err != nil {
@@ -51,14 +61,10 @@ func (h *Helper) restore(ctx context.Context, repository Repository, job Restore
 			if err != nil {
 				return fmt.Errorf("the volume %s is not in this backup: %w", name, err)
 			}
-			target := filepath.Join(h.volume(name), newPrefix+job.ID)
-			if err := os.RemoveAll(target); err != nil {
-				return err
-			}
 			if err := enoughSpace(ctx, h.volume(name), entry); err != nil {
 				return fmt.Errorf("the volume %s: %w", name, err)
 			}
-			if err := extract(ctx, opened, entry, target, false); err != nil {
+			if err := extract(ctx, opened, entry, filepath.Join(h.volume(name), newPrefix+job.ID), false); err != nil {
 				return err
 			}
 			if err := syncFilesystem(h.volume(name)); err != nil {
@@ -69,7 +75,7 @@ func (h *Helper) restore(ctx context.Context, repository Repository, job Restore
 	})
 }
 
-func (h *Helper) extract(ctx context.Context, repository Repository, job ExtractJob) error {
+func (h *Helper) extract(ctx context.Context, repository model.BackupRepository, job ExtractJob) error {
 	target := filepath.Join(h.Root, TargetDirectory)
 	present, err := os.ReadDir(target)
 	if err != nil {

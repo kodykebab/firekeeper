@@ -32,22 +32,12 @@ const (
 
 // Job is the work of one helper. One of its parts is set.
 type Job struct {
-	Repository Repository  `json:"repository"`
-	Create     *CreateJob  `json:"create,omitempty"`
-	Restore    *RestoreJob `json:"restore,omitempty"`
-	Swap       *SwapJob    `json:"swap,omitempty"`
-	Discard    *DiscardJob `json:"discard,omitempty"`
-	Extract    *ExtractJob `json:"extract,omitempty"`
-}
-
-// Repository is the encrypted store of one stack in a target.
-type Repository struct {
-	// Path is the place inside the target.
-	Path     string `json:"path"`
-	Password string `json:"password"`
-	// Without S3 and SFTP, the data goes to the agent.
-	S3   *model.S3Target   `json:"s3,omitempty"`
-	SFTP *model.SFTPTarget `json:"sftp,omitempty"`
+	Repository model.BackupRepository `json:"repository"`
+	Create     *CreateJob             `json:"create,omitempty"`
+	Restore    *RestoreJob            `json:"restore,omitempty"`
+	Swap       *SwapJob               `json:"swap,omitempty"`
+	Discard    *DiscardJob            `json:"discard,omitempty"`
+	Extract    *ExtractJob            `json:"extract,omitempty"`
 }
 
 // CreateJob makes one backup.

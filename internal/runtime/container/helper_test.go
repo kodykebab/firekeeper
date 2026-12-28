@@ -3,6 +3,7 @@ package container
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -50,10 +51,11 @@ func TestHelper(t *testing.T) {
 		`cd /data && echo secret > private && chmod 600 private && chown 999:998 private && echo x > script && chmod 4755 script; `+list)
 	agent := backup.Agent{
 		Freeze: func(context.Context) error { return nil }, Thaw: func(context.Context) error { return nil },
-		Blobs: backup.Store{Directory: target, Path: "notes", Problem: func() string { return "" }},
+		Snapshot: func() (io.ReadCloser, error) { return nil, nil },
+		Blobs:    backup.Store{Directory: target, Path: "notes", Problem: func() string { return "" }},
 	}
 	do := func(ctx context.Context, readOnly bool, job backup.Job) error {
-		job.Repository = backup.Repository{Path: "notes", Password: "a key"}
+		job.Repository = model.BackupRepository{Path: "notes", Password: "a key"}
 		_, err := backup.Do(ctx, socket, job, agent, func(ctx context.Context) error {
 			return driver.RunHelper(ctx, runtime.HelperRequest{Command: backup.Command, MemoryBytes: backup.MemoryBytes, Directories: []runtime.HelperDirectory{
 				{Source: socket, Path: backup.SocketDirectory},

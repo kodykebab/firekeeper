@@ -1,6 +1,11 @@
 package model
 
-import "time"
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"time"
+)
 
 // S3Target is a bucket of an S3-compatible store.
 type S3Target struct {
@@ -38,4 +43,139 @@ type Backup struct {
 	SizeBytes int64     `json:"size_bytes"`
 	Volumes   []string  `json:"volumes,omitempty"`
 	Dumps     []string  `json:"dumps,omitempty"`
+}
+
+// BackupTarget is a place for backups. One of its parts is set.
+type BackupTarget struct {
+	Directory *DirectoryTarget `json:"directory,omitempty"`
+	S3        *S3Target        `json:"s3,omitempty"`
+	SFTP      *SFTPTarget      `json:"sftp,omitempty"`
+}
+
+// DirectoryTarget is a directory on a node of the cluster.
+type DirectoryTarget struct {
+	NodeID         string `json:"node_id"`
+	Directory      string `json:"directory"`
+	FilesystemUUID string `json:"filesystem_uuid"`
+}
+
+// BackupPolicy is what a manifest says about the backups of a stack.
+type BackupPolicy struct {
+	Target string `json:"target"`
+	// At is the local time of the node, such as "03:00".
+	At          string   `json:"at"`
+	Exclude     []string `json:"exclude,omitempty"`
+	Keep        Keep     `json:"keep"`
+	FreezeLimit Duration `json:"freeze_limit"`
+	// Dumps holds the commands by the name of their workload.
+	Dumps map[string][]string `json:"dumps,omitempty"`
+}
+
+// BackupRepository is the encrypted store of one stack in a target. One of Node, S3 and SFTP is set.
+type BackupRepository struct {
+	// Path is the place inside the target.
+	Path     string      `json:"path"`
+	Password string      `json:"password"`
+	Node     *BackupNode `json:"node,omitempty"`
+	S3       *S3Target   `json:"s3,omitempty"`
+	SFTP     *SFTPTarget `json:"sftp,omitempty"`
+}
+
+// BackupNode is the node that keeps a repository in one of its directories.
+type BackupNode struct {
+	Key       []byte   `json:"key"`
+	Addresses []string `json:"addresses"`
+}
+
+// BackupPlan is everything that one node does for backups.
+type BackupPlan struct {
+	Stacks   []StackBackup    `json:"stacks,omitempty"`
+	Kept     []KeptRepository `json:"kept,omitempty"`
+	Requests []BackupRequest  `json:"requests,omitempty"`
+}
+
+// StackBackup says how a node backs up one of its stacks.
+type StackBackup struct {
+	Stack       string           `json:"stack"`
+	Repository  BackupRepository `json:"repository"`
+	At          string           `json:"at"`
+	Keep        Keep             `json:"keep"`
+	FreezeLimit Duration         `json:"freeze_limit"`
+	Volumes     []Volume         `json:"volumes,omitempty"`
+	// Dumps holds the commands by the name of their workload.
+	Dumps    map[string][]string `json:"dumps,omitempty"`
+	Manifest string              `json:"manifest"`
+}
+
+// Digest names this version of the plan.
+func (s StackBackup) Digest() string {
+	content, err := json.Marshal(s)
+	if err != nil {
+		panic(err) // the type has no value that JSON cannot hold
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(content))
+}
+
+// KeptRepository is a repository in a directory of this node, and the nodes that may use it.
+type KeptRepository struct {
+	Path     string   `json:"path"`
+	Volume   Volume   `json:"volume"`
+	NodeKeys [][]byte `json:"node_keys"`
+}
+
+// BackupAction is what a user asks for.
+type BackupAction string
+
+const (
+	BackupCreate BackupAction = "BACKUP"
+	// BackupRestore puts the volumes of a stack back.
+	BackupRestore BackupAction = "RESTORE"
+	// BackupExtract restores into an empty directory.
+	BackupExtract BackupAction = "EXTRACT"
+	// BackupDiscard deletes the data that a restore replaced.
+	BackupDiscard BackupAction = "DISCARD"
+)
+
+// BackupRequest is one request of a user. The agent carries it out once.
+type BackupRequest struct {
+	ID         string           `json:"id"`
+	Action     BackupAction     `json:"action"`
+	Stack      string           `json:"stack"`
+	Repository BackupRepository `json:"repository"`
+	BackupID   string           `json:"backup_id,omitempty"`
+	Volumes    []Volume         `json:"volumes,omitempty"`
+	// Node and Directory are the new place of an extract.
+	Node      string `json:"node,omitempty"`
+	Directory string `json:"directory,omitempty"`
+}
+
+// BackupReport is what a node knows about its backups.
+type BackupReport struct {
+	Statuses []BackupStatus        `json:"statuses,omitempty"`
+	Requests []BackupRequestStatus `json:"requests,omitempty"`
+}
+
+// BackupStatus is the state of one repository. Times are by the clock of the node.
+type BackupStatus struct {
+	Path string `json:"path"`
+	// Running is set while the node works on this repository.
+	Running  BackupAction `json:"running,omitempty"`
+	Since    time.Time    `json:"since,omitzero"`
+	FailedAt time.Time    `json:"failed_at,omitzero"`
+	// FailedPlan is the digest of the plan that failed. Another plan gets a new chance at once.
+	FailedPlan string `json:"failed_plan,omitempty"`
+	// Error is why the last run failed.
+	Error  string    `json:"error,omitempty"`
+	NextAt time.Time `json:"next_at,omitzero"`
+	// ReplacedAt is set while the volumes still hold the data that a restore replaced.
+	ReplacedAt time.Time `json:"replaced_at,omitzero"`
+	// Backups are all complete backups, the newest first.
+	Backups []Backup `json:"backups,omitempty"`
+}
+
+// BackupRequestStatus is the progress of a request.
+type BackupRequestStatus struct {
+	ID    string `json:"id"`
+	Done  bool   `json:"done,omitempty"`
+	Error string `json:"error,omitempty"`
 }

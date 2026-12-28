@@ -19,6 +19,8 @@ import (
 	"github.com/kopia/kopia/repo/blob/s3"
 	"github.com/kopia/kopia/repo/blob/sftp"
 	"golang.org/x/crypto/ssh/knownhosts"
+
+	"github.com/kodykebab/firekeeper/internal/model"
 )
 
 // agentStorageType is the name of the storage in the configuration of Kopia.
@@ -41,7 +43,7 @@ type agentStorage struct {
 	options agentOptions
 }
 
-func blobPath(id blob.ID) string { return "/blobs/" + url.PathEscape(string(id)) }
+func blobPath(id blob.ID) string { return blobsPath + url.PathEscape(string(id)) }
 
 func (s agentStorage) call(ctx context.Context, method, path string, body io.Reader) (*http.Response, error) {
 	response, err := s.agent.call(ctx, method, path, body)
@@ -109,7 +111,7 @@ func (s agentStorage) DeleteBlob(ctx context.Context, id blob.ID) error {
 }
 
 func (s agentStorage) ListBlobs(ctx context.Context, prefix blob.ID, found func(blob.Metadata) error) error {
-	response, err := s.call(ctx, http.MethodGet, "/blobs/?prefix="+url.QueryEscape(string(prefix)), nil)
+	response, err := s.call(ctx, http.MethodGet, blobsPath+"?prefix="+url.QueryEscape(string(prefix)), nil)
 	if err != nil {
 		return err
 	}
@@ -139,7 +141,7 @@ func (s agentStorage) Close(context.Context) error {
 func (s agentStorage) DisplayName() string { return "the agent" }
 
 // connection returns where the repository is, in the form that Kopia saves in its configuration.
-func (h *Helper) connection(repository Repository) blob.ConnectionInfo {
+func (h *Helper) connection(repository model.BackupRepository) blob.ConnectionInfo {
 	switch {
 	case repository.S3 != nil:
 		target := repository.S3

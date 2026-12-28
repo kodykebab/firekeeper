@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/kopia/kopia/repo/blob"
 	"github.com/kopia/kopia/repo/blob/filesystem"
@@ -17,6 +18,9 @@ import (
 
 // maximumBlobBytes is above the largest blob of Kopia, which is about 40 MiB.
 const maximumBlobBytes = 128 << 20
+
+// blobsPath is in front of the name of each blob, also in a request from another node.
+const blobsPath = "/blobs/"
 
 // blobName keeps each name inside the directory.
 var blobName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,199}$`)
@@ -54,7 +58,10 @@ func (s Store) serve(writer http.ResponseWriter, request *http.Request) error {
 		return err
 	}
 	defer storage.Close(ctx)
-	name := request.PathValue("blob")
+	name, found := strings.CutPrefix(request.URL.Path, blobsPath)
+	if !found {
+		return errors.New("this is not the path of a blob")
+	}
 	if name == "" && request.Method == http.MethodGet {
 		list, err := blob.ListAllBlobs(ctx, storage, blob.ID(request.FormValue("prefix")))
 		if err != nil {

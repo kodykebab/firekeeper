@@ -277,6 +277,9 @@ func (c *Containers) Exec(ctx context.Context, id string, request runtime.ExecRe
 	case "exit 3":
 		fmt.Fprint(request.ErrorOutput, "wrong")
 		return 3, nil
+	case "dump":
+		_, err := io.WriteString(request.Output, "a dump")
+		return 0, err
 	case "size":
 		size := <-request.Sizes
 		fmt.Fprintf(request.Output, "%d x %d", size.Rows, size.Columns)

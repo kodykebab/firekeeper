@@ -74,7 +74,7 @@ func comesBack(t *testing.T, b *bench) {
 	b.must(b.create("one"))
 	b.write("other", "more")
 	want := tree(t, b.volume)
-	if backups := b.must(b.create("two")).Backups; len(backups) != 1 || backups[0].ID != "two" {
+	if backups := b.must(b.create("two")).Backups; len(backups) != 2 || backups[0].ID != "two" {
 		t.Fatalf("got %+v", backups)
 	}
 	b.must(Job{Extract: &ExtractJob{BackupID: "two", Node: "nas", Directory: "/x", FilesystemUUID: "1b2c3d4e-0000-4000-8000-000000000002"}})

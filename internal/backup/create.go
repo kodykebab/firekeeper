@@ -13,17 +13,20 @@ import (
 	"github.com/kopia/kopia/fs/virtualfs"
 	"github.com/kopia/kopia/repo"
 	"github.com/kopia/kopia/snapshot"
+
+	"github.com/kodykebab/firekeeper/internal/model"
 )
 
 const (
 	manifestName = "manifest.yaml"
-	dumpsName    = "dumps"
+	// dumpsName is no valid name of a volume, because an extract puts both into one directory.
+	dumpsName = "dump_files"
 	// ownPrefix starts the names that Firekeeper uses inside a volume.
 	ownPrefix = ".firekeeper-"
 )
 
 // create makes one backup. The spec describes the steps.
-func (h *Helper) create(ctx context.Context, repository Repository, job CreateJob) (result Result, err error) {
+func (h *Helper) create(ctx context.Context, repository model.BackupRepository, job CreateJob) (result Result, err error) {
 	err = h.use(ctx, repository, true, func(ctx context.Context, opened repo.DirectRepository) error {
 		write := repo.WriteSessionOptions{Purpose: "backup", FlushOnFailure: true}
 		if err := repo.WriteSession(ctx, opened, write, func(ctx context.Context, writer repo.RepositoryWriter) error {
@@ -33,6 +36,9 @@ func (h *Helper) create(ctx context.Context, repository Repository, job CreateJo
 		}
 		if result.Backups, err = list(ctx, opened); err != nil {
 			return err
+		}
+		if err := h.saveSnapshot(ctx, opened); err != nil {
+			return fmt.Errorf("the backup is complete, but the snapshot of the controller is not next to it: %w", err)
 		}
 		if err := maintain(ctx, opened); err != nil {
 			return fmt.Errorf("the backup is complete, but its repository was not cleaned: %w", err)

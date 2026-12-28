@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/kodykebab/firekeeper/internal/backup"
 	"github.com/kodykebab/firekeeper/internal/runtime"
@@ -16,8 +17,14 @@ func (c *Containers) RunHelper(ctx context.Context, request runtime.HelperReques
 	if request.Command != backup.Command {
 		return fmt.Errorf("the helper does not know the command %s", request.Command)
 	}
-	if c.outcome("helper").Refuse {
+	outcome := c.outcome("helper")
+	if outcome.Refuse {
 		return runtime.ErrRefused
+	}
+	select {
+	case <-time.After(outcome.Delay):
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 	// The path of a socket has a limit of about 100 characters.
 	root, err := os.MkdirTemp("/tmp", "fk")
@@ -34,5 +41,9 @@ func (c *Containers) RunHelper(ctx context.Context, request runtime.HelperReques
 			return err
 		}
 	}
-	return (&backup.Helper{Root: root}).Run(ctx)
+	err = (&backup.Helper{Root: root}).Run(ctx)
+	if err == nil && outcome.LoseReply {
+		return errLost
+	}
+	return err
 }
