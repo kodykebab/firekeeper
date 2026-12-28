@@ -33,6 +33,9 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: printf %s "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      # The default builder cannot build one image for two platforms.
+      - name: create the image builder
+        run: docker buildx create --use
       - name: build the web ui
         run: npm --prefix web ci && npm --prefix web run build
       - name: release
