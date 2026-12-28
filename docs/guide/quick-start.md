@@ -19,6 +19,8 @@ Both commands must succeed. Then install the packages and Podman. On Debian or U
 sudo apt install podman ./firekeeper-*.deb
 ```
 
+Podman must have `netavark` for its networks. Debian 12, Ubuntu 24.04 and later versions install it with Podman. Ubuntu 22.04 does not have it.
+
 ## 2. Start the controller
 
 ```sh

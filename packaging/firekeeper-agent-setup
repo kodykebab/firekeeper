@@ -28,6 +28,11 @@ configuration=/etc/firekeeper/agent.yaml
 
 setup_podman() {
 	command -v podman >/dev/null || { echo "Install podman first." >&2; exit 1; }
+	# Without netavark, an app with a route cannot start. The empty storage makes Podman choose as it does for a new user.
+	storage=$(mktemp -d)
+	network=$(podman --storage-driver vfs --root "$storage/root" --runroot "$storage/run" info --format '{{.Host.NetworkBackend}}' 2>/dev/null) || true
+	rm -r "$storage"
+	[ "$network" = netavark ] || { echo "Podman has no netavark, which the network of the apps needs. Install the package netavark. If your system has none, such as Ubuntu 22.04, use a newer version of it." >&2; exit 1; }
 	uid=$(id -u firekeeper)
 	for file in /etc/subuid /etc/subgid; do
 		touch "$file"
