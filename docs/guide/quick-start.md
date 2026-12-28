@@ -88,6 +88,10 @@ curl http://localhost:8080
 
 Run `fk device invite --role admin` on the first computer, and `fk device join TOKEN` on the second one. Then compare the fingerprint and approve it with `fk device approve`.
 
+## Upgrade
+
+[`fk upgrade`](upgrade.md) brings all hosts to a new version.
+
 ## Keep data
 
 Create a directory on the host. The command prints the lines for the manifest:

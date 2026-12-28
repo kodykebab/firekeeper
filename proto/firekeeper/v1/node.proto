@@ -16,6 +16,9 @@ service NodeService {
   rpc List(NodeServiceListRequest) returns (NodeServiceListResponse);
   rpc SetHold(SetHoldRequest) returns (SetHoldResponse);
   rpc Recover(RecoverRequest) returns (RecoverResponse);
+  // Makes an encrypted snapshot of the controller now and sends it. The nodes fetch it too, and Node.snapshot_at shows
+  // which one has it.
+  rpc TakeSnapshot(TakeSnapshotRequest) returns (stream TakeSnapshotResponse);
 }
 
 service DiscoveryService {
@@ -99,6 +102,14 @@ message SetHoldRequest {
 }
 
 message SetHoldResponse {}
+
+message TakeSnapshotRequest {}
+
+message TakeSnapshotResponse {
+  // Set in the first part.
+  google.protobuf.Timestamp at = 1;
+  bytes data = 2;
+}
 
 enum Winner {
   WINNER_UNSPECIFIED = 0;

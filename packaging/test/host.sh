@@ -2,6 +2,7 @@
 # Runs as a normal user on the test host and follows the quick start.
 set -euo pipefail
 cd
+command -v apt-get >/dev/null && kind=deb || kind=rpm
 
 wait_for() {
 	for _ in $(seq 40); do
@@ -19,12 +20,16 @@ podman() { (cd / && sudo -u firekeeper XDG_RUNTIME_DIR="/run/user/$(id -u fireke
 # address returns the address of this host in the network of Docker.
 address() { getent ahostsv4 homelab | awk 'NR == 1 { print $1 }'; }
 
-install() {
-	if command -v apt-get >/dev/null; then
-		sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq /packages/*.deb >/dev/null
+install_packages() {
+	if [ $kind = deb ]; then
+		sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --allow-downgrades "$@" >/dev/null
 	else
-		sudo dnf install -y -q /packages/*.rpm >/dev/null
+		sudo dnf install -y -q "$@" >/dev/null
 	fi
+}
+
+install() {
+	install_packages /packages/*.$kind
 	if sudo fk init --recovery-recipient wrong 2>/dev/null || [ ! -O .config/firekeeper ]; then
 		echo "FAILED: a wrong recovery key" >&2
 		exit 1
@@ -148,6 +153,77 @@ restore() {
 	fk node recover homelab --keep agent
 	wait_for "the later stop is kept" "fk status | grep 'demo/writer.* stopped'"
 	fk start demo/writer --wait
+}
+
+# join adds this host to the cluster of homelab.
+join() {
+	install_packages /packages/firekeeper-agent*.$kind
+	sudo firekeeper-agent-setup podman
+	sudo -u firekeeper firekeeper-agent enroll "$1"
+	sudo systemctl enable -q --now firekeeper-agent
+}
+
+# cluster runs one workload on each of the two hosts.
+cluster() {
+	wait_for "both nodes are online" "[ \$(fk node list | grep -c online) = 2 ]"
+	for node in attic homelab; do
+		cat <<-EOF
+			---
+			apiVersion: firekeeper/v1
+			kind: Stack
+			name: on-$node
+			node: $node
+			workloads:
+			  web:
+			    container: { image: docker.io/library/busybox:1.37, memory: 32Mi, init: true, command: [sleep, "9999"] }
+		EOF
+	done >cluster.yaml
+	fk apply -f cluster.yaml --yes --wait
+}
+
+versions() { fk node show "$1" | awk '$1 == "Agent" { print $2 }'; }
+starts() { podman inspect -f '{{.Id}} {{.State.StartedAt}}' "$(podman ps -qf name=web)"; }
+
+# upgrade runs with a broken agent on attic first, which is the first node in the order.
+upgrade() {
+	new=$1
+	install_packages /new/firekeeper-cli*.$kind
+	before=$(starts)
+	if fk upgrade --packages /new --ssh homelab=attic --yes; then
+		echo "FAILED: the wrong host was taken" >&2
+		exit 1
+	fi
+	ssh attic 'sudo mkdir -p /etc/systemd/system/firekeeper-agent.service.d; printf "[Service]\nExecStart=\nExecStart=/bin/false\n" | sudo tee /etc/systemd/system/firekeeper-agent.service.d/broken.conf >/dev/null'
+	if fk upgrade --packages /new --yes >upgrade.log 2>&1; then
+		cat upgrade.log
+		echo "FAILED: a broken agent did not stop the upgrade" >&2
+		exit 1
+	fi
+	cat upgrade.log
+	grep -q "attic: the agent did not connect" upgrade.log && grep -q "controller: works with version $new" upgrade.log
+	[ "$(versions homelab)" != "$new" ] || { echo "FAILED: the upgrade did not stop at attic" >&2; exit 1; }
+	ssh attic 'sudo rm /etc/systemd/system/firekeeper-agent.service.d/broken.conf; sudo systemctl daemon-reload'
+	fk upgrade --packages /new --yes
+	[ "$(versions homelab)" = "$new" ] && [ "$(versions attic)" = "$new" ]
+	wait_for "both workloads run" "[ \$(fk ps | grep -c running) = 2 ]"
+	[ "$(starts)" = "$before" ] || { echo "FAILED: the container was restarted" >&2; exit 1; }
+	fk upgrade --packages /new --yes | grep "Every host"
+	back
+	echo "ok: the upgrade"
+}
+
+# back returns to the old controller, as the guide for upgrades shows.
+back() {
+	saved=$(ls "$HOME"/.config/firekeeper/snapshots/*.age)
+	sudo systemctl stop firekeeper-controller
+	sudo mv /var/lib/firekeeper-controller /var/lib/firekeeper-controller.new
+	sudo mv /etc/firekeeper/controller.yaml /etc/firekeeper/controller.yaml.new
+	install_packages /packages/firekeeper-cli*.$kind /packages/firekeeper-controller*.$kind
+	grep AGE-SECRET recovery.key | sudo fk controller restore "$saved"
+	sudo systemctl start firekeeper-controller
+	wait_for "both nodes follow the old controller" "[ \$(fk node list | grep -c online) = 2 ]"
+	wait_for "both workloads run" "[ \$(fk ps | grep -c running) = 2 ]"
+	[ "$(starts)" = "$before" ] || { echo "FAILED: the container was restarted" >&2; exit 1; }
 }
 
 "$@"

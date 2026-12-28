@@ -169,9 +169,9 @@ type agentSession struct {
 	sent      uint64
 	confirmed uint64
 	refusal   string
-	// offeredAt is when the agent last heard of a snapshot that it does not have.
-	offeredAt time.Time
-	saved     map[string]savedStatus
+	// offered is the last snapshot that the agent heard of, and offeredAt is when.
+	offered, offeredAt time.Time
+	saved              map[string]savedStatus
 }
 
 func (s *agentSession) run(ctx context.Context, received <-chan *pb.SessionRequest, failed <-chan error) error {
@@ -323,14 +323,14 @@ func (s *agentSession) report(ctx context.Context, report *pb.Report) error {
 	return s.progress(ctx, fresh)
 }
 
-// offerSnapshot tells the agent about a newer snapshot, at most once per minute.
+// offerSnapshot tells the agent about a newer snapshot, and repeats it once per minute.
 func (s *agentSession) offerSnapshot(saved time.Time) error {
 	s.fleet.setSnapshot(s.live, saved)
 	newest, err := s.snapshots.files.Newest()
-	if err != nil || !newest.After(saved) || time.Since(s.offeredAt) < time.Minute {
+	if err != nil || !newest.After(saved) || newest.Equal(s.offered) && time.Since(s.offeredAt) < time.Minute {
 		return err
 	}
-	s.offeredAt = time.Now()
+	s.offered, s.offeredAt = newest, time.Now()
 	return s.stream.Send(&pb.SessionResponse{Message: &pb.SessionResponse_SnapshotAvailable{SnapshotAvailable: &pb.SnapshotAvailable{At: wire.FromTime(newest)}}})
 }
 

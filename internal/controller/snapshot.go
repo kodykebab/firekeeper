@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -48,6 +49,8 @@ type snapshotContent struct {
 type snapshotter struct {
 	files      snapshot.Directory
 	recipients []age.Recipient
+	// making allows one snapshot at a time.
+	making sync.Mutex
 	// lastEvent is the newest event in the last snapshot. A restart forgets it.
 	lastEvent uint64
 }
@@ -92,15 +95,14 @@ func (c *Controller) keepSnapshots(ctx context.Context) {
 }
 
 func (c *Controller) snapshotIfDue(ctx context.Context, now time.Time) error {
+	c.snapshots.making.Lock()
+	defer c.snapshots.making.Unlock()
 	newest, err := c.snapshots.files.Newest()
 	if err != nil {
 		return err
 	}
-	var lastEvent uint64
-	if err := c.store.Read(ctx, func(tx *store.Tx) (err error) {
-		lastEvent, err = tx.LastEvent()
-		return err
-	}); err != nil {
+	lastEvent, err := c.lastEvent(ctx)
+	if err != nil {
 		return err
 	}
 	age := now.Sub(newest)
@@ -109,8 +111,50 @@ func (c *Controller) snapshotIfDue(ctx context.Context, now time.Time) error {
 	if !newest.IsZero() && age < snapshotMaximumAge && !(changed && (age < 0 || age >= snapshotMinimumAge)) {
 		return nil
 	}
+	return c.makeNewest(ctx, now, newest, lastEvent)
+}
+
+// TakeSnapshot makes a snapshot now. A repeat only makes another one, so no request record is needed.
+func (s nodeService) TakeSnapshot(ctx context.Context, _ *connect.Request[pb.TakeSnapshotRequest], stream *connect.ServerStream[pb.TakeSnapshotResponse]) error {
+	at, err := s.snapshotNow(ctx)
+	if err != nil {
+		return err
+	}
+	if err := stream.Send(&pb.TakeSnapshotResponse{At: wire.FromTime(at)}); err != nil {
+		return err
+	}
+	return s.sendSnapshot(at, func(data []byte) error { return stream.Send(&pb.TakeSnapshotResponse{Data: data}) })
+}
+
+func (c *Controller) snapshotNow(ctx context.Context) (at time.Time, err error) {
+	c.snapshots.making.Lock()
+	defer c.snapshots.making.Unlock()
+	newest, err := c.snapshots.files.Newest()
+	if err != nil {
+		return at, err
+	}
+	lastEvent, err := c.lastEvent(ctx)
+	if err != nil {
+		return at, err
+	}
+	if err := c.makeNewest(ctx, time.Now(), newest, lastEvent); err != nil {
+		return at, err
+	}
+	return c.snapshots.files.Newest()
+}
+
+func (c *Controller) lastEvent(ctx context.Context) (last uint64, err error) {
+	err = c.store.Read(ctx, func(tx *store.Tx) (err error) {
+		last, err = tx.LastEvent()
+		return err
+	})
+	return last, err
+}
+
+// makeNewest makes a snapshot that is newer than the last one, also after a correction of the clock.
+func (c *Controller) makeNewest(ctx context.Context, now, newest time.Time, lastEvent uint64) error {
 	at := now
-	if age <= 0 {
+	if !now.After(newest) {
 		at = newest.Add(time.Millisecond)
 	}
 	if err := c.makeSnapshot(ctx, at); err != nil {
@@ -175,7 +219,11 @@ func (s agentService) FetchSnapshot(ctx context.Context, request *connect.Reques
 	if _, err := s.approvedNode(ctx); err != nil {
 		return err
 	}
-	file, err := s.snapshots.files.Open(wire.ToTime(request.Msg.GetAt()))
+	return s.sendSnapshot(wire.ToTime(request.Msg.GetAt()), func(data []byte) error { return stream.Send(&pb.FetchSnapshotResponse{Data: data}) })
+}
+
+func (c *Controller) sendSnapshot(at time.Time, send func([]byte) error) error {
+	file, err := c.snapshots.files.Open(at)
 	if errors.Is(err, os.ErrNotExist) {
 		return connect.NewError(connect.CodeNotFound, errors.New("a newer snapshot replaced this one"))
 	}
@@ -192,7 +240,7 @@ func (s agentService) FetchSnapshot(ctx context.Context, request *connect.Reques
 		if err != nil {
 			return err
 		}
-		if err := stream.Send(&pb.FetchSnapshotResponse{Data: part[:size]}); err != nil {
+		if err := send(part[:size]); err != nil {
 			return err
 		}
 	}

@@ -1,0 +1,60 @@
+# Upgrade Firekeeper
+
+`fk upgrade` brings the controller and then each agent to the version of your `fk`. It uses your own SSH access and `sudo` on each host. Your workloads continue to run.
+
+## Before you start
+
+- Install the new `firekeeper-cli` package on your computer. `fk version` shows the version that the cluster will get.
+- Put the packages of the same version for all hosts into one directory. There is no release yet, so [build them](../../README.md#development).
+- Your computer needs SSH access to each host, and your user there needs `sudo`. The host on which you run `fk` needs no SSH.
+- Turn on the nodes that you want to upgrade.
+- You need the role `admin` for the cluster.
+
+## Run it
+
+```sh
+fk upgrade --packages ./packages
+```
+
+The command looks at every host first, shows the order and asks before it changes something. By default it connects to a node by its name, so `ssh NODE` must work. Set another destination when it does not:
+
+```sh
+fk upgrade --packages ./packages --ssh attic=alex@192.168.1.20 --controller-ssh alex@192.168.1.10
+```
+
+For each host, `fk` then does this:
+
+1. For the controller, it saves an encrypted [snapshot](restore.md) on your computer and waits until a node has the same one. It prints the name of the file.
+2. It copies the package and installs it with the package manager of the host. `sudo` can ask for your password.
+3. It waits up to 3 minutes until the host works with the new version. Each workload that worked before must work again.
+
+An app behind a [route](routes.md) does not answer for a few seconds while the agent of the router starts again. Open shells and tunnels to a host end.
+
+## When it stops
+
+`fk upgrade` stops at the first failure and says why. The other hosts keep their version and continue to work. Fix the cause and run the same command again. It leaves out each host that is done.
+
+A node that is off keeps its version. The command names it at the end and returns the exit code 5.
+
+## Go back
+
+An old controller refuses the database of a newer one. The way back is the snapshot from before the upgrade, which `fk upgrade` saved in `~/.config/firekeeper/snapshots` on your computer. You need the recovery key. Changes after the snapshot are lost, and your workloads continue to run.
+
+Copy the snapshot to the host of the controller. Then run this there, with the old packages:
+
+```sh
+sudo systemctl stop firekeeper-controller
+sudo mv /var/lib/firekeeper-controller /var/lib/firekeeper-controller.new
+sudo mv /etc/firekeeper/controller.yaml /etc/firekeeper/controller.yaml.new
+sudo apt install --allow-downgrades ./firekeeper-cli_*.deb ./firekeeper-controller_*.deb
+sudo fk controller restore SNAPSHOT.age
+sudo systemctl start firekeeper-controller
+```
+
+Then [check the nodes](restore.md#4-reconnect-the-nodes) as after a restore. A new `controller.yaml` has only the default settings, so copy a line such as `shell: true` from the old file.
+
+## Limits
+
+- `fk upgrade` needs the deb, rpm or pacman packages on each host. Upgrade a controller in a container or a single program by hand, and then run `fk upgrade` for the rest.
+- It does not upgrade `fk` on other computers.
+- It does not go back to an older version.

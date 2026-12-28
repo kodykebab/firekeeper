@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"bytes"
 	"io"
 	"os"
 	"path/filepath"
@@ -283,4 +284,41 @@ func TestRestoreWithSecrets(t *testing.T) {
 	if !c.workload("notes").GetSecretChanged() {
 		t.Error("the container uses another value than the controller, and the view does not say so")
 	}
+}
+
+// TestTakeSnapshot checks that a snapshot on request reaches the nodes.
+func TestTakeSnapshot(t *testing.T) {
+	t.Parallel()
+	c := newRecoverable(t)
+	var taken time.Time
+	var content bytes.Buffer
+	for range 2 {
+		stream, err := c.admin.nodes().TakeSnapshot(t.Context(), connect.NewRequest(&pb.TakeSnapshotRequest{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !stream.Receive() || !stream.Msg().GetAt().AsTime().After(taken) {
+			t.Fatalf("%v, %v", stream.Msg(), stream.Err())
+		}
+		taken = stream.Msg().GetAt().AsTime()
+		content.Reset()
+		for stream.Receive() {
+			content.Write(stream.Msg().GetData())
+		}
+		if err := stream.Err(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := controller.Restore(filepath.Join(t.TempDir(), "restored"), &content, c.recovery, controller.Device{Name: "new", Key: newKey(t).Public()}); err != nil {
+		t.Errorf("the snapshot does not restore: %v", err)
+	}
+	operator, err := c.deviceWith(pb.Role_ROLE_OPERATOR).nodes().TakeSnapshot(t.Context(), connect.NewRequest(&pb.TakeSnapshotRequest{}))
+	if err == nil {
+		operator.Receive()
+		err = operator.Err()
+	}
+	wantCode(t, "a snapshot for an operator", err, connect.CodePermissionDenied)
+	c.waitLonger("the node keeps it", func() bool {
+		return c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE).GetSnapshotAt().AsTime().Equal(taken)
+	})
 }

@@ -51,6 +51,9 @@ const (
 	NodeServiceSetHoldProcedure = "/firekeeper.v1.NodeService/SetHold"
 	// NodeServiceRecoverProcedure is the fully-qualified name of the NodeService's Recover RPC.
 	NodeServiceRecoverProcedure = "/firekeeper.v1.NodeService/Recover"
+	// NodeServiceTakeSnapshotProcedure is the fully-qualified name of the NodeService's TakeSnapshot
+	// RPC.
+	NodeServiceTakeSnapshotProcedure = "/firekeeper.v1.NodeService/TakeSnapshot"
 	// DiscoveryServiceListProcedure is the fully-qualified name of the DiscoveryService's List RPC.
 	DiscoveryServiceListProcedure = "/firekeeper.v1.DiscoveryService/List"
 	// DiscoveryServiceObserveProcedure is the fully-qualified name of the DiscoveryService's Observe
@@ -74,6 +77,9 @@ type NodeServiceClient interface {
 	List(context.Context, *connect.Request[v1.NodeServiceListRequest]) (*connect.Response[v1.NodeServiceListResponse], error)
 	SetHold(context.Context, *connect.Request[v1.SetHoldRequest]) (*connect.Response[v1.SetHoldResponse], error)
 	Recover(context.Context, *connect.Request[v1.RecoverRequest]) (*connect.Response[v1.RecoverResponse], error)
+	// Makes an encrypted snapshot of the controller now and sends it. The nodes fetch it too, and Node.snapshot_at shows
+	// which one has it.
+	TakeSnapshot(context.Context, *connect.Request[v1.TakeSnapshotRequest]) (*connect.ServerStreamForClient[v1.TakeSnapshotResponse], error)
 }
 
 // NewNodeServiceClient constructs a client for the firekeeper.v1.NodeService service. By default,
@@ -129,18 +135,25 @@ func NewNodeServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(nodeServiceMethods.ByName("Recover")),
 			connect.WithClientOptions(opts...),
 		),
+		takeSnapshot: connect.NewClient[v1.TakeSnapshotRequest, v1.TakeSnapshotResponse](
+			httpClient,
+			baseURL+NodeServiceTakeSnapshotProcedure,
+			connect.WithSchema(nodeServiceMethods.ByName("TakeSnapshot")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // nodeServiceClient implements NodeServiceClient.
 type nodeServiceClient struct {
-	invite  *connect.Client[v1.NodeServiceInviteRequest, v1.NodeServiceInviteResponse]
-	approve *connect.Client[v1.NodeServiceApproveRequest, v1.NodeServiceApproveResponse]
-	remove  *connect.Client[v1.NodeServiceRemoveRequest, v1.NodeServiceRemoveResponse]
-	get     *connect.Client[v1.NodeServiceGetRequest, v1.NodeServiceGetResponse]
-	list    *connect.Client[v1.NodeServiceListRequest, v1.NodeServiceListResponse]
-	setHold *connect.Client[v1.SetHoldRequest, v1.SetHoldResponse]
-	recover *connect.Client[v1.RecoverRequest, v1.RecoverResponse]
+	invite       *connect.Client[v1.NodeServiceInviteRequest, v1.NodeServiceInviteResponse]
+	approve      *connect.Client[v1.NodeServiceApproveRequest, v1.NodeServiceApproveResponse]
+	remove       *connect.Client[v1.NodeServiceRemoveRequest, v1.NodeServiceRemoveResponse]
+	get          *connect.Client[v1.NodeServiceGetRequest, v1.NodeServiceGetResponse]
+	list         *connect.Client[v1.NodeServiceListRequest, v1.NodeServiceListResponse]
+	setHold      *connect.Client[v1.SetHoldRequest, v1.SetHoldResponse]
+	recover      *connect.Client[v1.RecoverRequest, v1.RecoverResponse]
+	takeSnapshot *connect.Client[v1.TakeSnapshotRequest, v1.TakeSnapshotResponse]
 }
 
 // Invite calls firekeeper.v1.NodeService.Invite.
@@ -178,6 +191,11 @@ func (c *nodeServiceClient) Recover(ctx context.Context, req *connect.Request[v1
 	return c.recover.CallUnary(ctx, req)
 }
 
+// TakeSnapshot calls firekeeper.v1.NodeService.TakeSnapshot.
+func (c *nodeServiceClient) TakeSnapshot(ctx context.Context, req *connect.Request[v1.TakeSnapshotRequest]) (*connect.ServerStreamForClient[v1.TakeSnapshotResponse], error) {
+	return c.takeSnapshot.CallServerStream(ctx, req)
+}
+
 // NodeServiceHandler is an implementation of the firekeeper.v1.NodeService service.
 type NodeServiceHandler interface {
 	Invite(context.Context, *connect.Request[v1.NodeServiceInviteRequest]) (*connect.Response[v1.NodeServiceInviteResponse], error)
@@ -187,6 +205,9 @@ type NodeServiceHandler interface {
 	List(context.Context, *connect.Request[v1.NodeServiceListRequest]) (*connect.Response[v1.NodeServiceListResponse], error)
 	SetHold(context.Context, *connect.Request[v1.SetHoldRequest]) (*connect.Response[v1.SetHoldResponse], error)
 	Recover(context.Context, *connect.Request[v1.RecoverRequest]) (*connect.Response[v1.RecoverResponse], error)
+	// Makes an encrypted snapshot of the controller now and sends it. The nodes fetch it too, and Node.snapshot_at shows
+	// which one has it.
+	TakeSnapshot(context.Context, *connect.Request[v1.TakeSnapshotRequest], *connect.ServerStream[v1.TakeSnapshotResponse]) error
 }
 
 // NewNodeServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -238,6 +259,12 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(nodeServiceMethods.ByName("Recover")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nodeServiceTakeSnapshotHandler := connect.NewServerStreamHandler(
+		NodeServiceTakeSnapshotProcedure,
+		svc.TakeSnapshot,
+		connect.WithSchema(nodeServiceMethods.ByName("TakeSnapshot")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/firekeeper.v1.NodeService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case NodeServiceInviteProcedure:
@@ -254,6 +281,8 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 			nodeServiceSetHoldHandler.ServeHTTP(w, r)
 		case NodeServiceRecoverProcedure:
 			nodeServiceRecoverHandler.ServeHTTP(w, r)
+		case NodeServiceTakeSnapshotProcedure:
+			nodeServiceTakeSnapshotHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -289,6 +318,10 @@ func (UnimplementedNodeServiceHandler) SetHold(context.Context, *connect.Request
 
 func (UnimplementedNodeServiceHandler) Recover(context.Context, *connect.Request[v1.RecoverRequest]) (*connect.Response[v1.RecoverResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.NodeService.Recover is not implemented"))
+}
+
+func (UnimplementedNodeServiceHandler) TakeSnapshot(context.Context, *connect.Request[v1.TakeSnapshotRequest], *connect.ServerStream[v1.TakeSnapshotResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.NodeService.TakeSnapshot is not implemented"))
 }
 
 // DiscoveryServiceClient is a client for the firekeeper.v1.DiscoveryService service.
