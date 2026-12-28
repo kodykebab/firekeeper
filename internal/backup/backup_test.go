@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	kopia "github.com/kopia/kopia/fs"
 	"github.com/kopia/kopia/repo"
 
 	"github.com/kodykebab/firekeeper/internal/model"
@@ -316,6 +317,21 @@ func TestFailures(t *testing.T) {
 
 	if _, err := Do(t.Context(), filepath.Join(b.root, SocketDirectory), b.create("five"), b.agent, func(context.Context) error { return nil }); err == nil {
 		t.Error("a helper without a result is a success")
+	}
+}
+
+// hugeFile is larger than each disk.
+type hugeFile struct{ kopia.File }
+
+func (hugeFile) Size() int64 { return 1 << 60 }
+
+func TestTooLittleSpace(t *testing.T) {
+	t.Parallel()
+	if err := enoughSpace(t.Context(), t.TempDir(), hugeFile{}); err == nil || !strings.Contains(err.Error(), "MiB free") {
+		t.Errorf("a file that does not fit: %v", err)
+	}
+	if err := enoughSpace(t.Context(), t.TempDir()); err != nil {
+		t.Error(err)
 	}
 }
 
