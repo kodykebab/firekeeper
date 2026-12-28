@@ -81,7 +81,6 @@ func answerWith(id string) func(net.Conn) {
 	}
 }
 
-// TestTickets covers acceptance test A19.
 func TestTickets(t *testing.T) {
 	c := newCluster(t)
 	arch, _ := c.addNode("arch")

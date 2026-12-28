@@ -173,7 +173,6 @@ func TestRouteWithoutController(t *testing.T) {
 	c.waitForAnswer(address, "photos.local", id)
 }
 
-// TestRouteWakesWorkload covers acceptance test B09.
 func TestRouteWakesWorkload(t *testing.T) {
 	t.Parallel()
 	c := newCluster(t)

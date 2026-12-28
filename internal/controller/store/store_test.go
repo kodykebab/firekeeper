@@ -52,7 +52,6 @@ func intent(generation uint64, desired model.DesiredState) model.Intent {
 	}
 }
 
-// TestRequestRunsOnce covers acceptance test A02.
 func TestRequestRunsOnce(t *testing.T) {
 	store, node := newStore(t)
 	apply := func(id, content string) (string, error) {
@@ -92,7 +91,6 @@ func TestRequestRunsOnce(t *testing.T) {
 	})
 }
 
-// TestVersionConflict covers acceptance test A03.
 func TestVersionConflict(t *testing.T) {
 	store, node := newStore(t)
 	stack := Stack{Name: "notes", NodeID: node.ID}
@@ -142,7 +140,7 @@ func TestGenerationsAndJobs(t *testing.T) {
 	})
 }
 
-// TestInvitations covers the tokens of acceptance test A18.
+// TestInvitations covers used, expired and repeated tokens.
 func TestInvitations(t *testing.T) {
 	store, _ := newStore(t)
 	enroll := func(secret string, key identity.PublicKey) error {

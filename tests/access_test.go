@@ -70,7 +70,6 @@ func (d device) call(t *testing.T, procedure string, body []byte) (int, string) 
 	return response.StatusCode, text.String()
 }
 
-// TestEveryProcedureNeedsARight covers acceptance test A17.
 func TestEveryProcedureNeedsARight(t *testing.T) {
 	c := newCluster(t)
 	stranger, viewer, operator := c.device(newKey(t)), c.deviceWith(pb.Role_ROLE_VIEWER), c.deviceWith(pb.Role_ROLE_OPERATOR)
@@ -171,7 +170,6 @@ func (c *cluster) adminID() string {
 	return response.Msg.GetDevice().GetId()
 }
 
-// TestIdentities covers acceptance test A18.
 func TestIdentities(t *testing.T) {
 	c := newCluster(t)
 	token := c.invite(pb.Role_ROLE_ADMIN, false)
@@ -216,7 +214,6 @@ func TestIdentities(t *testing.T) {
 	wantCode(t, "a device token for a node", err, connect.CodeUnauthenticated)
 }
 
-// TestHostileMessages covers acceptance test A22.
 func TestHostileMessages(t *testing.T) {
 	c := newCluster(t)
 	c.addNode("arch")

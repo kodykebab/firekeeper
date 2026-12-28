@@ -13,7 +13,7 @@ import (
 	"github.com/kodykebab/firekeeper/internal/model"
 )
 
-// Ages of section 7 of the spec.
+// The time between heartbeats, and the ages at which a node or an observation is no longer current.
 const (
 	heartbeatInterval = 10 * time.Second
 	onlineAge         = 30 * time.Second

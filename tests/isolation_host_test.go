@@ -15,7 +15,7 @@ import (
 	"github.com/kodykebab/firekeeper/internal/transport"
 )
 
-// TestHostIsolation covers acceptance test B12. FIREKEEPER_TEST_PEER is the TCP address of another machine in a
+// FIREKEEPER_TEST_PEER is the TCP address of another machine in a
 // private network, which each container on this host can reach.
 func TestHostIsolation(t *testing.T) {
 	h := newHost(t)

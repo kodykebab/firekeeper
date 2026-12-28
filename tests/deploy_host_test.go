@@ -65,8 +65,7 @@ func (h *host) wantAnswer(id, want string) {
 	}
 }
 
-// TestHostDeploy builds, pushes, pulls, switches and rolls back on a real runtime. It covers the
-// acceptance tests B06 and B08.
+// TestHostDeploy builds, pushes, pulls, switches and rolls back on a real runtime.
 func TestHostDeploy(t *testing.T) {
 	h := newHost(t)
 	h.applyWorkloads("", "  web:\n    container: { build: {}, memory: 32Mi, init: true }\n    health: { http: { port: 80, path: / }, interval: 1s }\n")

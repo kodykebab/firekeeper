@@ -4,7 +4,7 @@ This guide installs the controller and an agent on one Linux host with systemd, 
 
 ## 1. Install
 
-Download the packages `firekeeper-cli`, `firekeeper-controller` and `firekeeper-agent` for your host from the [releases](https://github.com/kodykebab/firekeeper/releases) into an empty directory. Until the first release is there, [build them](../../README.md#development).
+Download the packages `firekeeper-cli`, `firekeeper-controller` and `firekeeper-agent` for your host from the [releases](https://github.com/kodykebab/firekeeper/releases) into an empty directory.
 
 Take `checksums.txt` and `checksums.txt.sig` of the same release and [release.pub](../../cmd/firekeeper/release.pub) too, and check the packages. This needs OpenSSL 3:
 

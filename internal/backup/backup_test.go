@@ -268,7 +268,7 @@ func TestDumpInBackup(t *testing.T) {
 	}
 }
 
-// TestFrozenCopyWins covers acceptance test C07: a file changes after the first copy, without a new time or size.
+// TestFrozenCopyWins changes a file after the first copy, without a new time or size.
 func TestFrozenCopyWins(t *testing.T) {
 	t.Parallel()
 	b := newBench(t)

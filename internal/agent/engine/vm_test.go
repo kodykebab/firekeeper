@@ -74,7 +74,7 @@ func TestVMStartRestartStopRemove(t *testing.T) {
 	})
 }
 
-// TestVMKillAtEachStep covers acceptance test A05 for VMs. The agent never repeats a call.
+// TestVMKillAtEachStep checks that the agent never repeats a call for a VM.
 func TestVMKillAtEachStep(t *testing.T) {
 	for _, call := range []string{"start", "stop"} {
 		for _, moment := range []string{"before", "after"} {
@@ -153,7 +153,6 @@ func TestVMResolvedOperation(t *testing.T) {
 	})
 }
 
-// TestVMStopTimeout covers acceptance test A10 for VMs.
 func TestVMStopTimeout(t *testing.T) {
 	inVMTest(t, func(n *node) {
 		n.vms.SetIgnoreStop(domainUUID, true)

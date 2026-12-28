@@ -162,7 +162,6 @@ func shell(name, script, more string) string {
 
 func (h *host) only() *pb.Workload { return h.stack(h.name).GetWorkloads()[0] }
 
-// TestHostAgentCrash covers acceptance test A05 for containers.
 func TestHostAgentCrash(t *testing.T) {
 	h := newHost(t)
 	const script = "trap 'exit 0' TERM; while :; do sleep 0.1; done"
@@ -216,7 +215,6 @@ func TestHostAgentCrash(t *testing.T) {
 	}
 }
 
-// TestHostStopTimeout covers acceptance test A10 for containers.
 func TestHostStopTimeout(t *testing.T) {
 	h := newHost(t)
 	h.applyWorkloads("", shell("web", "trap '' TERM; while :; do sleep 1; done", "")+"    stop_timeout: 3s\n")
@@ -243,7 +241,6 @@ func TestHostStopTimeout(t *testing.T) {
 	}
 }
 
-// TestHostCrashLoop covers acceptance test A11.
 func TestHostCrashLoop(t *testing.T) {
 	h := newHost(t)
 	volumes, directory := h.volume()
@@ -264,7 +261,7 @@ func TestHostCrashLoop(t *testing.T) {
 	}
 }
 
-// TestHostBoot covers acceptance test A06 without a reboot: every container is dead, the
+// TestHostBoot is a boot without a reboot: every container is dead, the
 // controller is off, and the agent starts.
 func TestHostBoot(t *testing.T) {
 	h := newHost(t)
@@ -308,7 +305,7 @@ func TestHostBoot(t *testing.T) {
 	}
 }
 
-// TestHostUnhealthy covers acceptance test A26 on a real container.
+// TestHostUnhealthy uses a real container.
 func TestHostUnhealthy(t *testing.T) {
 	h := newHost(t)
 	h.applyWorkloads("", shell("web", "mkdir /www; echo ok > /www/ready; httpd -p 80 -h /www; sleep 6; rm /www/ready; sleep 1000", ", init: true")+
@@ -403,7 +400,7 @@ func TestHostStopAfter(t *testing.T) {
 	}
 }
 
-// TestHostExample runs the example of section 6 of the spec without its VM.
+// TestHostExample runs a stack with most keys of the manifest.
 func TestHostExample(t *testing.T) {
 	h := newHost(t)
 	if _, err := h.admin.secrets().Set(t.Context(), connect.NewRequest(&pb.SetRequest{Change: change(), Name: "notes-db-password", Value: []byte("test-only")})); err != nil {

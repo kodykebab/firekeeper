@@ -53,7 +53,7 @@ func lookUp(t *testing.T, address, name string) netip.Addr {
 	return netip.Addr{}
 }
 
-// TestHostRoute covers acceptance test B09 on a real runtime, and a switch while requests arrive.
+// TestHostRoute wakes an app on a real runtime, and switches its version while requests arrive.
 func TestHostRoute(t *testing.T) {
 	h := newHost(t)
 	address, err := transport.LANAddress()

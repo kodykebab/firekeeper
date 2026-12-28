@@ -82,7 +82,7 @@ func (h *vmHost) connects(port uint32, request, answer string) bool {
 	return err == nil && string(content) == answer
 }
 
-// TestHostVM covers acceptance tests A05 and A23 and the way through a tunnel with a real domain.
+// TestHostVM ends the agent at different moments and opens a tunnel, with a real domain.
 // It restarts the libvirt daemon of the test host.
 func TestHostVM(t *testing.T) {
 	h := newVMHost(t, "FIREKEEPER_TEST_DOMAIN")
@@ -172,7 +172,7 @@ func (h *vmHost) observe() {
 	}
 }
 
-// TestHostVMStopTimeout covers acceptance test A10 with a real domain that ignores the request.
+// TestHostVMStopTimeout uses a real domain that ignores the request.
 func TestHostVMStopTimeout(t *testing.T) {
 	h := newVMHost(t, "FIREKEEPER_TEST_STUBBORN_DOMAIN")
 	h.bind("    stop_timeout: 3s\n")

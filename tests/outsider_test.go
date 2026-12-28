@@ -75,7 +75,7 @@ type outsider struct {
 	domain    string
 }
 
-// TestHostObservation covers acceptance test A20. FIREKEEPER_TEST_OBSERVATION is its duration, such as 30m.
+// FIREKEEPER_TEST_OBSERVATION is the duration of TestHostObservation, such as 30m.
 func TestHostObservation(t *testing.T) {
 	duration, err := time.ParseDuration(os.Getenv("FIREKEEPER_TEST_OBSERVATION"))
 	if err != nil {

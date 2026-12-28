@@ -13,7 +13,7 @@ import (
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 )
 
-// TestHostTargets measures the targets of section 18 with 20 containers. The controller runs in
+// TestHostTargets measures speed and memory with 20 containers. The controller runs in
 // the test process, so its memory is measured on an installed host instead.
 func TestHostTargets(t *testing.T) {
 	if os.Getenv("FIREKEEPER_TEST_TARGETS") == "" {

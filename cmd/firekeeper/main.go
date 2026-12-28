@@ -16,7 +16,7 @@ import (
 // version is set at build time.
 var version = "development"
 
-// Exit codes of section 15 of the spec.
+// Exit codes. Scripts depend on them.
 const (
 	exitUsage      = 2
 	exitNotAllowed = 3

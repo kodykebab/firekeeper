@@ -70,7 +70,6 @@ func TestAbsentWorkloadKeepsItsVolume(t *testing.T) {
 	}
 }
 
-// TestAbsentWorkloadStays covers acceptance test A08.
 func TestAbsentWorkloadStays(t *testing.T) {
 	c := newCluster(t)
 	containers, _ := c.addNode("arch")
@@ -172,7 +171,7 @@ func TestLogs(t *testing.T) {
 	wantCode(t, "a node that disconnects", err, connect.CodeUnavailable)
 }
 
-// TestSecretStaysSecret covers acceptance test A21 for the controller and the agent.
+// TestSecretStaysSecret searches the output of the controller and the agent.
 func TestSecretStaysSecret(t *testing.T) {
 	const value, second = "canary-4f1b9c", "canary-77aa01"
 	c := newCluster(t)

@@ -28,7 +28,6 @@ func (f *fleet) isFresh() bool {
 	return fresh
 }
 
-// TestFreshness covers acceptance test A13.
 func TestFreshness(t *testing.T) {
 	for name, test := range map[string]struct {
 		act   func(*fleet, *session)
@@ -91,7 +90,6 @@ func TestFreshness(t *testing.T) {
 	}
 }
 
-// TestConnectivity covers acceptance test A14.
 func TestConnectivity(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFleet()

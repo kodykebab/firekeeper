@@ -32,7 +32,7 @@ func TestFind(t *testing.T) {
 	}
 }
 
-// TestMissingDisk covers acceptance test A09 on a real filesystem. It needs root on a test host.
+// TestMissingDisk uses a real filesystem, so it needs root on a test host.
 func TestMissingDisk(t *testing.T) {
 	if os.Getenv("FIREKEEPER_TEST_MOUNT") == "" {
 		t.Skip("FIREKEEPER_TEST_MOUNT is not set")

@@ -23,7 +23,7 @@ const countingApp = `trap 'exit 0' TERM; cd /data
 i=$(cat second 2>/dev/null || echo 0)
 while :; do i=$((i+1)); echo $i > new; mv new first; echo $i > new; mv new second; done`
 
-// TestHostBackup covers acceptance tests C01, C02 and C04 with a real agent, a real app and the helper container.
+// TestHostBackup backs up and restores with a real agent, a real app and the helper container.
 func TestHostBackup(t *testing.T) {
 	h := newHost(t)
 	volumes, data := h.volume()

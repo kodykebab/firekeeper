@@ -43,7 +43,7 @@ func TestDecodeRefusesHostileFrames(t *testing.T) {
 	}
 }
 
-// TestAverageNeverInventsZero covers the rule of section 13 for missing samples.
+// TestAverageNeverInventsZero checks that missing samples stay missing.
 func TestAverageNeverInventsZero(t *testing.T) {
 	var average Average
 	average.Add(Frame{"w": {"a": Value(10), "b": Missing(GapNewBaseline), "memory.peak": Value(5), "never": Missing(GapNotSupported)}})

@@ -9,7 +9,7 @@ import (
 // startWait is the time for a start without a known result. libvirt needs about a second.
 const startWait = 30 * time.Second
 
-// decideVM implements the table of section 8.2 of the spec.
+// decideVM decides the next step for one VM.
 func decideVM(in Input) Decision {
 	if in.Intent.Desired == model.DesiredRemoved {
 		return Decision{Action: ActionFinish, Converged: true}

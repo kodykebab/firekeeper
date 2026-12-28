@@ -30,7 +30,7 @@ func (n *node) answers(name string) string {
 	return n.status(name).Instance.RuntimeID
 }
 
-// TestFailedVersion covers acceptance test B06: a version that never becomes healthy does not
+// TestFailedVersion checks that a version that never becomes healthy does not
 // replace the old one, also after a restart of the host.
 func TestFailedVersion(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

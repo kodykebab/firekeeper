@@ -190,7 +190,6 @@ func TestSwitchTable(t *testing.T) {
 	})
 }
 
-// TestContainerTable covers acceptance test A01 for section 8.1 of the spec.
 func TestContainerTable(t *testing.T) {
 	const running, stopped, removed = model.DesiredRunning, model.DesiredStopped, model.DesiredRemoved
 	check(t, []expectation{
@@ -225,7 +224,6 @@ func TestContainerTable(t *testing.T) {
 	})
 }
 
-// TestVMTable covers acceptance test A01 for section 8.2 of the spec.
 func TestVMTable(t *testing.T) {
 	const running, stopped, removed = model.DesiredRunning, model.DesiredStopped, model.DesiredRemoved
 	unresolved := func(action Action) func(*Input) {
@@ -278,7 +276,6 @@ func TestHoldStopsEveryAction(t *testing.T) {
 	}
 }
 
-// TestUnhealthy covers acceptance test A26.
 func TestUnhealthy(t *testing.T) {
 	unhealthy := func(restart, wasHealthy bool) Input {
 		in := input(model.DesiredRunning, container("c2", 2, model.ObservedRunning))

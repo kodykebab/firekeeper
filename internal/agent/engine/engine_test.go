@@ -188,7 +188,7 @@ func TestStartReplaceStopRemove(t *testing.T) {
 	})
 }
 
-// TestCrashRestartsWithoutEvents covers acceptance test A07, also when the event gets lost.
+// TestCrashRestartsWithoutEvents ends a container and loses the event about it.
 func TestCrashRestartsWithoutEvents(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		n := newNode(t)
@@ -205,7 +205,6 @@ func TestCrashRestartsWithoutEvents(t *testing.T) {
 	})
 }
 
-// TestCrashLoop covers acceptance test A11.
 func TestCrashLoop(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		n := newNode(t)
@@ -233,7 +232,6 @@ func TestCrashLoop(t *testing.T) {
 	})
 }
 
-// TestStopTimeout covers acceptance test A10.
 func TestStopTimeout(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		n := newNode(t)

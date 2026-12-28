@@ -8,7 +8,6 @@ import (
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 )
 
-// TestRepeatedRequests covers acceptance tests A02 and A03.
 func TestRepeatedRequests(t *testing.T) {
 	c := newCluster(t)
 	c.addNode("arch")

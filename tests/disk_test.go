@@ -66,7 +66,6 @@ func fill(t *testing.T, directory string) (free func()) {
 	}
 }
 
-// TestControllerDiskFull covers acceptance test A12 for the controller.
 func TestControllerDiskFull(t *testing.T) {
 	disk := mount(t, "-t", "tmpfs", "-o", "size=8m", "tmpfs")
 	t.Setenv("TMPDIR", disk)
@@ -109,7 +108,6 @@ func TestControllerDiskFull(t *testing.T) {
 	})
 }
 
-// TestAgentDiskFull covers acceptance test A12 for the agent.
 func TestAgentDiskFull(t *testing.T) {
 	disk := mount(t, "-t", "tmpfs", "-o", "size=8m", "tmpfs")
 	c := newCluster(t)
@@ -169,7 +167,7 @@ func TestAgentDiskFull(t *testing.T) {
 	}
 }
 
-// TestHostMissingDisk covers acceptance test A09 with a real agent and container.
+// TestHostMissingDisk uses a real agent and container.
 func TestHostMissingDisk(t *testing.T) {
 	image := filepath.Join(t.TempDir(), "image")
 	if os.Getenv("FIREKEEPER_TEST_MOUNT") != "" {

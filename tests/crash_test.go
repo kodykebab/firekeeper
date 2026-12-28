@@ -73,7 +73,7 @@ func (k *killable) kill() {
 	k.process.Wait()
 }
 
-// TestControllerCrash covers acceptance test A04. It kills the process around a commit.
+// TestControllerCrash kills the process around a commit.
 func TestControllerCrash(t *testing.T) {
 	k := newKillable(t)
 	lost, saved := 0, 0

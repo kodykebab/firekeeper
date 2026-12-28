@@ -127,7 +127,7 @@ func (n *faultyNetwork) heal() {
 	}
 }
 
-// TestHostFaults covers acceptance test A24. FIREKEEPER_TEST_FAULTS is its duration, such as 1h.
+// FIREKEEPER_TEST_FAULTS is the duration of TestHostFaults, such as 1h.
 func TestHostFaults(t *testing.T) {
 	duration, err := time.ParseDuration(os.Getenv("FIREKEEPER_TEST_FAULTS"))
 	if err != nil {

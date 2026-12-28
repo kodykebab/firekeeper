@@ -157,7 +157,7 @@ func TestDeployRefusals(t *testing.T) {
 	}
 }
 
-// TestDeployInterrupted covers acceptance test B05 during the build.
+// TestDeployInterrupted stops each program during the build.
 func TestDeployInterrupted(t *testing.T) {
 	for _, victim := range []string{"caller", "controller", "agent"} {
 		t.Run(victim, func(t *testing.T) {
@@ -228,7 +228,7 @@ func TestDeployInterrupted(t *testing.T) {
 	}
 }
 
-// TestImagesOfAnotherNode covers acceptance test B08 and the path from one node to the images on another.
+// TestImagesOfAnotherNode covers the path from one node to the images on another.
 func TestImagesOfAnotherNode(t *testing.T) {
 	c := newCluster(t)
 	c.addNode("arch", keepsImages(t.TempDir()))

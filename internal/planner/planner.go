@@ -7,7 +7,7 @@ import (
 	"github.com/kodykebab/firekeeper/internal/model"
 )
 
-// Limits of section 8.5 of the spec.
+// Limits for retries and crashes.
 const (
 	MaximumStarts   = 5
 	CrashWindow     = 10 * time.Minute

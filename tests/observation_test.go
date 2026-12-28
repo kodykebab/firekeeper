@@ -163,7 +163,7 @@ func (c *cluster) eventText(kind string) string {
 	return text.String()
 }
 
-// TestObservedContainer covers acceptance tests A20, without its 30 minutes, and A21 for discovery.
+// TestObservedContainer also searches the output for secrets.
 func TestObservedContainer(t *testing.T) {
 	t.Parallel()
 	c := newCluster(t)
@@ -341,7 +341,7 @@ func (h *sleepyHost) takeCalls() []string {
 	return calls
 }
 
-// TestSleep covers acceptance test A15 with a fake logind.
+// TestSleep uses a fake logind.
 func TestSleep(t *testing.T) {
 	t.Parallel()
 	h := newSleepyHost(t)

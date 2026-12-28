@@ -2,7 +2,7 @@
 
 Firekeeper runs containers and VMs on your own machines. You describe a stack in a file, and Firekeeper keeps the stack in that state. It continues when the controller is offline, and it never shows an old state as if it were current.
 
-v0.1 is in development. There is no release yet.
+v0.3.0 is the first release. Try it first on machines that you can set up again.
 
 ## Parts
 
@@ -32,7 +32,7 @@ The controller and an agent can share one host.
 
 ## Development
 
-The [specification](docs/spec-v0.1.md) defines the behavior, and [decisions.md](docs/decisions.md) gives the reasons. The programs need Go, and the web UI needs Node.js 22.
+The programs need Go, and the web UI needs Node.js 22.
 
 ```sh
 npm --prefix web ci

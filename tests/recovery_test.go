@@ -114,7 +114,6 @@ func (c *recoverable) remove(stack string) {
 	})
 }
 
-// TestRestore covers acceptance test A16.
 func TestRestore(t *testing.T) {
 	c := newRecoverable(t)
 	same := c.applyImage("same", "web:1")

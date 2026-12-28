@@ -25,7 +25,7 @@ func (n *node) wantHealth(when, name string, want model.Health) {
 	}
 }
 
-// TestUnhealthyRestart covers acceptance test A26 with real checks.
+// TestUnhealthyRestart uses real health checks.
 func TestUnhealthyRestart(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		n := newNode(t)

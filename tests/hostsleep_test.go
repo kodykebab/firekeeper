@@ -162,7 +162,7 @@ func (c *sleepyCluster) waitForObstacle(want string) {
 	})
 }
 
-// TestHostSleep covers acceptance test B11 and the wake of a host, with simulated suspends and packets.
+// TestHostSleep covers what keeps a host awake and what wakes it, with simulated suspends and packets.
 func TestHostSleep(t *testing.T) {
 	t.Parallel()
 	c, containers := newSleepyCluster(t)

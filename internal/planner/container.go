@@ -8,7 +8,7 @@ import (
 	"github.com/kodykebab/firekeeper/internal/model"
 )
 
-// decideContainer implements the table of section 8.1 of the spec.
+// decideContainer decides the next step for one container.
 func decideContainer(in Input) Decision {
 	if in.Record.Operation != nil {
 		// Every container call can be repeated, and the observation is fresh.

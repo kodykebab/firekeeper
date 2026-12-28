@@ -80,7 +80,6 @@ func fakeRuntime(t *testing.T) (*Runtime, func() []string) {
 	}
 }
 
-// TestDiscoveredContainerHasNoSecret covers acceptance test A21 for discovery.
 func TestDiscoveredContainerHasNoSecret(t *testing.T) {
 	runtime, _ := fakeRuntime(t)
 	workloads, err := runtime.list(t.Context(), "home")
@@ -108,7 +107,7 @@ func TestDiscoveredContainerHasNoSecret(t *testing.T) {
 	}
 }
 
-// TestNoChangeReachesTheRuntime covers acceptance test A20 without its 30 minutes.
+// TestNoChangeReachesTheRuntime checks that the client for discovery refuses each change.
 func TestNoChangeReachesTheRuntime(t *testing.T) {
 	runtime, requests := fakeRuntime(t)
 	full := runtime.client.(*client.Client)

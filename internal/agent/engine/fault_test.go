@@ -14,7 +14,7 @@ import (
 	"github.com/kodykebab/firekeeper/internal/runtime/fake"
 )
 
-// TestKillAtEachStep covers acceptance test A05 for containers.
+// TestKillAtEachStep ends the agent before and after each call to the runtime.
 func TestKillAtEachStep(t *testing.T) {
 	for _, call := range []string{"pull", "create", "start", "stop", "delete"} {
 		for _, moment := range []string{"before", "after"} {

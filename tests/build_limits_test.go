@@ -12,7 +12,7 @@ import (
 	"github.com/kodykebab/firekeeper/internal/runtime/fake"
 )
 
-// TestBuildLimits covers acceptance test B36. The node has 8 GiB.
+// The node of TestBuildLimits has 8 GiB.
 func TestBuildLimits(t *testing.T) {
 	t.Parallel()
 	c, id, containers, _ := newApp(t)
