@@ -96,6 +96,15 @@ func (s nodeService) Remove(ctx context.Context, request *connect.Request[pb.Nod
 				return nil, invalid("the backup target %s is a directory of the node %s. Move the target to another place first: fk backup target set", name, node.Name)
 			}
 		}
+		moves, err := tx.Moves()
+		if err != nil {
+			return nil, err
+		}
+		for _, move := range moves {
+			if move.To == node.ID && !move.Finished() {
+				return nil, invalid("the stack %s is moving to the node %s", move.Stack, node.Name)
+			}
+		}
 		if err := tx.RemoveNode(node.ID); err != nil {
 			return nil, err
 		}

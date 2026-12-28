@@ -159,6 +159,11 @@ func (c *Controller) stack(ctx context.Context, tx *store.Tx, name string, role 
 	if err := callerOf(ctx).require(role, stack.NodeID, stack.Name); err != nil {
 		return stack, store.Node{}, nil, err
 	}
+	if role != store.RoleViewer {
+		if err := checkMove(tx, stack.Name); err != nil {
+			return stack, store.Node{}, nil, err
+		}
+	}
 	node, err := tx.Node(stack.NodeID)
 	if err != nil {
 		return stack, node, nil, err
@@ -183,7 +188,8 @@ func (s stackService) view(ctx context.Context, tx *store.Tx, name string) (*pb.
 	for _, workload := range workloads {
 		view.Workloads = append(view.Workloads, s.workloadView(node, workload, facts))
 	}
-	return view, nil
+	view.Move, err = moveView(tx, name)
+	return view, err
 }
 
 func (s stackService) Get(ctx context.Context, request *connect.Request[pb.StackServiceGetRequest]) (*connect.Response[pb.StackServiceGetResponse], error) {

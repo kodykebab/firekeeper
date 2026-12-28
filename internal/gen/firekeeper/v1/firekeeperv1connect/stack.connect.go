@@ -45,6 +45,10 @@ const (
 	StackServiceListProcedure = "/firekeeper.v1.StackService/List"
 	// StackServiceExportProcedure is the fully-qualified name of the StackService's Export RPC.
 	StackServiceExportProcedure = "/firekeeper.v1.StackService/Export"
+	// StackServicePlanMoveProcedure is the fully-qualified name of the StackService's PlanMove RPC.
+	StackServicePlanMoveProcedure = "/firekeeper.v1.StackService/PlanMove"
+	// StackServiceStartMoveProcedure is the fully-qualified name of the StackService's StartMove RPC.
+	StackServiceStartMoveProcedure = "/firekeeper.v1.StackService/StartMove"
 )
 
 // StackServiceClient is a client for the firekeeper.v1.StackService service.
@@ -55,6 +59,9 @@ type StackServiceClient interface {
 	Get(context.Context, *connect.Request[v1.StackServiceGetRequest]) (*connect.Response[v1.StackServiceGetResponse], error)
 	List(context.Context, *connect.Request[v1.StackServiceListRequest]) (*connect.Response[v1.StackServiceListResponse], error)
 	Export(context.Context, *connect.Request[v1.ExportRequest]) (*connect.Response[v1.ExportResponse], error)
+	PlanMove(context.Context, *connect.Request[v1.PlanMoveRequest]) (*connect.Response[v1.PlanMoveResponse], error)
+	// StartMove takes the stack and its data to another node. The stack returns to its node when this fails.
+	StartMove(context.Context, *connect.Request[v1.StartMoveRequest]) (*connect.Response[v1.StartMoveResponse], error)
 }
 
 // NewStackServiceClient constructs a client for the firekeeper.v1.StackService service. By default,
@@ -104,17 +111,31 @@ func NewStackServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(stackServiceMethods.ByName("Export")),
 			connect.WithClientOptions(opts...),
 		),
+		planMove: connect.NewClient[v1.PlanMoveRequest, v1.PlanMoveResponse](
+			httpClient,
+			baseURL+StackServicePlanMoveProcedure,
+			connect.WithSchema(stackServiceMethods.ByName("PlanMove")),
+			connect.WithClientOptions(opts...),
+		),
+		startMove: connect.NewClient[v1.StartMoveRequest, v1.StartMoveResponse](
+			httpClient,
+			baseURL+StackServiceStartMoveProcedure,
+			connect.WithSchema(stackServiceMethods.ByName("StartMove")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // stackServiceClient implements StackServiceClient.
 type stackServiceClient struct {
-	plan   *connect.Client[v1.PlanRequest, v1.PlanResponse]
-	apply  *connect.Client[v1.ApplyRequest, v1.ApplyResponse]
-	remove *connect.Client[v1.RemoveRequest, v1.RemoveResponse]
-	get    *connect.Client[v1.StackServiceGetRequest, v1.StackServiceGetResponse]
-	list   *connect.Client[v1.StackServiceListRequest, v1.StackServiceListResponse]
-	export *connect.Client[v1.ExportRequest, v1.ExportResponse]
+	plan      *connect.Client[v1.PlanRequest, v1.PlanResponse]
+	apply     *connect.Client[v1.ApplyRequest, v1.ApplyResponse]
+	remove    *connect.Client[v1.RemoveRequest, v1.RemoveResponse]
+	get       *connect.Client[v1.StackServiceGetRequest, v1.StackServiceGetResponse]
+	list      *connect.Client[v1.StackServiceListRequest, v1.StackServiceListResponse]
+	export    *connect.Client[v1.ExportRequest, v1.ExportResponse]
+	planMove  *connect.Client[v1.PlanMoveRequest, v1.PlanMoveResponse]
+	startMove *connect.Client[v1.StartMoveRequest, v1.StartMoveResponse]
 }
 
 // Plan calls firekeeper.v1.StackService.Plan.
@@ -147,6 +168,16 @@ func (c *stackServiceClient) Export(ctx context.Context, req *connect.Request[v1
 	return c.export.CallUnary(ctx, req)
 }
 
+// PlanMove calls firekeeper.v1.StackService.PlanMove.
+func (c *stackServiceClient) PlanMove(ctx context.Context, req *connect.Request[v1.PlanMoveRequest]) (*connect.Response[v1.PlanMoveResponse], error) {
+	return c.planMove.CallUnary(ctx, req)
+}
+
+// StartMove calls firekeeper.v1.StackService.StartMove.
+func (c *stackServiceClient) StartMove(ctx context.Context, req *connect.Request[v1.StartMoveRequest]) (*connect.Response[v1.StartMoveResponse], error) {
+	return c.startMove.CallUnary(ctx, req)
+}
+
 // StackServiceHandler is an implementation of the firekeeper.v1.StackService service.
 type StackServiceHandler interface {
 	Plan(context.Context, *connect.Request[v1.PlanRequest]) (*connect.Response[v1.PlanResponse], error)
@@ -155,6 +186,9 @@ type StackServiceHandler interface {
 	Get(context.Context, *connect.Request[v1.StackServiceGetRequest]) (*connect.Response[v1.StackServiceGetResponse], error)
 	List(context.Context, *connect.Request[v1.StackServiceListRequest]) (*connect.Response[v1.StackServiceListResponse], error)
 	Export(context.Context, *connect.Request[v1.ExportRequest]) (*connect.Response[v1.ExportResponse], error)
+	PlanMove(context.Context, *connect.Request[v1.PlanMoveRequest]) (*connect.Response[v1.PlanMoveResponse], error)
+	// StartMove takes the stack and its data to another node. The stack returns to its node when this fails.
+	StartMove(context.Context, *connect.Request[v1.StartMoveRequest]) (*connect.Response[v1.StartMoveResponse], error)
 }
 
 // NewStackServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -200,6 +234,18 @@ func NewStackServiceHandler(svc StackServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(stackServiceMethods.ByName("Export")),
 		connect.WithHandlerOptions(opts...),
 	)
+	stackServicePlanMoveHandler := connect.NewUnaryHandler(
+		StackServicePlanMoveProcedure,
+		svc.PlanMove,
+		connect.WithSchema(stackServiceMethods.ByName("PlanMove")),
+		connect.WithHandlerOptions(opts...),
+	)
+	stackServiceStartMoveHandler := connect.NewUnaryHandler(
+		StackServiceStartMoveProcedure,
+		svc.StartMove,
+		connect.WithSchema(stackServiceMethods.ByName("StartMove")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/firekeeper.v1.StackService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case StackServicePlanProcedure:
@@ -214,6 +260,10 @@ func NewStackServiceHandler(svc StackServiceHandler, opts ...connect.HandlerOpti
 			stackServiceListHandler.ServeHTTP(w, r)
 		case StackServiceExportProcedure:
 			stackServiceExportHandler.ServeHTTP(w, r)
+		case StackServicePlanMoveProcedure:
+			stackServicePlanMoveHandler.ServeHTTP(w, r)
+		case StackServiceStartMoveProcedure:
+			stackServiceStartMoveHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -245,4 +295,12 @@ func (UnimplementedStackServiceHandler) List(context.Context, *connect.Request[v
 
 func (UnimplementedStackServiceHandler) Export(context.Context, *connect.Request[v1.ExportRequest]) (*connect.Response[v1.ExportResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.StackService.Export is not implemented"))
+}
+
+func (UnimplementedStackServiceHandler) PlanMove(context.Context, *connect.Request[v1.PlanMoveRequest]) (*connect.Response[v1.PlanMoveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.StackService.PlanMove is not implemented"))
+}
+
+func (UnimplementedStackServiceHandler) StartMove(context.Context, *connect.Request[v1.StartMoveRequest]) (*connect.Response[v1.StartMoveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.StackService.StartMove is not implemented"))
 }

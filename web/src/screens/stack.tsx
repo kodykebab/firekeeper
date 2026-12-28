@@ -8,6 +8,7 @@ import { Loaded, useLive } from "../live";
 import { Confirm, Facts, RouteLink, Rows, Screen, Section, useAction } from "../parts";
 import { WorkloadState } from "../status";
 import { backupsPath } from "./backups";
+import { MoveNotice, MoveStack } from "./move";
 import { targetOf, workloadPath } from "./workload";
 
 export function StackScreen() {
@@ -26,6 +27,7 @@ export function StackScreen() {
       <Loaded live={live}>
         {(stack) => (
           <>
+            <MoveNotice move={stack.move} />
             <WorkloadList list={stack.workloads} receivedAt={live.receivedAt} refresh={live.refresh} />
             <Section title="Volumes" action={<Link to={backupsPath(name)}>Backups</Link>}>
               <Rows
@@ -40,11 +42,20 @@ export function StackScreen() {
                 ]}
               />
             </Section>
-            <Section title="Details" action={<RemoveStack name={name} revision={stack.revision} />}>
+            <Section
+              title="Details"
+              action={
+                <>
+                  <MoveStack stack={stack} refresh={live.refresh} />
+                  <RemoveStack name={name} revision={stack.revision} />
+                </>
+              }
+            >
               <Facts
                 facts={[
                   ["Node", <Link to={`/nodes/${stack.node}`}>{stack.node}</Link>],
                   ["Revision", String(stack.revision)],
+                  ["Old data", !!stack.move?.oldDirectories.length && `${stack.move.oldDirectories.join(", ")} on ${stack.move.from}`],
                 ]}
               />
             </Section>

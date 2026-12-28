@@ -144,7 +144,7 @@ func (c *Controller) Run(ctx context.Context) error {
 	workers.Go(func() { c.sendMessages(ctx) })
 	workers.Go(func() { c.wakeHosts(ctx) })
 	workers.Go(func() { c.runWakeTests(ctx) })
-	workers.Go(func() { c.runUpdates(ctx) })
+	workers.Go(func() { c.runProcedures(ctx) })
 	// Nothing writes into the directory after Run returns.
 	defer workers.Wait()
 	defer cancel()

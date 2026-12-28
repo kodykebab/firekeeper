@@ -76,10 +76,14 @@ func (s *agentSession) observe(tx *store.Tx, workload store.Workload, status mod
 	if err := moveJob(tx, event, status); err != nil {
 		return err
 	}
-	if intent.Desired == model.DesiredRemoved && status.Converged {
-		return tx.DeleteWorkload(intent)
+	if intent.Desired != model.DesiredRemoved || !status.Converged {
+		return nil
 	}
-	return nil
+	// The other node needs a workload that moves.
+	if moving, err := isMoving(tx, intent.Stack); err != nil || moving {
+		return err
+	}
+	return tx.DeleteWorkload(intent)
 }
 
 func moveJob(tx *store.Tx, event store.Event, status model.WorkloadStatus) error {

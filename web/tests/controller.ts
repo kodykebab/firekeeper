@@ -7,7 +7,7 @@ import { Connectivity, DesiredState, ObservedState, Role, Summary, WorkloadKind 
 import { DeployService } from "../src/gen/firekeeper/v1/deploy_pb";
 import { AccessService, IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
 import { DiscoveryService, MetricsService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
-import { PlannedChange, StackService } from "../src/gen/firekeeper/v1/stack_pb";
+import { MoveState, PlannedChange, StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { BackupAction, BackupService } from "../src/gen/firekeeper/v1/backup_pb";
 import { ChannelKind, ChannelService } from "../src/gen/firekeeper/v1/channel_pb";
 import { CloudflareService } from "../src/gen/firekeeper/v1/cloudflare_pb";
@@ -109,6 +109,9 @@ export function clusterIn(condition: Condition): FakeController {
   const stack = {
     name: "notes", node: "arch", revision: 3n, workloads,
     volumes: [{ name: "notes-db", directory: "/srv/firekeeper/notes-db", filesystemUuid: "3f1c0b52-6a1e-4a6e-9f0e-0d9c5f1b7a11" }],
+    move: blocked
+      ? { from: "arch", to: "attic", state: MoveState.FAILED, error: "the data did not arrive: the node attic is offline. The stack is back on arch" }
+      : { from: "attic", to: "arch", state: stale ? MoveState.COPYING : MoveState.SUCCEEDED, oldDirectories: stale ? [] : ["/srv/old/notes-db"] },
   };
   const arch = {
     id: "n-arch", name: "arch", approved: true, fingerprint, connectivity: stale ? Connectivity.UNREACHABLE : Connectivity.ONLINE,
@@ -174,6 +177,9 @@ export function clusterIn(condition: Condition): FakeController {
       ],
     }))
     .on(StackService.method.apply, () => ({ jobIds: ["j-3"], offlineNodes: stale ? ["arch"] : [] }))
+    .on(StackService.method.planMove, () => ({
+      from: "arch", revision: 3n, volumes: [{ name: "notes-db", directory: "/var/lib/firekeeper-volumes/notes/notes-db" }], warnings: ["the port 9000 of web then has the address of attic"],
+    }))
     .on(CatalogService.method.list, () => ({
       apps: empty
         ? []

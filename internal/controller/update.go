@@ -11,25 +11,26 @@ import (
 )
 
 const (
-	updateInterval = 2 * time.Second
-	// updateTimeout includes the pull of the image and the changes of the app to its data.
-	updateTimeout = 30 * time.Minute
+	procedureInterval = 2 * time.Second
+	// startTimeout includes the pull of the image and the changes of the app to its data.
+	startTimeout = 30 * time.Minute
 	// steadyTime is how long a workload without a health check must run.
 	steadyTime = 20 * time.Second
-	// patience is how long the new version can be unhealthy, because it often changes its data first.
+	// patience is how long a new container can be unhealthy, because a new version often changes its data first.
 	patience = 5 * time.Minute
 )
 
-// runUpdates moves each open update on. Every step is in the database, so a restart of the controller continues it.
-func (c *Controller) runUpdates(ctx context.Context) {
+// runProcedures continues each open update and move. Every step is in the database, so a restart of the controller
+// changes nothing.
+func (c *Controller) runProcedures(ctx context.Context) {
 	for {
-		if err := c.advanceUpdates(ctx); err != nil && ctx.Err() == nil {
-			c.log.Error("cannot continue the updates of apps", "error", err)
+		if err := errors.Join(c.advanceUpdates(ctx), c.advanceMoves(ctx)); err != nil && ctx.Err() == nil {
+			c.log.Error("cannot continue the updates and moves", "error", err)
 		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(updateInterval):
+		case <-time.After(procedureInterval):
 		}
 	}
 }
@@ -133,14 +134,14 @@ func (c *Controller) afterStart(tx *store.Tx, update *store.Update, stack store.
 		if index < 0 || workloads[index].Intent.Generation != updated.Generation {
 			return finishUpdate(tx, update, node.Name, "somebody changed "+name+" during the update. Check that the app works")
 		}
-		steady, failure := newVersionState(workloads[index])
+		steady, failure := startState(workloads[index])
 		ready = ready && steady
 		if failure != "" {
 			problem = name + ": " + failure
 		}
 	}
-	if !ready && problem == "" && time.Since(update.ChangedAt) > updateTimeout {
-		problem = "the new version was not healthy after " + updateTimeout.String()
+	if !ready && problem == "" && time.Since(update.ChangedAt) > startTimeout {
+		problem = "the new version was not healthy after " + startTimeout.String()
 	}
 	switch {
 	case problem != "":
@@ -151,8 +152,8 @@ func (c *Controller) afterStart(tx *store.Tx, update *store.Update, stack store.
 	return nil
 }
 
-// newVersionState reports whether the container of the new image works, or why it cannot.
-func newVersionState(workload store.Workload) (steady bool, failure string) {
+// startState reports whether the new container works, or why it cannot.
+func startState(workload store.Workload) (steady bool, failure string) {
 	intent, status := workload.Intent, workload.Status
 	switch {
 	case intent.Desired != model.DesiredRunning:
@@ -164,7 +165,7 @@ func newVersionState(workload store.Workload) (steady bool, failure string) {
 	case !status.Converged:
 		return false, ""
 	case status.Health == model.HealthUnhealthy && time.Since(status.Instance.StartedAt) > patience:
-		return false, "the new version is still not healthy after " + patience.String()
+		return false, "it is still not healthy after " + patience.String()
 	case intent.Health != nil:
 		return status.Health == model.HealthHealthy, ""
 	}

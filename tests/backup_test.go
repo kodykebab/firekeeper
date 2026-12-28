@@ -65,8 +65,11 @@ func (c *backupCluster) backupNode(name string) *backupNode {
 func (c *backupCluster) start(node *backupNode) {
 	node.stop = c.startAgent(node.directory, node.containers, func(options *agent.Options) {
 		options.Filesystem = func(string) (string, error) { return testFilesystem, nil }
+		options.VolumeDirectory = node.volumes()
 	})
 }
+
+func (n *backupNode) volumes() string { return n.directory + "-volumes" }
 
 func (c *backupCluster) setTarget(node, directory string) {
 	c.Helper()

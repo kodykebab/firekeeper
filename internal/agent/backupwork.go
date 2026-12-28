@@ -189,6 +189,11 @@ func (b *backups) restore(ctx context.Context, progress *store.BackupProgress) e
 	var names []string
 	for _, volume := range request.Volumes {
 		names = append(names, volume.Name)
+		if volume.Managed && !progress.Swapping {
+			if err := b.ensureVolume(ctx, volume); err != nil {
+				return err
+			}
+		}
 	}
 	if !progress.Swapping {
 		job := backup.Job{Repository: request.Repository, Restore: &backup.RestoreJob{BackupID: request.BackupID, ID: request.ID, Volumes: names}}

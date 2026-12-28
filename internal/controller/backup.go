@@ -135,9 +135,16 @@ func (c *Controller) stackBackup(tx *store.Tx, stack store.Stack, node store.Nod
 	if err != nil {
 		return model.StackBackup{}, err
 	}
-	policy := stack.Backup
+	policy, dumps := stack.Backup, stack.Backup.Dumps
+	move, err := tx.Move(stack.Name)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return model.StackBackup{}, err
+	}
+	if err == nil && !move.Finished() && move.Step != store.MoveBackup {
+		text, dumps = move.Manifest, nil // the containers are gone, and the volumes are complete
+	}
 	return model.StackBackup{
-		Stack: stack.Name, Repository: repository, At: policy.At, Keep: policy.Keep, FreezeLimit: policy.FreezeLimit, Dumps: policy.Dumps, Manifest: text,
+		Stack: stack.Name, Repository: repository, At: policy.At, Keep: policy.Keep, FreezeLimit: policy.FreezeLimit, Dumps: dumps, Manifest: text,
 		Volumes: slices.DeleteFunc(slices.Clone(stack.Volumes), func(volume model.Volume) bool { return slices.Contains(policy.Exclude, volume.Name) }),
 	}, nil
 }

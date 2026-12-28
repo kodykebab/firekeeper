@@ -24,6 +24,7 @@ The controller and an agent can share one host.
 - [Open a shell in a container](docs/guide/shell.md)
 - [Use Firekeeper away from home](docs/guide/remote-access.md)
 - [Back up and restore](docs/guide/backup.md)
+- [Move a stack to another node](docs/guide/move.md)
 - [Get a message when something fails](docs/guide/messages.md)
 - [Let a host sleep](docs/guide/host-sleep.md)
 - [Upgrade Firekeeper](docs/guide/upgrade.md)

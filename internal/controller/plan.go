@@ -68,8 +68,11 @@ func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifes
 		return stackPlan{}, err
 	}
 	plan.revision = saved.Revision
+	if err := checkMove(tx, wanted.Name); err != nil {
+		return stackPlan{}, err
+	}
 	if saved.Revision > 0 && saved.NodeID != node.ID {
-		return stackPlan{}, invalid("the stack %s runs on another node, and v0.1 cannot move it", wanted.Name)
+		return stackPlan{}, invalid("the stack %s runs on another node. Move it first: fk move %s --to %s", wanted.Name, wanted.Name, node.Name)
 	}
 	workloads, err := tx.Workloads(wanted.Name)
 	if err != nil {

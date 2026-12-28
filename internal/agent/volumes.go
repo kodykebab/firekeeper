@@ -46,7 +46,12 @@ func (v *volumes) prepare(volume model.Volume) error {
 	if err != nil || known {
 		return err
 	}
-	_, err = os.Stat(volume.Directory)
+	return v.ensure(ctx, volume)
+}
+
+// ensure creates the directory also when it existed before. Only a restore may do this, because it brings the data.
+func (v *volumes) ensure(ctx context.Context, volume model.Volume) error {
+	_, err := os.Stat(volume.Directory)
 	if errors.Is(err, os.ErrNotExist) {
 		err = v.create(volume)
 	}

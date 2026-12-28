@@ -456,3 +456,25 @@ test("an update says what happens to the data and what changed", async ({ page }
   await expect(dialog).toHaveCount(0);
   expect(started).toBe("notes memos 26.11.3 false");
 });
+
+test("a move shows the new places before it starts", async ({ page }) => {
+  const controller = clusterIn("fresh");
+  let started = "";
+  controller
+    .on(NodeService.method.list, () => ({ nodes: ["arch", "attic"].map((name) => ({ id: `n-${name}`, name, approved: true, connectivity: Connectivity.ONLINE })) }))
+    .on(StackService.method.startMove, ({ stack, node, revision }) => {
+      started = `${stack} ${node} ${revision}`;
+      return {};
+    });
+  await controller.attach(page);
+  await page.goto("/stacks/notes");
+  await page.getByRole("button", { name: "Move stack", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("New node")).toHaveValue("attic");
+  await expect(dialog.getByText("/var/lib/firekeeper-volumes/notes/notes-db")).toBeVisible();
+  await expect(dialog.getByText("the port 9000 of web")).toBeVisible();
+  await expectUsable(page);
+  await dialog.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(started).toBe("notes attic 3");
+});

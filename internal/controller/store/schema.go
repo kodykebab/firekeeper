@@ -220,4 +220,10 @@ CREATE TABLE updates (
 	stack TEXT PRIMARY KEY REFERENCES stacks ON DELETE CASCADE,
 	content TEXT NOT NULL
 ) STRICT;
+`, `
+-- the last move of each stack to another node
+CREATE TABLE moves (
+	stack TEXT PRIMARY KEY REFERENCES stacks ON DELETE CASCADE,
+	content TEXT NOT NULL
+) STRICT;
 `}

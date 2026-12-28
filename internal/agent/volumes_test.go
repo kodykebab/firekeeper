@@ -50,6 +50,9 @@ func TestManagedVolume(t *testing.T) {
 	if problem := owner.problem(data); problem != "missing" {
 		t.Errorf("lost data must not look like a new volume: %q", problem)
 	}
+	if err := owner.ensure(t.Context(), data); err != nil || owner.problem(data) != "" {
+		t.Errorf("a restore must bring lost data back: %v, %q", err, owner.problem(data))
+	}
 
 	outside := data
 	outside.Directory = filepath.Join(directory, "elsewhere", "data")

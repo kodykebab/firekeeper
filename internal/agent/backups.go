@@ -27,16 +27,17 @@ const (
 
 // backups carries out the plan of the controller, one backup or restore at a time.
 type backups struct {
-	store       *store.Store
-	engine      *engine.Engine
-	containers  runtime.Containers
-	key         identity.Key
-	directory   string
-	snapshots   snapshot.Directory
-	log         *slog.Logger
-	checkVolume func(model.Volume) string
-	filesystem  func(directory string) (uuid string, err error)
-	changed     func()
+	store        *store.Store
+	engine       *engine.Engine
+	containers   runtime.Containers
+	key          identity.Key
+	directory    string
+	snapshots    snapshot.Directory
+	log          *slog.Logger
+	checkVolume  func(model.Volume) string
+	ensureVolume func(context.Context, model.Volume) error
+	filesystem   func(directory string) (uuid string, err error)
+	changed      func()
 	// due gets a value when the plan changed.
 	due chan struct{}
 

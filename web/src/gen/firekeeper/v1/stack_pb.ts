@@ -6,13 +6,15 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Change, DesiredState, Workload } from "./common_pb";
 import { file_firekeeper_v1_common } from "./common_pb";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file firekeeper/v1/stack.proto.
  */
 export const file_firekeeper_v1_stack: GenFile = /*@__PURE__*/
-  fileDesc("ChlmaXJla2VlcGVyL3YxL3N0YWNrLnByb3RvEg1maXJla2VlcGVyLnYxIqcBCg9QbGFubmVkV29ya2xvYWQSDAoEbmFtZRgBIAEoCRIsCgZjaGFuZ2UYAiABKA4yHC5maXJla2VlcGVyLnYxLlBsYW5uZWRDaGFuZ2USGgoScmVwbGFjZXNfY29udGFpbmVyGAMgASgIEiwKB2Rlc2lyZWQYBCABKA4yGy5maXJla2VlcGVyLnYxLkRlc2lyZWRTdGF0ZRIOCgZmaWVsZHMYBSADKAkilwEKCVN0YWNrUGxhbhINCgVzdGFjaxgBIAEoCRIMCgRub2RlGAIgASgJEhAKCHJldmlzaW9uGAMgASgEEjEKCXdvcmtsb2FkcxgEIAMoCzIeLmZpcmVrZWVwZXIudjEuUGxhbm5lZFdvcmtsb2FkEhAKCHdhcm5pbmdzGAUgAygJEhYKDmNoYW5nZXNfYmFja3VwGAYgASgIIi0KC1BsYW5SZXF1ZXN0EhAKCG1hbmlmZXN0GAEgASgJEgwKBHB1bGwYAiABKAgiOAoMUGxhblJlc3BvbnNlEigKBnN0YWNrcxgBIAMoCzIYLmZpcmVrZWVwZXIudjEuU3RhY2tQbGFuIsYBCgxBcHBseVJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USEAoIbWFuaWZlc3QYAiABKAkSDAoEcHVsbBgDIAEoCBI9CglyZXZpc2lvbnMYBCADKAsyKi5maXJla2VlcGVyLnYxLkFwcGx5UmVxdWVzdC5SZXZpc2lvbnNFbnRyeRowCg5SZXZpc2lvbnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAQ6AjgBIjcKDUFwcGx5UmVzcG9uc2USDwoHam9iX2lkcxgBIAMoCRIVCg1vZmZsaW5lX25vZGVzGAIgAygJImkKDVJlbW92ZVJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USDQoFc3RhY2sYAiABKAkSEAoId29ya2xvYWQYAyABKAkSEAoIcmV2aXNpb24YBCABKAQiIQoOUmVtb3ZlUmVzcG9uc2USDwoHam9iX2lkcxgBIAMoCSKJAQoFU3RhY2sSDAoEbmFtZRgBIAEoCRIMCgRub2RlGAIgASgJEhAKCHJldmlzaW9uGAMgASgEEioKCXdvcmtsb2FkcxgEIAMoCzIXLmZpcmVrZWVwZXIudjEuV29ya2xvYWQSJgoHdm9sdW1lcxgFIAMoCzIVLmZpcmVrZWVwZXIudjEuVm9sdW1lIkIKBlZvbHVtZRIMCgRuYW1lGAEgASgJEhEKCWRpcmVjdG9yeRgCIAEoCRIXCg9maWxlc3lzdGVtX3V1aWQYAyABKAkiJgoWU3RhY2tTZXJ2aWNlR2V0UmVxdWVzdBIMCgRuYW1lGAEgASgJIj4KF1N0YWNrU2VydmljZUdldFJlc3BvbnNlEiMKBXN0YWNrGAEgASgLMhQuZmlyZWtlZXBlci52MS5TdGFjayIZChdTdGFja1NlcnZpY2VMaXN0UmVxdWVzdCJAChhTdGFja1NlcnZpY2VMaXN0UmVzcG9uc2USJAoGc3RhY2tzGAEgAygLMhQuZmlyZWtlZXBlci52MS5TdGFjayIdCg1FeHBvcnRSZXF1ZXN0EgwKBG5hbWUYASABKAkiIgoORXhwb3J0UmVzcG9uc2USEAoIbWFuaWZlc3QYASABKAkqogEKDVBsYW5uZWRDaGFuZ2USHgoaUExBTk5FRF9DSEFOR0VfVU5TUEVDSUZJRUQQABIXChNQTEFOTkVEX0NIQU5HRV9OT05FEAESGQoVUExBTk5FRF9DSEFOR0VfQ1JFQVRFEAISGQoVUExBTk5FRF9DSEFOR0VfVVBEQVRFEAMSIgoeUExBTk5FRF9DSEFOR0VfTk9UX0lOX01BTklGRVNUEAQy0AMKDFN0YWNrU2VydmljZRI/CgRQbGFuEhouZmlyZWtlZXBlci52MS5QbGFuUmVxdWVzdBobLmZpcmVrZWVwZXIudjEuUGxhblJlc3BvbnNlEkIKBUFwcGx5EhsuZmlyZWtlZXBlci52MS5BcHBseVJlcXVlc3QaHC5maXJla2VlcGVyLnYxLkFwcGx5UmVzcG9uc2USRQoGUmVtb3ZlEhwuZmlyZWtlZXBlci52MS5SZW1vdmVSZXF1ZXN0Gh0uZmlyZWtlZXBlci52MS5SZW1vdmVSZXNwb25zZRJUCgNHZXQSJS5maXJla2VlcGVyLnYxLlN0YWNrU2VydmljZUdldFJlcXVlc3QaJi5maXJla2VlcGVyLnYxLlN0YWNrU2VydmljZUdldFJlc3BvbnNlElcKBExpc3QSJi5maXJla2VlcGVyLnYxLlN0YWNrU2VydmljZUxpc3RSZXF1ZXN0GicuZmlyZWtlZXBlci52MS5TdGFja1NlcnZpY2VMaXN0UmVzcG9uc2USRQoGRXhwb3J0EhwuZmlyZWtlZXBlci52MS5FeHBvcnRSZXF1ZXN0Gh0uZmlyZWtlZXBlci52MS5FeHBvcnRSZXNwb25zZUJJWkdnaXRodWIuY29tL2tvZHlrZWJhYi9maXJla2VlcGVyL2ludGVybmFsL2dlbi9maXJla2VlcGVyL3YxO2ZpcmVrZWVwZXJ2MWIGcHJvdG8z", [file_firekeeper_v1_common]);
+  fileDesc("ChlmaXJla2VlcGVyL3YxL3N0YWNrLnByb3RvEg1maXJla2VlcGVyLnYxIqcBCg9QbGFubmVkV29ya2xvYWQSDAoEbmFtZRgBIAEoCRIsCgZjaGFuZ2UYAiABKA4yHC5maXJla2VlcGVyLnYxLlBsYW5uZWRDaGFuZ2USGgoScmVwbGFjZXNfY29udGFpbmVyGAMgASgIEiwKB2Rlc2lyZWQYBCABKA4yGy5maXJla2VlcGVyLnYxLkRlc2lyZWRTdGF0ZRIOCgZmaWVsZHMYBSADKAkilwEKCVN0YWNrUGxhbhINCgVzdGFjaxgBIAEoCRIMCgRub2RlGAIgASgJEhAKCHJldmlzaW9uGAMgASgEEjEKCXdvcmtsb2FkcxgEIAMoCzIeLmZpcmVrZWVwZXIudjEuUGxhbm5lZFdvcmtsb2FkEhAKCHdhcm5pbmdzGAUgAygJEhYKDmNoYW5nZXNfYmFja3VwGAYgASgIIi0KC1BsYW5SZXF1ZXN0EhAKCG1hbmlmZXN0GAEgASgJEgwKBHB1bGwYAiABKAgiOAoMUGxhblJlc3BvbnNlEigKBnN0YWNrcxgBIAMoCzIYLmZpcmVrZWVwZXIudjEuU3RhY2tQbGFuIsYBCgxBcHBseVJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USEAoIbWFuaWZlc3QYAiABKAkSDAoEcHVsbBgDIAEoCBI9CglyZXZpc2lvbnMYBCADKAsyKi5maXJla2VlcGVyLnYxLkFwcGx5UmVxdWVzdC5SZXZpc2lvbnNFbnRyeRowCg5SZXZpc2lvbnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAQ6AjgBIjcKDUFwcGx5UmVzcG9uc2USDwoHam9iX2lkcxgBIAMoCRIVCg1vZmZsaW5lX25vZGVzGAIgAygJImkKDVJlbW92ZVJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USDQoFc3RhY2sYAiABKAkSEAoId29ya2xvYWQYAyABKAkSEAoIcmV2aXNpb24YBCABKAQiIQoOUmVtb3ZlUmVzcG9uc2USDwoHam9iX2lkcxgBIAMoCSKsAQoFU3RhY2sSDAoEbmFtZRgBIAEoCRIMCgRub2RlGAIgASgJEhAKCHJldmlzaW9uGAMgASgEEioKCXdvcmtsb2FkcxgEIAMoCzIXLmZpcmVrZWVwZXIudjEuV29ya2xvYWQSJgoHdm9sdW1lcxgFIAMoCzIVLmZpcmVrZWVwZXIudjEuVm9sdW1lEiEKBG1vdmUYBiABKAsyEy5maXJla2VlcGVyLnYxLk1vdmUioQEKBE1vdmUSDAoEZnJvbRgBIAEoCRIKCgJ0bxgCIAEoCRInCgVzdGF0ZRgDIAEoDjIYLmZpcmVrZWVwZXIudjEuTW92ZVN0YXRlEg0KBWVycm9yGAQgASgJEi4KCmNoYW5nZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhcKD29sZF9kaXJlY3RvcmllcxgGIAMoCSIuCg9QbGFuTW92ZVJlcXVlc3QSDQoFc3RhY2sYASABKAkSDAoEbm9kZRgCIAEoCSJsChBQbGFuTW92ZVJlc3BvbnNlEgwKBGZyb20YASABKAkSEAoIcmV2aXNpb24YAiABKAQSJgoHdm9sdW1lcxgDIAMoCzIVLmZpcmVrZWVwZXIudjEuVm9sdW1lEhAKCHdhcm5pbmdzGAQgAygJImgKEFN0YXJ0TW92ZVJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USDQoFc3RhY2sYAiABKAkSDAoEbm9kZRgDIAEoCRIQCghyZXZpc2lvbhgEIAEoBCITChFTdGFydE1vdmVSZXNwb25zZSJCCgZWb2x1bWUSDAoEbmFtZRgBIAEoCRIRCglkaXJlY3RvcnkYAiABKAkSFwoPZmlsZXN5c3RlbV91dWlkGAMgASgJIiYKFlN0YWNrU2VydmljZUdldFJlcXVlc3QSDAoEbmFtZRgBIAEoCSI+ChdTdGFja1NlcnZpY2VHZXRSZXNwb25zZRIjCgVzdGFjaxgBIAEoCzIULmZpcmVrZWVwZXIudjEuU3RhY2siGQoXU3RhY2tTZXJ2aWNlTGlzdFJlcXVlc3QiQAoYU3RhY2tTZXJ2aWNlTGlzdFJlc3BvbnNlEiQKBnN0YWNrcxgBIAMoCzIULmZpcmVrZWVwZXIudjEuU3RhY2siHQoNRXhwb3J0UmVxdWVzdBIMCgRuYW1lGAEgASgJIiIKDkV4cG9ydFJlc3BvbnNlEhAKCG1hbmlmZXN0GAEgASgJKqIBCg1QbGFubmVkQ2hhbmdlEh4KGlBMQU5ORURfQ0hBTkdFX1VOU1BFQ0lGSUVEEAASFwoTUExBTk5FRF9DSEFOR0VfTk9ORRABEhkKFVBMQU5ORURfQ0hBTkdFX0NSRUFURRACEhkKFVBMQU5ORURfQ0hBTkdFX1VQREFURRADEiIKHlBMQU5ORURfQ0hBTkdFX05PVF9JTl9NQU5JRkVTVBAEKtcBCglNb3ZlU3RhdGUSGgoWTU9WRV9TVEFURV9VTlNQRUNJRklFRBAAEhkKFU1PVkVfU1RBVEVfQkFDS0lOR19VUBABEhcKE01PVkVfU1RBVEVfU1RPUFBJTkcQAhIWChJNT1ZFX1NUQVRFX0NPUFlJTkcQAxIXChNNT1ZFX1NUQVRFX1NUQVJUSU5HEAQSGAoUTU9WRV9TVEFURV9SRVRVUk5JTkcQBRIYChRNT1ZFX1NUQVRFX1NVQ0NFRURFRBAGEhUKEU1PVkVfU1RBVEVfRkFJTEVEEAcy7QQKDFN0YWNrU2VydmljZRI/CgRQbGFuEhouZmlyZWtlZXBlci52MS5QbGFuUmVxdWVzdBobLmZpcmVrZWVwZXIudjEuUGxhblJlc3BvbnNlEkIKBUFwcGx5EhsuZmlyZWtlZXBlci52MS5BcHBseVJlcXVlc3QaHC5maXJla2VlcGVyLnYxLkFwcGx5UmVzcG9uc2USRQoGUmVtb3ZlEhwuZmlyZWtlZXBlci52MS5SZW1vdmVSZXF1ZXN0Gh0uZmlyZWtlZXBlci52MS5SZW1vdmVSZXNwb25zZRJUCgNHZXQSJS5maXJla2VlcGVyLnYxLlN0YWNrU2VydmljZUdldFJlcXVlc3QaJi5maXJla2VlcGVyLnYxLlN0YWNrU2VydmljZUdldFJlc3BvbnNlElcKBExpc3QSJi5maXJla2VlcGVyLnYxLlN0YWNrU2VydmljZUxpc3RSZXF1ZXN0GicuZmlyZWtlZXBlci52MS5TdGFja1NlcnZpY2VMaXN0UmVzcG9uc2USRQoGRXhwb3J0EhwuZmlyZWtlZXBlci52MS5FeHBvcnRSZXF1ZXN0Gh0uZmlyZWtlZXBlci52MS5FeHBvcnRSZXNwb25zZRJLCghQbGFuTW92ZRIeLmZpcmVrZWVwZXIudjEuUGxhbk1vdmVSZXF1ZXN0Gh8uZmlyZWtlZXBlci52MS5QbGFuTW92ZVJlc3BvbnNlEk4KCVN0YXJ0TW92ZRIfLmZpcmVrZWVwZXIudjEuU3RhcnRNb3ZlUmVxdWVzdBogLmZpcmVrZWVwZXIudjEuU3RhcnRNb3ZlUmVzcG9uc2VCSVpHZ2l0aHViLmNvbS9rb2R5a2ViYWIvZmlyZWtlZXBlci9pbnRlcm5hbC9nZW4vZmlyZWtlZXBlci92MTtmaXJla2VlcGVydjFiBnByb3RvMw", [file_firekeeper_v1_common, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message firekeeper.v1.PlannedWorkload
@@ -279,6 +281,13 @@ export type Stack = Message<"firekeeper.v1.Stack"> & {
    * @generated from field: repeated firekeeper.v1.Volume volumes = 5;
    */
   volumes: Volume[];
+
+  /**
+   * The last move to another node. Not set when the stack never moved.
+   *
+   * @generated from field: firekeeper.v1.Move move = 6;
+   */
+  move?: Move | undefined;
 };
 
 /**
@@ -287,6 +296,153 @@ export type Stack = Message<"firekeeper.v1.Stack"> & {
  */
 export const StackSchema: GenMessage<Stack> = /*@__PURE__*/
   messageDesc(file_firekeeper_v1_stack, 8);
+
+/**
+ * @generated from message firekeeper.v1.Move
+ */
+export type Move = Message<"firekeeper.v1.Move"> & {
+  /**
+   * @generated from field: string from = 1;
+   */
+  from: string;
+
+  /**
+   * @generated from field: string to = 2;
+   */
+  to: string;
+
+  /**
+   * @generated from field: firekeeper.v1.MoveState state = 3;
+   */
+  state: MoveState;
+
+  /**
+   * @generated from field: string error = 4;
+   */
+  error: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp changed_at = 5;
+   */
+  changedAt?: Timestamp | undefined;
+
+  /**
+   * The directories with the old data on the node that the stack left. Set after a success.
+   *
+   * @generated from field: repeated string old_directories = 6;
+   */
+  oldDirectories: string[];
+};
+
+/**
+ * Describes the message firekeeper.v1.Move.
+ * Use `create(MoveSchema)` to create a new message.
+ */
+export const MoveSchema: GenMessage<Move> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_stack, 9);
+
+/**
+ * @generated from message firekeeper.v1.PlanMoveRequest
+ */
+export type PlanMoveRequest = Message<"firekeeper.v1.PlanMoveRequest"> & {
+  /**
+   * @generated from field: string stack = 1;
+   */
+  stack: string;
+
+  /**
+   * The name of the new node.
+   *
+   * @generated from field: string node = 2;
+   */
+  node: string;
+};
+
+/**
+ * Describes the message firekeeper.v1.PlanMoveRequest.
+ * Use `create(PlanMoveRequestSchema)` to create a new message.
+ */
+export const PlanMoveRequestSchema: GenMessage<PlanMoveRequest> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_stack, 10);
+
+/**
+ * @generated from message firekeeper.v1.PlanMoveResponse
+ */
+export type PlanMoveResponse = Message<"firekeeper.v1.PlanMoveResponse"> & {
+  /**
+   * @generated from field: string from = 1;
+   */
+  from: string;
+
+  /**
+   * @generated from field: uint64 revision = 2;
+   */
+  revision: bigint;
+
+  /**
+   * The places of the volumes on the new node.
+   *
+   * @generated from field: repeated firekeeper.v1.Volume volumes = 3;
+   */
+  volumes: Volume[];
+
+  /**
+   * @generated from field: repeated string warnings = 4;
+   */
+  warnings: string[];
+};
+
+/**
+ * Describes the message firekeeper.v1.PlanMoveResponse.
+ * Use `create(PlanMoveResponseSchema)` to create a new message.
+ */
+export const PlanMoveResponseSchema: GenMessage<PlanMoveResponse> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_stack, 11);
+
+/**
+ * @generated from message firekeeper.v1.StartMoveRequest
+ */
+export type StartMoveRequest = Message<"firekeeper.v1.StartMoveRequest"> & {
+  /**
+   * @generated from field: firekeeper.v1.Change change = 1;
+   */
+  change?: Change | undefined;
+
+  /**
+   * @generated from field: string stack = 2;
+   */
+  stack: string;
+
+  /**
+   * @generated from field: string node = 3;
+   */
+  node: string;
+
+  /**
+   * @generated from field: uint64 revision = 4;
+   */
+  revision: bigint;
+};
+
+/**
+ * Describes the message firekeeper.v1.StartMoveRequest.
+ * Use `create(StartMoveRequestSchema)` to create a new message.
+ */
+export const StartMoveRequestSchema: GenMessage<StartMoveRequest> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_stack, 12);
+
+/**
+ * @generated from message firekeeper.v1.StartMoveResponse
+ */
+export type StartMoveResponse = Message<"firekeeper.v1.StartMoveResponse"> & {
+};
+
+/**
+ * Describes the message firekeeper.v1.StartMoveResponse.
+ * Use `create(StartMoveResponseSchema)` to create a new message.
+ */
+export const StartMoveResponseSchema: GenMessage<StartMoveResponse> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_stack, 13);
 
 /**
  * @generated from message firekeeper.v1.Volume
@@ -313,7 +469,7 @@ export type Volume = Message<"firekeeper.v1.Volume"> & {
  * Use `create(VolumeSchema)` to create a new message.
  */
 export const VolumeSchema: GenMessage<Volume> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_stack, 9);
+  messageDesc(file_firekeeper_v1_stack, 14);
 
 /**
  * @generated from message firekeeper.v1.StackServiceGetRequest
@@ -330,7 +486,7 @@ export type StackServiceGetRequest = Message<"firekeeper.v1.StackServiceGetReque
  * Use `create(StackServiceGetRequestSchema)` to create a new message.
  */
 export const StackServiceGetRequestSchema: GenMessage<StackServiceGetRequest> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_stack, 10);
+  messageDesc(file_firekeeper_v1_stack, 15);
 
 /**
  * @generated from message firekeeper.v1.StackServiceGetResponse
@@ -347,7 +503,7 @@ export type StackServiceGetResponse = Message<"firekeeper.v1.StackServiceGetResp
  * Use `create(StackServiceGetResponseSchema)` to create a new message.
  */
 export const StackServiceGetResponseSchema: GenMessage<StackServiceGetResponse> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_stack, 11);
+  messageDesc(file_firekeeper_v1_stack, 16);
 
 /**
  * @generated from message firekeeper.v1.StackServiceListRequest
@@ -360,7 +516,7 @@ export type StackServiceListRequest = Message<"firekeeper.v1.StackServiceListReq
  * Use `create(StackServiceListRequestSchema)` to create a new message.
  */
 export const StackServiceListRequestSchema: GenMessage<StackServiceListRequest> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_stack, 12);
+  messageDesc(file_firekeeper_v1_stack, 17);
 
 /**
  * @generated from message firekeeper.v1.StackServiceListResponse
@@ -377,7 +533,7 @@ export type StackServiceListResponse = Message<"firekeeper.v1.StackServiceListRe
  * Use `create(StackServiceListResponseSchema)` to create a new message.
  */
 export const StackServiceListResponseSchema: GenMessage<StackServiceListResponse> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_stack, 13);
+  messageDesc(file_firekeeper_v1_stack, 18);
 
 /**
  * @generated from message firekeeper.v1.ExportRequest
@@ -394,7 +550,7 @@ export type ExportRequest = Message<"firekeeper.v1.ExportRequest"> & {
  * Use `create(ExportRequestSchema)` to create a new message.
  */
 export const ExportRequestSchema: GenMessage<ExportRequest> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_stack, 14);
+  messageDesc(file_firekeeper_v1_stack, 19);
 
 /**
  * @generated from message firekeeper.v1.ExportResponse
@@ -411,7 +567,7 @@ export type ExportResponse = Message<"firekeeper.v1.ExportResponse"> & {
  * Use `create(ExportResponseSchema)` to create a new message.
  */
 export const ExportResponseSchema: GenMessage<ExportResponse> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_stack, 15);
+  messageDesc(file_firekeeper_v1_stack, 20);
 
 /**
  * @generated from enum firekeeper.v1.PlannedChange
@@ -450,6 +606,59 @@ export enum PlannedChange {
  */
 export const PlannedChangeSchema: GenEnum<PlannedChange> = /*@__PURE__*/
   enumDesc(file_firekeeper_v1_stack, 0);
+
+/**
+ * @generated from enum firekeeper.v1.MoveState
+ */
+export enum MoveState {
+  /**
+   * @generated from enum value: MOVE_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The apps still run on the old node.
+   *
+   * @generated from enum value: MOVE_STATE_BACKING_UP = 1;
+   */
+  BACKING_UP = 1,
+
+  /**
+   * @generated from enum value: MOVE_STATE_STOPPING = 2;
+   */
+  STOPPING = 2,
+
+  /**
+   * @generated from enum value: MOVE_STATE_COPYING = 3;
+   */
+  COPYING = 3,
+
+  /**
+   * @generated from enum value: MOVE_STATE_STARTING = 4;
+   */
+  STARTING = 4,
+
+  /**
+   * @generated from enum value: MOVE_STATE_RETURNING = 5;
+   */
+  RETURNING = 5,
+
+  /**
+   * @generated from enum value: MOVE_STATE_SUCCEEDED = 6;
+   */
+  SUCCEEDED = 6,
+
+  /**
+   * @generated from enum value: MOVE_STATE_FAILED = 7;
+   */
+  FAILED = 7,
+}
+
+/**
+ * Describes the enum firekeeper.v1.MoveState.
+ */
+export const MoveStateSchema: GenEnum<MoveState> = /*@__PURE__*/
+  enumDesc(file_firekeeper_v1_stack, 1);
 
 /**
  * @generated from service firekeeper.v1.StackService
@@ -502,6 +711,24 @@ export const StackService: GenService<{
     methodKind: "unary";
     input: typeof ExportRequestSchema;
     output: typeof ExportResponseSchema;
+  },
+  /**
+   * @generated from rpc firekeeper.v1.StackService.PlanMove
+   */
+  planMove: {
+    methodKind: "unary";
+    input: typeof PlanMoveRequestSchema;
+    output: typeof PlanMoveResponseSchema;
+  },
+  /**
+   * StartMove takes the stack and its data to another node. The stack returns to its node when this fails.
+   *
+   * @generated from rpc firekeeper.v1.StackService.StartMove
+   */
+  startMove: {
+    methodKind: "unary";
+    input: typeof StartMoveRequestSchema;
+    output: typeof StartMoveResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_firekeeper_v1_stack, 0);

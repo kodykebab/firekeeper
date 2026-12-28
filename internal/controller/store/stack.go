@@ -67,7 +67,7 @@ func (t *Tx) SaveStack(stack Stack, expected uint64) error {
 		if err != nil {
 			return err
 		}
-	} else if err := t.TouchStack(stack.Name, expected); err != nil {
+	} else if err := t.exec(ErrVersion, "UPDATE stacks SET revision = revision + 1, node_id = ? WHERE name = ? AND revision = ?", stack.NodeID, stack.Name, expected); err != nil {
 		return err
 	}
 	if err := t.saveBackupPolicy(stack.Name, stack.Backup); err != nil {
