@@ -68,6 +68,12 @@ setup_router() {
 		*:*) address=$1 ;;
 		*) address=$1:80 ;;
 	esac
+	# The agent does not start with a wrong address, so this comes before each change.
+	number='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
+	if ! printf '%s\n' "$address" | grep -qxE "$number(\.$number){3}:[1-9][0-9]{0,4}" || [ "${address##*:}" -gt 65535 ]; then
+		echo "$1 is not an IPv4 address with an optional port, such as 192.168.1.20 or 192.168.1.20:8080." >&2
+		exit 1
+	fi
 	if grep -q '^router:' $configuration; then
 		grep -qxF "router: $address" $configuration || { echo "$configuration already names a router. Change it there." >&2; exit 1; }
 	else

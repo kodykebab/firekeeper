@@ -16,6 +16,9 @@ wait_for() {
 
 podman() { (cd / && sudo -u firekeeper XDG_RUNTIME_DIR="/run/user/$(id -u firekeeper)" podman "$@"); }
 
+# address returns the address of this host in the network of Docker.
+address() { getent ahostsv4 homelab | awk 'NR == 1 { print $1 }'; }
+
 install() {
 	if command -v apt-get >/dev/null; then
 		sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq /packages/*.deb >/dev/null
@@ -35,9 +38,15 @@ install() {
 	fk node approve homelab "$(fk node list | grep -oE '[A-Z0-9]{5}(-[A-Z0-9]{5}){3}')"
 	sudo systemctl enable -q --now firekeeper-agent
 	wait_for "the node is online" "fk node list | grep online"
-	sudo firekeeper-agent-setup router "$(hostname -I | cut -d' ' -f1)"
-	sudo firekeeper-agent-setup router "$(hostname -I | cut -d' ' -f1)" >/dev/null
-	wait_for "the router answers on port 80" "curl -s $(hostname -I | cut -d' ' -f1) | grep 'Nothing here'"
+	for wrong in "" 192.168.1 192.168.1.256 192.168.1.20:0 192.168.1.20:70000 homelab; do
+		if sudo firekeeper-agent-setup router "$wrong" 2>/dev/null || sudo grep -q router /etc/firekeeper/agent.yaml; then
+			echo "FAILED: the wrong router address '$wrong'" >&2
+			exit 1
+		fi
+	done
+	sudo firekeeper-agent-setup router "$(address)"
+	sudo firekeeper-agent-setup router "$(address)" >/dev/null
+	wait_for "the router answers on port 80" "curl -s $(address) | grep 'Nothing here'"
 }
 
 # disk mounts a filesystem for the volume at each boot. A container has no udev for its link.
@@ -98,7 +107,7 @@ check() {
 	wait_for "both workloads run" "[ \$(fk status | grep -cE 'demo/(web|writer).* running') = 2 ]"
 	wait_for "the idle workload sleeps" "fk status | grep 'demo/sleeper.* asleep'"
 	wait_for "the page of web" "curl -sf localhost:8080 | grep nginx"
-	wait_for "the route to web" "curl -sf -H 'Host: web.local' $(hostname -I | cut -d' ' -f1) | grep nginx"
+	wait_for "the route to web" "curl -sf -H 'Host: web.local' $(address) | grep nginx"
 	wait_for "the writer writes to its volume" "a=\$(sudo wc -l </srv/data/notes/log); sleep 2; [ \$(sudo wc -l </srv/data/notes/log) -gt \$a ]"
 	wait_for "logs" "fk logs demo/writer | grep tick"
 	fk forward demo/web 9090:80 >/dev/null &
