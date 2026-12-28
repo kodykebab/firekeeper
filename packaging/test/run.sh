@@ -30,6 +30,8 @@ on_host check
 on_host tunnel
 on_host reroute
 on_host deploy
+on_host backup
+on_host check
 on_host discover
 echo "restart of the host"
 docker exec $name systemctl poweroff || true

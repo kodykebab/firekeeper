@@ -153,7 +153,7 @@ func backupRestoreCommand() *cobra.Command {
 		Long: "Put the volumes of a stack back to a backup. BACKUP is an ID of `fk backup show STACK`, or `latest`.\n\n" +
 			"The containers of the stack stop for the last step only. The replaced data stays in the volumes until `fk backup discard STACK`.\n\n" +
 			"With --node and --directory, the volumes, the dumps and a changed manifest go into an empty directory on that node, and the stack stays as it is. " +
-			"Create the directory there with `firekeeper-agent volume create DIRECTORY`.",
+			"Create the directory there with `sudo install -d -o firekeeper -m 700 DIRECTORY`.",
 		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
 			if (node == "") != (directory == "") {
 				return usageError("--node and --directory belong together")

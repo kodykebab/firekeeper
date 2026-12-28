@@ -390,7 +390,7 @@ func toTarget(tx *store.Tx, wanted *pb.BackupTarget, saved model.BackupTarget) (
 			return target, err
 		}
 		if !filesystemUUID.MatchString(place.Directory.GetFilesystemUuid()) {
-			return target, invalid("the target needs the UUID of its filesystem. Run on the node: firekeeper-agent volume create DIRECTORY")
+			return target, invalid("the target needs the UUID of its filesystem. Run on the node: sudo firekeeper-agent backup-target create DIRECTORY")
 		}
 		target.Directory = &model.DirectoryTarget{NodeID: node.ID, Directory: place.Directory.GetDirectory(), FilesystemUUID: place.Directory.GetFilesystemUuid()}
 		return target, checkDirectory(place.Directory.GetDirectory())

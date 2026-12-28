@@ -144,7 +144,7 @@ function Restore({ stack, backup, nodes, refresh }: { stack: StackBackups; backu
       ) : (
         <>
           <p>The volumes, the dumps and a changed manifest go into the directory. The stack stays as it is. Create the directory on the node first:</p>
-          <Command text="sudo firekeeper-agent volume create DIRECTORY" />
+          <Command text="sudo install -d -o firekeeper -m 700 DIRECTORY" />
           <Select id={`${field}node`} labelText="Node" value={node} onChange={(event) => setNode(event.target.value)}>
             {nodes.map(({ name }) => (
               <SelectItem key={name} value={name} text={name} />

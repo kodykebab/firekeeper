@@ -115,7 +115,7 @@ function SetTarget({ target, nodes, refresh }: { target?: BackupTarget; nodes: N
       {kind === "directory" && (
         <>
           <p>On the node, this command creates the directory and prints the UUID:</p>
-          <Command text="sudo firekeeper-agent volume create DIRECTORY" />
+          <Command text="sudo firekeeper-agent backup-target create DIRECTORY" />
           <Select {...field("node")} labelText="Node">
             {nodes.map(({ name }) => (
               <SelectItem key={name} value={name} text={name} />

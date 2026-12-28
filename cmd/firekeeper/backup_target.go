@@ -65,7 +65,7 @@ func setDirectoryTargetCommand() *cobra.Command {
 	target := &pb.DirectoryTarget{}
 	command := &cobra.Command{
 		Use: "directory NAME --node NODE --directory DIRECTORY --filesystem UUID", Short: "Use a directory on a node, such as a USB disk", Args: arguments(1, 1),
-		Long: "Use a directory on a node. On that node, run `firekeeper-agent volume create DIRECTORY`. It creates the directory and prints the UUID.",
+		Long: "Use a directory on a node. On that node, run `sudo firekeeper-agent backup-target create DIRECTORY`. It creates the directory and prints this command with the UUID.",
 		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
 			return c.setTarget(command, &pb.BackupTarget{Name: given[0], Place: &pb.BackupTarget_Directory{Directory: target}})
 		}),

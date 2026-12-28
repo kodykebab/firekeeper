@@ -170,6 +170,32 @@ deploy() {
 	echo "ok: a new app changes nothing else in its stack"
 }
 
+# backup follows the guide: a target on this host, a restore in place and one into a directory.
+backup() {
+	before=$(sudo stat -c %U:%a /srv/data/notes)
+	command=$(sudo firekeeper-agent backup-target create /srv/data/backups | tail -1 | sed 's/NAME/disk/; s/NODE/homelab/')
+	$command
+	sed -i 's/^node: homelab$/&\nbackup: { target: disk }/' demo.yaml
+	fk apply -f demo.yaml --yes | grep Saved
+	wait_for "the first backup" "fk backup | grep 'demo.* ok'"
+	sudo touch /srv/data/notes/later
+	fk backup restore demo latest --yes --wait
+	if sudo test -e /srv/data/notes/later || [ "$(sudo stat -c %U:%a /srv/data/notes)" != "$before" ]; then
+		echo "FAILED: the volume is not back" >&2
+		exit 1
+	fi
+	fk backup now demo --wait
+	fk backup discard demo --yes --wait
+	sudo install -d -o firekeeper -m 700 /srv/data/restored
+	fk backup restore demo latest --node homelab --directory /srv/data/restored --wait
+	sudo grep -q "directory: /srv/data/restored/notes" /srv/data/restored/manifest.yaml
+	sudo test -s /srv/data/restored/notes/log
+	sudo sh -c 'cat /srv/data/backups/*/firekeeper-snapshot.f' | age -d -i recovery.key | wc -c | grep -vx 0
+	if sudo grep -rqa -e tick -e 'kind: Stack' /srv/data/backups; then echo "FAILED: the backups are not encrypted" >&2; exit 1; fi
+	podman ps -aqf name=fk-helper | grep . && { echo "FAILED: a helper is left over" >&2; exit 1; }
+	echo "ok: backups"
+}
+
 # tunnel runs a program with the name cloudflared, which tries what a stranger in the Cloudflare account could try.
 tunnel() {
 	sudo tee /usr/local/bin/cloudflared >/dev/null <<-EOF

@@ -37,6 +37,8 @@ const usage = `Usage:
   firekeeper-agent [-config FILE] set-controller ADDRESS...
                                                  follow a controller that moved
   firekeeper-agent volume create DIRECTORY       create a directory and print it for a manifest
+  firekeeper-agent [-config FILE] backup-target create DIRECTORY
+                                                 create a directory that keeps the backups of stacks
   firekeeper-agent version
 `
 
@@ -83,6 +85,8 @@ func command(ctx context.Context, path string, arguments []string) error {
 		return agent.SetHold(ctx, configuration.Directory, arguments[0] == "hold")
 	case len(arguments) == 3 && arguments[0] == "snapshot" && arguments[1] == "export":
 		return exportSnapshot(configuration, arguments[2])
+	case len(arguments) == 3 && arguments[0] == "backup-target" && arguments[1] == "create":
+		return createBackupTarget(configuration, arguments[2])
 	case len(arguments) >= 2 && arguments[0] == "set-controller":
 		return agent.SetController(configuration.Directory, arguments[1:])
 	case len(arguments) == 1 && arguments[0] == "run":
@@ -128,6 +132,35 @@ func createVolume(directory string) error {
 		return err
 	}
 	fmt.Printf("volumes:\n  %s:\n    directory: %s\n    filesystem: %s\n", filepath.Base(directory), directory, uuid)
+	return nil
+}
+
+// createBackupTarget gives a directory to the user of the agent, which writes the backups.
+func createBackupTarget(configuration agent.Configuration, directory string) error {
+	state, err := os.Stat(configuration.Directory)
+	if err != nil {
+		return err
+	}
+	owner := state.Sys().(*syscall.Stat_t)
+	uuid, err := volume.Create(directory)
+	if err != nil {
+		return err
+	}
+	present, err := os.ReadDir(directory)
+	if err != nil {
+		return err
+	}
+	found, err := os.Stat(directory)
+	if err != nil {
+		return err
+	}
+	if len(present) > 0 && found.Sys().(*syscall.Stat_t).Uid != owner.Uid {
+		return errors.New(directory + " has files of another user. Use an empty directory")
+	}
+	if err := errors.Join(os.Chown(directory, int(owner.Uid), int(owner.Gid)), os.Chmod(directory, 0o700)); err != nil {
+		return err
+	}
+	fmt.Printf("The directory is ready. Add it on your computer, with names of your choice:\nfk backup target set directory NAME --node NODE --directory %s --filesystem %s\n", directory, uuid)
 	return nil
 }
 
