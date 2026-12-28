@@ -14,6 +14,8 @@ The agent runs as the user `firekeeper`. Its rights depend on the runtime:
 
 Use rootless Podman when you can.
 
+`firekeeper-agent-setup sleep` also lets the user `firekeeper` suspend the host, and wake it with a timer.
+
 An admin of the cluster decides which images run and which directories they get. With Docker, an admin therefore has the same power as root on each node.
 
 `fk deploy` runs the commands of a Dockerfile in containers on the node that builds. They can reach your LAN and the internet, also when the app itself is isolated. Deploy only source that you trust.
@@ -52,6 +54,7 @@ A [message about a failure](messages.md) contains the names of nodes, stacks and
 - For this connection, the Tailscale library opens one UDP port on all addresses of the host. It accepts only encrypted packets of your Tailscale network. The library does not ask your router to open a port.
 - Tailscale controls which machines are in your network, and its servers see which machines connect. They do not see the content. Without a passkey or an approved key, access to your Tailscale account does not give access to Firekeeper.
 - Through Tailscale, the key of a node works only on the [machine that used it first](remote-access.md#3-connect-nodes-and-computers-elsewhere). In the local network there is no such check.
+- A Wake-on-LAN packet has no password. After `firekeeper-agent-setup sleep`, each device in your local network can wake the host, but not suspend it.
 - A port of a container is open only on the node, unless the manifest says `bind: lan`.
 - A [route](routes.md) opens one port of an app to everybody in your LAN, without a login and without encryption between the browser and the router. The router reaches other nodes with mutual TLS, and it can reach only the ports of routes.
 - A route with `public_port` opens this one app to [everybody on the internet](routes.md#open-an-app-to-the-internet). Only an admin of the stack can set it. Root must also open the port on the node with the router.

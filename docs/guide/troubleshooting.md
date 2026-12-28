@@ -51,6 +51,8 @@ Firekeeper sends no forced stop by itself. When a new version fails, the old one
 
 The agent service does not start before the node is enrolled.
 
+A host that [sleeps](host-sleep.md) is not offline, and `fk status` shows it as `sleeping`. If it did not wake, see [its guide](host-sleep.md#when-a-host-does-not-wake).
+
 ## The controller does not start
 
 Read its log: `sudo journalctl -u firekeeper-controller -e`.
