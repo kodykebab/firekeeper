@@ -14,6 +14,12 @@ func decideContainer(in Input) Decision {
 		// Every container call can be repeated, and the observation is fresh.
 		return Decision{Action: ActionClearOperation}
 	}
+	switch {
+	case in.KeepStopped:
+		return in.keepStopped()
+	case in.Still:
+		return in.holdStill()
+	}
 	current, older, problem := in.sortInstances()
 	if problem != nil {
 		return *problem
@@ -163,7 +169,7 @@ func (in Input) RestDue() bool {
 // Asleep reports whether the agent froze or stopped the container of this generation, because nobody used it.
 func (in Input) Asleep() bool {
 	current := in.current()
-	return in.Fresh && current != nil && (in.Record.froze(*current) || in.Record.rests(*current))
+	return in.Fresh && current != nil && !in.Record.FrozenForBackup && (in.Record.froze(*current) || in.Record.rests(*current))
 }
 
 func (in Input) current() *model.Instance {
@@ -179,6 +185,8 @@ func (in Input) current() *model.Instance {
 func (in Input) sleep(current model.Instance) Decision {
 	rest := !in.InUse && !in.DependentUp && in.RestDue()
 	switch {
+	case in.Record.FrozenForBackup:
+		return in.attempt(ActionThaw, current.RuntimeID)
 	case !in.InUse && !rest:
 		return Decision{Action: ActionNone, Converged: true}
 	case in.DependencyAsleep:

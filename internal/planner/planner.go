@@ -63,6 +63,8 @@ type Decision struct {
 	Repeat bool
 	// Rest means that the container stops after this thaw, because nobody uses it.
 	Rest bool
+	// ForBackup means that this freeze ends with the backup, also when nobody uses the workload.
+	ForBackup bool
 	// Reached means that a cleared operation had its effect.
 	Reached bool
 }
@@ -95,6 +97,9 @@ type Input struct {
 	DependentUp bool
 	// DependencyAsleep means that a workload that this one needs must wake first.
 	DependencyAsleep bool
+	// Still means that a backup copies the volumes, and KeepStopped that a restore changes them.
+	Still       bool
+	KeepStopped bool
 	// DomainProblem is the result of the checks before the first change of a VM.
 	DomainProblem string
 }
@@ -102,10 +107,12 @@ type Input struct {
 // Decide returns the next step. A hold turns every step into a wait, but not the view of the state.
 func Decide(in Input) Decision {
 	decision := decide(in)
-	if in.Hold == model.ReasonHostStopping && in.Fresh && in.Record.Operation == nil {
+	// A frozen container cannot react to the stop signal of the host, and the host would kill it. The end of a
+	// backup must not wait for the end of a hold.
+	mustThaw := in.Hold == model.ReasonHostStopping || in.Hold != model.ReasonNone && in.Record.FrozenForBackup && !in.Still
+	if mustThaw && in.Fresh && in.Record.Operation == nil {
 		for _, instance := range in.Instances {
 			if in.Record.froze(instance) {
-				// A frozen container cannot react to the stop signal of the host, and the host would kill it.
 				return in.attempt(ActionThaw, instance.RuntimeID)
 			}
 		}
@@ -146,7 +153,9 @@ func (in Input) start(action Action, target string) Decision {
 
 // attempt returns the action, unless earlier failures forbid it.
 func (in Input) attempt(action Action, target string) Decision {
-	if in.Record.Attempts >= MaximumAttempts {
+	// The container was awake before the backup, so its thaw never gives up.
+	endsBackup := action == ActionThaw && in.Record.FrozenForBackup
+	if in.Record.Attempts >= MaximumAttempts && !endsBackup {
 		return block(model.ReasonActionFailed, in.Record.LastError)
 	}
 	if in.Now.Before(in.Record.NextAttempt) {

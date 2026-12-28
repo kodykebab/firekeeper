@@ -129,6 +129,7 @@ func (e *Engine) inputs(ctx context.Context, workloads []store.Workload, holds m
 			input.Health = e.health(ctx, input)
 			input.Record = input.Record.SeenHealthy(input.Health, input.Instances, intent.InstanceGeneration()).SeenAwake(input.Instances)
 		}
+		e.applyStill(&input)
 		input.InUse = e.used(intent.WorkloadID) || workload.AwakeUntil.After(seen.at)
 		thawed[intent.WorkloadID] = workload.Record.FrozenID != "" && input.Record.FrozenID == ""
 		inputs[index] = input

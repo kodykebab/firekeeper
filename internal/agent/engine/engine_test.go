@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -28,6 +29,9 @@ type node struct {
 	engine  *Engine
 	intents map[string]model.Intent
 	volume  atomic.Pointer[string] // why no volume is ready
+	// beforeStart changes the next engine before it runs.
+	beforeStart func(*Engine)
+	stills      sync.WaitGroup
 
 	cancel context.CancelFunc
 	done   chan struct{}
@@ -58,6 +62,10 @@ func (n *node) start() {
 		Store: database, Containers: n.runtime, VMs: n.vms, Log: slog.New(slog.NewTextHandler(n.t.Output(), nil)),
 		CheckVolume: func(model.Volume) string { return n.volumeProblem() },
 	})
+	if n.beforeStart != nil {
+		n.beforeStart(n.engine)
+		n.beforeStart = nil
+	}
 	go func(engine *Engine, done chan struct{}) {
 		defer close(done)
 		engine.Run(ctx)

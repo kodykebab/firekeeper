@@ -145,6 +145,9 @@ func TestFreezeTable(t *testing.T) {
 		{"asleep while the host stops", with(input(running, paused), frozen, func(in *Input) { in.Hold = model.ReasonHostStopping }), ActionThaw, "c2", ""},
 		{"paused by another tool while the host stops", with(input(running, paused), func(in *Input) { in.Hold = model.ReasonHostStopping }), ActionWait, "", model.ReasonHostStopping},
 		{"asleep while the host sleeps", with(input(running, paused), frozen, func(in *Input) { in.Hold = model.ReasonHostSleeping }), ActionNone, "", ""},
+		{"end of a backup after many failures", with(input(running, paused), frozen, func(in *Input) {
+			in.Record.FrozenForBackup, in.Record.Attempts = true, MaximumAttempts
+		}), ActionThaw, "c2", ""},
 		{"stop while asleep", with(input(stopped, paused), frozen), ActionThaw, "c2", ""},
 		{"remove while asleep", with(input(removed, paused), frozen), ActionThaw, "c2", ""},
 		{"older one asleep", with(input(running, container("c1", 1, model.ObservedPaused)), frozen), ActionThaw, "c1", ""},

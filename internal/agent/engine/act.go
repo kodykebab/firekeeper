@@ -75,6 +75,9 @@ func (e *Engine) count(action planner.Action) int {
 
 func (e *Engine) launch(ctx context.Context, workload store.Workload, decision planner.Decision, timeout time.Duration) {
 	e.busy[workload.Intent.WorkloadID] = decision.Action
+	if decision.Action == planner.ActionThaw {
+		e.breakStill(workload.Intent.WorkloadID)
+	}
 	e.log.Info("change", "workload", workload.Intent.Stack+"/"+workload.Intent.Name, "generation", workload.Intent.Generation, "action", decision.Action)
 	e.workers.Go(func() {
 		callContext := ctx

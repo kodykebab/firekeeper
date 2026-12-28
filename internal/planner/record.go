@@ -34,6 +34,8 @@ type Record struct {
 	// FrozenID names the container that the agent froze. Another tool paused any other one.
 	FrozenID string    `json:"frozen_id,omitempty"`
 	FrozenAt time.Time `json:"frozen_at,omitzero"`
+	// FrozenForBackup means that the container was awake, so it thaws after the backup.
+	FrozenForBackup bool `json:"frozen_for_backup,omitempty"`
 	// RestingID names the container that the agent stops, or stopped, because nobody uses it.
 	RestingID string `json:"resting_id,omitempty"`
 	// Rejection is set when the container of this generation failed next to an older one.
@@ -49,7 +51,7 @@ type Rejection struct {
 
 // ForNewGeneration returns the record with new limits. An unresolved operation stays.
 func (r Record) ForNewGeneration() Record {
-	return Record{CompletedRestart: r.CompletedRestart, FrozenID: r.FrozenID, Operation: r.Operation}
+	return Record{CompletedRestart: r.CompletedRestart, FrozenID: r.FrozenID, FrozenForBackup: r.FrozenForBackup, Operation: r.Operation}
 }
 
 // Reject notes that the new container failed and that the target of the decision stays.
@@ -82,7 +84,7 @@ func (r Record) SeenAwake(instances []model.Instance) Record {
 		}
 		// An open thaw has worked, also when its reply is lost.
 		if instance.RuntimeID == r.FrozenID && (r.Operation == nil || r.Operation.Action == ActionThaw) {
-			r.FrozenID = ""
+			r.FrozenID, r.FrozenForBackup = "", false
 		}
 		if r.Operation == nil && instance.RuntimeID == r.RestingID && r.StopSentTo == r.RestingID && !r.StopSent(instance) {
 			r.RestingID = "" // another tool started it
@@ -113,7 +115,7 @@ func (r Record) Begin(id string, decision Decision, now time.Time) Record {
 	case ActionStart:
 		r.Starts = append(recentStarts(r.Starts, now), now)
 	case ActionFreeze:
-		r.FrozenID, r.FrozenAt, r.RestingID = decision.Target, now, ""
+		r.FrozenID, r.FrozenAt, r.FrozenForBackup, r.RestingID = decision.Target, now, decision.ForBackup, ""
 	case ActionThaw:
 		r.RestingID = ""
 		if decision.Rest {
@@ -148,7 +150,7 @@ func (r Record) Succeed(intent model.Intent) Record {
 		r.CompletedRestart, r.RestingID = intent.Restart, ""
 	}
 	if r.Operation != nil && r.Operation.Action == ActionThaw {
-		r.FrozenID = ""
+		r.FrozenID, r.FrozenForBackup = "", false
 	}
 	r.Operation = nil
 	return r
@@ -166,7 +168,7 @@ func (r Record) Fail(message string, resolved bool, now time.Time) Record {
 			r.Starts = slices.Clone(r.Starts[:len(r.Starts)-1])
 		}
 		if r.Operation.Action == ActionFreeze {
-			r.FrozenID = "" // another tool was faster
+			r.FrozenID, r.FrozenForBackup = "", false // another tool was faster
 		}
 		r.Operation = nil
 	}

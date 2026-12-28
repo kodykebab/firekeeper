@@ -50,7 +50,9 @@ type Engine struct {
 	uses    map[string]int
 	lastUse map[string]time.Time
 	// naps holds the workloads that sleep now. wakes is the list of the last wakes.
-	naps    map[string]*nap
+	naps map[string]*nap
+	// stills holds the workloads that a backup or a restore keeps from their volumes.
+	stills  map[string]*stillness
 	wakes   []Wake
 	changed func()
 }
@@ -74,7 +76,7 @@ func New(options Options) *Engine {
 		checkVolume: options.CheckVolume, changed: options.Changed,
 		wake: make(chan struct{}, 1), results: make(chan result, maximumChanges+maximumPulls),
 		busy: map[string]planner.Action{}, stoppingSince: map[string]time.Time{}, monitors: map[string]*monitor{}, statuses: map[string]model.WorkloadStatus{},
-		uses: map[string]int{}, lastUse: map[string]time.Time{}, naps: map[string]*nap{},
+		uses: map[string]int{}, lastUse: map[string]time.Time{}, naps: map[string]*nap{}, stills: map[string]*stillness{},
 	}
 }
 

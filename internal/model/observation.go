@@ -86,4 +86,6 @@ const (
 	ReasonUnexpectedState    Reason = "UNEXPECTED_STATE"
 	ReasonRuntimeUnavailable Reason = "RUNTIME_UNAVAILABLE"
 	ReasonStateUnwritable    Reason = "STATE_UNWRITABLE"
+	ReasonBackup             Reason = "BACKUP"
+	ReasonRestore            Reason = "RESTORE"
 )
