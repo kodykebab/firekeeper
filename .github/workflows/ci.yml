@@ -1,9 +1,15 @@
 name: ci
 on:
   push:
+    branches: ["**"]
+    paths-ignore: ["docs/**", "*.md"]
   pull_request:
+    paths-ignore: ["docs/**", "*.md"]
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 env:
   GOFLAGS: -tags=ts_omit_peerapiserver,ts_omit_portmapper,ts_omit_logtail
 jobs:
