@@ -39,6 +39,7 @@ docker wait $name >/dev/null
 docker start $name >/dev/null
 sleep 3
 on_host stopped
+on_host give_back
 on_host check
 on_host restore
 on_host check

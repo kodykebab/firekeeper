@@ -45,13 +45,17 @@ type Instance struct {
 	ProcessID   int           `json:"process_id,omitempty"`
 	StartedAt   time.Time     `json:"started_at,omitzero"`
 	ImageDigest string        `json:"image_digest,omitempty"`
-	// MemoryBytes is the maximum memory of a VM. The intent holds the limit of a container.
+	// MemoryBytes is the maximum memory of a VM or of an existing container. The intent holds the limit of any other one.
 	MemoryBytes int64 `json:"memory_bytes,omitempty"`
 	// ImageVolumes are the paths that the image keeps in volumes of its own, because no mount of the
 	// manifest covers them. A new container does not get this data.
 	ImageVolumes []string `json:"image_volumes,omitempty"`
 	// Health is the result of the check that belongs to the image.
 	Health Health `json:"health,omitempty"`
+	// RestartPolicy, HostNetwork and Problem describe an existing container. Problem is why Firekeeper must not manage it.
+	RestartPolicy string `json:"restart_policy,omitempty"`
+	HostNetwork   bool   `json:"host_network,omitempty"`
+	Problem       string `json:"problem,omitempty"`
 	// Secrets holds the versions that the container got when it was created.
 	Secrets map[string]uint64 `json:"secrets,omitempty"`
 }
@@ -83,6 +87,8 @@ const (
 	ReasonDomainMissing      Reason = "DOMAIN_MISSING"
 	ReasonDomainUnsafe       Reason = "DOMAIN_UNSAFE"
 	ReasonDomainCrashed      Reason = "DOMAIN_CRASHED"
+	ReasonContainerMissing   Reason = "CONTAINER_MISSING"
+	ReasonContainerUnsafe    Reason = "CONTAINER_UNSAFE"
 	ReasonUnexpectedState    Reason = "UNEXPECTED_STATE"
 	ReasonRuntimeUnavailable Reason = "RUNTIME_UNAVAILABLE"
 	ReasonStateUnwritable    Reason = "STATE_UNWRITABLE"

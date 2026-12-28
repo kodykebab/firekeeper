@@ -38,6 +38,8 @@ func (d device) metrics() pbconnect.MetricsServiceClient {
 	return pbconnect.NewMetricsServiceClient(d.http, remote.URL)
 }
 
+var foreignID = strings.Repeat("a1", 32)
+
 // foreignRuntime is a container runtime with one container that another tool made.
 type foreignRuntime struct {
 	mutex    sync.Mutex
@@ -69,10 +71,10 @@ func (f *foreignRuntime) ServeHTTP(writer http.ResponseWriter, request *http.Req
 	writer.Header().Set("Api-Version", "1.44")
 	switch path := request.URL.Path; {
 	case strings.HasSuffix(path, "/containers/json"):
-		io.WriteString(writer, `[{"Id":"a1","Names":["/shop-db-1"],"Image":"postgres:17","State":"`+state+`","Labels":{"token":"hidden-label"}}]`)
+		io.WriteString(writer, `[{"Id":"`+foreignID+`","Names":["/shop-db-1"],"Image":"postgres:17","State":"`+state+`","Labels":{"token":"hidden-label"}}]`)
 	case strings.HasSuffix(path, "/json"):
-		io.WriteString(writer, `{"Id":"a1","Name":"/shop-db-1","State":{"Status":"`+state+`","Pid":999999,"StartedAt":"2026-01-02T03:04:05Z"},
-			"Config":{"Env":["PASSWORD=hidden-value"],"Cmd":["--key=hidden-command"],"Labels":{"com.docker.compose.project":"shop","token":"hidden-label"}},"HostConfig":{}}`)
+		io.WriteString(writer, `{"Id":"`+foreignID+`","Name":"/shop-db-1","State":{"Status":"`+state+`","Pid":999999,"StartedAt":"2026-01-02T03:04:05Z"},
+			"Config":{"Env":["PASSWORD=hidden-value"],"Cmd":["--key=hidden-command"],"Labels":{"com.docker.compose.project":"shop","token":"hidden-label"}},"HostConfig":{"RestartPolicy":{"Name":"always"}}}`)
 	case strings.HasSuffix(path, "/logs"):
 		line := "ready\n"
 		header := make([]byte, 8)
@@ -107,7 +109,7 @@ func newForeignRuntime(t *testing.T) (*foreignRuntime, *observe.Runtime) {
 	foreign := &foreignRuntime{state: "running", changed: make(chan struct{})}
 	server := &http.Server{Handler: foreign}
 	go server.Serve(listener)
-	client, err := observe.NewRuntime("unix://" + listener.Addr().String())
+	client, err := observe.NewRuntime("unix://"+listener.Addr().String(), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +171,7 @@ func TestObservedContainer(t *testing.T) {
 	c := newCluster(t)
 	log := c.captureLog()
 	foreign, client := newForeignRuntime(t)
-	broken, err := observe.NewRuntime("unix:///nonexistent/socket")
+	broken, err := observe.NewRuntime("unix:///nonexistent/socket", false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,6 +18,7 @@ The controller and an agent can share one host.
 
 - [Quick start](docs/guide/quick-start.md)
 - [Deploy an app](docs/guide/deploy.md)
+- [Manage containers that you already have](docs/guide/adopt.md)
 - [Open an app in the browser](docs/guide/routes.md)
 - [Open a shell in a container](docs/guide/shell.md)
 - [Use Firekeeper away from home](docs/guide/remote-access.md)

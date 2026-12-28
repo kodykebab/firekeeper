@@ -82,6 +82,9 @@ func removeCommand() *cobra.Command {
 				if target.GetKind() == pb.WorkloadKind_WORKLOAD_KIND_VM {
 					action = "end the management, the VM keeps running"
 				}
+				if target.GetExisting() {
+					action = "end the management, the container stays as it is"
+				}
 				fmt.Printf("  %s/%s: %s\n", name, target.GetName(), action)
 			}
 			if err := confirm("Volume data stays. Remove these workloads?", yes); err != nil {

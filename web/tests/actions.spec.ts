@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { ChannelService } from "../src/gen/firekeeper/v1/channel_pb";
 import { Connectivity } from "../src/gen/firekeeper/v1/common_pb";
 import { DiscoveryService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
-import { StackService } from "../src/gen/firekeeper/v1/stack_pb";
+import { PlannedChange, StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { EventService, WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
 import { AccessService, IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
 import { clusterIn, lost, Refusal } from "./controller";
@@ -297,6 +297,23 @@ test("a found workload can be observed", async ({ page }) => {
   await page.goto("/discovered");
   await page.getByRole("button", { name: "Observe immich-server" }).click();
   await expect.poll(() => controller.sent("Observe").map((request) => request.id)).toEqual(["arch/docker/immich-server"]);
+});
+
+test("the containers of a project become one stack", async ({ page }) => {
+  const manifest = "apiVersion: firekeeper/v1\nkind: Stack\nname: immich\nnode: arch\n";
+  const controller = clusterIn("fresh")
+    .on(DiscoveryService.method.draftTakeover, () => ({ manifest }))
+    .on(StackService.method.plan, () => ({ stacks: [{ stack: "immich", node: "arch", warnings: ["Firekeeper switches off the restart policy always of server"], workloads: [{ name: "server", change: PlannedChange.CREATE }] }] }));
+  await controller.attach(page);
+  await page.goto("/discovered");
+  await expect(page.getByRole("link", { name: "Manage immich-server" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Manage backup" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Manage 2 of 3 in immich" }).click();
+  await expect(page.getByRole("heading", { name: "Manage existing containers" })).toBeVisible();
+  await page.getByRole("button", { name: "Show plan" }).click();
+  await expect(page.getByText("switches off the restart policy")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Apply this plan" })).toBeVisible();
+  expect(controller.sent("DraftTakeover").map((request) => request.ids)).toEqual([["arch/docker/immich-server", "arch/docker/immich-db"]]);
 });
 
 test("the chart gives its values to the keyboard", async ({ page }) => {

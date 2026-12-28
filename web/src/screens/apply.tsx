@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { type ApplyResponse, PlannedChange, type PlannedWorkload, type StackPlan } from "../gen/firekeeper/v1/stack_pb";
-import { change, deadline, messageOf, stacks } from "../api";
+import { change, deadline, discovery, messageOf, stacks } from "../api";
 import { Notice } from "../live";
 import { Rows, Screen, Section, useAction } from "../parts";
 import { word } from "../words";
@@ -33,14 +33,17 @@ interface Plan {
 export default function ApplyScreen() {
   const [parameters] = useSearchParams();
   const stack = parameters.get("stack");
+  const adopted = parameters.getAll("adopt").join(" ");
   const [start, setStart] = useState<string>();
   const [loadError, setLoadError] = useState("");
   useEffect(() => {
-    setStart(stack ? undefined : example);
-    if (stack) stacks.export({ name: stack }, deadline()).then((reply) => setStart(reply.manifest), (error) => setLoadError(messageOf(error)));
-  }, [stack]);
+    setStart(stack || adopted ? undefined : example);
+    const load = () => (adopted ? discovery.draftTakeover({ ids: adopted.split(" ") }, deadline()) : stacks.export({ name: stack! }, deadline()));
+    if (stack || adopted) load().then((reply) => setStart(reply.manifest), (error) => setLoadError(messageOf(error)));
+  }, [stack, adopted]);
   return (
-    <Screen title={stack ? `Edit ${stack}` : "Apply manifest"}>
+    <Screen title={adopted ? "Manage existing containers" : stack ? `Edit ${stack}` : "Apply manifest"}>
+      {adopted && <p>Firekeeper controls these containers as they are and creates no new ones. You can change the names. When you remove the stack, the containers stay.</p>}
       {loadError && <Notice kind="error" title="Cannot load the manifest" text={loadError} />}
       {start !== undefined && <PlanAndApply key={start} start={start} />}
     </Screen>

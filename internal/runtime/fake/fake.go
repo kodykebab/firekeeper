@@ -46,6 +46,8 @@ type instance struct {
 	exclusive bool
 	// foreign marks a container that Firekeeper must never touch.
 	foreign bool
+	// existing marks a container that another tool created and Firekeeper can take over.
+	existing bool
 	// pausedOutside marks a pause that Firekeeper must not end.
 	pausedOutside bool
 	// contested marks a pause during a call of Firekeeper. After a lost reply, nobody can tell whose pause it is.
@@ -73,7 +75,7 @@ func New() *Containers {
 }
 
 // List implements runtime.Containers.
-func (c *Containers) List(ctx context.Context) ([]model.Instance, error) {
+func (c *Containers) List(ctx context.Context, existing []string) ([]model.Instance, error) {
 	if outcome := c.outcome("list"); outcome.Refuse {
 		return nil, runtime.ErrRefused
 	}
@@ -84,8 +86,10 @@ func (c *Containers) List(ctx context.Context) ([]model.Instance, error) {
 		return !c.inProgress[workload] && time.Now().After(lost)
 	})
 	var result []model.Instance
-	for _, instance := range c.instances {
-		result = append(result, instance.Instance)
+	for id, instance := range c.instances {
+		if !instance.existing || slices.Contains(existing, id) {
+			result = append(result, instance.Instance)
+		}
 	}
 	return result, nil
 }
@@ -209,6 +213,18 @@ func (c *Containers) Thaw(ctx context.Context, id string) error {
 	})
 }
 
+// SetRestartPolicy implements runtime.Containers.
+func (c *Containers) SetRestartPolicy(ctx context.Context, id, policy string) error {
+	return c.call(ctx, "set-restart-policy", c.workload(id), func() error {
+		target := c.instances[id]
+		if target == nil || !target.existing {
+			return fmt.Errorf("%w: no such container of another tool", runtime.ErrRefused)
+		}
+		target.RestartPolicy = policy
+		return nil
+	})
+}
+
 // Delete implements runtime.Containers.
 func (c *Containers) Delete(ctx context.Context, id string) error {
 	return c.call(ctx, "delete", c.workload(id), func() error {
@@ -218,6 +234,9 @@ func (c *Containers) Delete(ctx context.Context, id string) error {
 		}
 		if target.State == model.ObservedRunning {
 			c.violate("%s was deleted while it runs", id)
+		}
+		if target.existing {
+			c.violate("%s was deleted, and another tool created it", id)
 		}
 		c.drop(id)
 		return nil

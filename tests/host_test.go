@@ -126,7 +126,7 @@ func (h *host) clean() {
 
 func (h *host) instances() []model.Instance {
 	h.Helper()
-	instances, err := h.runtime.List(context.Background())
+	instances, err := h.runtime.List(context.Background(), nil)
 	if err != nil {
 		h.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestHostAgentCrash(t *testing.T) {
 		highest := map[string]int{}
 		for watching.Err() == nil {
 			running := map[string]int{}
-			instances, _ := h.runtime.List(watching)
+			instances, _ := h.runtime.List(watching, nil)
 			for _, instance := range instances {
 				if instance.State == model.ObservedRunning {
 					running[instance.WorkloadID]++

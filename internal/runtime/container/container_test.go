@@ -47,7 +47,7 @@ func newDriver(t *testing.T) *Driver {
 	}
 	t.Cleanup(func() {
 		ctx := context.Background()
-		instances, _ := driver.List(ctx)
+		instances, _ := driver.List(ctx, nil)
 		for _, instance := range instances {
 			if _, err := driver.client.ContainerRemove(ctx, instance.RuntimeID, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true}); err != nil {
 				t.Error(err)
@@ -82,7 +82,7 @@ func waitFor(t *testing.T, driver *Driver, state model.ObservedState) model.Inst
 	t.Helper()
 	var last []model.Instance
 	for range 100 {
-		instances, err := driver.List(t.Context())
+		instances, err := driver.List(t.Context(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -171,7 +171,7 @@ func TestLifecycle(t *testing.T) {
 	if left, _ := os.ReadDir(driver.secretDirectory); len(left) != 0 {
 		t.Errorf("the secret files stayed: %v", left)
 	}
-	if instances, err := driver.List(ctx); err != nil || len(instances) != 0 {
+	if instances, err := driver.List(ctx, nil); err != nil || len(instances) != 0 {
 		t.Errorf("left: %v, %v", instances, err)
 	}
 }
@@ -252,7 +252,7 @@ func TestImageVolumes(t *testing.T) {
 			if _, err := driver.Create(t.Context(), wanted); err != nil {
 				t.Fatal(err)
 			}
-			instances, err := driver.List(t.Context())
+			instances, err := driver.List(t.Context(), nil)
 			if err != nil || len(instances) != 1 || !slices.Equal(instances[0].ImageVolumes, want) {
 				t.Errorf("%+v, %v", instances, err)
 			}
@@ -272,7 +272,7 @@ func TestFreeze(t *testing.T) {
 		t.Fatal(err)
 	}
 	state := func() model.Instance {
-		instances, err := driver.List(t.Context())
+		instances, err := driver.List(t.Context(), nil)
 		if err != nil || len(instances) != 1 {
 			t.Fatalf("%+v, %v", instances, err)
 		}

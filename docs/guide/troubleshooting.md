@@ -18,6 +18,8 @@ Start with `fk status`. It shows each problem with its reason. `fk show STACK/WO
 | `PAUSED` | Another tool paused the workload | Resume or stop it with that tool |
 | `DUPLICATE` | Two containers have the same identity | Remove the wrong one on the host |
 | `NEWER_GENERATION` | The host has a newer container than the controller knows | Check whether the controller was [restored](restore.md) |
+| `CONTAINER_MISSING` | Another tool deleted the [existing container](adopt.md) | Run `fk rm` for the workload, then take over the new container |
+| `CONTAINER_UNSAFE` | Another tool controls the existing container too, or changed its restart policy | Change what the detail names, or run `fk rm` |
 | `DOMAIN_MISSING` | The VM does not exist on the host | Create it again, or run `fk rm` |
 | `DOMAIN_UNSAFE` | A setting of the VM is not safe | Change what the detail names. The [manifest reference](manifest.md#vms) lists the conditions. |
 | `DOMAIN_CRASHED` | The VM crashed and is not shut off | Shut it off on the host, then run `fk retry` |

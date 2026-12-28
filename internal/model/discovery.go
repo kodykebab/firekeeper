@@ -24,8 +24,12 @@ type Discovered struct {
 	Mounts           []string      `json:"mounts,omitempty"` // for a VM, its disks
 	Networks         []string      `json:"networks,omitempty"`
 	RestartPolicy    string        `json:"restart_policy,omitempty"`
-	EnvironmentNames []string      `json:"environment_names,omitempty"`
-	MemoryLimitBytes int64         `json:"memory_limit_bytes,omitempty"`
+	// RuntimeID is the ID of a container in its runtime.
+	RuntimeID string `json:"runtime_id,omitempty"`
+	// TakeoverProblem is why Firekeeper cannot manage a container as it is.
+	TakeoverProblem  string   `json:"takeover_problem,omitempty"`
+	EnvironmentNames []string `json:"environment_names,omitempty"`
+	MemoryLimitBytes int64    `json:"memory_limit_bytes,omitempty"`
 }
 
 // Kinds of discovered workloads.

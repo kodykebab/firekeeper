@@ -72,6 +72,9 @@ func exportContainer(source model.Container) *container {
 		Image: source.Image, Command: source.Command, Arguments: source.Arguments, User: source.User,
 		Memory: size(source.MemoryBytes), CPUs: source.CPUs, Init: source.Init, LAN: source.LAN,
 	}
+	if source.Existing != nil {
+		result.Existing = &existing{ID: source.Existing.ID, Restart: source.Existing.RestartPolicy}
+	}
 	if source.Build != nil {
 		result.Image, result.Build = "", &build{Dockerfile: source.Build.Dockerfile}
 	}

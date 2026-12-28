@@ -50,6 +50,7 @@ func (c *Controller) workloadView(node store.Node, workload store.Workload, fact
 	if intent.Container != nil {
 		view.Kind, view.Image, view.MemoryBytes = pb.WorkloadKind_WORKLOAD_KIND_CONTAINER, intent.Container.Image, intent.Container.MemoryBytes
 	}
+	view.Existing = intent.TakesOver()
 	if intent.Route != nil && facts.router != nil {
 		view.Url = routeURL(intent.Route.Host, facts.router.Information.RouterAddress)
 	}
@@ -68,6 +69,9 @@ func (c *Controller) workloadView(node store.Node, workload store.Workload, fact
 		status, at = live.status, live.at
 	}
 	view.Fresh = fresh
+	if view.Existing {
+		view.Image, view.MemoryBytes = status.Instance.ImageDigest, status.Instance.MemoryBytes
+	}
 	if !at.IsZero() {
 		view.Status, view.Age = wire.FromStatus(status), durationpb.New(time.Since(at))
 	}
@@ -122,6 +126,8 @@ var advice = map[model.Reason]string{
 	model.ReasonDomainMissing:    "The VM does not exist on the host. Create it again, or run `fk rm`.",
 	model.ReasonDomainUnsafe:     "Change the VM as the detail says, then run `fk retry`.",
 	model.ReasonDomainCrashed:    "Check the VM on its host. Shut it off there, then run `fk retry`.",
+	model.ReasonContainerMissing: "Create the container again and take it over, or run `fk rm`.",
+	model.ReasonContainerUnsafe:  "Change the container or the manifest as the detail says, or run `fk rm`.",
 	model.ReasonUnexpectedState:  "Check the workload on its host.",
 	model.ReasonVersionFailed:    "Read the logs, then deploy or apply a corrected version. `fk rollback` goes back to the image before.",
 	model.ReasonNotDeployed:      "Run `fk deploy` with the source of the app.",

@@ -191,7 +191,15 @@ export function clusterIn(condition: Condition): FakeController {
             {
               id: "arch/docker/immich-server", node: "arch", kind: WorkloadKind.CONTAINER, name: "immich-server", state: ObservedState.RUNNING,
               image: "ghcr.io/immich-app/immich-server:v2", composeProject: "immich", runtime: "docker", fresh: !stale, observed: !blocked,
-              age: durationFromMs(stale ? 9 * minute : 12_000), startedAt: ago(3_000 * minute), ports: ["2283/tcp"], environmentNames: ["DB_PASSWORD"], memoryLimitBytes: 2n << 30n,
+              age: durationFromMs(stale ? 9 * minute : 12_000), startedAt: ago(3_000 * minute), ports: ["2283/tcp"], environmentNames: ["DB_PASSWORD"], memoryLimitBytes: 2n << 30n, runtimeId: "a1", restartPolicy: "always",
+            },
+            {
+              id: "arch/docker/immich-db", node: "arch", kind: WorkloadKind.CONTAINER, name: "immich-db", state: ObservedState.RUNNING,
+              image: "postgres:17", composeProject: "immich", runtime: "docker", fresh: !stale, age: durationFromMs(stale ? 9 * minute : 12_000), runtimeId: "a2",
+            },
+            {
+              id: "arch/docker/backup", node: "arch", kind: WorkloadKind.CONTAINER, name: "backup", state: ObservedState.RUNNING, image: "backup:1", composeProject: "immich",
+              runtime: "docker", fresh: !stale, age: durationFromMs(stale ? 9 * minute : 12_000), runtimeId: "a3", takeoverProblem: "the runtime deletes it when it stops",
             },
             { id: "arch/libvirt/win11", node: "arch", kind: WorkloadKind.VM, name: "win11", state: ObservedState.STOPPED, runtime: "libvirt", fresh: !stale, age: durationFromMs(stale ? 9 * minute : 12_000) },
           ],

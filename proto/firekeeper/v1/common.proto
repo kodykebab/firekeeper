@@ -143,6 +143,8 @@ message Workload {
   string public_url = 26;
   // Why a public workload has no address yet, or what to do about it.
   string public_problem = 27;
+  // Another tool created the container, and Firekeeper only starts and stops it.
+  bool existing = 28;
 }
 
 // Change identifies one change request. A retry uses the same request ID.

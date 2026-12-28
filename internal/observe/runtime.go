@@ -18,10 +18,11 @@ import (
 	"github.com/moby/moby/client"
 
 	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/takeover"
 )
 
 const (
-	labelAuthority      = "io.firekeeper.authority"
+	labelAuthority      = takeover.LabelAuthority
 	labelHelper         = "io.firekeeper.helper"
 	labelComposeProject = "com.docker.compose.project"
 	labelPodmanCompose  = "io.podman.compose.project"
@@ -33,6 +34,8 @@ var errReadOnly = errors.New("this client only reads")
 // connection refuses every request that is not a read.
 type Runtime struct {
 	name string
+	// managed means that Firekeeper runs its own containers here too.
+	managed bool
 	// The interface hides the other methods of the client from this package.
 	client reader
 	close  func() error
@@ -45,13 +48,13 @@ type reader interface {
 	Events(context.Context, client.EventsListOptions) client.EventsResult
 }
 
-// NewRuntime returns a reader for the socket, such as unix:///run/docker.sock.
-func NewRuntime(socket string) (*Runtime, error) {
+// NewRuntime returns a reader for the socket, such as unix:///run/docker.sock. Managed says that the agent uses the same one.
+func NewRuntime(socket string, managed bool) (*Runtime, error) {
 	connection, err := client.New(client.WithHost(socket), client.WithHTTPRequestHook(refuseChanges))
 	if err != nil {
 		return nil, err
 	}
-	return &Runtime{name: strings.TrimPrefix(socket, "unix://"), client: connection, close: connection.Close}, nil
+	return &Runtime{name: strings.TrimPrefix(socket, "unix://"), managed: managed, client: connection, close: connection.Close}, nil
 }
 
 func refuseChanges(request *http.Request) error {
@@ -72,15 +75,15 @@ type found struct {
 	domainUUID  string
 }
 
-// list returns the containers that do not belong to the authority.
-func (r *Runtime) list(ctx context.Context, authority string) ([]found, error) {
+// list returns the containers that do not belong to the authority and that no workload took over.
+func (r *Runtime) list(ctx context.Context, authority string, takenOver map[string]bool) ([]found, error) {
 	list, err := r.client.ContainerList(ctx, client.ContainerListOptions{All: true})
 	if err != nil {
 		return nil, err
 	}
 	var result []found
 	for _, item := range list.Items {
-		if item.Labels[labelAuthority] == authority || item.Labels[labelHelper] != "" {
+		if item.Labels[labelAuthority] == authority || item.Labels[labelHelper] != "" || takenOver[item.ID] {
 			continue
 		}
 		details, err := r.client.ContainerInspect(ctx, item.ID, client.ContainerInspectOptions{})
@@ -120,7 +123,7 @@ func (r *Runtime) logs(ctx context.Context, name string, follow bool, tail int, 
 func (r *Runtime) describe(item container.Summary, details container.InspectResponse) found {
 	name := strings.TrimPrefix(details.Name, "/")
 	result := found{Discovered: model.Discovered{
-		Key: model.DiscoveryKey(r.name, name), Kind: model.DiscoveredContainer, Runtime: r.name, Name: name, Image: item.Image,
+		Key: model.DiscoveryKey(r.name, name), Kind: model.DiscoveredContainer, Runtime: r.name, Name: name, Image: item.Image, RuntimeID: details.ID,
 	}}
 	if details.State != nil {
 		result.State, result.RawState = observed(string(details.State.Status)), string(details.State.Status)
@@ -141,8 +144,14 @@ func (r *Runtime) describe(item container.Summary, details container.InspectResp
 		slices.Sort(result.EnvironmentNames)
 	}
 	if details.HostConfig != nil {
-		result.RestartPolicy, result.MemoryLimitBytes = string(details.HostConfig.RestartPolicy.Name), details.HostConfig.Memory
+		result.RestartPolicy, result.MemoryLimitBytes = takeover.RestartPolicy(details), details.HostConfig.Memory
 		result.hostNetwork = details.HostConfig.NetworkMode.IsHost()
+	}
+	if details.Config != nil && details.HostConfig != nil {
+		result.TakeoverProblem = takeover.Problem(details)
+	}
+	if !r.managed {
+		result.TakeoverProblem = "it runs in another runtime than the one that the agent uses"
 	}
 	for _, mount := range details.Mounts {
 		source := mount.Source

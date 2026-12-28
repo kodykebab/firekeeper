@@ -21,8 +21,9 @@ var ErrImageMissing = fmt.Errorf("%w: the image is missing", ErrRefused)
 
 // Containers controls the containers that carry the labels of one authority.
 type Containers interface {
-	// List returns every container of the authority. An error means that nothing is known.
-	List(ctx context.Context) ([]model.Instance, error)
+	// List returns every container of the authority, and the ones of other tools with these IDs. It leaves out missing
+	// ones. An error means that nothing is known.
+	List(ctx context.Context, existing []string) ([]model.Instance, error)
 	// Pull fetches an image and returns its digest reference.
 	Pull(ctx context.Context, image string) (string, error)
 	// Create makes a container under its unique name.
@@ -34,6 +35,8 @@ type Containers interface {
 	// Freeze stops all processes of a running container without ending them. Its memory stays.
 	Freeze(ctx context.Context, id string) error
 	Thaw(ctx context.Context, id string) error
+	// SetRestartPolicy changes an existing container without a restart.
+	SetRestartPolicy(ctx context.Context, id, policy string) error
 	// Delete removes a container that does not run. It fails for a running one.
 	Delete(ctx context.Context, id string) error
 	// Dial connects to a TCP port inside the container.

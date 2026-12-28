@@ -68,7 +68,7 @@ func fakeRuntime(t *testing.T) (*Runtime, func() []string) {
 		}
 	})}
 	go server.Serve(listener)
-	runtime, err := NewRuntime("unix://" + path)
+	runtime, err := NewRuntime("unix://"+path, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func fakeRuntime(t *testing.T) (*Runtime, func() []string) {
 
 func TestDiscoveredContainerHasNoSecret(t *testing.T) {
 	runtime, _ := fakeRuntime(t)
-	workloads, err := runtime.list(t.Context(), "home")
+	workloads, err := runtime.list(t.Context(), "home", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestDiscoveredContainerHasNoSecret(t *testing.T) {
 	want := model.Discovered{
 		Key: model.DiscoveryKey(runtime.name, "shop-db-1"), Kind: "CONTAINER", Runtime: runtime.name, Name: "shop-db-1", State: model.ObservedRunning, RawState: "running",
 		StartedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), Image: "postgres:17", ComposeProject: "shop", Ports: []string{"127.0.0.1:5432->5432/tcp"},
-		Mounts: []string{"shop_data:/data"}, Networks: []string{"shop_default"}, RestartPolicy: "always", EnvironmentNames: []string{"EMPTY", "PASSWORD"}, MemoryLimitBytes: 1 << 20,
+		Mounts: []string{"shop_data:/data"}, Networks: []string{"shop_default"}, RestartPolicy: "always", RuntimeID: "a1", EnvironmentNames: []string{"EMPTY", "PASSWORD"}, MemoryLimitBytes: 1 << 20,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
@@ -145,7 +145,7 @@ func (o *Observer) discoverOnce(t *testing.T) {
 
 func TestFailedRuntimeIsNamed(t *testing.T) {
 	working, _ := fakeRuntime(t)
-	broken, err := NewRuntime("unix:///nonexistent/socket")
+	broken, err := NewRuntime("unix:///nonexistent/socket", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestRealRuntime(t *testing.T) {
 	if socket == "" {
 		t.Skip("FIREKEEPER_TEST_RUNTIME is not set")
 	}
-	runtime, err := NewRuntime(socket)
+	runtime, err := NewRuntime(socket, true)
 	if err != nil {
 		t.Fatal(err)
 	}

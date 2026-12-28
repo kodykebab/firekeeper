@@ -19,6 +19,8 @@ func decideContainer(in Input) Decision {
 		return in.keepStopped()
 	case in.Still:
 		return in.holdStill()
+	case in.Intent.TakesOver():
+		return in.decideExisting()
 	}
 	current, older, problem := in.sortInstances()
 	if problem != nil {

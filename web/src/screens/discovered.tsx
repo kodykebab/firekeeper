@@ -1,4 +1,5 @@
 import { Button } from "@carbon/react";
+import { Link } from "react-router";
 
 import { ObservedState, WorkloadKind } from "../gen/firekeeper/v1/common_pb";
 import type { Discovered } from "../gen/firekeeper/v1/node_pb";
@@ -16,7 +17,7 @@ export function DiscoveredScreen() {
   const live = useLive(load);
   return (
     <Screen title="Discovered" live={live}>
-      <p>These workloads exist on your nodes, but Firekeeper does not manage them. It never changes them. Observe one to record its metrics and events.</p>
+      <p>These workloads exist on your nodes, but Firekeeper does not manage them. It never changes them. Observe one to record its metrics and events, or manage a container to start and stop it here.</p>
       <Loaded live={live}>
         {({ workloads, failedRuntimes }) => (
           <>
@@ -32,7 +33,7 @@ export function DiscoveredScreen() {
               <p className="empty">Nothing found. Every workload on your nodes belongs to a stack.</p>
             )}
             {[...Map.groupBy(workloads, groupOf)].map(([group, members]) => (
-              <Section key={group} title={group}>
+              <Section key={group} title={group} action={<ManageProject members={members} />}>
                 <Rows
                   label={group}
                   rows={members}
@@ -42,6 +43,7 @@ export function DiscoveredScreen() {
                     { title: "Name", cell: (workload) => <Details workload={workload} /> },
                     { title: "State", cell: (workload) => <DiscoveredState workload={workload} receivedAt={live.receivedAt} /> },
                     { title: "Runtime", cell: (workload) => workload.runtime },
+                    { title: "Managed", cell: (workload) => canManage(workload) && <Link to={manageAddress([workload])} aria-label={`Manage ${workload.name}`}>Manage</Link> },
                     { title: "Observed", cell: (workload) => <ObserveButton workload={workload} refresh={live.refresh} /> },
                   ]}
                 />
@@ -52,6 +54,18 @@ export function DiscoveredScreen() {
       </Loaded>
     </Screen>
   );
+}
+
+const canManage = (workload: Discovered) => workload.runtimeId !== "" && !workload.takeoverProblem;
+
+const manageAddress = (members: Discovered[]) => `/apply?${new URLSearchParams(members.map(({ id }) => ["adopt", id]))}`;
+
+/** The containers of one project usually need each other, so they become one stack. */
+function ManageProject({ members }: { members: Discovered[] }) {
+  const project = members[0].composeProject;
+  const containers = members.filter(canManage);
+  if (!project || containers.length < 2) return null;
+  return <Link to={manageAddress(containers)}>{containers.length === members.length ? `Manage all of ${project}` : `Manage ${containers.length} of ${members.length} in ${project}`}</Link>;
 }
 
 function DiscoveredState({ workload, receivedAt }: { workload: Discovered; receivedAt: number }) {
@@ -72,6 +86,7 @@ function Details({ workload }: { workload: Discovered }) {
     ["Networks", workload.networks.join(", ")],
     ["Restart policy", workload.restartPolicy],
     ["Memory limit", workload.memoryLimitBytes ? bytes(workload.memoryLimitBytes) : "none"],
+    ["Not manageable", workload.takeoverProblem],
     ["Environment names", workload.environmentNames.join(", ")],
   ];
   return (

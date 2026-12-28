@@ -117,6 +117,8 @@ func (e *Engine) call(ctx context.Context, workload store.Workload, decision pla
 		return "", e.containers.Freeze(ctx, decision.Target)
 	case planner.ActionThaw:
 		return "", e.containers.Thaw(ctx, decision.Target)
+	case planner.ActionSetRestart:
+		return "", e.containers.SetRestartPolicy(ctx, decision.Target, workload.Intent.RestartPolicy())
 	}
 	return "", fmt.Errorf("%w: %s is not a call", runtime.ErrRefused, decision.Action)
 }

@@ -231,8 +231,24 @@ tunnel() {
 }
 
 discover() {
-	podman run -d --name old -e PASS=canary docker.io/library/busybox:1.37 sleep 9999 >/dev/null
+	podman run -d --name old --restart always -e PASS=canary docker.io/library/busybox:1.37 sh -c "trap 'exit 0' TERM; while :; do sleep 0.2; done" >/dev/null
 	wait_for "the existing container is found" "fk discover | grep old"
+	id=$(podman inspect -f '{{.Id}}' old)
+	fk adopt "$(fk discover | awk '$3 == "old" { print $1 }')" --yes --wait
+	[ "$(podman inspect -f '{{.Id}} {{.State.Status}} {{.HostConfig.RestartPolicy.Name}}' old)" = "$id running no" ]
+	fk stop old/old --wait
+	[ "$(podman inspect -f '{{.State.Status}}' old)" = exited ]
+	fk start old/old --wait
+	echo "ok: Firekeeper controls the existing container"
+}
+
+# give_back runs after a restart of the host.
+give_back() {
+	wait_for "the existing container runs again after the restart" "fk status | grep 'old/old.* running'"
+	started=$(podman inspect -f '{{.Id}} {{.State.StartedAt}}' old)
+	fk rm old --yes --wait
+	[ "$(podman inspect -f '{{.Id}} {{.State.StartedAt}} {{.State.Status}} {{.HostConfig.RestartPolicy.Name}}' old)" = "$started running always" ]
+	echo "ok: the container is as it was before"
 }
 
 # restore loses the controller after a change that no snapshot has.

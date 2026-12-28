@@ -72,6 +72,9 @@ const (
 	// DiscoveryServiceUnobserveProcedure is the fully-qualified name of the DiscoveryService's
 	// Unobserve RPC.
 	DiscoveryServiceUnobserveProcedure = "/firekeeper.v1.DiscoveryService/Unobserve"
+	// DiscoveryServiceDraftTakeoverProcedure is the fully-qualified name of the DiscoveryService's
+	// DraftTakeover RPC.
+	DiscoveryServiceDraftTakeoverProcedure = "/firekeeper.v1.DiscoveryService/DraftTakeover"
 	// MetricsServiceQueryProcedure is the fully-qualified name of the MetricsService's Query RPC.
 	MetricsServiceQueryProcedure = "/firekeeper.v1.MetricsService/Query"
 	// MetricsServiceListIdleProcedure is the fully-qualified name of the MetricsService's ListIdle RPC.
@@ -451,6 +454,8 @@ type DiscoveryServiceClient interface {
 	List(context.Context, *connect.Request[v1.DiscoveryServiceListRequest]) (*connect.Response[v1.DiscoveryServiceListResponse], error)
 	Observe(context.Context, *connect.Request[v1.ObserveRequest]) (*connect.Response[v1.ObserveResponse], error)
 	Unobserve(context.Context, *connect.Request[v1.UnobserveRequest]) (*connect.Response[v1.UnobserveResponse], error)
+	// Writes the manifest that takes over a container as it is. It changes nothing.
+	DraftTakeover(context.Context, *connect.Request[v1.DraftTakeoverRequest]) (*connect.Response[v1.DraftTakeoverResponse], error)
 }
 
 // NewDiscoveryServiceClient constructs a client for the firekeeper.v1.DiscoveryService service. By
@@ -482,14 +487,21 @@ func NewDiscoveryServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(discoveryServiceMethods.ByName("Unobserve")),
 			connect.WithClientOptions(opts...),
 		),
+		draftTakeover: connect.NewClient[v1.DraftTakeoverRequest, v1.DraftTakeoverResponse](
+			httpClient,
+			baseURL+DiscoveryServiceDraftTakeoverProcedure,
+			connect.WithSchema(discoveryServiceMethods.ByName("DraftTakeover")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // discoveryServiceClient implements DiscoveryServiceClient.
 type discoveryServiceClient struct {
-	list      *connect.Client[v1.DiscoveryServiceListRequest, v1.DiscoveryServiceListResponse]
-	observe   *connect.Client[v1.ObserveRequest, v1.ObserveResponse]
-	unobserve *connect.Client[v1.UnobserveRequest, v1.UnobserveResponse]
+	list          *connect.Client[v1.DiscoveryServiceListRequest, v1.DiscoveryServiceListResponse]
+	observe       *connect.Client[v1.ObserveRequest, v1.ObserveResponse]
+	unobserve     *connect.Client[v1.UnobserveRequest, v1.UnobserveResponse]
+	draftTakeover *connect.Client[v1.DraftTakeoverRequest, v1.DraftTakeoverResponse]
 }
 
 // List calls firekeeper.v1.DiscoveryService.List.
@@ -507,11 +519,18 @@ func (c *discoveryServiceClient) Unobserve(ctx context.Context, req *connect.Req
 	return c.unobserve.CallUnary(ctx, req)
 }
 
+// DraftTakeover calls firekeeper.v1.DiscoveryService.DraftTakeover.
+func (c *discoveryServiceClient) DraftTakeover(ctx context.Context, req *connect.Request[v1.DraftTakeoverRequest]) (*connect.Response[v1.DraftTakeoverResponse], error) {
+	return c.draftTakeover.CallUnary(ctx, req)
+}
+
 // DiscoveryServiceHandler is an implementation of the firekeeper.v1.DiscoveryService service.
 type DiscoveryServiceHandler interface {
 	List(context.Context, *connect.Request[v1.DiscoveryServiceListRequest]) (*connect.Response[v1.DiscoveryServiceListResponse], error)
 	Observe(context.Context, *connect.Request[v1.ObserveRequest]) (*connect.Response[v1.ObserveResponse], error)
 	Unobserve(context.Context, *connect.Request[v1.UnobserveRequest]) (*connect.Response[v1.UnobserveResponse], error)
+	// Writes the manifest that takes over a container as it is. It changes nothing.
+	DraftTakeover(context.Context, *connect.Request[v1.DraftTakeoverRequest]) (*connect.Response[v1.DraftTakeoverResponse], error)
 }
 
 // NewDiscoveryServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -539,6 +558,12 @@ func NewDiscoveryServiceHandler(svc DiscoveryServiceHandler, opts ...connect.Han
 		connect.WithSchema(discoveryServiceMethods.ByName("Unobserve")),
 		connect.WithHandlerOptions(opts...),
 	)
+	discoveryServiceDraftTakeoverHandler := connect.NewUnaryHandler(
+		DiscoveryServiceDraftTakeoverProcedure,
+		svc.DraftTakeover,
+		connect.WithSchema(discoveryServiceMethods.ByName("DraftTakeover")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/firekeeper.v1.DiscoveryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case DiscoveryServiceListProcedure:
@@ -547,6 +572,8 @@ func NewDiscoveryServiceHandler(svc DiscoveryServiceHandler, opts ...connect.Han
 			discoveryServiceObserveHandler.ServeHTTP(w, r)
 		case DiscoveryServiceUnobserveProcedure:
 			discoveryServiceUnobserveHandler.ServeHTTP(w, r)
+		case DiscoveryServiceDraftTakeoverProcedure:
+			discoveryServiceDraftTakeoverHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -566,6 +593,10 @@ func (UnimplementedDiscoveryServiceHandler) Observe(context.Context, *connect.Re
 
 func (UnimplementedDiscoveryServiceHandler) Unobserve(context.Context, *connect.Request[v1.UnobserveRequest]) (*connect.Response[v1.UnobserveResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.DiscoveryService.Unobserve is not implemented"))
+}
+
+func (UnimplementedDiscoveryServiceHandler) DraftTakeover(context.Context, *connect.Request[v1.DraftTakeoverRequest]) (*connect.Response[v1.DraftTakeoverResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.DiscoveryService.DraftTakeover is not implemented"))
 }
 
 // MetricsServiceClient is a client for the firekeeper.v1.MetricsService service.

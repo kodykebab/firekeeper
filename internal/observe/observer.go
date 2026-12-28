@@ -211,8 +211,12 @@ func (o *Observer) scan(ctx context.Context) Inventory {
 		}
 		all = append(all, workloads...)
 	}
+	takenOver := map[string]bool{}
+	for _, target := range o.options.Managed() {
+		takenOver[target.ContainerID] = true
+	}
 	for _, runtime := range o.options.Runtimes {
-		add(runtime.name, func(ctx context.Context) ([]found, error) { return runtime.list(ctx, o.options.Authority) })
+		add(runtime.name, func(ctx context.Context) ([]found, error) { return runtime.list(ctx, o.options.Authority, takenOver) })
 	}
 	if o.options.Domains != nil {
 		add(domainRuntime, o.domains)

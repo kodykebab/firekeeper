@@ -52,6 +52,14 @@ func (c *Containers) Add(container model.Instance) {
 	c.names[container.RuntimeID] = container.RuntimeID
 }
 
+// AddExisting puts a container into the runtime that another tool created and that Firekeeper can take over.
+func (c *Containers) AddExisting(container model.Instance) {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	c.instances[container.RuntimeID] = &instance{Instance: container, name: container.RuntimeID, existing: true}
+	c.names[container.RuntimeID] = container.RuntimeID
+}
+
 func (c *Containers) change(workload string, from model.ObservedState, apply func(*instance)) {
 	c.mutex.Lock()
 	for _, target := range c.instances {

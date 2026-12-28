@@ -130,6 +130,9 @@ func (a *Agent) managed() []observe.Target {
 		if workload.Intent.IsVM() {
 			target.DomainUUID = workload.Intent.VM.DomainUUID
 		}
+		if workload.Intent.TakesOver() {
+			target.ContainerID, target.HostNetwork = workload.Intent.Container.Existing.ID, instance.HostNetwork
+		}
 		targets = append(targets, target)
 	}
 	return targets

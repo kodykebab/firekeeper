@@ -49,7 +49,7 @@ A workload has either `container` or `vm`.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `container` | | [A container](#containers) that Firekeeper creates |
+| `container` | | [A container](#containers) |
 | `vm` | | [An existing VM](#vms) |
 | `health` | None | [A health check](#health-checks) |
 | `on_unhealthy` | `none` | `restart` restarts an unhealthy container. It needs a health check. |
@@ -67,6 +67,7 @@ A dependency only controls the order of the start. When it fails later, the work
 
 | Key | Default | Meaning |
 | --- | --- | --- |
+| `existing` | | [A container of another tool](#existing-containers), instead of all other keys |
 | `image` | | An image with a tag or a digest. A short name means `docker.io`. |
 | `build` | | `{ dockerfile: Dockerfile }` runs the image that [`fk deploy`](deploy.md) builds. The path is relative to the directory of the app. |
 | `memory` | Required | A hard limit with a unit: `Ki`, `Mi`, `Gi` or `Ti`. Swap is off. |
@@ -98,6 +99,24 @@ Firekeeper looks up an image tag once and keeps that exact image. `fk apply --pu
 Firekeeper creates a new container when the configuration changes, and after `fk restart`, `fk retry` or a stop and start. The new container starts without the data that the old one kept outside a volume.
 
 Some images declare a volume of their own for their data. Add a volume to the stack and mount it at that path. Until then, `fk status`, `fk show`, `fk diff` and the UI show a warning with the path. The old data stays on the host in a volume of the runtime, and Firekeeper never deletes it.
+
+### Existing containers
+
+`existing` binds a container that another tool created. [`fk adopt`](adopt.md) writes these lines for you:
+
+```yaml
+workloads:
+  db:
+    container:
+      existing: { id: 5d3f0c..., restart: always }
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `id` | Required | The full ID of the container, with 64 characters |
+| `restart` | Required | The restart policy that the container has now. Firekeeper switches it off and puts it back after `fk rm`. |
+
+The container keeps its own settings, so `lan` is the only other key of `container` that you can use. A route to it needs `lan: true`, because Firekeeper cannot isolate it. `idle` is not possible.
 
 ## Network
 

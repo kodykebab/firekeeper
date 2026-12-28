@@ -74,6 +74,8 @@ type Intent struct {
 
 // Container is the configuration of a container workload.
 type Container struct {
+	// Existing replaces all other fields except LAN.
+	Existing *ExistingContainer `json:"existing,omitempty"`
 	// Image is empty for a build that nobody deployed yet.
 	Image       string           `json:"image"`
 	Build       *Build           `json:"build,omitempty"`
@@ -176,12 +178,12 @@ func (i Intent) InstanceGeneration() uint64 {
 // Exclusive reports whether two containers of the workload must never run together, because they
 // would write to one volume or need the same port of the node.
 func (i Intent) Exclusive() bool {
-	return i.IsVM() || len(i.Volumes) > 0 || len(i.Container.Ports) > 0
+	return i.IsVM() || i.TakesOver() || len(i.Volumes) > 0 || len(i.Container.Ports) > 0
 }
 
 // Isolated reports whether the container must not connect to private addresses outside its stack.
 func (i Intent) Isolated() bool {
-	return !i.IsVM() && !i.Container.LAN && (i.Container.Build != nil || i.Route != nil || i.Container.Isolate)
+	return !i.IsVM() && !i.TakesOver() && !i.Container.LAN && (i.Container.Build != nil || i.Route != nil || i.Container.Isolate)
 }
 
 // SecretNames returns the names of the secrets that the workload needs.
@@ -231,7 +233,12 @@ func (i Intent) Validate() error {
 	if i.RestartOnUnhealthy && (i.Health == nil || i.IsVM()) {
 		return fmt.Errorf("workload %s: restart on unhealthy needs a container with a health check", i.WorkloadID)
 	}
-	if i.FreezeAfter != 0 && (i.FreezeAfter < 0 || i.IsVM() || len(i.Container.Ports) > 0) {
+	if i.Container != nil {
+		if err := i.Container.Problem(); err != nil {
+			return fmt.Errorf("workload %s: %w", i.WorkloadID, err)
+		}
+	}
+	if i.FreezeAfter != 0 && (i.FreezeAfter < 0 || i.IsVM() || i.TakesOver() || len(i.Container.Ports) > 0) {
 		return fmt.Errorf("workload %s: only a container without ports can freeze when it is idle", i.WorkloadID)
 	}
 	if i.StopAfter != 0 && (i.StopAfter < 0 || i.FreezeAfter == 0) {

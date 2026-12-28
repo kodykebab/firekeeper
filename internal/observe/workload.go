@@ -20,6 +20,7 @@ type Target struct {
 	// ProcessID is the main process of a container. DomainUUID selects a VM instead.
 	ProcessID   int
 	DomainUUID  string
+	ContainerID string // set for an existing container
 	StartedAt   time.Time
 	HostNetwork bool
 	// Idles means that the workload may sleep when nobody uses it.

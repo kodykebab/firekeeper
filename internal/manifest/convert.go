@@ -7,6 +7,7 @@ import (
 	"maps"
 	"path"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -124,6 +125,9 @@ func (w workload) intent(d document) (model.Intent, error) {
 		if problem := route.Problem(); problem != "" {
 			return intent, errors.New(problem)
 		}
+		if intent.TakesOver() && !intent.Container.LAN {
+			return intent, errors.New("a route to an existing container needs container.lan: true, because Firekeeper cannot keep this container away from your local network")
+		}
 		intent.Route = &route
 	}
 	return intent, w.setDependencies(&intent, d)
@@ -152,6 +156,9 @@ func (w workload) setKind(intent *model.Intent, d document) error {
 }
 
 func (c container) model(d document) (*model.Container, error) {
+	if c.Existing != nil {
+		return c.takeover()
+	}
 	image, build, err := c.source()
 	switch {
 	case err != nil:
@@ -198,6 +205,20 @@ func (c container) model(d document) (*model.Container, error) {
 			return nil, fmt.Errorf("container.ports: %w", err)
 		}
 		result.Ports = append(result.Ports, converted)
+	}
+	return result, nil
+}
+
+// takeover returns the binding of an existing container, which has no other settings.
+func (c container) takeover() (*model.Container, error) {
+	rest := c
+	rest.Existing, rest.LAN = nil, false
+	if !reflect.DeepEqual(rest, container{}) {
+		return nil, errors.New("container: an existing container keeps its own settings. Only existing and lan are possible")
+	}
+	result := &model.Container{Existing: &model.ExistingContainer{ID: c.Existing.ID, RestartPolicy: c.Existing.Restart}, LAN: c.LAN}
+	if err := result.Problem(); err != nil {
+		return nil, fmt.Errorf("container.%w", err)
 	}
 	return result, nil
 }
@@ -250,6 +271,8 @@ func (w workload) setIdle(intent *model.Intent) error {
 		return nil
 	case w.VM != nil:
 		return errors.New("idle needs a container")
+	case w.Container.Existing != nil:
+		return errors.New("idle does not work with an existing container, because Firekeeper does not see who uses its ports")
 	case len(w.Container.Ports) > 0:
 		return errors.New("idle does not work with container.ports, because Firekeeper does not see who uses a port of the node")
 	case w.Idle.FreezeAfter < duration(minimumIdle):

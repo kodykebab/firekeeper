@@ -52,13 +52,19 @@ type route struct {
 	PublicHost string `yaml:"public_host,omitempty"`
 }
 
+type existing struct {
+	ID      string `yaml:"id"`
+	Restart string `yaml:"restart"`
+}
+
 type container struct {
+	Existing  *existing        `yaml:"existing,omitempty"`
 	Image     string           `yaml:"image,omitempty"`
 	Build     *build           `yaml:"build,omitempty"`
 	Command   []string         `yaml:"command,omitempty"`
 	Arguments []string         `yaml:"args,omitempty"`
 	User      string           `yaml:"user,omitempty"`
-	Memory    size             `yaml:"memory"`
+	Memory    size             `yaml:"memory,omitempty"`
 	CPUs      float64          `yaml:"cpus,omitempty"`
 	Init      bool             `yaml:"init,omitempty"`
 	Env       map[string]value `yaml:"env,omitempty"`

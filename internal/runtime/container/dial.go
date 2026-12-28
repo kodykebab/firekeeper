@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -24,6 +25,9 @@ func (d *Driver) Dial(ctx context.Context, id string, port uint16) (net.Conn, er
 	before, err := d.running(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if before.HostConfig.NetworkMode.IsHost() {
+		return new(net.Dialer).DialContext(ctx, "tcp", netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), port).String())
 	}
 	rootless, err := d.isRootless()
 	if err != nil {
@@ -72,7 +76,7 @@ func (d *Driver) running(ctx context.Context, id string) (container.InspectRespo
 		return container.InspectResponse{}, err
 	}
 	details := result.Container
-	if details.Config.Labels[labelAuthority] != d.authority {
+	if existing := d.existing.Load(); !d.created(details) && (existing == nil || !slices.Contains(*existing, id)) {
 		return details, errors.New("the container does not belong to this authority")
 	}
 	if !details.State.Running || details.State.Pid <= 0 {

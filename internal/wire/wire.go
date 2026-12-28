@@ -135,7 +135,7 @@ func FromDiscovered(workload model.Discovered) *pb.Discovered {
 		RawState: workload.RawState, StartedAt: FromTime(workload.StartedAt), Image: workload.Image,
 		ComposeProject: workload.ComposeProject, VagrantDirectory: workload.VagrantDirectory, Ports: workload.Ports, Mounts: workload.Mounts,
 		Networks: workload.Networks, RestartPolicy: workload.RestartPolicy, EnvironmentNames: workload.EnvironmentNames,
-		MemoryLimitBytes: workload.MemoryLimitBytes,
+		MemoryLimitBytes: workload.MemoryLimitBytes, RuntimeId: workload.RuntimeID, TakeoverProblem: workload.TakeoverProblem,
 	}
 }
 
@@ -148,7 +148,7 @@ func ToDiscovered(message *pb.Discovered) model.Discovered {
 		RawState: message.GetRawState(), StartedAt: ToTime(message.GetStartedAt()), Image: message.GetImage(),
 		ComposeProject: message.GetComposeProject(), VagrantDirectory: message.GetVagrantDirectory(), Ports: message.GetPorts(), Mounts: message.GetMounts(),
 		Networks: message.GetNetworks(), RestartPolicy: message.GetRestartPolicy(), EnvironmentNames: message.GetEnvironmentNames(),
-		MemoryLimitBytes: message.GetMemoryLimitBytes(),
+		MemoryLimitBytes: message.GetMemoryLimitBytes(), RuntimeID: message.GetRuntimeId(), TakeoverProblem: message.GetTakeoverProblem(),
 	}
 	if workload.State == "" {
 		workload.State = model.ObservedUnknown

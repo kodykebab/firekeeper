@@ -175,7 +175,7 @@ func run(ctx context.Context, configuration agent.Configuration) error {
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	var observed []*observe.Runtime
 	for _, socket := range configuration.Sockets() {
-		runtime, err := observe.NewRuntime(socket)
+		runtime, err := observe.NewRuntime(socket, socket == configuration.Runtime)
 		if err != nil {
 			return fmt.Errorf("observe %s: %w", socket, err)
 		}

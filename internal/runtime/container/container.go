@@ -15,20 +15,23 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/containerd/errdefs"
 	"github.com/distribution/reference"
 	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/events"
 	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/client"
 
 	"github.com/kodykebab/firekeeper/internal/model"
 	"github.com/kodykebab/firekeeper/internal/runtime"
+	"github.com/kodykebab/firekeeper/internal/takeover"
 )
 
 const (
-	labelAuthority  = "io.firekeeper.authority"
+	labelAuthority  = takeover.LabelAuthority
 	labelWorkload   = "io.firekeeper.workload"
 	labelGeneration = "io.firekeeper.generation"
 	labelName       = "io.firekeeper.name"
@@ -46,6 +49,8 @@ type Driver struct {
 	// lanAddress returns the address for the ports with `bind: lan`.
 	lanAddress func() (string, error)
 	registry   runtime.Registry
+	// existing holds the IDs of the last List that belong to other tools.
+	existing atomic.Pointer[[]string]
 	// networks keeps a network from being removed while a new container needs it.
 	networks sync.Mutex
 }
@@ -72,16 +77,23 @@ func New(options Options) (*Driver, error) {
 func (d *Driver) Close() error { return d.client.Close() }
 
 // List implements runtime.Containers.
-func (d *Driver) List(ctx context.Context) ([]model.Instance, error) {
+func (d *Driver) List(ctx context.Context, existing []string) ([]model.Instance, error) {
+	d.existing.Store(&existing)
 	// Podman 4.9.3 finds nothing for a label filter without a value.
 	filters := client.Filters{}.Add("label", labelAuthority+"="+d.authority)
 	list, err := d.client.ContainerList(ctx, client.ContainerListOptions{All: true, Filters: filters})
 	if err != nil {
 		return nil, err
 	}
-	var instances []model.Instance
+	ids := slices.Clone(existing)
 	for _, item := range list.Items {
-		result, err := d.client.ContainerInspect(ctx, item.ID, client.ContainerInspectOptions{})
+		if !slices.Contains(existing, item.ID) {
+			ids = append(ids, item.ID)
+		}
+	}
+	var instances []model.Instance
+	for _, id := range ids {
+		result, err := d.client.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
 		// Podman 4.9.3 answers 500 when the container disappears during the call.
 		if errdefs.IsNotFound(err) || err != nil && strings.Contains(err.Error(), "no such container") {
 			continue
@@ -89,7 +101,11 @@ func (d *Driver) List(ctx context.Context) ([]model.Instance, error) {
 		if err != nil {
 			return nil, err
 		}
-		instances = append(instances, instance(result.Container))
+		found := instance(result.Container)
+		if slices.Contains(existing, id) {
+			found = existingInstance(result.Container)
+		}
+		instances = append(instances, found)
 	}
 	return instances, nil
 }
@@ -263,6 +279,9 @@ func (d *Driver) Delete(ctx context.Context, id string) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", runtime.ErrRefused, err)
 	}
+	if !d.created(details.Container) {
+		return fmt.Errorf("%w: another tool created the container", runtime.ErrRefused)
+	}
 	if _, err := d.client.ContainerRemove(ctx, id, client.ContainerRemoveOptions{}); err != nil {
 		return refused(err)
 	}
@@ -279,12 +298,18 @@ func (d *Driver) Delete(ctx context.Context, id string) error {
 	)
 }
 
+// created reports whether Firekeeper created the container.
+func (d *Driver) created(details container.InspectResponse) bool {
+	return details.Config.Labels[labelAuthority] == d.authority
+}
+
 // Watch implements runtime.Containers. It also keeps the firewall rules for the isolated containers.
 func (d *Driver) Watch(ctx context.Context, changed func()) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	events := d.client.Events(ctx, client.EventsListOptions{
-		Filters: client.Filters{}.Add("type", "container").Add("label", labelAuthority+"="+d.authority),
+	stream := d.client.Events(ctx, client.EventsListOptions{
+		// Another tool gave an existing container no label of Firekeeper.
+		Filters: client.Filters{}.Add("type", "container"),
 	})
 	firewall := time.NewTicker(firewallInterval)
 	defer firewall.Stop()
@@ -294,15 +319,26 @@ func (d *Driver) Watch(ctx context.Context, changed func()) error {
 			if err := d.keepFirewall(ctx); err != nil {
 				return fmt.Errorf("keep the isolated containers away from the local network: %w", err)
 			}
-		case <-events.Messages:
-			changed()
-		case err := <-events.Err:
+		case message := <-stream.Messages:
+			if d.concerns(message) {
+				changed()
+			}
+		case err := <-stream.Err:
 			if err == nil {
 				err = io.EOF
 			}
 			return err
 		}
 	}
+}
+
+func (d *Driver) concerns(message events.Message) bool {
+	if message.Actor.Attributes[labelAuthority] == d.authority {
+		return true
+	}
+	// Each health check of a container creates events and changes nothing here.
+	action, existing := string(message.Action), d.existing.Load()
+	return existing != nil && slices.Contains(*existing, message.Actor.ID) && !strings.HasPrefix(action, "exec")
 }
 
 // request sends a call that the client library does not have, or whose answer it cannot read.

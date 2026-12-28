@@ -34,15 +34,16 @@ const (
 	ActionDelete         Action = "DELETE"
 	ActionFreeze         Action = "FREEZE"
 	ActionThaw           Action = "THAW"
-	ActionReject         Action = "REJECT" // the new version failed, so the old container stays
+	ActionSetRestart     Action = "SET_RESTART_POLICY" // of an existing container
+	ActionReject         Action = "REJECT"             // the new version failed, so the old container stays
 	ActionClearOperation Action = "CLEAR_OPERATION"
-	ActionFinish         Action = "FINISH" // the removal is complete, or the VM is no longer managed
+	ActionFinish         Action = "FINISH" // the removal is complete, or the workload is no longer managed
 )
 
 // Changes reports whether the action changes a workload in the runtime.
 func (a Action) Changes() bool {
 	switch a {
-	case ActionCreate, ActionStart, ActionStop, ActionKill, ActionDelete, ActionFreeze, ActionThaw:
+	case ActionCreate, ActionStart, ActionStop, ActionKill, ActionDelete, ActionFreeze, ActionThaw, ActionSetRestart:
 		return true
 	}
 	return false

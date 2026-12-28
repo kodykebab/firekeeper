@@ -685,6 +685,8 @@ type Workload struct {
 	PublicUrl string `protobuf:"bytes,26,opt,name=public_url,json=publicUrl,proto3" json:"public_url,omitempty"`
 	// Why a public workload has no address yet, or what to do about it.
 	PublicProblem string `protobuf:"bytes,27,opt,name=public_problem,json=publicProblem,proto3" json:"public_problem,omitempty"`
+	// Another tool created the container, and Firekeeper only starts and stops it.
+	Existing      bool `protobuf:"varint,28,opt,name=existing,proto3" json:"existing,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -894,6 +896,13 @@ func (x *Workload) GetPublicProblem() string {
 	return ""
 }
 
+func (x *Workload) GetExisting() bool {
+	if x != nil {
+		return x.Existing
+	}
+	return false
+}
+
 // Change identifies one change request. A retry uses the same request ID.
 type Change struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1027,7 +1036,7 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"awakeUntil\x1aA\n" +
 	"\x13SecretVersionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xdf\x06\n" +
+	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xfb\x06\n" +
 	"\bWorkload\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05stack\x18\x02 \x01(\tR\x05stack\x12\x12\n" +
@@ -1058,7 +1067,8 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\bisolated\x18\x18 \x01(\bR\bisolated\x12\x1d\n" +
 	"\n" +
 	"public_url\x18\x1a \x01(\tR\tpublicUrl\x12%\n" +
-	"\x0epublic_problem\x18\x1b \x01(\tR\rpublicProblemJ\x04\b\x19\x10\x1a\"'\n" +
+	"\x0epublic_problem\x18\x1b \x01(\tR\rpublicProblem\x12\x1a\n" +
+	"\bexisting\x18\x1c \x01(\bR\bexistingJ\x04\b\x19\x10\x1a\"'\n" +
 	"\x06Change\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\"4\n" +

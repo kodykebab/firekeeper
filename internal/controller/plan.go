@@ -89,11 +89,17 @@ func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifes
 	public := isPublic(wanted, workloads)
 	for _, workload := range wanted.Workloads {
 		if container := workload.Intent.Container; container != nil {
-			container.Isolate = public && !container.LAN && container.Build == nil && workload.Intent.Route == nil
+			if public && container.Existing != nil && !container.LAN {
+				return stackPlan{}, invalid("%s/%s needs container.lan: true, because an app of this stack is public and Firekeeper cannot keep an existing container away from your local network", wanted.Name, workload.Intent.Name)
+			}
+			container.Isolate = public && container.Existing == nil && !container.LAN && container.Build == nil && workload.Intent.Route == nil
 		}
 		change, err := planWorkload(existing, workload, pull)
 		if err != nil {
 			return stackPlan{}, err
+		}
+		if policy := change.takesPolicy(); policy != "" {
+			plan.warnings = append(plan.warnings, "Firekeeper switches off the restart policy "+policy+" of "+workload.Intent.Name+", because it starts the container itself. `fk rm` puts it back")
 		}
 		if paths := imageVolumes[workload.Intent.Name]; len(paths) > 0 && change.replacesContainer() {
 			plan.warnings = append(plan.warnings, "the container of "+workload.Intent.Name+" keeps data in "+strings.Join(paths, " and ")+
@@ -165,7 +171,7 @@ func isPublic(wanted manifest.Stack, saved []store.Workload) bool {
 }
 
 func (c plannedChange) replacesContainer() bool {
-	return c.kind == pb.PlannedChange_PLANNED_CHANGE_UPDATE && c.intent.Container != nil && c.intent.ContainerGeneration == 0 && c.intent.Desired == model.DesiredRunning
+	return c.kind == pb.PlannedChange_PLANNED_CHANGE_UPDATE && c.intent.Container != nil && !c.intent.TakesOver() && c.intent.ContainerGeneration == 0 && c.intent.Desired == model.DesiredRunning
 }
 
 func planWorkload(existing map[string]model.Intent, wanted manifest.Workload, pull bool) (plannedChange, error) {
@@ -181,6 +187,9 @@ func planWorkload(existing map[string]model.Intent, wanted manifest.Workload, pu
 	if old.IsVM() != intent.IsVM() {
 		return plannedChange{}, invalid("%s/%s cannot change between a container and a VM", intent.Stack, intent.Name)
 	}
+	if takeoverID(old) != takeoverID(intent) {
+		return plannedChange{}, invalid("%s/%s cannot change to or from an existing container. Run `fk rm %s/%s` first", intent.Stack, intent.Name, intent.Stack, intent.Name)
+	}
 	intent.WorkloadID, intent.Generation, intent.Restart = old.WorkloadID, old.Generation, old.Restart
 	intent.ContainerGeneration = old.ContainerGeneration
 	if !wanted.StateSet {
@@ -193,7 +202,7 @@ func planWorkload(existing map[string]model.Intent, wanted manifest.Workload, pu
 		configuration.Pull = old.Container.Pull
 		if configuration.Build != nil {
 			configuration.Image = old.Container.Image // only a deploy changes it
-		} else if pull {
+		} else if pull && !intent.TakesOver() {
 			configuration.Pull++
 		}
 		intent.Container = &configuration
@@ -226,6 +235,9 @@ func (p *stackPlan) check(tx *store.Tx) error {
 	if err := checkPorts(intents); err != nil {
 		return err
 	}
+	if err := p.checkTakeovers(others); err != nil {
+		return err
+	}
 	if err := p.checkRoutes(tx); err != nil {
 		return err
 	}
@@ -252,6 +264,9 @@ func (p *stackPlan) checkBackup(tx *store.Tx, intents []model.Intent) error {
 	}
 	if slices.ContainsFunc(intents, func(intent model.Intent) bool { return intent.Stack == p.name && intent.IsVM() }) {
 		return invalid("the stack %s has a VM, and Firekeeper cannot back up VMs yet", p.name)
+	}
+	if slices.ContainsFunc(intents, func(intent model.Intent) bool { return intent.Stack == p.name && intent.TakesOver() }) {
+		return invalid("the stack %s has an existing container, and Firekeeper cannot back up its data yet. Put it into a stack without backups", p.name)
 	}
 	targets, err := tx.BackupTargets()
 	if err == nil && !slices.ContainsFunc(targets, func(target store.BackupTarget) bool { return target.Name == p.backup.Target }) {
@@ -311,6 +326,9 @@ func (p stackPlan) save(tx *store.Tx) ([]string, error) {
 			return nil, err
 		}
 		jobs = append(jobs, job)
+		if err := endObservation(tx, p.node.ID, change.intent); err != nil {
+			return nil, err
+		}
 	}
 	return jobs, tx.AddEvent(store.Event{
 		Kind: "stack.applied", Node: p.node.Name, Stack: p.name, Message: fmt.Sprintf("%d of %d workloads changed", len(jobs), len(p.changes)),

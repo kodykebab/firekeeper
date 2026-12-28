@@ -19,7 +19,7 @@ const (
 // memoryNeed is the memory that everything on a node can use.
 type memoryNeed struct {
 	total, containers, domains, observed, reserve int64
-	// unknown names the VMs that domains leaves out.
+	// unknown names the VMs and the existing containers without a known limit.
 	unknown []string
 }
 
@@ -38,7 +38,7 @@ func (c *Controller) checkMemory(ctx context.Context, tx *store.Tx, p *stackPlan
 		return err
 	}
 	for _, name := range need.unknown {
-		p.warnings = append(p.warnings, "the memory of the VM "+name+" is not known yet, so the check left it out")
+		p.warnings = append(p.warnings, "the memory limit of "+name+" is not known, so the check left it out")
 	}
 	if need.freeBytes() < 0 {
 		return invalid("the node %s has %d MiB of memory. Its containers need %d MiB, its VMs %d MiB and its observed workloads %d MiB, and %d MiB stay reserved for the host",
@@ -53,23 +53,32 @@ func (c *Controller) memoryNeed(ctx context.Context, tx *store.Tx, p *stackPlan)
 	if err != nil {
 		return need, err
 	}
-	vms := map[string]int64{}
+	limits, takenOver := map[string]int64{}, map[string]bool{}
 	for _, workload := range saved {
-		vms[workload.Intent.WorkloadID] = workload.Status.Instance.MemoryBytes
+		limits[workload.Intent.WorkloadID] = workload.Status.Instance.MemoryBytes
 	}
 	for _, intent := range p.together(saved) {
-		if !intent.IsVM() {
-			need.containers += intent.Container.MemoryBytes
-			continue
+		limit, sum := limits[intent.WorkloadID], &need.containers
+		switch {
+		case intent.IsVM():
+			sum = &need.domains
+		case intent.TakesOver():
+			id := intent.Container.Existing.ID
+			takenOver[id] = true
+			if limit == 0 {
+				limit = c.discoveries.memoryLimit(p.node.ID, id)
+			}
+		default:
+			limit = intent.Container.MemoryBytes
 		}
-		if vms[intent.WorkloadID] == 0 {
+		if limit == 0 {
 			need.unknown = append(need.unknown, intent.Stack+"/"+intent.Name)
 		}
-		need.domains += vms[intent.WorkloadID]
+		*sum += limit
 	}
 	need.total = p.node.Information.MemoryBytes
 	need.reserve = max(minimumReserveBytes, need.total/10)
-	need.observed, err = c.observedMemory(ctx, tx, p.node.ID)
+	need.observed, err = c.observedMemory(ctx, tx, p.node.ID, takenOver)
 	return need, err
 }
 
@@ -89,8 +98,8 @@ func (c *Controller) switchWarning(ctx context.Context, tx *store.Tx, node store
 }
 
 // observedMemory adds the limits of the observed workloads. One without a limit counts with its
-// recorded peak.
-func (c *Controller) observedMemory(ctx context.Context, tx *store.Tx, nodeID string) (total int64, err error) {
+// recorded peak. The ones that a plan takes over count elsewhere.
+func (c *Controller) observedMemory(ctx context.Context, tx *store.Tx, nodeID string, takenOver map[string]bool) (total int64, err error) {
 	known, err := tx.Observed(nodeID)
 	if err != nil {
 		return 0, err
@@ -98,7 +107,7 @@ func (c *Controller) observedMemory(ctx context.Context, tx *store.Tx, nodeID st
 	var unlimited []string
 	for _, observed := range known {
 		switch {
-		case observed.Workload.State == model.ObservedMissing:
+		case observed.Workload.State == model.ObservedMissing, takenOver[observed.Workload.RuntimeID]:
 		case observed.Workload.MemoryLimitBytes > 0:
 			total += observed.Workload.MemoryLimitBytes
 		default:

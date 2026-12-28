@@ -87,7 +87,14 @@ func (e *Engine) observe(ctx context.Context, workloads []store.Workload) observ
 	}
 	ctx, cancel := context.WithTimeout(ctx, listTimeout)
 	defer cancel()
-	instances, err := e.containers.List(ctx)
+	existing, ids := map[string]model.Intent{}, []string{}
+	for _, workload := range workloads {
+		if workload.Intent.TakesOver() && !workload.Finished {
+			id := workload.Intent.Container.Existing.ID
+			existing[id], ids = workload.Intent, append(ids, id)
+		}
+	}
+	instances, err := e.containers.List(ctx, ids)
 	if err != nil {
 		e.log.Warn("the runtime did not answer", "error", err)
 		result.problem = model.ReasonRuntimeUnavailable
@@ -95,6 +102,9 @@ func (e *Engine) observe(ctx context.Context, workloads []store.Workload) observ
 	}
 	result.containers = map[string][]model.Instance{}
 	for _, instance := range instances {
+		if intent, found := existing[instance.RuntimeID]; found {
+			instance.WorkloadID, instance.Authority, instance.Generation = intent.WorkloadID, e.authority, intent.InstanceGeneration()
+		}
 		if instance.Authority == e.authority {
 			result.containers[instance.WorkloadID] = append(result.containers[instance.WorkloadID], instance)
 		}

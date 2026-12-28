@@ -86,7 +86,8 @@ func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.App
 // allowApply needs rights on the node for a new stack, because the stack chooses its directories.
 func (s stackService) allowApply(ctx context.Context, plan stackPlan) error {
 	stack := plan.name
-	if plan.revision == 0 {
+	// A person with rights on one stack must not reach the other containers of the node.
+	if plan.revision == 0 || slices.ContainsFunc(plan.changes, plannedChange.takesOver) {
 		stack = ""
 	}
 	if err := callerOf(ctx).require(store.RoleAdmin, plan.node.ID, stack); err != nil {
