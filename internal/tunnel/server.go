@@ -7,12 +7,14 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/kodykebab/firekeeper/internal/identity"
+	"github.com/kodykebab/firekeeper/internal/runtime"
 )
 
 // maximumTunnels limits all connections of a server, also those without a ticket yet.
@@ -30,13 +32,18 @@ type Handlers struct {
 	Registry func(node identity.PublicKey) (http.Handler, error)
 	// Route connects the router to the port of a route, or says why it may not.
 	Route func(ctx context.Context, router identity.PublicKey, workloadID string) (net.Conn, error)
+	// Awake wakes a managed container and keeps it awake until done runs.
+	Awake func(ctx context.Context, workloadID string) (containerID string, done func(), err error)
+	// Exec runs a command in that container and never on the host. The end of the context ends the command.
+	Exec func(ctx context.Context, containerID string, request runtime.ExecRequest) (exitCode int, err error)
 }
 
-// Session is one open tunnel.
+// Session is one open tunnel or shell.
 type Session struct {
 	ID         string
 	Device     identity.PublicKey
 	WorkloadID string
+	Shell      bool
 }
 
 // Server opens tunnels for devices with a ticket.
@@ -48,6 +55,8 @@ type Server struct {
 
 	mutex sync.Mutex
 	open  map[string]openTunnel
+	// used holds the signatures of the tickets that opened a shell, until they are too old.
+	used map[string]time.Time
 }
 
 type openTunnel struct {
@@ -61,10 +70,10 @@ func NewServer(key identity.Key, log *slog.Logger, handlers Handlers) (*Server, 
 	if err != nil {
 		return nil, err
 	}
-	security.NextProtos = []string{protocol, moveProtocol, registryProtocol, routeProtocol}
+	security.NextProtos = []string{protocol, moveProtocol, registryProtocol, routeProtocol, shellProtocol}
 	return &Server{
 		Handlers: handlers, security: security, log: log,
-		slots: make(chan struct{}, maximumTunnels), open: map[string]openTunnel{},
+		slots: make(chan struct{}, maximumTunnels), open: map[string]openTunnel{}, used: map[string]time.Time{},
 	}, nil
 }
 
@@ -105,6 +114,25 @@ func (s *Server) Sessions() []Session {
 	return sessions
 }
 
+// add lists a session until the returned function runs.
+func (s *Server) add(session Session, end context.CancelFunc) (remove func()) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	s.open[session.ID] = openTunnel{session, end}
+	return func() {
+		s.mutex.Lock()
+		defer s.mutex.Unlock()
+		delete(s.open, session.ID)
+	}
+}
+
+// EndShells waits until the commands of all shells got their signal. The context of Serve must have ended.
+func (s *Server) EndShells() {
+	for slices.ContainsFunc(s.Sessions(), func(session Session) bool { return session.Shell }) {
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
 // Close ends one tunnel, if it is still open.
 func (s *Server) Close(id string) {
 	s.mutex.Lock()
@@ -127,7 +155,7 @@ func (s *Server) handle(ctx context.Context, socket net.Conn) {
 		return
 	}
 	if workload == nil {
-		return // the controller moved, or a node ended its use of the registry
+		return // the controller moved, a node ended its use of the registry, or a shell ended
 	}
 	if session.ID == "" {
 		// The router has no ticket that the controller can take back.
@@ -142,14 +170,7 @@ func (s *Server) handle(ctx context.Context, socket net.Conn) {
 	// After a half close, only the end of the workload side unblocks the last copy.
 	defer context.AfterFunc(ctx, func() { socket.Close(); workload.Close() })()
 
-	s.mutex.Lock()
-	s.open[session.ID] = openTunnel{session, cancel}
-	s.mutex.Unlock()
-	defer func() {
-		s.mutex.Lock()
-		delete(s.open, session.ID)
-		s.mutex.Unlock()
-	}()
+	defer s.add(session, cancel)()
 	log := s.log.With("device", session.Device.Fingerprint(), "workload", session.WorkloadID)
 	log.Info("a tunnel is open")
 	Join(connection, workload)
@@ -173,6 +194,8 @@ func (s *Server) accept(server context.Context, connection *tls.Conn) (Session, 
 		return Session{}, nil, s.acceptMove(ctx, connection, device)
 	case registryProtocol:
 		return Session{}, nil, s.serveRegistry(connection, device)
+	case shellProtocol:
+		return Session{}, nil, s.serveShell(server, connection, device)
 	case routeProtocol:
 		workload, err := s.acceptRoute(server, connection, device)
 		return Session{}, workload, err
@@ -183,7 +206,7 @@ func (s *Server) accept(server context.Context, connection *tls.Conn) (Session, 
 	}
 	var session Session
 	workload, err := s.reach(server, connection, func(ctx context.Context) (net.Conn, error) {
-		ticket, err := s.check(signed, device)
+		ticket, err := s.check(signed, device, false)
 		if err != nil {
 			return nil, err
 		}
@@ -193,10 +216,14 @@ func (s *Server) accept(server context.Context, connection *tls.Conn) (Session, 
 	return session, workload, err
 }
 
-func (s *Server) check(signed identity.SignedTicket, device identity.PublicKey) (identity.Ticket, error) {
+func (s *Server) check(signed identity.SignedTicket, device identity.PublicKey, shell bool) (identity.Ticket, error) {
 	controller, err := s.Controller()
 	if err != nil {
 		return identity.Ticket{}, err
 	}
-	return signed.Open(controller, device, time.Now())
+	ticket, err := signed.Open(controller, device, time.Now())
+	if err == nil && ticket.Shell != shell {
+		err = errors.New("the ticket is for another kind of connection")
+	}
+	return ticket, err
 }

@@ -5,6 +5,7 @@ import { StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { EventService, WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
 import { IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
 import { clusterIn, lost, Refusal } from "./controller";
+import { expectUsable } from "./usable";
 
 /** Presses Tab until the element has the focus, as a keyboard user does. */
 async function tabTo(page: Page, name: string, key = "Tab") {
@@ -187,4 +188,44 @@ test("the chart gives its values to the keyboard", async ({ page }) => {
   await expect(chart.locator("[aria-live]")).toHaveText(/ \d+\.\d GiB$/);
   for (let presses = 0; presses < 55; presses++) await page.keyboard.press("ArrowLeft");
   await expect(chart.locator("[aria-live]")).toHaveText(/asleep$/);
+});
+
+test("a terminal takes the keys and shows how the shell ended", async ({ page }) => {
+  await clusterIn("fresh").attach(page);
+  const typed: string[] = [];
+  let end = () => {};
+  await page.routeWebSocket("**/terminal/w-web", (socket) => {
+    end = () => socket.send(JSON.stringify({ exitCode: 3 }));
+    socket.onMessage((message) => {
+      if (typeof message === "string") return expect(JSON.parse(message).columns).toBeGreaterThan(20);
+      typed.push(message.toString());
+      socket.send(Buffer.from(message.toString().replace("\r", "\r\n/app # ")));
+    });
+    socket.send(Buffer.from("/app # "));
+  });
+  await page.goto("/workloads/w-web");
+  await page.getByRole("button", { name: "Open terminal" }).click();
+  await expect(page.getByText("Shift+F6 leaves the terminal.")).toBeVisible();
+  await page.keyboard.type("ls -l");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => typed.join("")).toBe("ls -l\t\r");
+  await expect(page.getByRole("group", { name: "Terminal" })).toContainText("/app # ls -l");
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/${test.info().project.name}_terminal.png`, fullPage: true });
+  await expectUsable(page);
+
+  await page.keyboard.press("Shift+F6");
+  await expect(page.getByRole("button", { name: "Close terminal" })).toBeFocused();
+  end();
+  await expect(page.getByText("Its exit code is 3.")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Open terminal" })).toBeVisible();
+});
+
+test("a refused terminal says why", async ({ page }) => {
+  await clusterIn("fresh").attach(page);
+  await page.routeWebSocket("**/terminal/w-web", (socket) => socket.send(JSON.stringify({ exitCode: 0, error: "the shell is off in this cluster" })));
+  await page.goto("/workloads/w-web");
+  await page.getByRole("button", { name: "Open terminal" }).click();
+  await expect(page.getByRole("alert")).toContainText("the shell is off in this cluster");
 });

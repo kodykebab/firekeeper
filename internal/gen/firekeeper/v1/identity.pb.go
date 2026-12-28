@@ -1429,9 +1429,11 @@ func (*SecretServiceRemoveResponse) Descriptor() ([]byte, []int) {
 }
 
 type CreateTicketRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkloadId    string                 `protobuf:"bytes,1,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
-	Port          uint32                 `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	WorkloadId string                 `protobuf:"bytes,1,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
+	Port       uint32                 `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
+	// Without a port. The ticket opens one shell and needs the role admin.
+	Shell         bool `protobuf:"varint,3,opt,name=shell,proto3" json:"shell,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1478,6 +1480,13 @@ func (x *CreateTicketRequest) GetPort() uint32 {
 		return x.Port
 	}
 	return 0
+}
+
+func (x *CreateTicketRequest) GetShell() bool {
+	if x != nil {
+		return x.Shell
+	}
+	return false
 }
 
 type CreateTicketResponse struct {
@@ -1631,11 +1640,12 @@ const file_firekeeper_v1_identity_proto_rawDesc = "" +
 	"\x1aSecretServiceRemoveRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"\x1d\n" +
-	"\x1bSecretServiceRemoveResponse\"J\n" +
+	"\x1bSecretServiceRemoveResponse\"`\n" +
 	"\x13CreateTicketRequest\x12\x1f\n" +
 	"\vworkload_id\x18\x01 \x01(\tR\n" +
 	"workloadId\x12\x12\n" +
-	"\x04port\x18\x02 \x01(\rR\x04port\"\x9f\x01\n" +
+	"\x04port\x18\x02 \x01(\rR\x04port\x12\x14\n" +
+	"\x05shell\x18\x03 \x01(\bR\x05shell\"\x9f\x01\n" +
 	"\x14CreateTicketResponse\x12'\n" +
 	"\x0fagent_addresses\x18\x01 \x03(\tR\x0eagentAddresses\x12(\n" +
 	"\x10agent_public_key\x18\x02 \x01(\fR\x0eagentPublicKey\x12\x16\n" +

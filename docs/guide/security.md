@@ -24,6 +24,7 @@ An admin of the cluster decides which images run and which directories they get.
 - The controller encrypts secrets in its database, but the key is in the same state directory. A person who can read `/var/lib/firekeeper-controller` can read all secrets.
 - The agent saves the secrets of its own workloads, so that it can start them without the controller. A person with root access to a node can read the secrets of that node.
 - A secret in `env` is visible to everyone who can inspect the container. A secret file is safer, because the inspection shows only its path.
+- A person with a [shell](shell.md) in a container can read the secrets of its app.
 - An app can print its secrets. Logs therefore need the operator role.
 
 ## Snapshots
@@ -49,6 +50,6 @@ Run `fk device revoke` on another admin device. The controller refuses new calls
 | --- | --- |
 | `viewer` | See state, events and metrics |
 | `operator` | Also start, stop, restart, retry, roll back, read logs, and use `fk ssh` and `fk forward` |
-| `admin` | Everything |
+| `admin` | Everything. `fk shell` works only after somebody [turns it on](shell.md) on the host of the controller. |
 
 `fk grant DEVICE ROLE` gives a role for the whole cluster. Add `--node` or `--stack` to limit it.

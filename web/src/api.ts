@@ -39,6 +39,13 @@ export async function openSession(): Promise<void> {
   if (response.ok) localStorage.setItem(tokenKey, (await response.json()).token);
 }
 
+/** Opens the terminal of a container. A browser cannot add a header to a WebSocket, so the session is a protocol name. */
+export function terminalSocket(workloadId: string): WebSocket {
+  const socket = new WebSocket(`${location.origin.replace("http", "ws")}/terminal/${workloadId}`, ["firekeeper-terminal", localStorage.getItem(tokenKey) || "none"]);
+  socket.binaryType = "arraybuffer";
+  return socket;
+}
+
 export const deadline = () => ({ timeoutMs: callTimeoutMs });
 
 /**

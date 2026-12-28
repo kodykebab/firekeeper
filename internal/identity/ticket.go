@@ -13,11 +13,12 @@ const TicketLifetime = 60 * time.Second
 // ticketContext keeps the signature of a ticket apart from every other signature of the key.
 const ticketContext = "firekeeper ticket v1\x00"
 
-// Ticket lets one device open tunnels to one port of one workload.
+// Ticket lets one device open tunnels to one port of one workload, or open one shell in it.
 type Ticket struct {
 	Device     PublicKey `json:"device"`
 	WorkloadID string    `json:"workload_id"`
 	Port       uint16    `json:"port"`
+	Shell      bool      `json:"shell,omitempty"`
 	ExpiresAt  time.Time `json:"expires_at"`
 }
 

@@ -203,7 +203,7 @@ func Run(ctx context.Context, options Options) error {
 		return err
 	}
 	server, err := tunnel.NewServer(key, options.Log, tunnel.Handlers{
-		Controller: controllerKey, Dial: agent.engine.Dial, Moved: agent.move, Registry: agent.images.forNode, Route: agent.routes.accept,
+		Controller: controllerKey, Dial: agent.engine.Dial, Moved: agent.move, Registry: agent.images.forNode, Route: agent.routes.accept, Awake: agent.engine.Awake, Exec: containers.Exec,
 	})
 	if err != nil {
 		return err
@@ -215,7 +215,10 @@ func Run(ctx context.Context, options Options) error {
 		serve: func(listener net.Listener) { server.Serve(ctx, listener) },
 	}
 	defer agent.access.close()
-	return agent.run(ctx, options.WatchHost)
+	err = agent.run(ctx, options.WatchHost)
+	cancel()
+	server.EndShells()
+	return err
 }
 
 func (a *Agent) run(ctx context.Context, watchHost func(context.Context, logind.Handler)) error {

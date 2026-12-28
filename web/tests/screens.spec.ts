@@ -1,7 +1,7 @@
-import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import { clusterIn, type Condition } from "./controller";
+import { expectUsable } from "./usable";
 
 /** What each screen must say, by the condition of the cluster. */
 const screens: { path: string; title: string; says: Record<Condition, string[]> }[] = [
@@ -56,10 +56,3 @@ test("the apply screen", async ({ page }) => {
   await expect(page.getByText("Not in the manifest, stays as it is")).toBeVisible();
   await expectUsable(page);
 });
-
-/** No accessibility error, and nothing wider than the screen. */
-async function expectUsable(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-  expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ html, any }) => `${html} ${any.map(({ message }) => message)}`).join("\n")}`)).toEqual([]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-}

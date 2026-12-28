@@ -27,33 +27,63 @@ func (e *Engine) Dial(ctx context.Context, workloadID string, port uint16) (net.
 
 // DialRoute is Dial for the port of the route.
 func (e *Engine) DialRoute(ctx context.Context, workloadID string) (net.Conn, error) {
-	return e.dial(ctx, workloadID, func(intent model.Intent) (uint16, error) {
+	portOf := func(intent model.Intent) (uint16, error) {
 		if intent.Route == nil {
 			return 0, errors.New("this workload has no route")
 		}
 		return intent.Route.Port, nil
+	}
+	intent, err := e.intent(ctx, workloadID)
+	if err == nil {
+		_, err = portOf(intent) // without a route, nothing wakes
+	}
+	if err != nil {
+		return nil, err
+	}
+	return e.dial(ctx, workloadID, portOf)
+}
+
+// Awake wakes a container and returns its ID. The container stays awake until done runs.
+func (e *Engine) Awake(ctx context.Context, workloadID string) (containerID string, done func(), err error) {
+	done, err = e.reach(ctx, workloadID, func(intent model.Intent) error {
+		if intent.IsVM() {
+			return errors.New("the workload is a VM")
+		}
+		status, err := e.awake(ctx, workloadID, time.Time{})
+		containerID = status.Instance.RuntimeID
+		return err
 	})
+	return containerID, done, err
 }
 
 func (e *Engine) dial(ctx context.Context, workloadID string, portOf func(model.Intent) (uint16, error)) (net.Conn, error) {
-	done := func() {}
-	for used := false; ; {
-		intent, err := e.intent(ctx, workloadID)
-		if err != nil {
-			done()
-			return nil, err
-		}
+	var opened net.Conn
+	done, err := e.reach(ctx, workloadID, func(intent model.Intent) error {
 		port, err := portOf(intent)
-		if err != nil {
-			done()
-			return nil, err
-		}
-		if !used {
-			used, done = true, e.use(workloadID)
-		}
-		opened, err := e.dialServing(ctx, intent, port)
 		if err == nil {
-			return &usedConnection{opened, done}, nil
+			opened, err = e.dialServing(ctx, intent, port)
+		}
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &usedConnection{opened, done}, nil
+}
+
+// reach counts as use of the workload until done runs. It repeats the attempt while the workload starts.
+func (e *Engine) reach(ctx context.Context, workloadID string, attempt func(model.Intent) error) (done func(), err error) {
+	if _, err := e.intent(ctx, workloadID); err != nil {
+		return nil, err
+	}
+	done = e.use(workloadID)
+	for {
+		intent, err := e.intent(ctx, workloadID)
+		if err == nil {
+			err = attempt(intent)
+		}
+		if err == nil {
+			return done, nil
 		}
 		if !e.starts(intent) {
 			done()

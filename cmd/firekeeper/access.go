@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -31,13 +30,7 @@ func (c *client) openTunnel(ctx context.Context, workloadID string, port uint16)
 	}
 	ticket := identity.SignedTicket{Content: response.GetTicket(), Signature: response.GetSignature()}
 	connection, err := tunnel.Open(ctx, c.key, response.GetAgentPublicKey(), response.GetAgentAddresses(), ticket)
-	switch {
-	case errors.Is(err, tunnel.ErrRefused):
-		return nil, exitError{exitNotAllowed, err}
-	case err != nil:
-		return nil, exitError{exitUnknown, err}
-	}
-	return connection, nil
+	return connection, tunnelError(err)
 }
 
 func sshCommand() *cobra.Command {

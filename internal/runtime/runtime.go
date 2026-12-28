@@ -40,6 +40,8 @@ type Containers interface {
 	Dial(ctx context.Context, id string, port uint16) (net.Conn, error)
 	// Logs writes the last lines of the output. With follow it continues until the container or the context ends.
 	Logs(ctx context.Context, id string, follow bool, tail int, stdout, stderr io.Writer) error
+	// Exec runs a command in a running container until it ends. The end of the context also ends the command.
+	Exec(ctx context.Context, id string, request ExecRequest) (exitCode int, err error)
 	// Build makes an image from a tar archive, saves it in the registry and returns its digest.
 	Build(ctx context.Context, request BuildRequest) (digest string, err error)
 	// Watch calls changed after each runtime event, until the stream breaks.
@@ -61,6 +63,23 @@ type BuildRequest struct {
 	Dockerfile  string
 	MemoryBytes int64
 	Log         io.Writer
+}
+
+// ExecRequest is one command for a running container.
+type ExecRequest struct {
+	Command []string
+	// Terminal gives the command a terminal. It then has only one output.
+	Terminal    bool
+	Input       io.Reader
+	Output      io.Writer
+	ErrorOutput io.Writer
+	Sizes       <-chan TerminalSize
+}
+
+// TerminalSize is the size of a terminal in characters.
+type TerminalSize struct {
+	Rows    uint16 `json:"rows"`
+	Columns uint16 `json:"columns"`
 }
 
 // VMs controls existing libvirt domains.

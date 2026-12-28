@@ -59,7 +59,7 @@ The owner of the directory does not match the user in the container. With rootle
 cd / && sudo -u firekeeper podman unshare chown -R 999:999 /srv/data/notes
 ```
 
-## `fk ssh` or `fk forward` fails
+## `fk ssh`, `fk forward` or `fk shell` fails
 
 - Your computer must reach the node on TCP port 7444.
 - The clocks of the controller and the node may differ by at most 60 seconds. The error names the difference.

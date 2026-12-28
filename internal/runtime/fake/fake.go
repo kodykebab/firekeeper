@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/kodykebab/firekeeper/internal/model"
@@ -29,6 +30,7 @@ type Containers struct {
 	services  map[string]func(net.Conn)
 	broken    []string
 	volumes   []string
+	hangups   atomic.Int32
 
 	// IgnoreStop makes containers of these workloads ignore the stop signal.
 	IgnoreStop map[string]bool
@@ -255,6 +257,45 @@ func (c *Containers) Dial(ctx context.Context, id string, _ uint16) (net.Conn, e
 	go c.services[target.WorkloadID](server)
 	return client, nil
 }
+
+// Exec implements runtime.Containers. It knows the commands "exit 3", "size", which prints each size of the terminal,
+// and "cat". A command that lost its user counts as a hangup.
+func (c *Containers) Exec(ctx context.Context, id string, request runtime.ExecRequest) (int, error) {
+	c.mutex.Lock()
+	target := c.instances[id]
+	runs := target != nil && target.State == model.ObservedRunning
+	c.mutex.Unlock()
+	if !runs {
+		return 0, errors.New("the container does not run")
+	}
+	ended := make(chan error, 1)
+	switch strings.Join(request.Command, " ") {
+	case "exit 3":
+		fmt.Fprint(request.ErrorOutput, "wrong")
+		return 3, nil
+	case "size":
+		size := <-request.Sizes
+		fmt.Fprintf(request.Output, "%d x %d", size.Rows, size.Columns)
+		return 0, nil
+	case "cat":
+		go func() {
+			_, err := io.Copy(request.Output, request.Input)
+			ended <- err
+		}()
+	default:
+		return 127, nil
+	}
+	select {
+	case err := <-ended:
+		return 0, err
+	case <-ctx.Done():
+		c.hangups.Add(1)
+		return 0, ctx.Err()
+	}
+}
+
+// Hangups returns how many commands lost their user.
+func (c *Containers) Hangups() int { return int(c.hangups.Load()) }
 
 // Logs implements runtime.Containers.
 func (c *Containers) Logs(ctx context.Context, id string, follow bool, tail int, stdout, stderr io.Writer) error {

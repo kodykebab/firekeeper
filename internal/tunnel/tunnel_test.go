@@ -215,11 +215,11 @@ func TestReplacedController(t *testing.T) {
 	f := newFixture(t, func(connection *net.TCPConn) { connection.Close() })
 	old, trusted := f.ticket("w1", 80), f.controller.Public()
 	f.server.Controller = func() (identity.PublicKey, error) { return trusted, nil }
-	if _, err := f.server.check(old, f.device.Public()); err != nil {
+	if _, err := f.server.check(old, f.device.Public(), false); err != nil {
 		t.Fatal(err)
 	}
 	trusted = f.agent.Public()
-	if _, err := f.server.check(old, f.device.Public()); err == nil {
+	if _, err := f.server.check(old, f.device.Public(), false); err == nil {
 		t.Error("a ticket of the replaced controller was accepted")
 	}
 }

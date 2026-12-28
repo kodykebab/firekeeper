@@ -23,6 +23,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/kodykebab/firekeeper/internal/remote"
+	"github.com/kodykebab/firekeeper/internal/tunnel"
 	"github.com/kodykebab/firekeeper/web"
 )
 
@@ -46,6 +47,7 @@ func uiCommand() *cobra.Command {
 				return err
 			}
 			ui := newUIServer(listener.Addr().String(), c.connection.Transport, web.Files())
+			ui.openShell = c.openShell
 			link := "http://" + ui.address + "/#code=" + ui.code
 			fmt.Printf("The UI runs until you press Ctrl+C. Open it within %d minutes. The link works once:\n\n  %s\n", int(codeLifetime.Minutes()), link)
 			if !quiet {
@@ -76,6 +78,8 @@ type uiServer struct {
 	files   fs.FS
 	api     http.Handler
 	token   string
+	// openShell starts a shell for the terminal in the browser.
+	openShell func(ctx context.Context, workloadID string, terminal bool, command []string) (*tunnel.Shell, error)
 
 	mutex sync.Mutex
 	// code is what the link carries. The first use exchanges it for the token.
@@ -121,7 +125,8 @@ func (s *uiServer) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 		return
 	}
 	isAPI := strings.HasPrefix(request.URL.Path, apiPrefix)
-	if (isAPI || request.URL.Path == "/session") && request.Header.Get("Origin") != "http://"+s.address {
+	terminalOf, isTerminal := strings.CutPrefix(request.URL.Path, "/terminal/")
+	if (isAPI || isTerminal || request.URL.Path == "/session") && request.Header.Get("Origin") != "http://"+s.address {
 		http.Error(writer, "wrong origin", http.StatusForbidden)
 		return
 	}
@@ -135,6 +140,8 @@ func (s *uiServer) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 			return
 		}
 		s.api.ServeHTTP(writer, request)
+	case isTerminal:
+		s.serveTerminal(writer, request, terminalOf)
 	default:
 		s.serveFile(writer, request)
 	}

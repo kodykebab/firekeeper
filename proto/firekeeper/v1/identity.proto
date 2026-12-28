@@ -158,6 +158,8 @@ message SecretServiceRemoveResponse {}
 message CreateTicketRequest {
   string workload_id = 1;
   uint32 port = 2;
+  // Without a port. The ticket opens one shell and needs the role admin.
+  bool shell = 3;
 }
 
 message CreateTicketResponse {

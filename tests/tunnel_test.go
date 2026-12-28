@@ -247,7 +247,7 @@ type commandLine struct {
 	program, home string
 }
 
-func (c *cluster) commandLine() commandLine {
+func (c *cluster) commandLine(role pb.Role) commandLine {
 	c.Helper()
 	result := commandLine{c, filepath.Join(c.TempDir(), "it's 100% fk"), c.TempDir()}
 	if output, err := exec.Command("go", "build", "-o", result.program, "../cmd/firekeeper").CombinedOutput(); err != nil {
@@ -257,7 +257,7 @@ func (c *cluster) commandLine() commandLine {
 	if err != nil {
 		c.Fatal(err)
 	}
-	if _, err := enroll(c, key, c.invite(pb.Role_ROLE_OPERATOR, true)); err != nil {
+	if _, err := enroll(c, key, c.invite(role, true)); err != nil {
 		c.Fatal(err)
 	}
 	if err := (remote.Controller{Addresses: c.configuration.Listen, PublicKey: c.controllerKey}).Save(filepath.Join(result.home, "controller.json")); err != nil {
@@ -279,7 +279,7 @@ func TestForwardCommand(t *testing.T) {
 	c := newCluster(t)
 	arch, _ := c.addNode("arch")
 	id := c.runStack("notes", "arch", arch.Serve)
-	line := c.commandLine()
+	line := c.commandLine(pb.Role_ROLE_OPERATOR)
 
 	forward := line.command("forward", "notes/web", fmt.Sprintf("%d:8080", freePort(t)))
 	output, err := forward.StdoutPipe()
@@ -371,7 +371,7 @@ func TestSSHCommand(t *testing.T) {
 		}
 		tunnel.Join(connection, workload)
 	})
-	line := c.commandLine()
+	line := c.commandLine(pb.Role_ROLE_OPERATOR)
 	known := filepath.Join(directory, "known_hosts")
 	ssh := func(remoteCommand ...string) *exec.Cmd {
 		options := []string{"ssh", "notes/web", "--", "-F", "/dev/null", "-i", filepath.Join(directory, "client"), "-o", "UserKnownHostsFile=" + known, "-o", "BatchMode=yes"}

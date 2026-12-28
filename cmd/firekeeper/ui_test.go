@@ -1,13 +1,26 @@
 package main
 
 import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
+	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"golang.org/x/net/websocket"
+
+	"github.com/kodykebab/firekeeper/internal/identity"
+	"github.com/kodykebab/firekeeper/internal/runtime"
+	"github.com/kodykebab/firekeeper/internal/tunnel"
 )
 
 type roundTrip func(*http.Request) (*http.Response, error)
@@ -75,4 +88,99 @@ func TestUIServerGuardsTheDeviceKey(t *testing.T) {
 			t.Errorf("%s: %d %s", path, answer.Code, answer.Body)
 		}
 	}
+}
+
+// TestTerminalInTheBrowser connects a WebSocket through `fk ui` to a node that runs commands.
+func TestTerminalInTheBrowser(t *testing.T) {
+	keys := make([]identity.Key, 3)
+	for index := range keys {
+		var err error
+		if keys[index], err = identity.NewKey(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	controller, node, device := keys[0], keys[1], keys[2]
+	server, err := tunnel.NewServer(node, slog.New(slog.DiscardHandler), tunnel.Handlers{
+		Controller: func() (identity.PublicKey, error) { return controller.Public(), nil },
+		Awake: func(_ context.Context, workloadID string) (string, func(), error) {
+			if workloadID != "w1" {
+				return "", nil, errors.New("no such workload")
+			}
+			return "c1", func() {}, nil
+		},
+		Exec: func(_ context.Context, _ string, request runtime.ExecRequest) (int, error) {
+			size := <-request.Sizes
+			line, err := bufio.NewReader(request.Input).ReadString('\n')
+			fmt.Fprintf(request.Output, "%d x %d: %s", size.Rows, size.Columns, line)
+			return 5, err
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	nodeListener, uiListener := listen(t), listen(t)
+	go server.Serve(t.Context(), nodeListener)
+	address := uiListener.Addr().String()
+	ui := newUIServer(address, nil, fstest.MapFS{})
+	ui.openShell = func(ctx context.Context, workloadID string, terminal bool, command []string) (*tunnel.Shell, error) {
+		ticket, err := controller.SignTicket(identity.Ticket{Device: device.Public(), WorkloadID: workloadID, Shell: true, ExpiresAt: time.Now().Add(identity.TicketLifetime)})
+		if err != nil {
+			return nil, err
+		}
+		return tunnel.OpenShell(ctx, device, node.Public(), []string{nodeListener.Addr().String()}, ticket, terminal, command)
+	}
+	go ui.serve(t.Context(), uiListener)
+	open := func(origin, token, workloadID string) (*websocket.Conn, error) {
+		configuration, err := websocket.NewConfig("ws://"+address+"/terminal/"+workloadID, origin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		configuration.Protocol = []string{terminalProtocol, token}
+		return websocket.DialConfig(configuration)
+	}
+
+	if _, err := open("http://evil.example", ui.token, "w1"); err == nil {
+		t.Error("another website opened a terminal")
+	}
+	if _, err := open("http://"+address, "guess", "w1"); err == nil {
+		t.Error("a wrong token opened a terminal")
+	}
+	browser, err := open("http://"+address, ui.token, "w1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	websocket.Message.Send(browser, `{"rows":33,"columns":99}`)
+	websocket.Message.Send(browser, []byte("hello\n"))
+	var output string
+	var end terminalEnd
+	for end.ExitCode == 0 && end.Error == "" {
+		var message []byte
+		if err := websocket.Message.Receive(browser, &message); err != nil {
+			t.Fatal(err)
+		}
+		if json.Unmarshal(message, &end) != nil {
+			output += string(message)
+		}
+	}
+	if output != "33 x 99: hello\n" || end.ExitCode != 5 {
+		t.Errorf("output %q, end %+v", output, end)
+	}
+
+	refused, err := open("http://"+address, ui.token, "w2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := websocket.JSON.Receive(refused, &end); err != nil || !strings.Contains(end.Error, "no such workload") {
+		t.Errorf("%+v, %v", end, err)
+	}
+}
+
+func listen(t *testing.T) net.Listener {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { listener.Close() })
+	return listener
 }

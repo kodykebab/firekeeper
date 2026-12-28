@@ -1263,6 +1263,7 @@ type Tunnel struct {
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	DeviceKey     []byte                 `protobuf:"bytes,2,opt,name=device_key,json=deviceKey,proto3" json:"device_key,omitempty"`
 	WorkloadId    string                 `protobuf:"bytes,3,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
+	Shell         bool                   `protobuf:"varint,4,opt,name=shell,proto3" json:"shell,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1316,6 +1317,13 @@ func (x *Tunnel) GetWorkloadId() string {
 		return x.WorkloadId
 	}
 	return ""
+}
+
+func (x *Tunnel) GetShell() bool {
+	if x != nil {
+		return x.Shell
+	}
+	return false
 }
 
 type CloseTunnel struct {
@@ -2750,13 +2758,14 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	"\areasons\x18\x04 \x03(\tR\areasons\x12;\n" +
 	"\vsnapshot_at\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"snapshotAt\x12/\n" +
-	"\atunnels\x18\x1e \x03(\v2\x15.firekeeper.v1.TunnelR\atunnels\"X\n" +
+	"\atunnels\x18\x1e \x03(\v2\x15.firekeeper.v1.TunnelR\atunnels\"n\n" +
 	"\x06Tunnel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
 	"device_key\x18\x02 \x01(\fR\tdeviceKey\x12\x1f\n" +
 	"\vworkload_id\x18\x03 \x01(\tR\n" +
-	"workloadId\"*\n" +
+	"workloadId\x12\x14\n" +
+	"\x05shell\x18\x04 \x01(\bR\x05shell\"*\n" +
 	"\vCloseTunnel\x12\x1b\n" +
 	"\ttunnel_id\x18\x01 \x01(\tR\btunnelId\"<\n" +
 	"\x0eSleepAnnounced\x12*\n" +

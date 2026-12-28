@@ -62,7 +62,7 @@ func (a *access) close() {
 func (a *access) report() []*pb.Tunnel {
 	var tunnels []*pb.Tunnel
 	for _, session := range a.Sessions() {
-		tunnels = append(tunnels, &pb.Tunnel{Id: session.ID, DeviceKey: session.Device, WorkloadId: session.WorkloadID})
+		tunnels = append(tunnels, &pb.Tunnel{Id: session.ID, DeviceKey: session.Device, WorkloadId: session.WorkloadID, Shell: session.Shell})
 	}
 	return tunnels
 }

@@ -24,7 +24,8 @@ const (
 	exitUnfinished = 5
 )
 
-// exitError carries the exit code of a failure that no API error describes.
+// exitError carries the exit code of a failure that no API error describes. Without an error, a command in a container
+// ended with this code and said why itself.
 type exitError struct {
 	code int
 	error
@@ -38,7 +39,9 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := newRoot().ExecuteContext(ctx); err != nil {
-		fmt.Fprintln(os.Stderr, "fk:", message(err))
+		if exit, ok := errors.AsType[exitError](err); !ok || exit.error != nil {
+			fmt.Fprintln(os.Stderr, "fk:", message(err))
+		}
 		os.Exit(exitCode(err))
 	}
 }
@@ -55,7 +58,7 @@ func newRoot() *cobra.Command {
 		listCommand(), showCommand(), startCommand(), stopCommand(), restartCommand(), keepAwakeCommand(), retryCommand(), resolveCommand(),
 		eventsCommand(), jobCommand(), nodeCommand(), controllerCommand(), uiCommand(), deviceCommand(), grantCommand(), revokeGrantCommand(), secretCommand(), volumeCommand(), logsCommand(),
 		deployCommand(), rollbackCommand(), deploysCommand(),
-		sshCommand(), forwardCommand(), tunnelCommand(),
+		sshCommand(), shellCommand(), forwardCommand(), tunnelCommand(),
 		discoverCommand(), observeCommand(), unobserveCommand(), topCommand(),
 		&cobra.Command{Use: "version", Short: "Print the version", Args: arguments(0, 0), Run: func(*cobra.Command, []string) { fmt.Println(version) }},
 	)

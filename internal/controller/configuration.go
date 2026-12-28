@@ -30,6 +30,8 @@ type Configuration struct {
 	Listen    []string `yaml:"listen"`
 	// Addresses are the addresses in invitations. The default is Listen.
 	Addresses []string `yaml:"addresses,omitempty"`
+	// Shell lets admins open a shell in a container.
+	Shell bool `yaml:"shell,omitempty"`
 }
 
 // LoadConfiguration reads the file and rejects unknown keys.

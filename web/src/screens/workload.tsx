@@ -1,4 +1,5 @@
 import { Button } from "@carbon/react";
+import { lazy, Suspense, useState } from "react";
 import { durationFromMs, durationMs, timestampDate } from "@bufbuild/protobuf/wkt";
 import { Link, useParams } from "react-router";
 
@@ -12,6 +13,8 @@ import { bytes, short, word } from "../words";
 import { EventRows } from "./activity";
 import { Deploys } from "./deploys";
 import { Logs } from "./logs";
+
+const Terminal = lazy(() => import("./terminal"));
 
 export const workloadPath = (workload: Pick<Workload, "id">) => `/workloads/${workload.id}`;
 
@@ -38,6 +41,7 @@ export function WorkloadScreen() {
                 <Section title="Logs">
                   <Logs workloadId={id} />
                 </Section>
+                {data.workload.desired === DesiredState.RUNNING && <Shell workloadId={id} />}
               </>
             )}
             <Metrics node={data.workload.node} workloadId={id} />
@@ -47,6 +51,7 @@ export function WorkloadScreen() {
             <Section title="Connect">
               <p>These commands run in a terminal.</p>
               {data.workload.hasSsh && <Command text={`fk ssh ${data.workload.stack}/${data.workload.name}`} />}
+              {data.workload.kind === WorkloadKind.CONTAINER && <Command text={`fk shell ${data.workload.stack}/${data.workload.name}`} />}
               <Command text={`fk forward ${data.workload.stack}/${data.workload.name} 8080`} />
             </Section>
             <Section title="Configuration">
@@ -58,6 +63,25 @@ export function WorkloadScreen() {
         )}
       </Loaded>
     </Screen>
+  );
+}
+
+function Shell({ workloadId }: { workloadId: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Section title="Terminal">
+      {open ? (
+        <Suspense fallback={null}>
+          <Terminal workloadId={workloadId} close={() => setOpen(false)} />
+        </Suspense>
+      ) : (
+        <div className="actions actions--start">
+          <Button size="md" kind="tertiary" onClick={() => setOpen(true)}>
+            Open terminal
+          </Button>
+        </div>
+      )}
+    </Section>
   );
 }
 

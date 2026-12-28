@@ -151,6 +151,7 @@ message Tunnel {
   string id = 1;
   bytes device_key = 2;
   string workload_id = 3;
+  bool shell = 4;
 }
 
 message CloseTunnel {
