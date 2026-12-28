@@ -1,9 +1,7 @@
 package tests
 
 import (
-	"bytes"
 	"io/fs"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -178,8 +176,7 @@ func TestLogs(t *testing.T) {
 func TestSecretStaysSecret(t *testing.T) {
 	const value, second = "canary-4f1b9c", "canary-77aa01"
 	c := newCluster(t)
-	var log bytes.Buffer
-	c.captureLog(slog.New(slog.NewTextHandler(&lockedWriter{writer: &log}, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	log := c.captureLog()
 	containers, _ := c.addNode("arch")
 	set := func(value string) {
 		t.Helper()

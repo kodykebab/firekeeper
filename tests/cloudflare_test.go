@@ -1,12 +1,10 @@
 package tests
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
-	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -208,10 +206,9 @@ func visitTunnel(t *testing.T, socket, host string) (status int, body string) {
 // TestCloudflare gives an app a public name and takes everything back, while the user has other records in the domain.
 func TestCloudflare(t *testing.T) {
 	account, url := newFakeCloudflare(t)
-	var log bytes.Buffer
 	c := newCluster(t)
 	c.cloudflareURL = url
-	c.captureLog(slog.New(slog.NewTextHandler(&lockedWriter{writer: &log}, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	log := c.captureLog()
 	authority, err := c.admin.identities().WhoAmI(t.Context(), connect.NewRequest(&pb.WhoAmIRequest{}))
 	if err != nil {
 		t.Fatal(err)

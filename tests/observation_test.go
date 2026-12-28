@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/binary"
 	"io"
-	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -168,8 +167,7 @@ func (c *cluster) eventText(kind string) string {
 func TestObservedContainer(t *testing.T) {
 	t.Parallel()
 	c := newCluster(t)
-	var log strings.Builder
-	c.captureLog(slog.New(slog.NewTextHandler(&lockedWriter{writer: &log}, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	log := c.captureLog()
 	foreign, client := newForeignRuntime(t)
 	broken, err := observe.NewRuntime("unix:///nonexistent/socket")
 	if err != nil {

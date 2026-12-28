@@ -3,7 +3,6 @@ package tests
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -144,24 +143,32 @@ func (c *cluster) startController() {
 	})
 }
 
-// captureLog restarts the controller with another log.
-func (c *cluster) captureLog(log *slog.Logger) {
+// captureLog restarts the controller and collects each log line.
+func (c *cluster) captureLog() *collectedLog {
 	c.Helper()
 	c.stop()
-	c.log = log
+	collected := &collectedLog{}
+	c.log = slog.New(slog.NewTextHandler(collected, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	c.startController()
+	return collected
 }
 
-// lockedWriter lets two programs write to one buffer.
-type lockedWriter struct {
-	mutex  sync.Mutex
-	writer io.Writer
+// collectedLog has a lock, because a program can write a last line while the test reads.
+type collectedLog struct {
+	mutex sync.Mutex
+	text  strings.Builder
 }
 
-func (w *lockedWriter) Write(data []byte) (int, error) {
-	w.mutex.Lock()
-	defer w.mutex.Unlock()
-	return w.writer.Write(data)
+func (l *collectedLog) Write(line []byte) (int, error) {
+	l.mutex.Lock()
+	defer l.mutex.Unlock()
+	return l.text.Write(line)
+}
+
+func (l *collectedLog) String() string {
+	l.mutex.Lock()
+	defer l.mutex.Unlock()
+	return l.text.String()
 }
 
 func (c *cluster) logger(name string) *slog.Logger {
