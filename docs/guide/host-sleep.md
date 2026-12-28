@@ -62,7 +62,7 @@ The page of the node in the web UI has the same actions.
 
 ## What wakes it
 
-- A visit to one of its apps. The router sends the packet itself, so this also works without the controller. The browser waits for up to 90 seconds.
+- A visit to one of its apps. The router sends the packet itself, so this also works without the controller. After 3 seconds the browser shows a page that says so, and then opens the app by itself. A program that calls the app waits for up to 90 seconds instead.
 - A change of its apps, `fk deploy`, `fk forward`, `fk ssh`, `fk shell`, `fk keep-awake` and `fk upgrade`
 - The next backup, through the clock of the host
 - `fk node wake attic`, also when you suspended the host yourself

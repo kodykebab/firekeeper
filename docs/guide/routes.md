@@ -46,6 +46,8 @@ When another device already uses the name, the router does not announce it and w
 | Page | Meaning |
 | --- | --- |
 | Nothing here | No route has this name |
+| Waking up | The [host of the app](host-sleep.md) sleeps, and the app opens as soon as it answers |
+| Did not wake up | The host or the app did not answer within 90 seconds. Load the page again to try once more. |
 | Not ready | The app is stopped or blocked, or it did not answer within 30 seconds |
 | Not reachable | The node of the app does not answer |
 | Gave no answer | The app ended the connection during the request |

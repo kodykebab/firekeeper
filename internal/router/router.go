@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/http/httputil"
 	"reflect"
 	"strings"
@@ -24,12 +25,20 @@ const (
 	// idleTimeout is short, because an open connection keeps the workload awake. It is also shorter
 	// than in common web servers, so the app does not close a connection that the router just uses.
 	idleTimeout = 2 * time.Second
+	// pageDelay lets a host that wakes fast answer without a page between.
+	pageDelay = 3 * time.Second
+	// wakeLimit is how long a page waits for a host. A pause between its requests begins a new wait.
+	wakeLimit = 90 * time.Second
+	wakePause = 30 * time.Second
 )
 
 // ErrNotReady means that the node answers, but the workload does not.
 var ErrNotReady = errors.New("the workload is not ready")
 
-var errPrivate = errors.New("the workload is private now")
+var (
+	errPrivate = errors.New("the workload is private now")
+	errWaking  = errors.New("the host wakes")
+)
 
 // Dial connects to the port of a route.
 type Dial func(context.Context, model.RouteTarget) (net.Conn, error)
@@ -60,6 +69,9 @@ type backend struct {
 	close     context.CancelFunc
 	transport *http.Transport
 	proxy     *httputil.ReverseProxy
+
+	mutex                    sync.Mutex
+	waitingSince, waitedLast time.Time
 }
 
 // New returns a router without routes.
@@ -161,7 +173,18 @@ func (r *Router) serve(writer http.ResponseWriter, request *http.Request, entry 
 	ctx, cancel := context.WithCancelCause(request.Context())
 	defer cancel(nil)
 	defer context.AfterFunc(backend.open, func() { cancel(errPrivate) })()
-	backend.proxy.ServeHTTP(writer, request.WithContext(ctx))
+	proxied := request.WithContext(ctx)
+	if !backend.target.NetworkCard.IsZero() && wantsPage(request) {
+		timer := time.AfterFunc(pageDelay, func() { cancel(errWaking) })
+		defer timer.Stop()
+		proxied = request.WithContext(httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { timer.Stop() }}))
+	}
+	backend.proxy.ServeHTTP(writer, proxied)
+}
+
+// wantsPage tells a person who opens a page from a program, which could not use another page than the one it asked for.
+func wantsPage(request *http.Request) bool {
+	return request.Method == http.MethodGet && request.Header.Get("Upgrade") == "" && strings.Contains(request.Header.Get("Accept"), "text/html")
 }
 
 func (r *Router) newBackend(target model.RouteTarget, public bool) *backend {
@@ -181,7 +204,9 @@ func (r *Router) newBackend(target model.RouteTarget, public bool) *backend {
 		// The browser and the app agree about compression.
 		DisableCompression: true,
 	}
-	proxy := &httputil.ReverseProxy{
+	open, end := context.WithCancel(context.Background())
+	created := &backend{target: target, open: open, close: end, transport: transport}
+	created.proxy = &httputil.ReverseProxy{
 		Transport: transport, ErrorLog: slog.NewLogLogger(r.log.Handler(), slog.LevelDebug),
 		Rewrite: func(request *httputil.ProxyRequest) {
 			request.Out.URL.Scheme, request.Out.URL.Host = "http", target.Host
@@ -195,8 +220,12 @@ func (r *Router) newBackend(target model.RouteTarget, public bool) *backend {
 			}
 		},
 		ErrorHandler: func(writer http.ResponseWriter, request *http.Request, err error) {
-			if context.Cause(request.Context()) == errPrivate {
+			switch context.Cause(request.Context()) {
+			case errPrivate:
 				showNothing(writer)
+				return
+			case errWaking:
+				created.showWaking(writer, name)
 				return
 			}
 			if request.Context().Err() != nil {
@@ -210,8 +239,34 @@ func (r *Router) newBackend(target model.RouteTarget, public bool) *backend {
 			fail(writer, request, name, err)
 		},
 	}
-	open, end := context.WithCancel(context.Background())
-	return &backend{target: target, open: open, close: end, transport: transport, proxy: proxy}
+	return created
+}
+
+// wakes reports whether the host still has time to wake.
+func (b *backend) wakes() bool {
+	b.mutex.Lock()
+	defer b.mutex.Unlock()
+	now := time.Now()
+	if now.Sub(b.waitedLast) > wakePause {
+		b.waitingSince = now
+	}
+	b.waitedLast = now
+	if now.Sub(b.waitingSince) < wakeLimit {
+		return true
+	}
+	b.waitedLast = time.Time{} // the next request tries again
+	return false
+}
+
+// showWaking lets the browser ask again, while the connection that wakes the host continues.
+func (b *backend) showWaking(writer http.ResponseWriter, name string) {
+	if !b.wakes() {
+		showPage(writer, http.StatusServiceUnavailable, name+" did not wake up", "The app does not answer. Load the page again to try once more.")
+		return
+	}
+	writer.Header().Set("Retry-After", "5")
+	// With the header Refresh, a browser does not load an address with a fragment (#) again.
+	showPage(writer, http.StatusServiceUnavailable, name+" is waking up", "The app or its computer was asleep. It opens here as soon as it answers.<script>setTimeout(() => location.reload(), 1000)</script>")
 }
 
 // dialError tells a missing connection from an app that failed during a request.
