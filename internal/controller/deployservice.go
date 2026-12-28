@@ -19,8 +19,8 @@ import (
 
 const (
 	maximumArchive = 512 << 20
-	// deployTimeout is longer than the limit of the agent, so the agent can report its own.
-	deployTimeout = 35 * time.Minute
+	// deployMargin lets the agent report the end of its own time limit.
+	deployMargin = 5 * time.Minute
 )
 
 type deployService struct{ *Controller }
@@ -37,13 +37,14 @@ func (s deployService) Deploy(ctx context.Context, stream *deployStream) error {
 	if start == nil {
 		return invalid("the first message must start the deploy")
 	}
-	ctx, cancel := context.WithTimeout(ctx, deployTimeout)
-	defer cancel()
 	intent, node, warnings, err := s.prepareDeploy(ctx, start)
 	if err != nil {
 		return err
 	}
-	open, err := s.fleet.openBuild(node.ID, intent.WorkloadID, intent.Container.Build.Dockerfile)
+	limits := node.BuildLimits.OrDefault(node.Information.MemoryBytes)
+	ctx, cancel := context.WithTimeout(ctx, limits.Time+deployMargin)
+	defer cancel()
+	open, err := s.fleet.openBuild(node, intent.WorkloadID, intent.Container.Build.Dockerfile)
 	if err != nil {
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	}

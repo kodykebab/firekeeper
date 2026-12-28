@@ -154,18 +154,27 @@ var units = []struct {
 }{{"Ti", 1 << 40}, {"Gi", 1 << 30}, {"Mi", 1 << 20}, {"Ki", 1 << 10}}
 
 func (s *size) UnmarshalYAML(node *yaml.Node) error {
+	bytes, err := ParseSize(node.Value)
+	if err != nil {
+		return fmt.Errorf("line %d: %w", node.Line, err)
+	}
+	*s = size(bytes)
+	return nil
+}
+
+// ParseSize returns the bytes of a size with a unit.
+func ParseSize(text string) (int64, error) {
 	for _, unit := range units {
-		text, found := strings.CutSuffix(node.Value, unit.suffix)
+		number, found := strings.CutSuffix(text, unit.suffix)
 		if !found {
 			continue
 		}
-		count, err := strconv.ParseInt(text, 10, 64)
+		count, err := strconv.ParseInt(number, 10, 64)
 		if err == nil && count > 0 && count <= math.MaxInt64/unit.bytes {
-			*s = size(count * unit.bytes)
-			return nil
+			return count * unit.bytes, nil
 		}
 	}
-	return fmt.Errorf("line %d: %q is not a size such as 512Mi or 2Gi", node.Line, node.Value)
+	return 0, fmt.Errorf("%q is not a size such as 512Mi or 2Gi", text)
 }
 
 func (s size) MarshalYAML() (any, error) {

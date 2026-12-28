@@ -148,6 +148,7 @@ deploy() {
 	cat >app/Dockerfile <<-'EOF'
 		FROM docker.io/library/busybox:1.37
 		COPY page /www/index.html
+		RUN sleep 2
 		CMD ["sh", "-c", "httpd -p 8000 -h /www; trap 'exit 0' TERM; while :; do sleep 1; done"]
 	EOF
 	echo one >app/page
@@ -155,6 +156,13 @@ deploy() {
 	wait_for "the creation of an app" "fk deploy demo/app app --memory 32Mi --port 8000 --host app.local"
 	wait_for "the first version" "curl -sf -H 'Host: app.local' $(address) | grep one"
 	echo two >app/page
+	fk node build-limits homelab --time 1s
+	if fk deploy demo/app app >slow.log 2>&1 || ! grep -q "took longer than 1s" slow.log; then
+		cat slow.log >&2
+		echo "FAILED: the time limit of a build" >&2
+		exit 1
+	fi
+	fk node build-limits homelab --time 10m --memory 256Mi
 	fk deploy demo/app app
 	wait_for "the second version" "curl -sf -H 'Host: app.local' $(address) | grep two"
 	[ "$(podman ps -q --no-trunc -f name=demo.web -f name=demo.writer -f name=demo.sleeper | sort)" = "$before" ] || { echo "FAILED: a new app replaced a container" >&2; exit 1; }

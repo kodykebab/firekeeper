@@ -10,8 +10,10 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/wire"
 )
 
 const buildOpenTimeout = 15 * time.Second
@@ -60,22 +62,22 @@ func (b *build) receiveArchive(stream *deployStream) {
 }
 
 // openBuild asks an agent to build. A workload has one build at a time, and so has a node.
-func (f *fleet) openBuild(nodeID, workloadID, dockerfile string) (*build, error) {
+func (f *fleet) openBuild(node store.Node, workloadID, dockerfile string) (*build, error) {
 	open := &build{
-		id: rand.Text(), nodeID: nodeID, workloadID: workloadID, archive: make(chan []byte), output: make(chan *pb.BuildRequest),
+		id: rand.Text(), nodeID: node.ID, workloadID: workloadID, archive: make(chan []byte), output: make(chan *pb.BuildRequest),
 		failed: make(chan error, 1), taken: make(chan struct{}), ended: make(chan struct{}),
 	}
 	f.mutex.Lock()
 	for _, other := range f.running {
-		if other.workloadID == workloadID || other.nodeID == nodeID {
+		if other.workloadID == workloadID || other.nodeID == node.ID {
 			f.mutex.Unlock()
 			return nil, errors.New("another build runs for this workload or on this node. Try again when it is complete")
 		}
 	}
 	f.running[open.id] = open
 	f.mutex.Unlock()
-	err := f.send(nodeID, &pb.SessionResponse{Message: &pb.SessionResponse_OpenBuild{OpenBuild: &pb.OpenBuild{
-		BuildId: open.id, WorkloadId: workloadID, Dockerfile: dockerfile,
+	err := f.send(node.ID, &pb.SessionResponse{Message: &pb.SessionResponse_OpenBuild{OpenBuild: &pb.OpenBuild{
+		BuildId: open.id, WorkloadId: workloadID, Dockerfile: dockerfile, Limits: wire.FromBuildLimits(node.BuildLimits),
 	}}})
 	if err != nil {
 		f.closeBuild(open)

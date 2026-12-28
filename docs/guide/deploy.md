@@ -89,9 +89,21 @@ Firekeeper keeps the last five versions of each app. A rollback needs no build, 
 ## What the build can use
 
 - The files of the directory, without those in `.dockerignore`. Put files with passwords there, because an image can contain every file. The packed directory can have at most 512 MiB.
-- 30 minutes, and half of the memory of the node, or 512 MiB if that is more.
+- 30 minutes, and half of the memory of the node, or 512 MiB if that is more. An admin can [change both](#change-the-limits-of-a-build).
 - The classic builder. Features of BuildKit, such as `RUN --mount`, do not work with Docker.
 
 Firekeeper builds on the online node with the most free memory. The node must have the same processor type as the node of the app. `--on NODE` selects a node. A node does one build at a time.
 
 The node that builds keeps the newest image of each app for 7 days, so that the next build is faster. After a failed build on Docker, some layers can stay. `docker image prune` removes them.
+
+## Change the limits of a build
+
+An admin of the cluster can set the longest time and the memory for each node that builds. The page of the node in the web UI has the same form.
+
+```sh
+fk node build-limits homelab --time 1h --memory 4Gi
+fk node build-limits homelab --time default
+fk node show homelab
+```
+
+The next build uses the new limits. A build that needs more memory than its limit usually ends with exit code 137. A high limit can take memory from the apps on the node.

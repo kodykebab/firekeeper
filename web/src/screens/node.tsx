@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 
 import { type Difference, type Node, Winner } from "../gen/firekeeper/v1/node_pb";
 import { change, deadline, events, ifAllowed, nodes, workloads } from "../api";
+import { buildLimitsText, ChangeBuildLimits } from "../buildlimits";
 import { Loaded, Notice, useLive } from "../live";
 import { Metrics } from "../metrics";
 import { Confirm, Facts, Rows, Screen, Section, useAction } from "../parts";
@@ -41,6 +42,7 @@ export function NodeScreen() {
                 facts={[
                   ["System", node.operatingSystem],
                   ["Memory", node.memoryBytes ? bytes(node.memoryBytes) : ""],
+                  ["Builds", buildLimitsText(node)],
                   ["Agent", node.agentVersion],
                   ["Addresses", node.addresses.join(", ")],
                   ["Controller snapshot", node.snapshotAt ? localTime(node.snapshotAt) : "none"],
@@ -97,6 +99,9 @@ function NodeActions({ node, refresh }: { node: Node; refresh: () => void }) {
           <Button size="md" kind="tertiary" disabled={running} onClick={() => hold(!held)}>
             {held ? "End hold" : "Hold for maintenance"}
           </Button>
+        )}
+        {node.approved && node.buildLimits && node.defaultBuildLimits && (
+          <ChangeBuildLimits node={node} limits={node.buildLimits} defaults={node.defaultBuildLimits} refresh={refresh} />
         )}
         <Confirm
           label="Remove node"

@@ -2256,7 +2256,9 @@ type OpenBuild struct {
 	BuildId    string                 `protobuf:"bytes,1,opt,name=build_id,json=buildId,proto3" json:"build_id,omitempty"`
 	WorkloadId string                 `protobuf:"bytes,2,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
 	// The path of the Dockerfile inside the archive.
-	Dockerfile    string `protobuf:"bytes,3,opt,name=dockerfile,proto3" json:"dockerfile,omitempty"`
+	Dockerfile string `protobuf:"bytes,3,opt,name=dockerfile,proto3" json:"dockerfile,omitempty"`
+	// What an admin set for this node. The agent has a default for the rest.
+	Limits        *BuildLimits `protobuf:"bytes,4,opt,name=limits,proto3" json:"limits,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2310,6 +2312,13 @@ func (x *OpenBuild) GetDockerfile() string {
 		return x.Dockerfile
 	}
 	return ""
+}
+
+func (x *OpenBuild) GetLimits() *BuildLimits {
+	if x != nil {
+		return x.Limits
+	}
+	return nil
 }
 
 type BuildRequest struct {
@@ -3010,14 +3019,15 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	"\vpublic_port\x18\x05 \x01(\rR\n" +
 	"publicPort\x12\x1f\n" +
 	"\vpublic_host\x18\x06 \x01(\tR\n" +
-	"publicHost\"g\n" +
+	"publicHost\"\x9b\x01\n" +
 	"\tOpenBuild\x12\x19\n" +
 	"\bbuild_id\x18\x01 \x01(\tR\abuildId\x12\x1f\n" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +
 	"workloadId\x12\x1e\n" +
 	"\n" +
 	"dockerfile\x18\x03 \x01(\tR\n" +
-	"dockerfile\"g\n" +
+	"dockerfile\x122\n" +
+	"\x06limits\x18\x04 \x01(\v2\x1a.firekeeper.v1.BuildLimitsR\x06limits\"g\n" +
 	"\fBuildRequest\x12\x19\n" +
 	"\bbuild_id\x18\x01 \x01(\tR\abuildId\x12\x10\n" +
 	"\x03log\x18\x02 \x01(\fR\x03log\x12\x14\n" +
@@ -3121,6 +3131,7 @@ var file_firekeeper_v1_agent_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil), // 44: google.protobuf.Timestamp
 	(*Discovered)(nil),            // 45: firekeeper.v1.Discovered
 	(Resolution)(0),               // 46: firekeeper.v1.Resolution
+	(*BuildLimits)(nil),           // 47: firekeeper.v1.BuildLimits
 }
 var file_firekeeper_v1_agent_proto_depIdxs = []int32{
 	0,  // 0: firekeeper.v1.EnrollResponse.authority:type_name -> firekeeper.v1.Authority
@@ -3170,25 +3181,26 @@ var file_firekeeper_v1_agent_proto_depIdxs = []int32{
 	42, // 44: firekeeper.v1.SleepPeriod.to_age:type_name -> google.protobuf.Duration
 	42, // 45: firekeeper.v1.KeepAwake.duration:type_name -> google.protobuf.Duration
 	29, // 46: firekeeper.v1.Routing.targets:type_name -> firekeeper.v1.RouteTarget
-	10, // 47: firekeeper.v1.SavedIntents.workloads:type_name -> firekeeper.v1.WorkloadIntent
-	41, // 48: firekeeper.v1.SavedIntents.secret_versions:type_name -> firekeeper.v1.SavedIntents.SecretVersionsEntry
-	44, // 49: firekeeper.v1.SnapshotAvailable.at:type_name -> google.protobuf.Timestamp
-	44, // 50: firekeeper.v1.FetchSnapshotRequest.at:type_name -> google.protobuf.Timestamp
-	1,  // 51: firekeeper.v1.AgentService.Enroll:input_type -> firekeeper.v1.EnrollRequest
-	3,  // 52: firekeeper.v1.AgentService.Session:input_type -> firekeeper.v1.SessionRequest
-	34, // 53: firekeeper.v1.AgentService.SendStream:input_type -> firekeeper.v1.SendStreamRequest
-	31, // 54: firekeeper.v1.AgentService.Build:input_type -> firekeeper.v1.BuildRequest
-	39, // 55: firekeeper.v1.AgentService.FetchSnapshot:input_type -> firekeeper.v1.FetchSnapshotRequest
-	2,  // 56: firekeeper.v1.AgentService.Enroll:output_type -> firekeeper.v1.EnrollResponse
-	4,  // 57: firekeeper.v1.AgentService.Session:output_type -> firekeeper.v1.SessionResponse
-	35, // 58: firekeeper.v1.AgentService.SendStream:output_type -> firekeeper.v1.SendStreamResponse
-	32, // 59: firekeeper.v1.AgentService.Build:output_type -> firekeeper.v1.BuildResponse
-	40, // 60: firekeeper.v1.AgentService.FetchSnapshot:output_type -> firekeeper.v1.FetchSnapshotResponse
-	56, // [56:61] is the sub-list for method output_type
-	51, // [51:56] is the sub-list for method input_type
-	51, // [51:51] is the sub-list for extension type_name
-	51, // [51:51] is the sub-list for extension extendee
-	0,  // [0:51] is the sub-list for field type_name
+	47, // 47: firekeeper.v1.OpenBuild.limits:type_name -> firekeeper.v1.BuildLimits
+	10, // 48: firekeeper.v1.SavedIntents.workloads:type_name -> firekeeper.v1.WorkloadIntent
+	41, // 49: firekeeper.v1.SavedIntents.secret_versions:type_name -> firekeeper.v1.SavedIntents.SecretVersionsEntry
+	44, // 50: firekeeper.v1.SnapshotAvailable.at:type_name -> google.protobuf.Timestamp
+	44, // 51: firekeeper.v1.FetchSnapshotRequest.at:type_name -> google.protobuf.Timestamp
+	1,  // 52: firekeeper.v1.AgentService.Enroll:input_type -> firekeeper.v1.EnrollRequest
+	3,  // 53: firekeeper.v1.AgentService.Session:input_type -> firekeeper.v1.SessionRequest
+	34, // 54: firekeeper.v1.AgentService.SendStream:input_type -> firekeeper.v1.SendStreamRequest
+	31, // 55: firekeeper.v1.AgentService.Build:input_type -> firekeeper.v1.BuildRequest
+	39, // 56: firekeeper.v1.AgentService.FetchSnapshot:input_type -> firekeeper.v1.FetchSnapshotRequest
+	2,  // 57: firekeeper.v1.AgentService.Enroll:output_type -> firekeeper.v1.EnrollResponse
+	4,  // 58: firekeeper.v1.AgentService.Session:output_type -> firekeeper.v1.SessionResponse
+	35, // 59: firekeeper.v1.AgentService.SendStream:output_type -> firekeeper.v1.SendStreamResponse
+	32, // 60: firekeeper.v1.AgentService.Build:output_type -> firekeeper.v1.BuildResponse
+	40, // 61: firekeeper.v1.AgentService.FetchSnapshot:output_type -> firekeeper.v1.FetchSnapshotResponse
+	57, // [57:62] is the sub-list for method output_type
+	52, // [52:57] is the sub-list for method input_type
+	52, // [52:52] is the sub-list for extension type_name
+	52, // [52:52] is the sub-list for extension extendee
+	0,  // [0:52] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_agent_proto_init() }

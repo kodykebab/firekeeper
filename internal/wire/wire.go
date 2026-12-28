@@ -95,6 +95,20 @@ func ToStatus(message *pb.WorkloadStatus) model.WorkloadStatus {
 	return status
 }
 
+// FromBuildLimits returns the message for the limits of a build.
+func FromBuildLimits(limits model.BuildLimits) *pb.BuildLimits {
+	message := &pb.BuildLimits{MemoryBytes: limits.MemoryBytes}
+	if limits.Time != 0 {
+		message.Time = durationpb.New(limits.Time)
+	}
+	return message
+}
+
+// ToBuildLimits returns the limits of a message.
+func ToBuildLimits(message *pb.BuildLimits) model.BuildLimits {
+	return model.BuildLimits{Time: message.GetTime().AsDuration(), MemoryBytes: message.GetMemoryBytes()}
+}
+
 // FromDiscovered converts a workload that Firekeeper does not manage.
 func FromDiscovered(workload model.Discovered) *pb.Discovered {
 	return &pb.Discovered{

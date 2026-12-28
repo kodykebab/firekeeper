@@ -17,6 +17,11 @@ import (
 	"github.com/kodykebab/firekeeper/internal/wire"
 )
 
+const (
+	maximumBuildTime  = 24 * time.Hour
+	minimumBuildBytes = 64 << 20
+)
+
 type nodeService struct {
 	pbconnect.UnimplementedNodeServiceHandler
 	*Controller
@@ -113,6 +118,39 @@ func (s nodeService) List(ctx context.Context, _ *connect.Request[pb.NodeService
 			}
 		}
 		return err
+	})
+	return connect.NewResponse(response), err
+}
+
+func (s nodeService) SetBuildLimits(ctx context.Context, request *connect.Request[pb.SetBuildLimitsRequest]) (*connect.Response[pb.SetBuildLimitsResponse], error) {
+	response := &pb.SetBuildLimitsResponse{}
+	err := s.change(ctx, request.Msg, response, func(tx *store.Tx) ([]string, error) {
+		node, err := tx.Node(request.Msg.GetId())
+		if err != nil {
+			return nil, err
+		}
+		limits, memory := node.BuildLimits, node.Information.MemoryBytes
+		if request.Msg.Time != nil {
+			limits.Time = request.Msg.GetTime().AsDuration()
+		}
+		if request.Msg.MemoryBytes != nil {
+			limits.MemoryBytes = request.Msg.GetMemoryBytes()
+		}
+		switch {
+		case limits.Time != 0 && (limits.Time < time.Second || limits.Time > maximumBuildTime):
+			return nil, invalid("the time of a build must be between 1 second and %s", maximumBuildTime)
+		case limits.MemoryBytes != 0 && limits.MemoryBytes < minimumBuildBytes:
+			return nil, invalid("a build needs at least %d MiB of memory", minimumBuildBytes>>20)
+		case memory != 0 && limits.MemoryBytes > memory:
+			return nil, invalid("the node %s has only %d MiB of memory", node.Name, memory>>20)
+		}
+		if err := tx.SaveBuildLimits(node.ID, limits); err != nil {
+			return nil, err
+		}
+		limits = limits.OrDefault(memory)
+		return nil, tx.AddEvent(store.Event{
+			Kind: "node.build_limits", Node: node.Name, Message: fmt.Sprintf("a build may take %s and use %d MiB", limits.Time, limits.MemoryBytes>>20),
+		})
 	})
 	return connect.NewResponse(response), err
 }

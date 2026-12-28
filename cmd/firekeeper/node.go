@@ -3,10 +3,14 @@ package main
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/durationpb"
 
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	"github.com/kodykebab/firekeeper/internal/manifest"
 )
 
 func nodeCommand() *cobra.Command {
@@ -14,6 +18,7 @@ func nodeCommand() *cobra.Command {
 	command.AddCommand(nodeInviteCommand(), nodeListCommand(), nodeShowCommand(), nodeApproveCommand(), nodeRemoveCommand(), nodeRecoverCommand(),
 		nodeHoldCommand("hold", "Stop all changes on a node. The agent only observes", true),
 		nodeHoldCommand("unhold", "End the maintenance hold", false),
+		nodeBuildLimitsCommand(),
 	)
 	return command
 }
@@ -94,6 +99,7 @@ func nodeShowCommand() *cobra.Command {
 					[]string{"System", node.GetOperatingSystem()}, []string{"Memory", fmt.Sprintf("%d MiB", node.GetMemoryBytes()>>20)},
 					[]string{"Addresses", strings.Join(node.GetAddresses(), ", ")}, []string{"Agent", node.GetAgentVersion()},
 					[]string{"Fingerprint", node.GetFingerprint()}, []string{"Snapshot", localTime(node.GetSnapshotAt())},
+					[]string{"Builds", buildLimitsText(node)},
 				)
 				if machine := node.GetRefusedMachine(); machine != "" {
 					fmt.Printf("\nSomebody used the key of this node on the Tailscale machine %s. If you moved the node, run:\n  fk node approve %s %s\n", machine, node.GetName(), node.GetFingerprint())
@@ -101,6 +107,59 @@ func nodeShowCommand() *cobra.Command {
 			})
 		}),
 	}
+}
+
+func buildLimitsText(node *pb.Node) string {
+	limits := node.GetBuildLimits()
+	text := fmt.Sprintf("at most %s and %d MiB", limits.GetTime().AsDuration(), limits.GetMemoryBytes()>>20)
+	if proto.Equal(limits, node.GetDefaultBuildLimits()) {
+		text += " (default)"
+	}
+	return text
+}
+
+func nodeBuildLimitsCommand() *cobra.Command {
+	var limit, memory string
+	command := &cobra.Command{
+		Use: "build-limits NODE", Short: "Change the time and the memory of the builds on a node",
+		Example: "  fk node build-limits homelab --time 1h --memory 4Gi\n  fk node build-limits homelab --time default", Args: arguments(1, 1),
+		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
+			request := &pb.SetBuildLimitsRequest{Id: given[0]}
+			switch limit {
+			case "":
+			case "default":
+				request.Time = &durationpb.Duration{}
+			default:
+				parsed, err := time.ParseDuration(limit)
+				if err != nil || parsed <= 0 {
+					return usageError("%q is not a time such as 45m or 2h", limit)
+				}
+				request.Time = durationpb.New(parsed)
+			}
+			switch memory {
+			case "":
+			case "default":
+				request.MemoryBytes = new(int64)
+			default:
+				parsed, err := manifest.ParseSize(memory)
+				if err != nil {
+					return exitError{exitUsage, err}
+				}
+				request.MemoryBytes = &parsed
+			}
+			if request.Time == nil && request.MemoryBytes == nil {
+				return usageError("use --time, --memory or both. `fk node show %s` shows the limits", given[0])
+			}
+			if _, err := change(command.Context(), c, c.nodes.SetBuildLimits, request); err != nil {
+				return err
+			}
+			fmt.Println("The next builds use these limits.")
+			return nil
+		}),
+	}
+	command.Flags().StringVar(&limit, "time", "", "longest build, such as 1h, or default")
+	command.Flags().StringVar(&memory, "memory", "", "memory of a build, such as 4Gi, or default")
+	return command
 }
 
 func nodeApproveCommand() *cobra.Command {

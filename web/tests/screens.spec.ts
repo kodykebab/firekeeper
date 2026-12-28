@@ -12,7 +12,7 @@ const screens: { path: string; title: string; says: Record<Condition, string[]> 
   { path: "/nodes", title: "Nodes", says: { fresh: ["Online"], stale: ["Unreachable"], blocked: ["Online, not ready", "Waits for approval"], empty: ["No nodes yet"] } },
   {
     path: "/nodes/arch", title: "arch",
-    says: { fresh: ["Awake and asleep", "Memory used"], stale: ["Unreachable", "was running 47 min ago"], blocked: ["Choose what to keep", "notes-db-password"], empty: ["arch does not exist"] },
+    says: { fresh: ["Awake and asleep", "Memory used", "At most 90 min and 16.0 GiB"], stale: ["Unreachable", "was running 47 min ago"], blocked: ["Choose what to keep", "notes-db-password"], empty: ["arch does not exist"] },
   },
   { path: "/stacks", title: "Stacks", says: { fresh: ["Running"], stale: ["Unknown"], blocked: ["Blocked"], empty: ["No stacks yet"] } },
   { path: "/stacks/notes", title: "notes", says: { fresh: ["Running", "Asleep", "nas.example.ts.net", "/srv/firekeeper/notes-db"], stale: ["was running 47 min ago"], blocked: ["CRASH_LOOP"], empty: ["This stack has no workloads"] } },

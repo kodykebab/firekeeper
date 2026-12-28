@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"sync"
 	"time"
@@ -12,12 +13,11 @@ import (
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	"github.com/kodykebab/firekeeper/internal/model"
 	"github.com/kodykebab/firekeeper/internal/runtime"
+	"github.com/kodykebab/firekeeper/internal/wire"
 )
 
-const (
-	buildTimeout       = 30 * time.Minute
-	minimumBuildMemory = 512 << 20
-)
+// reportTimeout is how long the stream of a build stays open after its time limit.
+const reportTimeout = time.Minute
 
 func (s *session) saveImageRegistry(ctx context.Context, message *pb.ImageRegistry) error {
 	err := s.store.SaveImageRegistry(ctx, model.ImageRegistry{
@@ -34,7 +34,8 @@ func (s *session) saveImageRegistry(ctx context.Context, message *pb.ImageRegist
 
 // build runs one build and sends its result. The end of the stream or of the session cancels it.
 func (s *session) build(ctx context.Context, request *pb.OpenBuild) {
-	ctx, cancel := context.WithTimeout(ctx, buildTimeout)
+	limits := wire.ToBuildLimits(request.GetLimits()).OrDefault(s.host.MemoryBytes)
+	ctx, cancel := context.WithTimeout(ctx, limits.Time+reportTimeout)
 	defer cancel()
 	stream := s.service.Build(ctx)
 	defer stream.CloseResponse()
@@ -46,14 +47,19 @@ func (s *session) build(ctx context.Context, request *pb.OpenBuild) {
 	last := &pb.BuildRequest{}
 	select {
 	case s.building <- struct{}{}:
-		digest, err := s.containers.Build(ctx, runtime.BuildRequest{
+		building, stop := context.WithTimeout(ctx, limits.Time)
+		defer stop()
+		digest, err := s.containers.Build(building, runtime.BuildRequest{
 			WorkloadID: request.GetWorkloadId(), ID: request.GetBuildId(), Dockerfile: request.GetDockerfile(),
-			Archive: archive, Log: buildLog{stream}, MemoryBytes: max(minimumBuildMemory, s.host.MemoryBytes/2),
+			Archive: archive, Log: buildLog{stream}, MemoryBytes: limits.MemoryBytes,
 		})
 		<-s.building
-		if err != nil {
+		switch {
+		case err != nil && errors.Is(building.Err(), context.DeadlineExceeded):
+			last.Error = fmt.Sprintf("the build took longer than %s. An admin can change the limit with `fk node build-limits`", limits.Time)
+		case err != nil:
 			last.Error = err.Error()
-		} else {
+		default:
 			last.Image = model.BuiltImage(request.GetWorkloadId(), digest)
 		}
 	default:

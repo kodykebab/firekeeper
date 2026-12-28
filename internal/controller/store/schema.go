@@ -154,4 +154,6 @@ CREATE TABLE cloudflare (
 	tunnel_token BLOB NOT NULL,
 	leaving INTEGER NOT NULL
 ) STRICT;
+`, `
+ALTER TABLE nodes ADD COLUMN build_limits TEXT NOT NULL DEFAULT '{}';
 `}

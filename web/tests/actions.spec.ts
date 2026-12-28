@@ -63,6 +63,26 @@ test("a rollback names the version that the user chose", async ({ page }) => {
   expect(request.image).toContain("@sha256:51ab7e90c2d4");
 });
 
+test("the limits of a build go back to the default with an empty field", async ({ page }) => {
+  const controller = clusterIn("fresh").on(NodeService.method.setBuildLimits, () => ({}));
+  await controller.attach(page);
+  await page.goto("/nodes/arch");
+  await page.getByRole("button", { name: "Build limits" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Longest build in minutes")).toHaveValue("90");
+  await expect(dialog.getByLabel("Memory of a build in MiB")).toHaveValue("");
+  await expectUsable(page);
+  await dialog.getByLabel("Memory of a build in MiB").fill("4 GiB");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByText("Enter whole MiB")).toBeVisible();
+  expect(controller.sent("SetBuildLimits")).toHaveLength(0);
+  await dialog.getByLabel("Longest build in minutes").fill("");
+  await dialog.getByLabel("Memory of a build in MiB").fill("4096");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  expect(controller.sent("SetBuildLimits")).toMatchObject([{ id: "n-arch", time: { seconds: 0n }, memoryBytes: 4096n << 20n }]);
+});
+
 test("a workload with a ready image shows no deploys", async ({ page }) => {
   await clusterIn("fresh").attach(page);
   await page.goto("/workloads/w-web");

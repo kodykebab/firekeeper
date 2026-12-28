@@ -136,6 +136,8 @@ func (c *Controller) nodeView(node store.Node) *pb.Node {
 		AgentVersion: node.Information.AgentVersion, MemoryBytes: node.Information.MemoryBytes,
 		Addresses: node.Information.Addresses, OperatingSystem: node.Information.OperatingSystem,
 		SnapshotAt: wire.FromTime(live.snapshotAt), RefusedMachine: node.RefusedMachine.Name,
+		BuildLimits:        wire.FromBuildLimits(node.BuildLimits.OrDefault(node.Information.MemoryBytes)),
+		DefaultBuildLimits: wire.FromBuildLimits(model.BuildLimits{}.OrDefault(node.Information.MemoryBytes)),
 	}
 	if live.heard {
 		view.LastHeartbeatAge = durationpb.New(live.heartbeatAge)

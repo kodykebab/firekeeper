@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/kodykebab/firekeeper/internal/identity"
+	"github.com/kodykebab/firekeeper/internal/model"
 )
 
 // NodeInformation is what an agent says about its host.
@@ -49,6 +50,8 @@ type Node struct {
 	Machine Machine
 	// RefusedMachine is another machine that came with the key of the node.
 	RefusedMachine Machine
+	// BuildLimits are only what an admin set.
+	BuildLimits model.BuildLimits
 }
 
 // EnrollNode uses up an invitation and saves the key of the node.
@@ -76,7 +79,7 @@ func (t *Tx) EnrollNode(secret []byte, hostname string, key identity.PublicKey) 
 	return node, err
 }
 
-const selectNode = "SELECT id, name, public_key, approved, created_at, information, epoch, machine, refused_machine FROM nodes "
+const selectNode = "SELECT id, name, public_key, approved, created_at, information, epoch, machine, refused_machine, build_limits FROM nodes "
 
 // Nodes returns all nodes.
 func (t *Tx) Nodes() ([]Node, error) { return t.nodes(selectNode + "ORDER BY name") }
@@ -111,12 +114,12 @@ func (t *Tx) nodes(query string, values ...any) ([]Node, error) {
 	for rows.Next() {
 		var node Node
 		var createdAt int64
-		var information, machine, refused string
-		if err := rows.Scan(&node.ID, &node.Name, (*[]byte)(&node.Key), &node.Approved, &createdAt, &information, &node.Epoch, &machine, &refused); err != nil {
+		var information, machine, refused, limits string
+		if err := rows.Scan(&node.ID, &node.Name, (*[]byte)(&node.Key), &node.Approved, &createdAt, &information, &node.Epoch, &machine, &refused, &limits); err != nil {
 			return nil, err
 		}
 		if err := errors.Join(json.Unmarshal([]byte(information), &node.Information), json.Unmarshal([]byte(machine), &node.Machine),
-			json.Unmarshal([]byte(refused), &node.RefusedMachine)); err != nil {
+			json.Unmarshal([]byte(refused), &node.RefusedMachine), json.Unmarshal([]byte(limits), &node.BuildLimits)); err != nil {
 			return nil, err
 		}
 		node.Key, node.CreatedAt = bytes.Clone(node.Key), timeOf(createdAt)
@@ -132,6 +135,15 @@ func (t *Tx) SaveNodeInformation(id string, information NodeInformation) error {
 		return err
 	}
 	return t.exec(ErrNotFound, "UPDATE nodes SET information = ? WHERE id = ?", string(content), id)
+}
+
+// SaveBuildLimits replaces the limits that an admin set.
+func (t *Tx) SaveBuildLimits(id string, limits model.BuildLimits) error {
+	content, err := json.Marshal(limits)
+	if err != nil {
+		return err
+	}
+	return t.exec(ErrNotFound, "UPDATE nodes SET build_limits = ? WHERE id = ?", string(content), id)
 }
 
 // SaveMachine keeps the first machine of a node. Every other one waits for an approval.

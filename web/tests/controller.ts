@@ -112,6 +112,7 @@ export function clusterIn(condition: Condition): FakeController {
     ready: !stale && !blocked, reasons: blocked ? ["RECOVERY_HOLD"] : [], lastHeartbeatAge: durationFromMs(stale ? 47 * minute : 4_000),
     agentVersion: "0.1.0", memoryBytes: 32n << 30n, addresses: ["192.0.2.10:7444"], operatingSystem: "Arch Linux", snapshotAt: stale ? undefined : ago(5 * 60 * minute),
     refusedMachine: blocked ? "arch-2.example.ts.net" : "",
+    buildLimits: { time: durationFromMs(90 * minute), memoryBytes: 16n << 30n }, defaultBuildLimits: { time: durationFromMs(30 * minute), memoryBytes: 16n << 30n },
   };
   const waiting = { id: "n-pi", name: "pi", fingerprint, connectivity: Connectivity.UNKNOWN };
   const nodes = empty ? [] : blocked ? [arch, waiting] : [arch];

@@ -273,6 +273,8 @@ message OpenBuild {
   string workload_id = 2;
   // The path of the Dockerfile inside the archive.
   string dockerfile = 3;
+  // What an admin set for this node. The agent has a default for the rest.
+  BuildLimits limits = 4;
 }
 
 message BuildRequest {

@@ -49,6 +49,9 @@ const (
 	NodeServiceListProcedure = "/firekeeper.v1.NodeService/List"
 	// NodeServiceSetHoldProcedure is the fully-qualified name of the NodeService's SetHold RPC.
 	NodeServiceSetHoldProcedure = "/firekeeper.v1.NodeService/SetHold"
+	// NodeServiceSetBuildLimitsProcedure is the fully-qualified name of the NodeService's
+	// SetBuildLimits RPC.
+	NodeServiceSetBuildLimitsProcedure = "/firekeeper.v1.NodeService/SetBuildLimits"
 	// NodeServiceRecoverProcedure is the fully-qualified name of the NodeService's Recover RPC.
 	NodeServiceRecoverProcedure = "/firekeeper.v1.NodeService/Recover"
 	// NodeServiceTakeSnapshotProcedure is the fully-qualified name of the NodeService's TakeSnapshot
@@ -76,6 +79,8 @@ type NodeServiceClient interface {
 	Get(context.Context, *connect.Request[v1.NodeServiceGetRequest]) (*connect.Response[v1.NodeServiceGetResponse], error)
 	List(context.Context, *connect.Request[v1.NodeServiceListRequest]) (*connect.Response[v1.NodeServiceListResponse], error)
 	SetHold(context.Context, *connect.Request[v1.SetHoldRequest]) (*connect.Response[v1.SetHoldResponse], error)
+	// Changes the limits of the next builds on the node. A running build keeps its own.
+	SetBuildLimits(context.Context, *connect.Request[v1.SetBuildLimitsRequest]) (*connect.Response[v1.SetBuildLimitsResponse], error)
 	Recover(context.Context, *connect.Request[v1.RecoverRequest]) (*connect.Response[v1.RecoverResponse], error)
 	// Makes an encrypted snapshot of the controller now and sends it. The nodes fetch it too, and Node.snapshot_at shows
 	// which one has it.
@@ -129,6 +134,12 @@ func NewNodeServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(nodeServiceMethods.ByName("SetHold")),
 			connect.WithClientOptions(opts...),
 		),
+		setBuildLimits: connect.NewClient[v1.SetBuildLimitsRequest, v1.SetBuildLimitsResponse](
+			httpClient,
+			baseURL+NodeServiceSetBuildLimitsProcedure,
+			connect.WithSchema(nodeServiceMethods.ByName("SetBuildLimits")),
+			connect.WithClientOptions(opts...),
+		),
 		recover: connect.NewClient[v1.RecoverRequest, v1.RecoverResponse](
 			httpClient,
 			baseURL+NodeServiceRecoverProcedure,
@@ -146,14 +157,15 @@ func NewNodeServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // nodeServiceClient implements NodeServiceClient.
 type nodeServiceClient struct {
-	invite       *connect.Client[v1.NodeServiceInviteRequest, v1.NodeServiceInviteResponse]
-	approve      *connect.Client[v1.NodeServiceApproveRequest, v1.NodeServiceApproveResponse]
-	remove       *connect.Client[v1.NodeServiceRemoveRequest, v1.NodeServiceRemoveResponse]
-	get          *connect.Client[v1.NodeServiceGetRequest, v1.NodeServiceGetResponse]
-	list         *connect.Client[v1.NodeServiceListRequest, v1.NodeServiceListResponse]
-	setHold      *connect.Client[v1.SetHoldRequest, v1.SetHoldResponse]
-	recover      *connect.Client[v1.RecoverRequest, v1.RecoverResponse]
-	takeSnapshot *connect.Client[v1.TakeSnapshotRequest, v1.TakeSnapshotResponse]
+	invite         *connect.Client[v1.NodeServiceInviteRequest, v1.NodeServiceInviteResponse]
+	approve        *connect.Client[v1.NodeServiceApproveRequest, v1.NodeServiceApproveResponse]
+	remove         *connect.Client[v1.NodeServiceRemoveRequest, v1.NodeServiceRemoveResponse]
+	get            *connect.Client[v1.NodeServiceGetRequest, v1.NodeServiceGetResponse]
+	list           *connect.Client[v1.NodeServiceListRequest, v1.NodeServiceListResponse]
+	setHold        *connect.Client[v1.SetHoldRequest, v1.SetHoldResponse]
+	setBuildLimits *connect.Client[v1.SetBuildLimitsRequest, v1.SetBuildLimitsResponse]
+	recover        *connect.Client[v1.RecoverRequest, v1.RecoverResponse]
+	takeSnapshot   *connect.Client[v1.TakeSnapshotRequest, v1.TakeSnapshotResponse]
 }
 
 // Invite calls firekeeper.v1.NodeService.Invite.
@@ -186,6 +198,11 @@ func (c *nodeServiceClient) SetHold(ctx context.Context, req *connect.Request[v1
 	return c.setHold.CallUnary(ctx, req)
 }
 
+// SetBuildLimits calls firekeeper.v1.NodeService.SetBuildLimits.
+func (c *nodeServiceClient) SetBuildLimits(ctx context.Context, req *connect.Request[v1.SetBuildLimitsRequest]) (*connect.Response[v1.SetBuildLimitsResponse], error) {
+	return c.setBuildLimits.CallUnary(ctx, req)
+}
+
 // Recover calls firekeeper.v1.NodeService.Recover.
 func (c *nodeServiceClient) Recover(ctx context.Context, req *connect.Request[v1.RecoverRequest]) (*connect.Response[v1.RecoverResponse], error) {
 	return c.recover.CallUnary(ctx, req)
@@ -204,6 +221,8 @@ type NodeServiceHandler interface {
 	Get(context.Context, *connect.Request[v1.NodeServiceGetRequest]) (*connect.Response[v1.NodeServiceGetResponse], error)
 	List(context.Context, *connect.Request[v1.NodeServiceListRequest]) (*connect.Response[v1.NodeServiceListResponse], error)
 	SetHold(context.Context, *connect.Request[v1.SetHoldRequest]) (*connect.Response[v1.SetHoldResponse], error)
+	// Changes the limits of the next builds on the node. A running build keeps its own.
+	SetBuildLimits(context.Context, *connect.Request[v1.SetBuildLimitsRequest]) (*connect.Response[v1.SetBuildLimitsResponse], error)
 	Recover(context.Context, *connect.Request[v1.RecoverRequest]) (*connect.Response[v1.RecoverResponse], error)
 	// Makes an encrypted snapshot of the controller now and sends it. The nodes fetch it too, and Node.snapshot_at shows
 	// which one has it.
@@ -253,6 +272,12 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(nodeServiceMethods.ByName("SetHold")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nodeServiceSetBuildLimitsHandler := connect.NewUnaryHandler(
+		NodeServiceSetBuildLimitsProcedure,
+		svc.SetBuildLimits,
+		connect.WithSchema(nodeServiceMethods.ByName("SetBuildLimits")),
+		connect.WithHandlerOptions(opts...),
+	)
 	nodeServiceRecoverHandler := connect.NewUnaryHandler(
 		NodeServiceRecoverProcedure,
 		svc.Recover,
@@ -279,6 +304,8 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 			nodeServiceListHandler.ServeHTTP(w, r)
 		case NodeServiceSetHoldProcedure:
 			nodeServiceSetHoldHandler.ServeHTTP(w, r)
+		case NodeServiceSetBuildLimitsProcedure:
+			nodeServiceSetBuildLimitsHandler.ServeHTTP(w, r)
 		case NodeServiceRecoverProcedure:
 			nodeServiceRecoverHandler.ServeHTTP(w, r)
 		case NodeServiceTakeSnapshotProcedure:
@@ -314,6 +341,10 @@ func (UnimplementedNodeServiceHandler) List(context.Context, *connect.Request[v1
 
 func (UnimplementedNodeServiceHandler) SetHold(context.Context, *connect.Request[v1.SetHoldRequest]) (*connect.Response[v1.SetHoldResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.NodeService.SetHold is not implemented"))
+}
+
+func (UnimplementedNodeServiceHandler) SetBuildLimits(context.Context, *connect.Request[v1.SetBuildLimitsRequest]) (*connect.Response[v1.SetBuildLimitsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.NodeService.SetBuildLimits is not implemented"))
 }
 
 func (UnimplementedNodeServiceHandler) Recover(context.Context, *connect.Request[v1.RecoverRequest]) (*connect.Response[v1.RecoverResponse], error) {

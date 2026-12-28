@@ -15,6 +15,8 @@ service NodeService {
   rpc Get(NodeServiceGetRequest) returns (NodeServiceGetResponse);
   rpc List(NodeServiceListRequest) returns (NodeServiceListResponse);
   rpc SetHold(SetHoldRequest) returns (SetHoldResponse);
+  // Changes the limits of the next builds on the node. A running build keeps its own.
+  rpc SetBuildLimits(SetBuildLimitsRequest) returns (SetBuildLimitsResponse);
   rpc Recover(RecoverRequest) returns (RecoverResponse);
   // Makes an encrypted snapshot of the controller now and sends it. The nodes fetch it too, and Node.snapshot_at shows
   // which one has it.
@@ -54,6 +56,15 @@ message Node {
   // The Tailscale machine from which the node was refused, because it connected from another one before. An approval
   // accepts it.
   string refused_machine = 15;
+  // The limits that hold now, and those that hold when no admin sets any.
+  BuildLimits build_limits = 16;
+  BuildLimits default_build_limits = 17;
+}
+
+// BuildLimits bound one build on a node. A field that is not set means the default.
+message BuildLimits {
+  google.protobuf.Duration time = 1;
+  int64 memory_bytes = 2;
 }
 
 message NodeServiceInviteRequest {
@@ -105,6 +116,16 @@ message SetHoldRequest {
 }
 
 message SetHoldResponse {}
+
+message SetBuildLimitsRequest {
+  Change change = 1;
+  string id = 2;
+  // A field that is not set stays as it is. Zero selects the default.
+  google.protobuf.Duration time = 3;
+  optional int64 memory_bytes = 4;
+}
+
+message SetBuildLimitsResponse {}
 
 message TakeSnapshotRequest {}
 
