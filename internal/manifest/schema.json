@@ -51,7 +51,8 @@
     "volume": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["directory", "filesystem"],
+      "description": "Without a directory, the agent creates one.",
+      "dependentRequired": { "directory": ["filesystem"], "filesystem": ["directory"] },
       "properties": {
         "directory": { "$ref": "#/$defs/path" },
         "filesystem": { "type": "string", "pattern": "^[0-9a-fA-F-]{4,36}$", "description": "The UUID of the filesystem that holds the directory." }

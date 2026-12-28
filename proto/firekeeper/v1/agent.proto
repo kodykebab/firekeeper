@@ -101,6 +101,9 @@ message Register {
   repeated string public_addresses = 13;
   // Not set when the host has no address in a LAN.
   NetworkCard network_card = 14;
+  // Where the agent creates the volumes for which a manifest names no directory. Empty when the host has no such place.
+  string volume_directory = 15;
+  string volume_filesystem = 16;
 }
 
 // NetworkCard is where a Wake-on-LAN packet for a host must arrive.

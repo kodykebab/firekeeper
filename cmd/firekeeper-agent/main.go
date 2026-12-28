@@ -189,7 +189,7 @@ func run(ctx context.Context, configuration agent.Configuration) error {
 			logind.Watch(ctx, connectBus, handler, log)
 		},
 		Suspender: logind.NewSuspender(connectBus), NetworkCard: configuration.NetworkCard, SendWake: wake.Send,
-		CheckVolume: volume.Problem, Filesystem: volume.Filesystem, VMs: vms, Listen: configuration.ListenAddresses,
+		CheckVolume: volume.Problem, Filesystem: volume.Filesystem, VolumeDirectory: configuration.Volumes, VMs: vms, Listen: configuration.ListenAddresses,
 		ImageDirectory: configuration.Images, Registry: registry, Router: configuration.Router,
 		PublicListeners: agent.PublicListeners, PublicAddresses: configuration.PublicAddresses,
 		PublicSocket: model.PublicSocket,

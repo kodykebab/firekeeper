@@ -74,6 +74,7 @@ type Agent struct {
 	// suspender is nil on a host without logind.
 	suspender Suspender
 	sendWake  func(context.Context, model.NetworkCard) error
+	volumes   *volumes
 	// networkCard is the option NetworkCard.
 	networkCard func() (model.NetworkCard, error)
 	// heard is the time of the last message of the controller. Only connect uses it.
@@ -151,6 +152,8 @@ type Options struct {
 	CheckVolume func(model.Volume) string
 	// Filesystem returns the UUID of the filesystem of a directory.
 	Filesystem func(directory string) (string, error)
+	// VolumeDirectory is where the agent creates volumes.
+	VolumeDirectory string
 	// Listen returns the addresses for tunnels.
 	Listen func(context.Context) ([]string, error)
 	// Observed holds the runtimes with containers to discover.
@@ -203,14 +206,16 @@ func Run(ctx context.Context, options Options) error {
 	if err != nil {
 		return err
 	}
+	volumes := &volumes{store: database, root: options.VolumeDirectory, check: options.CheckVolume, filesystem: options.Filesystem}
 	agent := &Agent{
-		store: database, containers: containers, key: key, log: options.Log, host: options.Host,
+		volumes: volumes,
+		store:   database, containers: containers, key: key, log: options.Log, host: options.Host,
 		processID: uuid.NewString(), published: make(chan struct{}, 1), sleeping: make(chan announcement), connectNow: make(chan struct{}, 1),
 		directory: options.Directory, snapshots: snapshotDirectory(options.Directory), images: newImages(options, key, database), building: make(chan struct{}, 1),
 		suspender: options.Suspender, sendWake: options.SendWake, networkCard: options.NetworkCard,
 	}
 	agent.engine = engine.New(engine.Options{
-		Store: database, Containers: containers, VMs: options.VMs, Log: options.Log, CheckVolume: options.CheckVolume, Changed: agent.publish,
+		Store: database, Containers: containers, VMs: options.VMs, Log: options.Log, CheckVolume: volumes.problem, Changed: agent.publish,
 	})
 	agent.observer = observe.New(observe.Options{
 		Authority: authority.ID, Runtimes: options.Observed, Domains: options.Domains, Managed: agent.managed, Log: options.Log, Changed: agent.publish,
@@ -225,7 +230,7 @@ func Run(ctx context.Context, options Options) error {
 	}
 	agent.backups = &backups{
 		store: database, engine: agent.engine, containers: containers, key: key, directory: options.Directory, snapshots: agent.snapshots,
-		log: options.Log, checkVolume: options.CheckVolume, filesystem: options.Filesystem, changed: agent.publish, due: make(chan struct{}, 1),
+		log: options.Log, checkVolume: volumes.problem, filesystem: options.Filesystem, changed: agent.publish, due: make(chan struct{}, 1),
 	}
 	if err := agent.backups.resume(ctx); err != nil {
 		return err
@@ -356,6 +361,11 @@ func (a *Agent) register(ctx context.Context) (*pb.Register, error) {
 		a.log.Debug("no other host can wake this one", "error", err)
 	} else {
 		message.NetworkCard = wire.FromNetworkCard(card)
+	}
+	if filesystem, err := a.volumes.place(); err != nil {
+		a.log.Warn("the agent cannot create volumes", "error", err)
+	} else {
+		message.VolumeDirectory, message.VolumeFilesystem = a.volumes.root, filesystem
 	}
 	for _, encoded := range intents {
 		message.Workloads = append(message.Workloads, &pb.KnownWorkload{WorkloadId: encoded.WorkloadID, Generation: encoded.Generation, Hash: encoded.Hash})

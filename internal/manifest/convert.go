@@ -72,6 +72,8 @@ func (v volume) model(name string) (model.Volume, error) {
 	switch {
 	case !namePattern.MatchString(name):
 		return model.Volume{}, errors.New("the name must have 1 to 32 lowercase letters, digits or hyphens")
+	case v == volume{}:
+		return model.Volume{Name: name, Managed: true}, nil
 	case !path.IsAbs(v.Directory) || path.Clean(v.Directory) != v.Directory || v.Directory == "/":
 		return model.Volume{}, errors.New("directory must be a clean absolute path below /")
 	case !uuidPattern.MatchString(v.Filesystem):

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"reflect"
 	"slices"
 	"strings"
@@ -74,6 +75,9 @@ func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifes
 	if err != nil {
 		return stackPlan{}, err
 	}
+	if err := placeVolumes(wanted, saved, node); err != nil {
+		return stackPlan{}, err
+	}
 	plan.volumes = keepVolumes(wanted, workloads)
 	plan.backup = keepDumps(wanted, saved, workloads)
 	plan.backupChanged = !reflect.DeepEqual(saved.Backup, plan.backup)
@@ -115,6 +119,37 @@ func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifes
 		return stackPlan{}, err
 	}
 	return plan, c.checkMemory(ctx, tx, &plan)
+}
+
+// placeVolumes gives a directory to each volume that has none. A saved volume keeps its directory.
+func placeVolumes(wanted manifest.Stack, saved store.Stack, node store.Node) error {
+	placed := map[string]model.Volume{}
+	for index, volume := range wanted.Volumes {
+		if !volume.Managed {
+			continue
+		}
+		before := slices.IndexFunc(saved.Volumes, func(other model.Volume) bool { return other.Name == volume.Name })
+		switch {
+		case before >= 0 && !saved.Volumes[before].Managed:
+			return invalid("the volume %s of %s is in %s. Name this directory and its filesystem in the manifest", volume.Name, wanted.Name, saved.Volumes[before].Directory)
+		case before >= 0:
+			volume = saved.Volumes[before]
+		case node.Information.VolumeDirectory == "":
+			return invalid("the node %s cannot create the volume %s, because its agent is too old or its disk has no UUID. Create a directory with `firekeeper-agent volume create`, and name it in the manifest", node.Name, volume.Name)
+		default:
+			volume.Directory = path.Join(node.Information.VolumeDirectory, wanted.Name, volume.Name)
+			volume.FilesystemUUID = node.Information.VolumeFilesystem
+		}
+		wanted.Volumes[index], placed[volume.Name] = volume, volume
+	}
+	for _, workload := range wanted.Workloads {
+		for index, volume := range workload.Intent.Volumes {
+			if volume.Managed {
+				workload.Intent.Volumes[index] = placed[volume.Name]
+			}
+		}
+	}
+	return nil
 }
 
 // keepVolumes adds the volumes of the workloads that the manifest leaves out, because these workloads continue.

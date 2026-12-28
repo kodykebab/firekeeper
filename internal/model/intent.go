@@ -156,6 +156,8 @@ type Volume struct {
 	Name           string `json:"name"`
 	Directory      string `json:"directory"`
 	FilesystemUUID string `json:"filesystem_uuid"`
+	// Managed means that the agent creates the directory. It does this once, so lost data never looks like a new volume.
+	Managed bool `json:"managed,omitempty"`
 }
 
 // IsVM reports whether the workload is a VM.

@@ -77,6 +77,10 @@ CREATE TABLE backup_requests (
 	id TEXT PRIMARY KEY,
 	content TEXT NOT NULL
 ) STRICT;
+`, `
+CREATE TABLE volumes (
+	directory TEXT PRIMARY KEY
+) STRICT;
 `}
 
 // ErrConflict means that the controller and the agent disagree about history.

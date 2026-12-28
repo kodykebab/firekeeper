@@ -1,2 +1,3 @@
 d /var/lib/firekeeper 0700 firekeeper firekeeper
 d /var/lib/firekeeper-agent 0700 firekeeper firekeeper
+d /var/lib/firekeeper-volumes 0700 firekeeper firekeeper

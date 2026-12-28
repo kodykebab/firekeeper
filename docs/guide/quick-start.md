@@ -106,13 +106,18 @@ A phone, or a computer without `fk`, uses the [web UI in its browser](remote-acc
 
 ## Keep data
 
-Create a directory on the host. The command prints the lines for the manifest:
+A container loses its files when a new one replaces it. A volume keeps them. Add these lines to the manifest:
 
-```sh
-sudo firekeeper-agent volume create /srv/data/notes
-sudo chown firekeeper: /srv/data/notes
+```yaml
+volumes:
+  data: {}
+workloads:
+  web:
+    container:
+      mounts:
+        - { volume: data, path: /data }
 ```
 
-With rootless Podman, root in the container is the user `firekeeper` on the host. An image that runs as another user needs a different owner. The [manifest reference](manifest.md#volumes) explains the fields.
+The agent creates the directory on the host. You can also [choose a directory yourself](manifest.md#volumes). With rootless Podman, root in the container is the user `firekeeper` on the host, so an image that runs as another user can need another owner of its directory.
 
 Then [turn on backups](backup.md) for the stack, and [get a message](messages.md) when something fails.

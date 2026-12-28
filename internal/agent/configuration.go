@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"path/filepath"
 	goruntime "runtime"
 	"slices"
 	"strconv"
@@ -22,6 +23,9 @@ import (
 const accessPort = "7444"
 
 const imageAddress = "127.0.0.1:7445"
+
+// volumeDirectory is not in the directory of the agent, so nobody deletes data together with the agent.
+const volumeDirectory = "/var/lib/firekeeper-volumes"
 
 // PublicListeners are the loopback addresses to which tailscaled sends the requests for each public port.
 // firekeeper-agent-setup has the same list.
@@ -45,6 +49,8 @@ type Configuration struct {
 	// Listen holds the private addresses for `fk ssh` and `fk forward`. The default is port 7444 of the LAN address and
 	// of the address in the tailnet.
 	Listen []string `yaml:"listen,omitempty"`
+	// Volumes is the directory for volumes that the agent creates. The user of the agent must own it.
+	Volumes string `yaml:"volumes,omitempty"`
 	// Router is the private address for browsers, such as 192.168.1.20:80. Set it on one node of the cluster.
 	Router string `yaml:"router,omitempty"`
 }
@@ -64,6 +70,12 @@ func LoadConfiguration(path string) (Configuration, error) {
 	}
 	if configuration.Directory == "" || configuration.Runtime == "" {
 		return Configuration{}, fmt.Errorf("%s: directory and runtime are required", path)
+	}
+	if configuration.Volumes == "" {
+		configuration.Volumes = volumeDirectory
+	}
+	if !filepath.IsAbs(configuration.Volumes) {
+		return Configuration{}, fmt.Errorf("%s: volumes must be an absolute path", path)
 	}
 	if configuration.ImageAddress == "" {
 		configuration.ImageAddress = imageAddress

@@ -20,12 +20,18 @@ Workloads that you remove from the manifest continue to run, and the stack keeps
 
 ## Volumes
 
-| Key | Required | Meaning |
-| --- | --- | --- |
-| `directory` | Yes | An absolute path on the node |
-| `filesystem` | Yes | The UUID of the filesystem that holds the directory |
+`data: {}` is enough. The agent then creates the directory `STACK/VOLUME` in `/var/lib/firekeeper-volumes` on the node. The key `volumes` in `/etc/firekeeper/agent.yaml` names another place, which must belong to the user `firekeeper`. A new stack with the same names finds the old data again.
 
-`firekeeper-agent volume create DIRECTORY` creates the directory on the node and prints both values. A workload does not start when the filesystem is absent. This protects your data when a disk is not mounted.
+To choose the directory yourself, set both keys:
+
+| Key | Meaning |
+| --- | --- |
+| `directory` | An absolute path on the node |
+| `filesystem` | The UUID of the filesystem that holds the directory |
+
+`sudo firekeeper-agent volume create DIRECTORY` creates the directory on the node and prints both values.
+
+A workload does not start when the filesystem is absent or its directory has disappeared. This protects your data when a disk is not mounted.
 
 A volume needs a disk filesystem with a UUID. NFS, tmpfs and ZFS do not work in v0.1.
 

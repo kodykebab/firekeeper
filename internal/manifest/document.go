@@ -22,8 +22,8 @@ type document struct {
 }
 
 type volume struct {
-	Directory  string `yaml:"directory"`
-	Filesystem string `yaml:"filesystem"`
+	Directory  string `yaml:"directory,omitempty"`
+	Filesystem string `yaml:"filesystem,omitempty"`
 }
 
 type workload struct {

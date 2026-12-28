@@ -16,6 +16,10 @@ func Export(stack Stack) ([]byte, error) {
 		if file.Volumes == nil {
 			file.Volumes = map[string]volume{}
 		}
+		if entry.Managed {
+			file.Volumes[entry.Name] = volume{}
+			continue
+		}
 		file.Volumes[entry.Name] = volume{Directory: entry.Directory, Filesystem: entry.FilesystemUUID}
 	}
 	for _, entry := range stack.Workloads {
