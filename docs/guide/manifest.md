@@ -15,7 +15,7 @@ The [JSON Schema](../../internal/manifest/schema.json) covers the same format. A
 | `volumes` | No | Directories on the node, by name |
 | `workloads` | Yes | Containers and VMs, by name |
 
-Workloads that you remove from the manifest continue to run. Only `fk rm` removes them.
+Workloads that you remove from the manifest continue to run, and the stack keeps their volumes. Only `fk rm` removes them.
 
 ## Volumes
 

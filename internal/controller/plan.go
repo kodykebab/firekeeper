@@ -56,7 +56,7 @@ func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifes
 	if !node.Approved {
 		return stackPlan{}, invalid("the node %s is not approved", node.Name)
 	}
-	plan := stackPlan{name: wanted.Name, node: node, volumes: wanted.Volumes, cloudflare: c.publicNames.status.Load()}
+	plan := stackPlan{name: wanted.Name, node: node, cloudflare: c.publicNames.status.Load()}
 	saved, err := tx.Stack(wanted.Name)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return stackPlan{}, err
@@ -65,11 +65,12 @@ func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifes
 	if saved.Revision > 0 && saved.NodeID != node.ID {
 		return stackPlan{}, invalid("the stack %s runs on another node, and v0.1 cannot move it", wanted.Name)
 	}
-	plan.changed = saved.Revision == 0 || !slices.Equal(saved.Volumes, wanted.Volumes)
 	workloads, err := tx.Workloads(wanted.Name)
 	if err != nil {
 		return stackPlan{}, err
 	}
+	plan.volumes = keepVolumes(wanted, workloads)
+	plan.changed = saved.Revision == 0 || !slices.Equal(saved.Volumes, plan.volumes)
 	existing, imageVolumes := map[string]model.Intent{}, map[string][]string{}
 	for _, workload := range workloads {
 		existing[workload.Intent.Name] = workload.Intent
@@ -90,12 +91,9 @@ func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifes
 		}
 		plan.changes = append(plan.changes, change)
 		plan.changed = plan.changed || change.kind != pb.PlannedChange_PLANNED_CHANGE_NONE
-		delete(existing, workload.Intent.Name)
 	}
-	for _, workload := range workloads {
-		if _, absent := existing[workload.Intent.Name]; absent && workload.Intent.Desired != model.DesiredRemoved {
-			plan.changes = append(plan.changes, plannedChange{kind: pb.PlannedChange_PLANNED_CHANGE_NOT_IN_MANIFEST, intent: workload.Intent})
-		}
+	for _, workload := range leftOut(wanted, workloads) {
+		plan.changes = append(plan.changes, plannedChange{kind: pb.PlannedChange_PLANNED_CHANGE_NOT_IN_MANIFEST, intent: workload.Intent})
 	}
 	if err := plan.check(tx); err != nil {
 		return stackPlan{}, err
@@ -103,19 +101,38 @@ func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifes
 	return plan, c.checkMemory(ctx, tx, &plan)
 }
 
+// keepVolumes adds the volumes of the workloads that the manifest leaves out, because these workloads continue.
+func keepVolumes(wanted manifest.Stack, saved []store.Workload) []model.Volume {
+	volumes := slices.Clone(wanted.Volumes)
+	for _, workload := range leftOut(wanted, saved) {
+		for _, volume := range workload.Intent.Volumes {
+			if !slices.ContainsFunc(volumes, func(other model.Volume) bool { return other.Name == volume.Name }) {
+				volumes = append(volumes, volume)
+			}
+		}
+	}
+	slices.SortFunc(volumes, func(a, b model.Volume) int { return strings.Compare(a.Name, b.Name) })
+	return volumes
+}
+
+// leftOut returns the workloads that continue although the manifest does not name them.
+func leftOut(wanted manifest.Stack, saved []store.Workload) []store.Workload {
+	return slices.DeleteFunc(slices.Clone(saved), func(workload store.Workload) bool {
+		listed := slices.ContainsFunc(wanted.Workloads, func(other manifest.Workload) bool { return other.Intent.Name == workload.Intent.Name })
+		return listed || workload.Intent.Desired == model.DesiredRemoved
+	})
+}
+
 // isPublic reports whether an app of the stack is open to the internet. A workload that the manifest leaves out continues,
 // so it counts too.
 func isPublic(wanted manifest.Stack, saved []store.Workload) bool {
-	listed := map[string]bool{}
 	for _, workload := range wanted.Workloads {
-		listed[workload.Intent.Name] = true
 		if route := workload.Intent.Route; route != nil && route.IsPublic() {
 			return true
 		}
 	}
-	return slices.ContainsFunc(saved, func(workload store.Workload) bool {
-		intent := workload.Intent
-		return !listed[intent.Name] && intent.Desired != model.DesiredRemoved && intent.Route != nil && intent.Route.IsPublic()
+	return slices.ContainsFunc(leftOut(wanted, saved), func(workload store.Workload) bool {
+		return workload.Intent.Route != nil && workload.Intent.Route.IsPublic()
 	})
 }
 

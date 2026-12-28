@@ -40,6 +40,38 @@ func target(workload *pb.Workload) *pb.Target {
 	return &pb.Target{WorkloadId: workload.GetId(), ExpectedGeneration: workload.GetGeneration()}
 }
 
+// TestAbsentWorkloadKeepsItsVolume checks that the saved stack still describes a workload that the manifest leaves out.
+func TestAbsentWorkloadKeepsItsVolume(t *testing.T) {
+	c := newCluster(t)
+	c.addNode("arch")
+	const uuid = "0b0e6a4c-7f3e-4c53-9d0a-0a1b2c3d4e5f"
+	first := strings.NewReplacer("workloads:", "volumes:\n  data: { directory: /srv/data, filesystem: "+uuid+" }\n  unused: { directory: /srv/unused, filesystem: "+uuid+" }\nworkloads:",
+		"64Mi }", "64Mi, mounts: [{ volume: data, path: /data }] }").Replace(manifestOf("notes", "arch", "web:1"))
+	if _, err := c.apply(c.admin, first); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.apply(c.admin, strings.Replace(manifestOf("notes", "arch", "web:1"), "  web:", "  other:", 1)); err != nil {
+		t.Fatal(err)
+	}
+	exported, err := c.admin.stacks().Export(t.Context(), connect.NewRequest(&pb.ExportRequest{Name: "notes"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := exported.Msg.GetManifest(); !strings.Contains(text, "/srv/data") || strings.Contains(text, "/srv/unused") {
+		t.Errorf("the volumes of the stack: %s", text)
+	}
+	// The export is a complete manifest, and it changes nothing.
+	plan, err := c.admin.stacks().Plan(t.Context(), connect.NewRequest(&pb.PlanRequest{Manifest: exported.Msg.GetManifest()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, workload := range plan.Msg.GetStacks()[0].GetWorkloads() {
+		if workload.GetChange() != pb.PlannedChange_PLANNED_CHANGE_NONE {
+			t.Errorf("the export changes %v", workload)
+		}
+	}
+}
+
 // TestAbsentWorkloadStays covers acceptance test A08.
 func TestAbsentWorkloadStays(t *testing.T) {
 	c := newCluster(t)
