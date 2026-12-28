@@ -86,7 +86,8 @@ test("a phone joins, waits for the approval, and signs in again later", async ({
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
 
   await page.goto(`${origin}/settings`);
-  await expect(page.getByRole("button", { name: "Disconnect" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Remote access" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Disconnect", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await expectUsable(page);
