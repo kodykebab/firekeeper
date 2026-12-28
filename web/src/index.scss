@@ -314,6 +314,7 @@ pre {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .actions:has(.cds--content-switcher),
   .section .cds--content-switcher {
     inline-size: 100%;
   }

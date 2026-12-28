@@ -174,3 +174,18 @@ func TestHistory(t *testing.T) {
 		t.Errorf("%d minutes are kept", len(minutes))
 	}
 }
+
+func TestSleepTime(t *testing.T) {
+	s, _ := newSampler(t)
+	frame := s.sample(t.Context(), []Target{
+		{ID: "frozen", Running: true, ProcessID: 7, Idles: true, Asleep: true}, {ID: "rests", Idles: true, Asleep: true},
+		{ID: "awake", Running: true, ProcessID: 7, Idles: true}, {ID: "crashed", Idles: true}, {ID: "always", Running: true, ProcessID: 7},
+	})
+	for id, seconds := range map[string][2]float64{"frozen": {10, 0}, "rests": {10, 0}, "awake": {0, 10}, "crashed": {0, 0}} {
+		want(t, frame[id], metrics.Asleep, metrics.Value(seconds[0]))
+		want(t, frame[id], metrics.Awake, metrics.Value(seconds[1]))
+	}
+	if _, found := frame["always"][metrics.Asleep]; found {
+		t.Error("a workload without idle has a time asleep")
+	}
+}

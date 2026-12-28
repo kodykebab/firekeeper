@@ -22,6 +22,9 @@ type Target struct {
 	DomainUUID  string
 	StartedAt   time.Time
 	HostNetwork bool
+	// Idles means that the workload may sleep when nobody uses it.
+	Idles  bool
+	Asleep bool
 }
 
 // cgroup returns the directory with the counters of the container.
@@ -164,8 +167,24 @@ func (s *sampler) sample(ctx context.Context, targets []Target) metrics.Frame {
 		next[target.ID] = s.baselines[target.ID].rates(set, time.Now(), identity, count)
 		frame[target.ID] = complete(set, workloadMetrics, metrics.GapNotSupported)
 	}
+	for _, target := range targets {
+		if target.Idles {
+			target.addSleep(frame[target.ID])
+		}
+	}
 	s.baselines = next
 	return frame
+}
+
+// addSleep counts the interval as asleep or awake. A workload that is down is neither.
+func (t Target) addSleep(set metrics.Set) {
+	asleep, awake := 0.0, 0.0
+	if t.Asleep {
+		asleep = metrics.Interval.Seconds()
+	} else if t.Running {
+		awake = metrics.Interval.Seconds()
+	}
+	set[metrics.Asleep], set[metrics.Awake] = metrics.Value(asleep), metrics.Value(awake)
 }
 
 func (s *sampler) workload(ctx context.Context, target Target) (metrics.Set, counters, error) {

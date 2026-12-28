@@ -171,6 +171,13 @@ test("a secret goes to the controller and never into the page", async ({ page })
   expect(await page.content()).not.toContain("correct horse");
 });
 
+test("the idle screen looks back as far as the user chose", async ({ page }) => {
+  await clusterIn("fresh").attach(page);
+  await page.goto("/idle");
+  await page.getByRole("tab", { name: "30 days" }).click();
+  await expect(page.getByText("82% · 590.4 h")).toBeVisible();
+});
+
 test("a found workload can be observed", async ({ page }) => {
   const controller = clusterIn("blocked").on(DiscoveryService.method.observe, () => ({}));
   await controller.attach(page);

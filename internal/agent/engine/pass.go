@@ -143,6 +143,7 @@ func (e *Engine) inputs(ctx context.Context, workloads []store.Workload, holds m
 		inputs[index].DependentsRunning = planner.DependentsRunning(intent.Name, peers[intent.Stack])
 		inputs[index].DependencyAsleep = planner.DependencyAsleep(intent, peers[intent.Stack])
 		inputs[index].DependentUp = planner.DependentUp(intent.Name, peers[intent.Stack])
+		e.trackSleep(inputs[index], inputs[index].InUse || planner.Awaited(intent.Name, peers[intent.Stack]), peers[intent.Stack][intent.Name].Running)
 		inputs[index].InUse = inputs[index].InUse || planner.Needed(intent.Name, peers[intent.Stack])
 		if inputs[index].InUse {
 			inputs[index].Record = inputs[index].Record.SeenUse(inputs[index].Instances)

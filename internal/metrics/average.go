@@ -53,6 +53,8 @@ func (a *Average) Frame() Frame {
 				set[name] = Missing(current.gap)
 			case highest[name]:
 				set[name] = Value(current.highest)
+			case summed[name]:
+				set[name] = Value(current.sum)
 			default:
 				set[name] = Value(current.sum / float64(current.count))
 			}

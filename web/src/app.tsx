@@ -10,12 +10,13 @@ import {
   SkipToContent,
   Theme,
 } from "@carbon/react";
-import { Activity, Dashboard, Layers, Search, Settings, VirtualMachine } from "@carbon/icons-react";
+import { Activity, Asleep, Dashboard, Layers, Search, Settings, VirtualMachine } from "@carbon/icons-react";
 import { lazy, Suspense, useSyncExternalStore } from "react";
 import { Link, Route, Routes, useLocation } from "react-router";
 
 import { ActivityScreen } from "./screens/activity";
 import { DiscoveredScreen } from "./screens/discovered";
+import { IdleScreen } from "./screens/idle";
 import { NodeScreen } from "./screens/node";
 import { NodesScreen } from "./screens/nodes";
 import { OverviewScreen } from "./screens/overview";
@@ -34,6 +35,7 @@ const links = [
   { to: "/", title: "Overview", icon: Dashboard },
   { to: "/nodes", title: "Nodes", icon: VirtualMachine },
   { to: "/stacks", title: "Stacks", icon: Layers },
+  { to: "/idle", title: "Idle", icon: Asleep },
   { to: "/discovered", title: "Discovered", icon: Search },
   { to: "/activity", title: "Activity", icon: Activity },
   { to: "/settings", title: "Settings", icon: Settings },
@@ -71,6 +73,7 @@ export function App() {
             <Route path="stacks/:name" element={<StackScreen />} />
             <Route path="apply" element={<ApplyScreen />} />
             <Route path="workloads/:id" element={<WorkloadScreen />} />
+            <Route path="idle" element={<IdleScreen />} />
             <Route path="discovered" element={<DiscoveredScreen />} />
             <Route path="activity" element={<ActivityScreen />} />
             <Route path="settings" element={<SettingsScreen />} />

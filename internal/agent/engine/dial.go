@@ -76,6 +76,7 @@ func (e *Engine) reach(ctx context.Context, workloadID string, attempt func(mode
 	if _, err := e.intent(ctx, workloadID); err != nil {
 		return nil, err
 	}
+	since, sleeping := time.Now(), e.nap(workloadID)
 	done = e.use(workloadID)
 	for {
 		intent, err := e.intent(ctx, workloadID)
@@ -83,6 +84,7 @@ func (e *Engine) reach(ctx context.Context, workloadID string, attempt func(mode
 			err = attempt(intent)
 		}
 		if err == nil {
+			e.woke(workloadID, sleeping, since)
 			return done, nil
 		}
 		if !e.starts(intent) {

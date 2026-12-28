@@ -13,6 +13,12 @@ import (
 // Node is the target of the metrics of the host itself. Every other target is a workload ID.
 const Node = ""
 
+// Asleep and Awake count the seconds of a workload that may sleep when nobody uses it.
+const (
+	Asleep = "idle.asleep"
+	Awake  = "idle.awake"
+)
+
 // Interval is the time between two samples.
 const Interval = 10 * time.Second
 
@@ -89,6 +95,7 @@ var units = map[string]string{
 	"network.receive": "bytes/s", "network.transmit": "bytes/s", "processes": "count",
 	"gpu.use": "percent", "gpu.memory": "bytes", "gpu.temperature": "celsius", "gpu.power": "watts",
 	"battery.level": "percent", "battery.power": "watts",
+	Asleep: "seconds", Awake: "seconds",
 }
 
 // Unit returns the unit of a metric, or "" for an unknown one.
@@ -99,3 +106,6 @@ func Unit(name string) string {
 
 // highest marks the metrics whose average over time would hide the point of the metric.
 var highest = map[string]bool{"memory.peak": true, "memory.kills": true}
+
+// summed marks the metrics that count a time, so a longer period has a higher value.
+var summed = map[string]bool{Asleep: true, Awake: true}

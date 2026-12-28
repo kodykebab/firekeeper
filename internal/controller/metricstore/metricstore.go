@@ -45,6 +45,24 @@ CREATE TABLE runs (
 	start INTEGER PRIMARY KEY,
 	end INTEGER NOT NULL
 ) STRICT;
+`, `
+CREATE TABLE wakes (
+	id TEXT PRIMARY KEY,
+	node_id TEXT NOT NULL,
+	workload_id TEXT NOT NULL,
+	at INTEGER NOT NULL,
+	milliseconds INTEGER NOT NULL
+) STRICT;
+CREATE INDEX wakes_of_node ON wakes (node_id, at);
+-- The seconds of an hour, because an hour of all metrics is slow to decode.
+CREATE TABLE idle_hours (
+	node_id TEXT NOT NULL,
+	start INTEGER NOT NULL,
+	workload_id TEXT NOT NULL,
+	asleep INTEGER NOT NULL,
+	awake INTEGER NOT NULL,
+	PRIMARY KEY (node_id, start, workload_id)
+) STRICT, WITHOUT ROWID;
 `}
 
 // Store is the only user of metrics.db.
@@ -66,6 +84,8 @@ type node struct {
 	minutes      map[int64][]byte
 	sleeps       []period
 	sleepsChange bool
+	// wakes holds what is not on disk yet, by ID.
+	wakes map[string]Wake
 }
 
 type sample struct {
@@ -164,6 +184,9 @@ func (s *Store) Save(ctx context.Context, now time.Time) error {
 		for start := range changes.minutes {
 			delete(s.nodes[nodeID].minutes, start)
 		}
+		for id := range changes.wakes {
+			delete(s.nodes[nodeID].wakes, id)
+		}
 	}
 	return nil
 }
@@ -177,6 +200,7 @@ type pendingNode struct {
 	minutes map[int64][]byte
 	// sleeps is nil when they did not change.
 	sleeps []period
+	wakes  map[string]Wake
 }
 
 func (s *Store) pending(now time.Time) pendingChanges {
@@ -184,7 +208,7 @@ func (s *Store) pending(now time.Time) pendingChanges {
 	defer s.mutex.Unlock()
 	changes := pendingChanges{run: s.runs[len(s.runs)-1], nodes: map[string]pendingNode{}}
 	for nodeID, node := range s.nodes {
-		saved := pendingNode{minutes: maps.Clone(node.minutes)}
+		saved := pendingNode{minutes: maps.Clone(node.minutes), wakes: maps.Clone(node.wakes)}
 		if node.sleepsChange {
 			node.sleeps = slices.DeleteFunc(node.sleeps, func(p period) bool { return !p.end.IsZero() && now.Sub(p.end) > hoursKept })
 			saved.sleeps, node.sleepsChange = append([]period{}, node.sleeps...), false
@@ -195,6 +219,9 @@ func (s *Store) pending(now time.Time) pendingChanges {
 }
 
 func saveNode(tx *sql.Tx, nodeID string, changes pendingNode) error {
+	if err := saveWakes(tx, nodeID, changes.wakes); err != nil {
+		return err
+	}
 	hours := map[int64]bool{}
 	for start, content := range changes.minutes {
 		result, err := tx.Exec("INSERT INTO averages VALUES (60, ?, ?, ?) ON CONFLICT DO NOTHING", nodeID, start, content)
@@ -233,7 +260,11 @@ func saveHour(tx *sql.Tx, nodeID string, hour int64) error {
 	if err != nil {
 		return err
 	}
-	content, err := average.Frame().Encode()
+	frame := average.Frame()
+	if err := saveIdleHour(tx, nodeID, hour, frame); err != nil {
+		return err
+	}
+	content, err := frame.Encode()
 	if err != nil {
 		return err
 	}
@@ -270,6 +301,8 @@ func deleteOld(tx *sql.Tx, now time.Time) error {
 		{"DELETE FROM averages WHERE seconds = 60 AND start < ?", minutesKept},
 		{"DELETE FROM averages WHERE seconds = 3600 AND start < ?", hoursKept},
 		{"DELETE FROM runs WHERE end < ?", hoursKept},
+		{"DELETE FROM wakes WHERE at < ?", hoursKept},
+		{"DELETE FROM idle_hours WHERE start < ?", hoursKept},
 	} {
 		if _, err := tx.Exec(step.statement, now.Add(-step.kept).Unix()); err != nil {
 			return err
@@ -280,7 +313,7 @@ func deleteOld(tx *sql.Tx, now time.Time) error {
 
 func (s *Store) node(id string) *node {
 	if s.nodes[id] == nil {
-		s.nodes[id] = &node{minutes: map[int64][]byte{}}
+		s.nodes[id] = &node{minutes: map[int64][]byte{}, wakes: map[string]Wake{}}
 	}
 	return s.nodes[id]
 }

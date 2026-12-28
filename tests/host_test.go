@@ -395,6 +395,12 @@ func TestHostStopAfter(t *testing.T) {
 	if text := h.eventText("workload.crashed"); text != "" {
 		t.Errorf("the sleep looks like a crash: %s", text)
 	}
+	h.waitLonger("the controller knows the sleep", func() bool { return h.idle(h.admin)[0].GetAsleep().AsDuration() > 0 })
+	idle := h.idle(h.admin)[0]
+	if t.Logf("asleep %s, awake %s, wakes %d, p50 %s, p95 %s", idle.GetAsleep().AsDuration(), idle.GetAwake().AsDuration(), idle.GetWakes(),
+		idle.GetWakeP50().AsDuration(), idle.GetWakeP95().AsDuration()); idle.GetWakes() != 3 {
+		t.Error("each sleep has one wake")
+	}
 }
 
 // TestHostExample runs the example of section 6 of the spec without its VM.

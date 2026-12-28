@@ -175,6 +175,16 @@ message Inventory {
 message Metrics {
   repeated MetricSample samples = 1;
   repeated SleepPeriod sleeps = 2;
+  repeated WorkloadWake wakes = 3;
+}
+
+// WorkloadWake is one end of a sleep because somebody needed the workload.
+message WorkloadWake {
+  // The agent can send a wake twice with the same ID.
+  string id = 1;
+  string workload_id = 2;
+  google.protobuf.Duration age = 3;
+  google.protobuf.Duration took = 4;
 }
 
 // MetricSample is the live sample, or the average of one minute.

@@ -62,6 +62,7 @@ export class FakeController {
 }
 
 const minute = 60_000;
+const hours = (count: number) => durationFromMs(Math.round(count * 60 * minute));
 const ago = (milliseconds: number) => timestampFromMs(Date.now() - milliseconds);
 const fingerprint = "SHA256:q1W8s0ZfT6mJ4yP2vKx9RbN7cLdH3uEaG5tYiOoQwXk";
 
@@ -175,6 +176,11 @@ export function clusterIn(condition: Condition): FakeController {
       failedRuntimes: blocked ? [{ node: "arch", runtime: "podman (alex)" }] : [],
     }))
     .on(MetricsService.method.query, ({ metrics, workloadId }) => ({ series: empty ? [] : metrics.map((metric) => seriesOf(metric, workloadId)) }))
+    .on(MetricsService.method.listIdle, ({ period }) => ({
+      workloads: empty
+        ? []
+        : [{ workload: reports, asleep: hours(0.82 * Number(period!.seconds) / 3600), awake: hours(0.18 * Number(period!.seconds) / 3600), wakes: blocked ? 0 : 41, ...(!blocked && { wakeP50: durationFromMs(38), wakeP95: durationFromMs(2_140) }) }],
+    }))
     .on(IdentityService.method.whoAmI, () => ({ device: { id: "d-laptop", name: "laptop" }, authorityId: "1f0c", controllerVersion: "0.1.0" }))
     .on(IdentityService.method.list, () => ({
       devices: [

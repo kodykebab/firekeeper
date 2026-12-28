@@ -78,6 +78,7 @@ curl http://localhost:8080
 | `fk status` | Nodes, workloads and problems |
 | `fk logs -f hello/web` | The output of the container |
 | `fk top` | CPU, memory, network and disk use |
+| `fk idle` | The sleep of the workloads with [`idle`](manifest.md#idle-workloads) |
 | `fk ui` | The web UI in your browser |
 | `fk discover` | Containers and VMs that Firekeeper does not manage |
 

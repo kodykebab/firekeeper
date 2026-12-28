@@ -24,12 +24,18 @@ const (
 
 // takeMetrics stores the samples of the agent. Their ages do not depend on the clock of the host.
 func (s *agentSession) takeMetrics(message *pb.Metrics) error {
-	if len(message.GetSamples()) > maximumSamples || len(message.GetSleeps()) > maximumSamples {
+	if len(message.GetSamples()) > maximumSamples || len(message.GetSleeps()) > maximumSamples || len(message.GetWakes()) > maximumSamples {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("too many samples in one message"))
 	}
 	now := time.Now()
 	for _, sleep := range message.GetSleeps() {
 		s.metrics.AddSleep(s.node.ID, now.Add(-sleep.GetFromAge().AsDuration()), now.Add(-sleep.GetToAge().AsDuration()), now)
+	}
+	for _, wake := range message.GetWakes() {
+		taken := metricstore.Wake{ID: wake.GetId(), WorkloadID: wake.GetWorkloadId(), At: now.Add(-wake.GetAge().AsDuration()), Took: wake.GetTook().AsDuration()}
+		if err := s.metrics.AddWake(s.node.ID, taken, now); err != nil {
+			s.log.Warn("a wake was refused", "node", s.node.Name, "error", err)
+		}
 	}
 	for _, sample := range message.GetSamples() {
 		at := now.Add(-sample.GetAge().AsDuration())

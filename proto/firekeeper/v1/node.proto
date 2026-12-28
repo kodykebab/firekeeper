@@ -26,6 +26,8 @@ service DiscoveryService {
 
 service MetricsService {
   rpc Query(QueryRequest) returns (QueryResponse);
+  // Says how the workloads with `idle` slept.
+  rpc ListIdle(ListIdleRequest) returns (ListIdleResponse);
 }
 
 message Node {
@@ -220,4 +222,24 @@ message Point {
 
 message QueryResponse {
   repeated Series series = 1;
+}
+
+message ListIdleRequest {
+  // How far to look back, at most 90 days. Not set means 7 days.
+  google.protobuf.Duration period = 1;
+}
+
+message ListIdleResponse {
+  repeated IdleWorkload workloads = 1;
+}
+
+// IdleWorkload says how one workload slept. The time while its host was off or asleep is missing.
+message IdleWorkload {
+  Workload workload = 1;
+  google.protobuf.Duration asleep = 2;
+  google.protobuf.Duration awake = 3;
+  uint32 wakes = 4;
+  // The time in which 50 and 95 percent of the wakes were over. Not set without a wake.
+  google.protobuf.Duration wake_p50 = 5;
+  google.protobuf.Duration wake_p95 = 6;
 }

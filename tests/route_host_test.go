@@ -105,6 +105,11 @@ func TestHostRoute(t *testing.T) {
 		t.Error("the container was replaced")
 	}
 	h.waitFor("the container sleeps again", func() bool { return h.only().GetSummary() == pb.Summary_SUMMARY_ASLEEP })
+	if idle := h.idle(h.admin)[0]; idle.GetWakes() != 1 {
+		t.Errorf("50 visitors made %d wakes", idle.GetWakes())
+	} else {
+		t.Logf("the wake took %s", idle.GetWakeP50().AsDuration())
+	}
 
 	h.applyWorkloads("", workload("two"))
 	client := http.Client{Timeout: 40 * time.Second}

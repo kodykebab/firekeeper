@@ -26,10 +26,15 @@ type Peer struct {
 }
 
 // Needed reports whether an awake workload of the stack needs this one. The dependencies have no cycle.
-func Needed(name string, peers map[string]Peer) bool {
+func Needed(name string, peers map[string]Peer) bool { return needed(name, peers, true) }
+
+// Awaited is Needed without the workloads that wake only for their own stop.
+func Awaited(name string, peers map[string]Peer) bool { return needed(name, peers, false) }
+
+func needed(name string, peers map[string]Peer, rests bool) bool {
 	for _, peer := range peers {
 		_, needs := peer.Intent.DependsOn[name]
-		if needs && peer.Intent.Desired == model.DesiredRunning && (!peer.Asleep || peer.InUse || peer.RestDue && !DependentUp(peer.Intent.Name, peers) || Needed(peer.Intent.Name, peers)) {
+		if needs && peer.Intent.Desired == model.DesiredRunning && (!peer.Asleep || peer.InUse || rests && peer.RestDue && !DependentUp(peer.Intent.Name, peers) || needed(peer.Intent.Name, peers, rests)) {
 			return true
 		}
 	}

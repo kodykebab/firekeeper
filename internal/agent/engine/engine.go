@@ -49,6 +49,9 @@ type Engine struct {
 	// uses counts the open connections of each workload. lastUse is the last time that somebody needed it.
 	uses    map[string]int
 	lastUse map[string]time.Time
+	// naps holds the workloads that sleep now. wakes is the list of the last wakes.
+	naps    map[string]*nap
+	wakes   []Wake
 	changed func()
 }
 
@@ -71,7 +74,7 @@ func New(options Options) *Engine {
 		checkVolume: options.CheckVolume, changed: options.Changed,
 		wake: make(chan struct{}, 1), results: make(chan result, maximumChanges+maximumPulls),
 		busy: map[string]planner.Action{}, stoppingSince: map[string]time.Time{}, monitors: map[string]*monitor{}, statuses: map[string]model.WorkloadStatus{},
-		uses: map[string]int{}, lastUse: map[string]time.Time{},
+		uses: map[string]int{}, lastUse: map[string]time.Time{}, naps: map[string]*nap{},
 	}
 }
 

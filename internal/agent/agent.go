@@ -299,7 +299,7 @@ func (a *Agent) session(ctx context.Context) error {
 	}
 	live := &session{Agent: a, stream: stream, received: make(chan *pb.SessionResponse), failed: make(chan error, 1),
 		service: service, logs: map[string]context.CancelFunc{}, logsEnded: make(chan string), fetching: make(chan struct{}, 1),
-		sent: sentObservation{minutes: a.heard.Add(-overlap)}}
+		sent: sentObservation{minutes: a.heard.Add(-overlap), wakes: a.heard.Add(-overlap)}}
 	go live.receive(ctx)
 	if err := live.send(&pb.SessionRequest{Message: &pb.SessionRequest_Register{Register: register}}); err != nil {
 		return err

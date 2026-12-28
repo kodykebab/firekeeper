@@ -30,6 +30,7 @@ type sentObservation struct {
 	sample      time.Time
 	minutes     time.Time // the end of the last minute
 	sleeps      time.Time // the end of the last sleep
+	wakes       time.Time // the last wake
 }
 
 func (s *session) sendObservation() error {
@@ -63,7 +64,7 @@ func (s *session) sendInventory() error {
 func (s *session) sendMetrics() error {
 	message, size := &pb.Metrics{}, 0
 	flush := func() error {
-		if len(message.Samples)+len(message.Sleeps) == 0 {
+		if len(message.Samples)+len(message.Sleeps)+len(message.Wakes) == 0 {
 			return nil
 		}
 		full := message
@@ -85,6 +86,10 @@ func (s *session) sendMetrics() error {
 			message.Sleeps = append(message.Sleeps, &pb.SleepPeriod{FromAge: durationpb.New(model.Age(sleep.From)), ToAge: durationpb.New(model.Age(sleep.To))})
 			s.sent.sleeps = sleep.To
 		}
+	}
+	for _, wake := range s.engine.Wakes(s.sent.wakes) {
+		message.Wakes = append(message.Wakes, &pb.WorkloadWake{Id: wake.ID, WorkloadId: wake.WorkloadID, Age: durationpb.New(model.Age(wake.At)), Took: durationpb.New(wake.Took)})
+		s.sent.wakes = wake.At
 	}
 	for _, minute := range minutes {
 		if err := add(minute, pb.Resolution_RESOLUTION_MINUTE); err != nil {
@@ -120,6 +125,7 @@ func (a *Agent) managed() []observe.Target {
 		target := observe.Target{
 			ID: workload.Intent.WorkloadID, Running: instance.State == model.ObservedRunning || instance.State == model.ObservedPaused,
 			ProcessID: instance.ProcessID, StartedAt: instance.StartedAt,
+			Idles: workload.Intent.FreezeAfter > 0 && workload.Intent.Desired == model.DesiredRunning, Asleep: a.engine.Asleep(workload.Intent.WorkloadID),
 		}
 		if workload.Intent.IsVM() {
 			target.DomainUUID = workload.Intent.VM.DomainUUID
