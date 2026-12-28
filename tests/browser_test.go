@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -21,8 +22,10 @@ import (
 	"github.com/descope/virtualwebauthn"
 	"golang.org/x/net/websocket"
 
+	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
+	"github.com/kodykebab/firekeeper/internal/transport"
 	"github.com/kodykebab/firekeeper/web"
 )
 
@@ -32,12 +35,21 @@ const tailnetHost = "firekeeper.example.ts.net"
 type fakeTailnet struct {
 	mutex sync.Mutex
 	on    bool
-	// address is where the web UI listens.
-	address string
+	// address is where the web UI listens, and api is where the API listens.
+	address, api string
+	// machine is behind each connection to the API.
+	machine store.Machine
 }
 
-func (f *fakeTailnet) Run(ctx context.Context, handler http.Handler) {
-	server := httptest.NewUnstartedServer(handler)
+func (f *fakeTailnet) Run(ctx context.Context, browser, api http.Handler, apiSecurity *tls.Config) {
+	apiServer := transport.NewServer(api, apiSecurity)
+	listener, err := net.Listen("tcp", f.api)
+	if err != nil {
+		panic(err)
+	}
+	go apiServer.ServeTLS(listener, "", "")
+	defer apiServer.Close()
+	server := httptest.NewUnstartedServer(browser)
 	server.EnableHTTP2 = true
 	server.StartTLS()
 	f.mutex.Lock()
@@ -64,7 +76,26 @@ func (f *fakeTailnet) Status(context.Context) (*pb.Tailnet, error) {
 	if !f.on {
 		return &pb.Tailnet{State: pb.TailnetState_TAILNET_STATE_OFF}, nil
 	}
-	return &pb.Tailnet{State: pb.TailnetState_TAILNET_STATE_ONLINE, Host: tailnetHost}, nil
+	return &pb.Tailnet{State: pb.TailnetState_TAILNET_STATE_ONLINE, Host: tailnetHost, ApiAddresses: []string{f.api}}, nil
+}
+
+func (f *fakeTailnet) Machine(context.Context, string) (store.Machine, error) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	if f.machine.ID == "" {
+		return f.machine, errors.New("no such machine")
+	}
+	return f.machine, nil
+}
+
+func (f *fakeTailnet) moveTo(machine store.Machine) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	f.machine = machine
+}
+
+func (f *fakeTailnet) Dial(ctx context.Context, network, address string) (net.Conn, error) {
+	return (&net.Dialer{}).DialContext(ctx, network, address)
 }
 
 func (f *fakeTailnet) dial(context.Context, string, string) (net.Conn, error) {

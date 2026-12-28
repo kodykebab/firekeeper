@@ -4,7 +4,7 @@ package firekeeper.v1;
 
 option go_package = "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1";
 
-// The controller joins the Tailscale network of the user and serves the web UI there.
+// The controller joins the Tailscale network of the user and serves the web UI and the API there.
 service TailnetService {
   rpc Get(TailnetServiceGetRequest) returns (TailnetServiceGetResponse);
   // Starts the connection. A repeat gives the present state, and a new login link if the login ended.
@@ -34,6 +34,8 @@ message Tailnet {
   // The host name of the controller in the network.
   string host = 3;
   string problem = 4;
+  // Where nodes and devices reach the API in the network.
+  repeated string api_addresses = 5;
 }
 
 message TailnetServiceGetRequest {}

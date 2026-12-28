@@ -144,7 +144,7 @@ type Options struct {
 	VMs         runtime.VMs
 	CheckVolume func(model.Volume) string
 	// Listen returns the addresses for tunnels.
-	Listen func() ([]string, error)
+	Listen func(context.Context) ([]string, error)
 	// Observed holds the runtimes with containers to discover.
 	Observed []*observe.Runtime
 	Domains  observe.Domains // nil without libvirt
@@ -298,7 +298,7 @@ func (a *Agent) session(ctx context.Context) error {
 		return err
 	}
 	live := &session{Agent: a, stream: stream, received: make(chan *pb.SessionResponse), failed: make(chan error, 1),
-		service: service, logs: map[string]context.CancelFunc{}, logsEnded: make(chan string), fetching: make(chan struct{}, 1),
+		service: service, addresses: register.GetAddresses(), logs: map[string]context.CancelFunc{}, logsEnded: make(chan string), fetching: make(chan struct{}, 1),
 		sent: sentObservation{minutes: a.heard.Add(-overlap), wakes: a.heard.Add(-overlap)}}
 	go live.receive(ctx)
 	if err := live.send(&pb.SessionRequest{Message: &pb.SessionRequest_Register{Register: register}}); err != nil {

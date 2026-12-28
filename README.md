@@ -20,7 +20,7 @@ The controller and an agent can share one host.
 - [Deploy an app](docs/guide/deploy.md)
 - [Open an app in the browser](docs/guide/routes.md)
 - [Open a shell in a container](docs/guide/shell.md)
-- [Use the web UI on any device](docs/guide/remote-access.md)
+- [Use Firekeeper away from home](docs/guide/remote-access.md)
 - [Upgrade Firekeeper](docs/guide/upgrade.md)
 - [Manifest reference](docs/guide/manifest.md)
 - [Security limits](docs/guide/security.md)

@@ -1,6 +1,6 @@
-# Use the web UI on any device
+# Use Firekeeper away from home
 
-The web UI opens on your phone or on another computer, at home and elsewhere. The controller joins your [Tailscale](https://tailscale.com) network, and each browser signs in with a passkey. The address is not public. Only devices in your Tailscale network reach it.
+The web UI opens on your phone or on another computer, at home and elsewhere. The controller joins your [Tailscale](https://tailscale.com) network, and each browser signs in with a passkey. The address is not public. Only devices in your Tailscale network reach it. [Nodes and computers with `fk`](#3-connect-nodes-and-computers-elsewhere) use the same connection.
 
 You need a Tailscale account and the role `admin`. The free plan is enough.
 
@@ -28,7 +28,18 @@ The page opens by itself after the approval. From then on, the passkey signs you
 
 A browser is a device of its own in `fk device list`. If you lose the phone, [revoke it](security.md#lost-devices) from any other admin device.
 
-## 3. Disconnect
+## 3. Connect nodes and computers elsewhere
+
+Install Tailscale on the host or the computer and sign in to the same network. Then add it as at home:
+
+- A node: `fk node invite`, as in the [quick start](quick-start.md#3-add-the-host). It can be a server outside your home without an address in your LAN.
+- A computer: `fk device invite` and `fk device join`.
+
+Nodes and computers that you added before need no change. They learn the Tailscale address of the controller within seconds, or with the next `fk` command at home. At home they still use the local network.
+
+Firekeeper remembers the Tailscale machine of each node. When the node connects from another machine, the controller refuses it, because somebody may have copied its key. `fk node show NODE` then names the machine and the command that accepts it. You also need this command after you remove a host from your Tailscale network and add it again.
+
+## 4. Disconnect
 
 ```sh
 fk tailnet disconnect
@@ -36,9 +47,12 @@ fk tailnet disconnect
 
 The controller leaves your Tailscale network and forgets its login. The passkeys stay. They work again when the controller returns with the same address.
 
+**Caution:** nodes and computers outside your home network lose the controller. Their workloads continue. After you connect again, they usually find the controller by its name. This needs MagicDNS on their host.
+
 ## Limits
 
-- Only the web UI uses this connection. Agents and `fk` still need the local network, or a VPN of your own.
+- A Tailscale without its own network interface (`--tun=userspace-networking`) can reach the controller only through its proxy, which Firekeeper does not use.
+- A port with `bind: lan` and a [route](routes.md) stay in the local network.
 - A passkey belongs to one address. When you rename the machine or your Tailscale network, invite each browser again.
 - The connection needs about 20 MB more memory on the host of the controller.
 - The shell in a browser goes through the controller. `fk shell` and `fk ui` connect to the node themselves.

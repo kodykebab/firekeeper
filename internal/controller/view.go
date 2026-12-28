@@ -131,7 +131,7 @@ func (c *Controller) nodeView(node store.Node) *pb.Node {
 		Ready: live.online() && len(live.reasons) == 0, Reasons: live.reasons, AnnouncedSleepAt: wire.FromTime(live.sleepAnnounced),
 		AgentVersion: node.Information.AgentVersion, MemoryBytes: node.Information.MemoryBytes,
 		Addresses: node.Information.Addresses, OperatingSystem: node.Information.OperatingSystem,
-		SnapshotAt: wire.FromTime(live.snapshotAt),
+		SnapshotAt: wire.FromTime(live.snapshotAt), RefusedMachine: node.RefusedMachine.Name,
 	}
 	if live.heard {
 		view.LastHeartbeatAge = durationpb.New(live.heartbeatAge)

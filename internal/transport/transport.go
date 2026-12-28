@@ -26,8 +26,11 @@ const (
 // ErrPublicAddress means that a listener would be reachable from the internet.
 var ErrPublicAddress = errors.New("firekeeper listens only on a private address")
 
-// The shared address space of RFC 6598, which Tailscale uses.
-var sharedAddresses = netip.MustParsePrefix("100.64.0.0/10")
+var (
+	// The shared address space of RFC 6598, which Tailscale uses.
+	sharedAddresses    = netip.MustParsePrefix("100.64.0.0/10")
+	tailnetAddressesV6 = netip.MustParsePrefix("fd7a:115c:a1e0::/48")
+)
 
 // Listen opens a TCP listener on a private address.
 func Listen(ctx context.Context, address string) (net.Listener, error) {
@@ -46,6 +49,12 @@ func Listen(ctx context.Context, address string) (net.Listener, error) {
 func Private(address netip.Addr) bool {
 	address = address.Unmap()
 	return address.IsLoopback() || address.IsPrivate() || address.IsLinkLocalUnicast() || sharedAddresses.Contains(address)
+}
+
+// InTailnet reports whether an address can belong to a machine of a tailnet.
+func InTailnet(address netip.Addr) bool {
+	address = address.Unmap()
+	return sharedAddresses.Contains(address) || tailnetAddressesV6.Contains(address)
 }
 
 // LANAddress returns the private address that this host uses to reach other networks.

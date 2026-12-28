@@ -142,9 +142,12 @@ type Node struct {
 	Addresses        []string               `protobuf:"bytes,12,rep,name=addresses,proto3" json:"addresses,omitempty"`
 	OperatingSystem  string                 `protobuf:"bytes,13,opt,name=operating_system,json=operatingSystem,proto3" json:"operating_system,omitempty"`
 	// The newest controller snapshot on this node.
-	SnapshotAt    *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=snapshot_at,json=snapshotAt,proto3" json:"snapshot_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	SnapshotAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=snapshot_at,json=snapshotAt,proto3" json:"snapshot_at,omitempty"`
+	// The Tailscale machine from which the node was refused, because it connected from another one before. An approval
+	// accepts it.
+	RefusedMachine string `protobuf:"bytes,15,opt,name=refused_machine,json=refusedMachine,proto3" json:"refused_machine,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Node) Reset() {
@@ -273,6 +276,13 @@ func (x *Node) GetSnapshotAt() *timestamppb.Timestamp {
 		return x.SnapshotAt
 	}
 	return nil
+}
+
+func (x *Node) GetRefusedMachine() string {
+	if x != nil {
+		return x.RefusedMachine
+	}
+	return ""
 }
 
 type NodeServiceInviteRequest struct {
@@ -2112,7 +2122,7 @@ var File_firekeeper_v1_node_proto protoreflect.FileDescriptor
 
 const file_firekeeper_v1_node_proto_rawDesc = "" +
 	"\n" +
-	"\x18firekeeper/v1/node.proto\x12\rfirekeeper.v1\x1a\x1afirekeeper/v1/common.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xba\x04\n" +
+	"\x18firekeeper/v1/node.proto\x12\rfirekeeper.v1\x1a\x1afirekeeper/v1/common.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe3\x04\n" +
 	"\x04Node\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -2129,7 +2139,8 @@ const file_firekeeper_v1_node_proto_rawDesc = "" +
 	"\taddresses\x18\f \x03(\tR\taddresses\x12)\n" +
 	"\x10operating_system\x18\r \x01(\tR\x0foperatingSystem\x12;\n" +
 	"\vsnapshot_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"snapshotAt\"\x88\x01\n" +
+	"snapshotAt\x12'\n" +
+	"\x0frefused_machine\x18\x0f \x01(\tR\x0erefusedMachine\"\x88\x01\n" +
 	"\x18NodeServiceInviteRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12)\n" +

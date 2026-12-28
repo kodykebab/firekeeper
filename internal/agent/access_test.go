@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net"
@@ -12,7 +13,7 @@ func TestListenFollowsTheConfiguration(t *testing.T) {
 	var wanted []string
 	var failure error
 	a := &access{
-		wanted: func() ([]string, error) { return wanted, failure }, log: slog.New(slog.DiscardHandler),
+		wanted: func(context.Context) ([]string, error) { return wanted, failure }, log: slog.New(slog.DiscardHandler),
 		serve: func(net.Listener) {}, listeners: map[string]net.Listener{},
 	}
 	defer a.close()
@@ -24,7 +25,7 @@ func TestListenFollowsTheConfiguration(t *testing.T) {
 	if again := a.listen(t.Context()); len(again) != 1 || again[0] != first[0] {
 		t.Errorf("a new session moved the listener from %q to %q", first, again)
 	}
-	failure = errors.New("no network")
+	wanted, failure = nil, errors.New("no network")
 	if addresses := a.listen(t.Context()); len(addresses) != 0 || len(a.listeners) != 1 {
 		t.Errorf("without a network: %q, %d listeners", addresses, len(a.listeners))
 	}

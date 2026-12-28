@@ -129,6 +129,17 @@ test("recovery needs a choice for each difference", async ({ page }) => {
   expect(choice.winners).toEqual({ "w-web": 1 });
 });
 
+test("a node on another machine needs a new approval", async ({ page }) => {
+  const controller = clusterIn("blocked").on(NodeService.method.approve, () => ({}));
+  await controller.attach(page);
+  await page.goto("/nodes/arch");
+  await expect(page.getByText("on the Tailscale machine arch-2.example.ts.net")).toBeVisible();
+  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "They are the same" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  expect(controller.sent("Approve")[0].id).toBe("n-arch");
+});
+
 test("old data says that it is old", async ({ page }) => {
   const controller = clusterIn("fresh");
   await controller.attach(page);

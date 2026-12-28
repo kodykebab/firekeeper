@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"io"
+	"path/filepath"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect"
@@ -13,6 +15,7 @@ import (
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
 	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/remote"
 	"github.com/kodykebab/firekeeper/internal/wire"
 )
 
@@ -22,6 +25,8 @@ const (
 	maximumSilence = 30 * time.Second
 	// reportDelay joins the changes of a busy moment into one report.
 	reportDelay = 100 * time.Millisecond
+	// addressInterval is how soon the controller learns a new address, for example of a tailscaled that started later.
+	addressInterval = 30 * time.Second
 )
 
 // session is one open stream to the controller.
@@ -40,6 +45,8 @@ type session struct {
 	// fetching holds one token while a snapshot download runs.
 	fetching chan struct{}
 	sent     sentObservation
+	// addresses are the ones that the controller knows.
+	addresses []string
 }
 
 func (s *session) receive(ctx context.Context) {
@@ -74,6 +81,8 @@ func (s *session) send(message *pb.SessionRequest) error {
 func (s *session) run(ctx context.Context) error {
 	silence := time.NewTimer(maximumSilence)
 	defer silence.Stop()
+	addresses := time.NewTicker(addressInterval)
+	defer addresses.Stop()
 	var reportDue <-chan time.Time
 	for {
 		var err error
@@ -96,6 +105,10 @@ func (s *session) run(ctx context.Context) error {
 		case announced := <-s.sleeping:
 			err = s.sleep(ctx, announced)
 		case err = <-s.failed:
+		case <-addresses.C:
+			if !slices.Equal(s.access.listen(ctx), s.addresses) {
+				err = errors.New("the addresses of this host changed")
+			}
 		case <-s.moved:
 			err = errors.New("the controller moved")
 		case <-silence.C:
@@ -140,6 +153,8 @@ func (s *session) handle(ctx context.Context, message *pb.SessionResponse) error
 		return s.saveImageRegistry(ctx, content.ImageRegistry)
 	case *pb.SessionResponse_Routing:
 		return s.routes.save(ctx, content.Routing)
+	case *pb.SessionResponse_ControllerAddresses:
+		return remote.SaveTailnet(filepath.Join(s.directory, controllerFile), content.ControllerAddresses.GetTailnet())
 	case *pb.SessionResponse_OpenBuild:
 		go s.build(ctx, content.OpenBuild)
 	case *pb.SessionResponse_CloseTunnel:

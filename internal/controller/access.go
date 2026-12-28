@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -12,6 +13,7 @@ import (
 	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
 	"github.com/kodykebab/firekeeper/internal/identity"
+	"github.com/kodykebab/firekeeper/internal/remote"
 )
 
 const (
@@ -173,6 +175,9 @@ func (g guard) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 			return nil, err
 		}
 		response, err := next(ctx, request)
+		if addresses := g.tailnetAddresses.Load(); err == nil && addresses != nil && !rules[request.Spec().Procedure].open {
+			response.Header().Set(remote.TailnetHeader, strings.Join(*addresses, ","))
+		}
 		return response, g.publicError(request.Spec().Procedure, err)
 	}
 }

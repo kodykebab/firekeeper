@@ -142,4 +142,7 @@ CREATE TABLE passkeys (
 	-- the encrypted private key of the device. The controller uses it for the browser, which cannot hold it
 	device_key BLOB NOT NULL
 ) STRICT;
+`, `
+ALTER TABLE nodes ADD COLUMN machine TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE nodes ADD COLUMN refused_machine TEXT NOT NULL DEFAULT '{}';
 `}

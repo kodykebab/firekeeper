@@ -73,7 +73,7 @@ func (d device) identities() pbconnect.IdentityServiceClient {
 
 func newCluster(t *testing.T) *cluster {
 	t.Helper()
-	c := &cluster{T: t, tailnet: &fakeTailnet{}, configuration: controller.Configuration{Directory: filepath.Join(t.TempDir(), "controller"), Listen: []string{freeAddress(t)}}}
+	c := &cluster{T: t, tailnet: &fakeTailnet{api: freeAddress(t)}, configuration: controller.Configuration{Directory: filepath.Join(t.TempDir(), "controller"), Listen: []string{freeAddress(t)}}}
 	key := newKey(t)
 	var err error
 	if c.recovery, err = age.GenerateX25519Identity(); err != nil {
@@ -202,7 +202,7 @@ func (c *cluster) startAgent(directory string, containers runtime.Containers, ad
 		Directory: directory, Log: c.logger("agent"), Host: agent.Host{MemoryBytes: 8 << 30},
 		NewContainers: func(string) (runtime.Containers, error) { return containers, nil }, VMs: c.vms,
 		CheckVolume: func(model.Volume) string { return "" },
-		Listen:      func() ([]string, error) { return []string{"127.0.0.1:0"}, nil },
+		Listen:      func(context.Context) ([]string, error) { return []string{"127.0.0.1:0"}, nil },
 		Registry:    runtime.Registry{Address: freeAddress(c.T), Password: "test"},
 	}
 	for _, change := range adjust {

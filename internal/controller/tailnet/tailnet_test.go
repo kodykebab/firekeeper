@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -23,6 +24,7 @@ import (
 	"tailscale.com/tstest/integration"
 	"tailscale.com/tstest/integration/testcontrol"
 
+	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 )
 
@@ -100,6 +102,15 @@ func TestNode(t *testing.T) {
 	}
 	visit()
 
+	// The controller knows each machine, and it reaches the machine without a Tailscale on its host.
+	if status := statusOf(t, node); len(status.GetApiAddresses()) != 2 || status.GetApiAddresses()[1] != host+":7443" {
+		t.Errorf("the addresses of the API: %q", status.GetApiAddresses())
+	}
+	peer := phoneMachine(t, node, phone)
+	if peer.ID == "" || peer.Name != "phone.example.ts.net" {
+		t.Errorf("the machine of the phone: %+v", peer)
+	}
+
 	// A restart needs no new login.
 	stop()
 	control.RequireAuth = true
@@ -147,19 +158,63 @@ func TestNode(t *testing.T) {
 	}
 }
 
-// run serves a page with the name of the visitor's target until stop.
+// phoneMachine calls the API from the phone and the phone from the controller.
+func phoneMachine(t *testing.T, node *Node, phone *tsnet.Server) store.Machine {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	browser := &http.Client{Transport: &http.Transport{DialContext: phone.Dial, TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, ForceAttemptHTTP2: true}}
+	defer browser.CloseIdleConnections()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+statusOf(t, node).GetApiAddresses()[0], nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := browser.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	caller, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	machine, err := node.Machine(ctx, string(caller))
+	if err != nil {
+		t.Fatalf("who is %s: %v", caller, err)
+	}
+	listener, err := phone.Listen("tcp", ":7444")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	address, _ := phone.TailscaleIPs()
+	connection, err := node.Dial(ctx, "tcp", net.JoinHostPort(address.String(), "7444"))
+	if err != nil {
+		t.Fatalf("the controller cannot reach the phone: %v", err)
+	}
+	connection.Close()
+	return machine
+}
+
+// run serves a page with the name of the visitor's target, and an API with the address of the caller, until stop.
 func run(node *Node) (stop func()) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
+	self := httptest.NewUnstartedServer(nil)
+	self.StartTLS()
+	security := self.TLS.Clone()
+	self.Close()
 	go func() {
 		defer close(done)
 		node.Run(ctx, http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 			io.WriteString(writer, request.TLS.ServerName)
-		}))
+		}), http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			io.WriteString(writer, request.RemoteAddr)
+		}), security)
 	}()
 	for ready := false; !ready; time.Sleep(time.Millisecond) {
 		node.mutex.Lock()
-		ready = node.handler != nil
+		ready = node.services != nil
 		node.mutex.Unlock()
 	}
 	return func() { cancel(); <-done }

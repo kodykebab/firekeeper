@@ -22,6 +22,9 @@ func nodeState(node *pb.Node) string {
 	if !node.GetApproved() {
 		return "waits for approval"
 	}
+	if node.GetRefusedMachine() != "" && node.GetConnectivity() != pb.Connectivity_CONNECTIVITY_ONLINE {
+		return "refused on another Tailscale machine"
+	}
 	text := word(node.GetConnectivity(), "CONNECTIVITY_")
 	if at := node.GetAnnouncedSleepAt(); at != nil {
 		text += ", announced sleep at " + localTime(at)
@@ -92,6 +95,9 @@ func nodeShowCommand() *cobra.Command {
 					[]string{"Addresses", strings.Join(node.GetAddresses(), ", ")}, []string{"Agent", node.GetAgentVersion()},
 					[]string{"Fingerprint", node.GetFingerprint()}, []string{"Snapshot", localTime(node.GetSnapshotAt())},
 				)
+				if machine := node.GetRefusedMachine(); machine != "" {
+					fmt.Printf("\nSomebody used the key of this node on the Tailscale machine %s. If you moved the node, run:\n  fk node approve %s %s\n", machine, node.GetName(), node.GetFingerprint())
+				}
 			})
 		}),
 	}

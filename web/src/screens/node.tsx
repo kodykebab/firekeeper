@@ -29,6 +29,13 @@ export function NodeScreen() {
           <>
             <section className="section">
               <NodeState node={node} receivedAt={live.receivedAt} />
+              {node.refusedMachine && (
+                <Notice
+                  kind="warning"
+                  title={`Somebody used the key of this node on the Tailscale machine ${node.refusedMachine}`}
+                  text="If you moved the node, approve it again. If not, remove the node, because somebody has its key."
+                />
+              )}
               <NodeActions node={node} refresh={live.refresh} />
               <Facts
                 facts={[
@@ -73,7 +80,7 @@ function NodeActions({ node, refresh }: { node: Node; refresh: () => void }) {
   return (
     <>
       <div className="actions actions--start">
-        {!node.approved && (
+        {(!node.approved || node.refusedMachine) && (
           <Confirm
             label="Approve"
             title={`Approve ${node.name}?`}

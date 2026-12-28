@@ -62,8 +62,10 @@ func (s agentService) approvedNode(ctx context.Context) (node store.Node, err er
 		return node, connect.NewError(connect.CodeUnauthenticated, errUnknown)
 	case err == nil && !node.Approved:
 		return node, connect.NewError(connect.CodePermissionDenied, errPending)
+	case err != nil:
+		return node, err
 	}
-	return node, err
+	return node, s.checkMachine(ctx, node)
 }
 
 type agentStream = connect.BidiStream[pb.SessionRequest, pb.SessionResponse]
@@ -255,6 +257,12 @@ func (s *agentSession) sendIntent(ctx context.Context) error {
 	}
 	if err := s.stream.Send(&pb.SessionResponse{Message: &pb.SessionResponse_ObservedSet{ObservedSet: observed}}); err != nil {
 		return err
+	}
+	if addresses := s.tailnetAddresses.Load(); addresses != nil {
+		message := &pb.SessionResponse_ControllerAddresses{ControllerAddresses: &pb.ControllerAddresses{Tailnet: *addresses}}
+		if err := s.stream.Send(&pb.SessionResponse{Message: message}); err != nil {
+			return err
+		}
 	}
 	// An intent before the end of the recovery would overwrite the history of the agent. R16
 	if !agreed {

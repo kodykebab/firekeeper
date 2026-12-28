@@ -3,6 +3,7 @@ package store
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -26,6 +27,12 @@ type NodeInformation struct {
 	LastSeen       time.Time `json:"last_seen,omitzero"`
 }
 
+// Machine is a machine in the tailnet. Its ID stays when its name or its address changes.
+type Machine struct {
+	ID   string `json:"id,omitempty"`
+	Name string `json:"name,omitempty"`
+}
+
 // Node is a host that runs one agent.
 type Node struct {
 	ID          string
@@ -36,6 +43,10 @@ type Node struct {
 	Information NodeInformation
 	// Epoch is the last epoch in which the controller and the agent agreed about history.
 	Epoch uint64
+	// Machine is empty until the node connects through the tailnet. Only an approval replaces it.
+	Machine Machine
+	// RefusedMachine is another machine that came with the key of the node.
+	RefusedMachine Machine
 }
 
 // EnrollNode uses up an invitation and saves the key of the node.
@@ -63,7 +74,7 @@ func (t *Tx) EnrollNode(secret []byte, hostname string, key identity.PublicKey) 
 	return node, err
 }
 
-const selectNode = "SELECT id, name, public_key, approved, created_at, information, epoch FROM nodes "
+const selectNode = "SELECT id, name, public_key, approved, created_at, information, epoch, machine, refused_machine FROM nodes "
 
 // Nodes returns all nodes.
 func (t *Tx) Nodes() ([]Node, error) { return t.nodes(selectNode + "ORDER BY name") }
@@ -98,11 +109,12 @@ func (t *Tx) nodes(query string, values ...any) ([]Node, error) {
 	for rows.Next() {
 		var node Node
 		var createdAt int64
-		var information string
-		if err := rows.Scan(&node.ID, &node.Name, (*[]byte)(&node.Key), &node.Approved, &createdAt, &information, &node.Epoch); err != nil {
+		var information, machine, refused string
+		if err := rows.Scan(&node.ID, &node.Name, (*[]byte)(&node.Key), &node.Approved, &createdAt, &information, &node.Epoch, &machine, &refused); err != nil {
 			return nil, err
 		}
-		if err := json.Unmarshal([]byte(information), &node.Information); err != nil {
+		if err := errors.Join(json.Unmarshal([]byte(information), &node.Information), json.Unmarshal([]byte(machine), &node.Machine),
+			json.Unmarshal([]byte(refused), &node.RefusedMachine)); err != nil {
 			return nil, err
 		}
 		node.Key, node.CreatedAt = bytes.Clone(node.Key), timeOf(createdAt)
@@ -118,6 +130,22 @@ func (t *Tx) SaveNodeInformation(id string, information NodeInformation) error {
 		return err
 	}
 	return t.exec(ErrNotFound, "UPDATE nodes SET information = ? WHERE id = ?", string(content), id)
+}
+
+// SaveMachine keeps the first machine of a node. Every other one waits for an approval.
+func (t *Tx) SaveMachine(id string, machine Machine) error {
+	content, err := json.Marshal(machine)
+	if err != nil {
+		return err
+	}
+	return t.exec(ErrNotFound, `UPDATE nodes SET machine = CASE machine WHEN '{}' THEN ?1 ELSE machine END,
+		refused_machine = CASE machine WHEN '{}' THEN '{}' ELSE ?1 END WHERE id = ?2`, string(content), id)
+}
+
+// ForgetMachines forgets the machines of all nodes.
+func (t *Tx) ForgetMachines() error {
+	_, err := t.tx.Exec("UPDATE nodes SET machine = '{}', refused_machine = '{}'")
+	return err
 }
 
 // RemoveNode forgets a node that has no stack.

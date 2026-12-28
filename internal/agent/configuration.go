@@ -1,6 +1,8 @@
 package agent
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/netip"
@@ -34,7 +36,8 @@ type Configuration struct {
 	ImageAddress string `yaml:"image_address,omitempty"`
 	// LANAddress is the address for ports with `bind: lan`. The default is the address of the main route.
 	LANAddress string `yaml:"lan_address,omitempty"`
-	// Listen holds the private addresses for `fk ssh` and `fk forward`. The default is port 7444 of the LAN address.
+	// Listen holds the private addresses for `fk ssh` and `fk forward`. The default is port 7444 of the LAN address and
+	// of the address in the tailnet.
 	Listen []string `yaml:"listen,omitempty"`
 	// Router is the private address for browsers, such as 192.168.1.20:80. Set it on one node of the cluster.
 	Router string `yaml:"router,omitempty"`
@@ -89,16 +92,23 @@ func (c Configuration) Address() (string, error) {
 	return transport.LANAddress()
 }
 
-// ListenAddresses returns the addresses for tunnels.
-func (c Configuration) ListenAddresses() ([]string, error) {
+// ListenAddresses returns the addresses for tunnels, in the LAN and in the tailnet. An error about one of them does not
+// remove the other one.
+func (c Configuration) ListenAddresses(ctx context.Context) ([]string, error) {
 	if len(c.Listen) > 0 {
 		return c.Listen, nil
 	}
-	address, err := c.Address()
-	if err != nil {
-		return nil, err
+	var addresses []string
+	inLAN, lanErr := c.Address()
+	if lanErr == nil {
+		addresses = append(addresses, net.JoinHostPort(inLAN, accessPort))
 	}
-	return []string{net.JoinHostPort(address, accessPort)}, nil
+	inTailnet, tailnetErr := tailnetAddress(ctx, tailscaledSocket)
+	if inTailnet.IsValid() {
+		addresses = append(addresses, net.JoinHostPort(inTailnet.String(), accessPort))
+		lanErr = nil // a server with a public address has only the tailnet
+	}
+	return addresses, errors.Join(lanErr, tailnetErr)
 }
 
 // ThisHost describes the machine. A value that cannot be read stays empty.

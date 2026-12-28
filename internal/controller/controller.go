@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect"
@@ -38,6 +39,8 @@ type Controller struct {
 	snapshots     *snapshotter
 	tailnet       Tailnet
 	epoch         uint64
+	// tailnetAddresses is nil until the state of the tailnet is known.
+	tailnetAddresses atomic.Pointer[[]string]
 }
 
 // Open loads the state of an initialized controller.
@@ -99,7 +102,10 @@ func (c *Controller) Run(ctx context.Context) error {
 	workers.Go(func() { c.keepSnapshots(ctx) })
 	workers.Go(func() { c.announceMove(ctx) })
 	workers.Go(func() { c.saveMetrics(ctx) })
-	workers.Go(func() { c.tailnet.Run(ctx, newBrowserServer(c, api, web.Files())) })
+	workers.Go(func() {
+		c.tailnet.Run(ctx, newBrowserServer(c, api, web.Files()), fromTailnet(withPeerKey(api)), security)
+	})
+	workers.Go(func() { c.watchTailnet(ctx) })
 	// Nothing writes into the directory after Run returns.
 	defer workers.Wait()
 	defer cancel()
@@ -182,8 +188,12 @@ func (c *Controller) nodeEvent(ctx context.Context, nodeID string, event store.E
 
 // addresses returns where agents and devices reach this controller.
 func (c *Controller) addresses() []string {
-	if len(c.configuration.Addresses) > 0 {
-		return slices.Clone(c.configuration.Addresses)
+	addresses := c.configuration.Addresses
+	if len(addresses) == 0 {
+		addresses = c.configuration.Listen
 	}
-	return slices.Clone(c.configuration.Listen)
+	if inTailnet := c.tailnetAddresses.Load(); inTailnet != nil {
+		return slices.Concat(addresses, *inTailnet)
+	}
+	return slices.Clone(addresses)
 }

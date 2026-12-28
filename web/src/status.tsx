@@ -85,6 +85,7 @@ export function NodeState({ node, receivedAt }: { node: Node; receivedAt: number
   const now = useNow();
   if (!node.approved) return <State tone="warning" text="Waits for approval" />;
   const online = node.connectivity === Connectivity.ONLINE;
+  if (!online && node.refusedMachine) return <State tone="bad" text="Refused" detail="another Tailscale machine" />;
   if (online && !node.ready) return <State tone="warning" text="Online, not ready" detail={node.reasons.join(", ")} />;
   const heard = node.lastHeartbeatAge ? `heard ${ageAt(node.lastHeartbeatAge, receivedAt, now)}` : "not heard since the controller started";
   // The controller cannot know that the host still sleeps.

@@ -62,11 +62,17 @@ message SessionResponse {
     ImageRegistry image_registry = 8;
     OpenBuild open_build = 9;
     Routing routing = 11;
+    ControllerAddresses controller_addresses = 12;
     SendSavedIntents send_saved_intents = 20;
     SnapshotAvailable snapshot_available = 21;
     CloseTunnel close_tunnel = 30;
     ObservedSet observed_set = 10;
   }
+}
+
+// ControllerAddresses replaces what the node knows about the controller in the tailnet.
+message ControllerAddresses {
+  repeated string tailnet = 1;
 }
 
 message Register {

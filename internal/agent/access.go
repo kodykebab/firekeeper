@@ -14,24 +14,24 @@ import (
 // access listens for devices that have a ticket.
 type access struct {
 	*tunnel.Server
-	// wanted returns the addresses from the configuration. The address of the LAN can change.
-	wanted func() ([]string, error)
+	// wanted returns the present addresses, also with an error about one of them.
+	wanted func(context.Context) ([]string, error)
 	// serve handles the tunnels of a listener. They outlive a session with the controller.
 	serve     func(net.Listener)
 	log       *slog.Logger
 	listeners map[string]net.Listener
 }
 
-// listen opens the missing listeners and returns the open ones. It runs before each session,
+// listen opens the missing listeners and returns the open ones. It runs before and during each session,
 // so a problem with an address never stops the agent.
 func (a *access) listen(ctx context.Context) []string {
-	wanted, err := a.wanted()
+	wanted, err := a.wanted(ctx)
 	if err != nil {
-		a.log.Error("devices cannot reach this node", "error", err)
-		return nil
+		a.log.Error("devices cannot reach this node on each address", "error", err)
 	}
 	for address, listener := range a.listeners {
-		if !slices.Contains(wanted, address) {
+		// An address that is only unknown for a moment keeps its listener.
+		if err == nil && !slices.Contains(wanted, address) {
 			listener.Close()
 			delete(a.listeners, address)
 		}

@@ -12,6 +12,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -121,6 +122,7 @@ func newClient() (*client, error) {
 	if err != nil {
 		return nil, err
 	}
+	connection.Transport = tailnetFollower{connection.Transport, path}
 	return &client{
 		home: path, key: key, connection: connection,
 		stacks:     pbconnect.NewStackServiceClient(connection, remote.URL),
@@ -136,6 +138,24 @@ func newClient() (*client, error) {
 		metrics:    pbconnect.NewMetricsServiceClient(connection, remote.URL),
 		tailnet:    pbconnect.NewTailnetServiceClient(connection, remote.URL),
 	}, nil
+}
+
+// tailnetFollower saves where the controller is in the tailnet, so that this device finds it away from home.
+type tailnetFollower struct {
+	http.RoundTripper
+	home string
+}
+
+func (f tailnetFollower) RoundTrip(request *http.Request) (*http.Response, error) {
+	response, err := f.RoundTripper.RoundTrip(request)
+	if err != nil || response.Header[remote.TailnetHeader] == nil {
+		return response, err
+	}
+	addresses := strings.FieldsFunc(response.Header.Get(remote.TailnetHeader), func(separator rune) bool { return separator == ',' })
+	if err := errors.Join(remote.SaveTailnet(filepath.Join(f.home, controllerFile), addresses), giveToInvoker(f.home)); err != nil {
+		fmt.Fprintln(os.Stderr, "fk: cannot save the Tailscale address of the controller:", err)
+	}
+	return response, nil
 }
 
 // withClient connects the action of a command to the controller.

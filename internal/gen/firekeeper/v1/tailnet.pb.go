@@ -94,8 +94,10 @@ type Tailnet struct {
 	State    TailnetState           `protobuf:"varint,1,opt,name=state,proto3,enum=firekeeper.v1.TailnetState" json:"state,omitempty"`
 	LoginUrl string                 `protobuf:"bytes,2,opt,name=login_url,json=loginUrl,proto3" json:"login_url,omitempty"`
 	// The host name of the controller in the network.
-	Host          string `protobuf:"bytes,3,opt,name=host,proto3" json:"host,omitempty"`
-	Problem       string `protobuf:"bytes,4,opt,name=problem,proto3" json:"problem,omitempty"`
+	Host    string `protobuf:"bytes,3,opt,name=host,proto3" json:"host,omitempty"`
+	Problem string `protobuf:"bytes,4,opt,name=problem,proto3" json:"problem,omitempty"`
+	// Where nodes and devices reach the API in the network.
+	ApiAddresses  []string `protobuf:"bytes,5,rep,name=api_addresses,json=apiAddresses,proto3" json:"api_addresses,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -156,6 +158,13 @@ func (x *Tailnet) GetProblem() string {
 		return x.Problem
 	}
 	return ""
+}
+
+func (x *Tailnet) GetApiAddresses() []string {
+	if x != nil {
+		return x.ApiAddresses
+	}
+	return nil
 }
 
 type TailnetServiceGetRequest struct {
@@ -394,12 +403,13 @@ var File_firekeeper_v1_tailnet_proto protoreflect.FileDescriptor
 
 const file_firekeeper_v1_tailnet_proto_rawDesc = "" +
 	"\n" +
-	"\x1bfirekeeper/v1/tailnet.proto\x12\rfirekeeper.v1\"\x8c\x01\n" +
+	"\x1bfirekeeper/v1/tailnet.proto\x12\rfirekeeper.v1\"\xb1\x01\n" +
 	"\aTailnet\x121\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x1b.firekeeper.v1.TailnetStateR\x05state\x12 \n" +
 	"\tlogin_url\x18\x02 \x01(\tB\x03\x80\x01\x01R\bloginUrl\x12\x12\n" +
 	"\x04host\x18\x03 \x01(\tR\x04host\x12\x18\n" +
-	"\aproblem\x18\x04 \x01(\tR\aproblem\"\x1a\n" +
+	"\aproblem\x18\x04 \x01(\tR\aproblem\x12#\n" +
+	"\rapi_addresses\x18\x05 \x03(\tR\fapiAddresses\"\x1a\n" +
 	"\x18TailnetServiceGetRequest\"M\n" +
 	"\x19TailnetServiceGetResponse\x120\n" +
 	"\atailnet\x18\x01 \x01(\v2\x16.firekeeper.v1.TailnetR\atailnet\"\x10\n" +

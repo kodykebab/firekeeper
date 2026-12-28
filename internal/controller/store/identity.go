@@ -171,8 +171,14 @@ func (t *Tx) ApproveDevice(id, fingerprint string) error {
 	return t.approve("devices", id, fingerprint)
 }
 
-// ApproveNode approves a node after a comparison of the fingerprint.
-func (t *Tx) ApproveNode(id, fingerprint string) error { return t.approve("nodes", id, fingerprint) }
+// ApproveNode approves a node after a comparison of the fingerprint, and also the machine from which it was refused.
+func (t *Tx) ApproveNode(id, fingerprint string) error {
+	if err := t.approve("nodes", id, fingerprint); err != nil {
+		return err
+	}
+	_, err := t.tx.Exec("UPDATE nodes SET machine = refused_machine, refused_machine = '{}' WHERE id = ? AND refused_machine != '{}'", id)
+	return err
+}
 
 func (t *Tx) approve(table, id, fingerprint string) error {
 	var key []byte

@@ -80,7 +80,8 @@ function Connect({ refresh }: { refresh: () => void }) {
 function Disconnect({ refresh }: { refresh: () => void }) {
   return (
     <Confirm label="Disconnect" title="Disconnect from Tailscale?" confirm="Disconnect" danger kind="danger--ghost" action={() => tailnet.disconnect({}, deadline())} done={refresh}>
-      <p>Phones and other browsers lose this UI. Their passkeys work again when the controller returns with the same address.</p>
+      <p>Phones and other browsers lose this UI. Nodes and computers outside your home network lose the controller. The workloads continue.</p>
+      <p>The passkeys work again when the controller returns with the same address.</p>
     </Confirm>
   );
 }

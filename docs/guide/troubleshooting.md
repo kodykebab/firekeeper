@@ -46,7 +46,8 @@ Firekeeper sends no forced stop by itself. When a new version fails, the old one
 1. Read the log on the node: `sudo journalctl -u firekeeper-agent -e`.
 2. Check that the node reaches the controller on TCP port 7443.
 3. Check that the node is approved: `fk node list`.
-4. If the address of the controller changed, run `sudo -u firekeeper firekeeper-agent set-controller ADDRESS:7443`.
+4. Look at `fk node show NODE`. After a change of its Tailscale machine, the node needs [a new approval](remote-access.md#3-connect-nodes-and-computers-elsewhere).
+5. If the address of the controller changed, run `sudo -u firekeeper firekeeper-agent set-controller ADDRESS:7443`.
 
 The agent service does not start before the node is enrolled.
 

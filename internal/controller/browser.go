@@ -127,7 +127,7 @@ func (s *browserServer) openShell(ctx context.Context, key identity.Key, workloa
 		return nil, guard{s.Controller}.publicError(procedure, err)
 	}
 	ticket := identity.SignedTicket{Content: response.Msg.GetTicket(), Signature: response.Msg.GetSignature()}
-	return tunnel.OpenShell(ctx, key, tunnel.Node{Key: response.Msg.GetAgentPublicKey(), Addresses: response.Msg.GetAgentAddresses()}, ticket, true, nil)
+	return tunnel.OpenShell(ctx, key, tunnel.Node{Key: response.Msg.GetAgentPublicKey(), Addresses: response.Msg.GetAgentAddresses(), Dial: s.dial}, ticket, true, nil)
 }
 
 // tokens keeps values under random names until they expire. A restart of the controller forgets them.
