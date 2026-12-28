@@ -49,7 +49,7 @@ This command builds the packages with [GoReleaser](https://goreleaser.com). They
 goreleaser release --snapshot --clean --skip=sign,docker
 ```
 
-`sh packaging/test/run.sh debian` or `fedora` then installs them on a disposable host in Docker, runs a stack and restarts the host.
+`sh packaging/test/run.sh debian` or `fedora` then installs them on a disposable host in Docker, runs a stack and restarts the host. [How to make a release](docs/releasing.md) covers the signed packages.
 
 ## License
 

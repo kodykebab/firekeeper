@@ -2,11 +2,18 @@
 
 This guide installs the controller and an agent on one Linux host with systemd, and then runs a web server. The agent uses rootless Podman.
 
-There is no release yet. [Build the packages](../../README.md#development) first.
-
 ## 1. Install
 
-Install Podman, then the packages `firekeeper-cli`, `firekeeper-controller` and `firekeeper-agent`. On Debian or Ubuntu:
+Download the packages `firekeeper-cli`, `firekeeper-controller` and `firekeeper-agent` for your host from the [releases](https://github.com/kodykebab/firekeeper/releases) into an empty directory. Until the first release is there, [build them](../../README.md#development).
+
+Take `checksums.txt` and `checksums.txt.sig` of the same release and [release.pub](../../cmd/firekeeper/release.pub) too, and check the packages. This needs OpenSSL 3:
+
+```sh
+openssl pkeyutl -verify -pubin -inkey release.pub -rawin -in checksums.txt -sigfile checksums.txt.sig
+sha256sum --check --ignore-missing checksums.txt
+```
+
+Both commands must succeed. Then install the packages and Podman. On Debian or Ubuntu:
 
 ```sh
 sudo apt install podman ./firekeeper-*.deb
@@ -93,7 +100,7 @@ A phone, or a computer without `fk`, uses the [web UI in its browser](remote-acc
 
 ## Upgrade
 
-[`fk upgrade`](upgrade.md) brings all hosts to a new version.
+[`fk upgrade`](upgrade.md) brings all hosts to a new version. Install the new `fk` first, as in step 1.
 
 ## Keep data
 

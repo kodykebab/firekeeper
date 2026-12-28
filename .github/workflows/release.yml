@@ -1,0 +1,50 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      packages: write
+    # This job sees the release key, so each action has a fixed commit.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
+        with:
+          version: v2.20.7
+          install-only: true
+      - name: sign in to the registry for images
+        env:
+          TOKEN: ${{ github.token }}
+        run: printf %s "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: build the web ui
+        run: npm --prefix web ci && npm --prefix web run build
+      - name: release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_KEY: ${{ secrets.RELEASE_KEY }}
+        run: |
+          umask 077
+          export FIREKEEPER_RELEASE_KEY="$RUNNER_TEMP/release.key"
+          trap 'rm -f "$FIREKEEPER_RELEASE_KEY"' EXIT
+          printf '%s\n' "$RELEASE_KEY" >"$FIREKEEPER_RELEASE_KEY"
+          unset RELEASE_KEY
+          # An fk refuses each release of another key.
+          openssl pkey -in "$FIREKEEPER_RELEASE_KEY" -pubout | diff - cmd/firekeeper/release.pub
+          goreleaser release --clean --skip=before

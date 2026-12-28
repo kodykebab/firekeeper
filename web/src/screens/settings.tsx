@@ -53,7 +53,7 @@ export function SettingsScreen() {
                 ]}
               />
               <p>To upgrade the controller and all agents, install the new version of fk on your computer and run this command there.</p>
-              <Command text="fk upgrade --packages DIRECTORY" />
+              <Command text="fk upgrade" />
             </Section>
           </>
         )}

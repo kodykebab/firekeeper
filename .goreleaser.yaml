@@ -95,10 +95,10 @@ checksum:
 
 # The signature covers the checksums, and the checksums cover every file.
 signs:
-  - cmd: cosign
+  - cmd: openssl
     artifacts: checksum
-    signature: "${artifact}.sigstore.json"
-    args: [sign-blob, "--bundle=${signature}", "${artifact}", --yes]
+    signature: "${artifact}.sig"
+    args: [pkeyutl, -sign, -rawin, -inkey, "{{ .Env.FIREKEEPER_RELEASE_KEY }}", -in, "${artifact}", -out, "${signature}"]
 
 release:
   draft: true

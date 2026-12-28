@@ -68,6 +68,10 @@ A [message about a failure](messages.md) contains the names of nodes, stacks and
 - An isolated app reaches the other containers of its stack. In the stack of a public app, these containers are isolated too. In a private stack, a container without `build` and `route`, such as a database, can reach your LAN. A person who controls the app and then the database gets that far.
 - With Docker, the isolation is a set of firewall rules. The agent loads them before each start of an isolated container and again every 30 seconds. With rootless Podman, the container has no route to these addresses. Start isolated containers only through Firekeeper: `podman start` on the host leaves the routes open.
 
+## Releases
+
+The checksums of each release have a signature. The key for it is in no package, and each `fk` contains the public part. `fk upgrade` refuses a package that does not fit, also when it comes from GitHub. The first `fk` cannot check itself, so [check it by hand](quick-start.md#1-install). The signature does not cover the container image of the controller.
+
 ## Lost devices
 
 Run `fk device revoke` on another admin device. The controller refuses new calls of the lost device at once and ends its open streams within 60 seconds. An agent closes the open tunnels of this device when it next hears from the controller. A ticket for a new tunnel is valid for 60 seconds. For a phone, also remove its passkey from your passkey manager, and remove the phone from your Tailscale network.

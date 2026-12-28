@@ -128,13 +128,27 @@ func (u *upgrade) prepare(ctx context.Context, step *upgradeStep, addresses []st
 		return fmt.Errorf("%s has no package %s", step.host, programs[0])
 	}
 	for _, program := range programs {
-		path := filepath.Join(u.packages, fmt.Sprintf("%s_%s_linux_%s.%s", program, version, facts.architecture, step.kind))
-		if _, err := os.Stat(path); err != nil {
+		path, err := u.findPackage(ctx, fmt.Sprintf("%s_%s_linux_%s.%s", program, version, facts.architecture, step.kind))
+		if err != nil {
 			return err
 		}
 		step.files = append(step.files, path)
 	}
 	return nil
+}
+
+func (u *upgrade) findPackage(ctx context.Context, name string) (path string, err error) {
+	if u.packages != "" {
+		path = filepath.Join(u.packages, name)
+		_, err = os.Stat(path)
+		return path, err
+	}
+	if u.release == nil {
+		if u.release, err = openRelease(ctx, releasesURL, version, u.downloads, releaseKey); err != nil {
+			return "", err
+		}
+	}
+	return u.release.fetch(ctx, name)
 }
 
 // olderVersion compares only the three numbers. The builds between two releases have no order.

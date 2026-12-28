@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -36,15 +37,19 @@ type upgradeOptions struct {
 func upgradeCommand() *cobra.Command {
 	var options upgradeOptions
 	command := &cobra.Command{
-		Use: "upgrade --packages DIRECTORY", Short: "Bring the controller and the agents to the version of this fk, over your SSH access", Args: arguments(0, 0),
+		Use: "upgrade", Short: "Bring the controller and the agents to the version of this fk, over your SSH access", Args: arguments(0, 0),
+		Long: "Bring the controller and the agents to the version of this fk, over your SSH access.\n\n" +
+			"fk downloads the packages of this version and checks their signature. With --packages, it takes them from a directory and checks no signature.",
 		RunE: withClient(func(command *cobra.Command, c *client, _ []string) error {
-			if options.packages == "" {
-				return usageError("--packages is required. It is the directory with the packages of version %s", version)
+			directory, err := os.MkdirTemp("", "firekeeper-packages-")
+			if err != nil {
+				return err
 			}
-			return (&upgrade{client: c, upgradeOptions: options}).run(command.Context())
+			defer os.RemoveAll(directory)
+			return (&upgrade{client: c, upgradeOptions: options, downloads: directory}).run(command.Context())
 		}),
 	}
-	command.Flags().StringVar(&options.packages, "packages", "", "directory with the packages of this version")
+	command.Flags().StringVar(&options.packages, "packages", "", "directory with the packages of this version (default: download them)")
 	command.Flags().StringToStringVar(&options.ssh, "ssh", nil, "SSH destination of a node, as NODE=DESTINATION (default: the name of the node)")
 	command.Flags().StringVar(&options.controller, "controller-ssh", "", "SSH destination of the controller (default: the node with its address, or the address)")
 	command.Flags().BoolVarP(&options.yes, "yes", "y", false, "do not ask")
@@ -59,6 +64,9 @@ type upgrade struct {
 	// before holds the workloads at the start. They must work after each step.
 	before []*pb.Workload
 	steps  []upgradeStep
+	// release is nil until the first download into the directory downloads.
+	release   *release
+	downloads string
 	// skipped names the nodes that are off.
 	skipped []string
 }

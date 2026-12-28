@@ -5,7 +5,7 @@
 ## Before you start
 
 - Install the new `firekeeper-cli` package on your computer. `fk version` shows the version that the cluster will get.
-- Put the packages of the same version for all hosts into one directory. There is no release yet, so [build them](../../README.md#development).
+- Your computer needs access to `github.com`. The hosts need none.
 - Your computer needs SSH access to each host, and your user there needs `sudo`. The host on which you run `fk` needs no SSH.
 - Turn on the nodes that you want to upgrade.
 - You need the role `admin` for the cluster.
@@ -13,13 +13,15 @@
 ## Run it
 
 ```sh
-fk upgrade --packages ./packages
+fk upgrade
 ```
+
+`fk` downloads the packages of its own version and checks their [signature](security.md#releases). For packages that you built yourself, add `--packages DIRECTORY`. `fk` does not check the signature of these.
 
 The command looks at every host first, shows the order and asks before it changes something. By default it connects to a node by its name, so `ssh NODE` must work. Set another destination when it does not:
 
 ```sh
-fk upgrade --packages ./packages --ssh attic=alex@192.168.1.20 --controller-ssh alex@192.168.1.10
+fk upgrade --ssh attic=alex@192.168.1.20 --controller-ssh alex@192.168.1.10
 ```
 
 For each host, `fk` then does this:
@@ -40,7 +42,7 @@ A node that is off keeps its version. The command names it at the end and return
 
 An old controller refuses the database of a newer one. The way back is the snapshot from before the upgrade, which `fk upgrade` saved in `~/.config/firekeeper/snapshots` on your computer. You need the recovery key. Changes after the snapshot are lost, and your workloads continue to run.
 
-Copy the snapshot to the host of the controller. Then run this there, with the old packages:
+Copy the snapshot to the host of the controller. Then run this there, with the [old packages](quick-start.md#1-install):
 
 ```sh
 sudo systemctl stop firekeeper-controller
