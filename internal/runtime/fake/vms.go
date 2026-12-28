@@ -12,10 +12,11 @@ import (
 	"github.com/kodykebab/firekeeper/internal/runtime"
 )
 
-// VMs implements runtime.VMs. Only the test defines domains, because Firekeeper creates none.
+// VMs implements runtime.VMs.
 type VMs struct {
 	recorder
 	domains map[string]*domain
+	disks   map[string]bool
 }
 
 type domain struct {
@@ -28,10 +29,12 @@ type domain struct {
 }
 
 // NewVMs returns a libvirt without domains.
-func NewVMs() *VMs { return &VMs{recorder: newRecorder(), domains: map[string]*domain{}} }
+func NewVMs() *VMs {
+	return &VMs{recorder: newRecorder(), domains: map[string]*domain{}, disks: map[string]bool{}}
+}
 
-// Define adds a domain with 4 GiB of memory that is shut off.
-func (v *VMs) Define(uuid string) {
+// Add makes a domain of another tool with 4 GiB of memory that is shut off.
+func (v *VMs) Add(uuid string) {
 	v.mutex.Lock()
 	defer v.mutex.Unlock()
 	v.domains[uuid] = &domain{Instance: model.Instance{RuntimeID: uuid, State: model.ObservedStopped, RawState: "shut off", MemoryBytes: 4 << 30}}

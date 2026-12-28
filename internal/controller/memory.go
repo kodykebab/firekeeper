@@ -62,6 +62,9 @@ func (c *Controller) memoryNeed(ctx context.Context, tx *store.Tx, p *stackPlan)
 		switch {
 		case intent.IsVM():
 			sum = &need.domains
+			if intent.CreatesVM() {
+				limit = intent.VM.New.MemoryBytes
+			}
 		case intent.TakesOver():
 			id := intent.Container.Existing.ID
 			takenOver[id] = true

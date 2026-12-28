@@ -128,7 +128,7 @@ func (a *Agent) managed() []observe.Target {
 			Idles: workload.Intent.FreezeAfter > 0 && workload.Intent.Desired == model.DesiredRunning, Asleep: a.engine.Asleep(workload.Intent.WorkloadID),
 		}
 		if workload.Intent.IsVM() {
-			target.DomainUUID = workload.Intent.VM.DomainUUID
+			target.DomainUUID = workload.Intent.Domain()
 		}
 		if workload.Intent.TakesOver() {
 			target.ContainerID, target.HostNetwork = workload.Intent.Container.Existing.ID, instance.HostNetwork

@@ -16,7 +16,7 @@ func TestVMStack(t *testing.T) {
 	const uuid = "f17e0000-0000-4000-8000-000000000001"
 	c := newCluster(t)
 	vms := fake.NewVMs()
-	vms.Define(uuid)
+	vms.Add(uuid)
 	c.vms = vms
 	c.addNode("arch")
 	manifest := "apiVersion: firekeeper/v1\nkind: Stack\nname: lab\nnode: arch\nworkloads:\n  devbox:\n    vm: { domain: " + strings.ToUpper(uuid) + " }\n    ssh: { user: dev }\n"
@@ -58,5 +58,41 @@ func TestVMStack(t *testing.T) {
 	})
 	if vm := vms.Of(uuid); vm.State != model.ObservedRunning || len(vms.Calls()) != 1 || len(vms.Violations()) != 0 {
 		t.Errorf("vm %+v, calls %q, violations %q", vm, vms.Calls(), vms.Violations())
+	}
+}
+
+// TestNewVMStack creates a VM and refuses the changes that would need a new disk.
+func TestNewVMStack(t *testing.T) {
+	const key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPnFGdxqDiLJgyxCmtnsiHSRGBV2pN1XX35EYnXaI15J me@laptop"
+	c := newCluster(t)
+	vms := fake.NewVMs()
+	c.vms = vms
+	c.addNode("arch")
+	manifest := "apiVersion: firekeeper/v1\nkind: Stack\nname: lab\nnode: arch\nworkloads:\n  box:\n    vm: { image: debian-13, memory: 1Gi, disk: 8Gi, keys: [\"" + key + "\"] }\n    ssh: { user: me }\n"
+	if _, err := c.apply(c.admin, manifest); err != nil {
+		t.Fatal(err)
+	}
+	c.waitForSummary("lab", pb.Summary_SUMMARY_RUNNING)
+	if box := c.workload("lab"); !strings.HasSuffix(box.GetImage(), "/debian-13-genericcloud-amd64.qcow2") || box.GetMemoryBytes() != 1<<30 {
+		t.Errorf("the view is %v", box)
+	}
+	for name, change := range map[string][2]string{
+		"another image":   {"debian-13", "arch"},
+		"a smaller disk":  {"8Gi", "4Gi"},
+		"too much memory": {"1Gi", "16Gi"},
+		"another VM":      {"{ image: debian-13, memory: 1Gi, disk: 8Gi, keys: [\"" + key + "\"] }", "{ domain: f17e0000-0000-4000-8000-000000000001 }"},
+	} {
+		_, err := c.apply(c.admin, strings.Replace(manifest, change[0], change[1], 1))
+		wantCode(t, name, err, connect.CodeInvalidArgument)
+	}
+	planned, err := c.admin.stacks().Plan(t.Context(), connect.NewRequest(&pb.PlanRequest{Manifest: strings.Replace(manifest, "1Gi", "2Gi", 1)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if warnings := planned.Msg.GetStacks()[0].GetWarnings(); len(warnings) != 1 || !strings.Contains(warnings[0], "restarts to get its new settings") {
+		t.Errorf("warnings %q", warnings)
+	}
+	if violations := vms.Violations(); len(violations) != 0 {
+		t.Errorf("violations %q", violations)
 	}
 }

@@ -52,6 +52,8 @@ type Instance struct {
 	// ImageVolumes are the paths that the image keeps in volumes of its own, because no mount of the
 	// manifest covers them. A new container does not get this data.
 	ImageVolumes []string `json:"image_volumes,omitempty"`
+	// Definition names the settings of a VM that Firekeeper created. It is empty for any other VM.
+	Definition string `json:"definition,omitempty"`
 	// Health is the result of the check that belongs to the image.
 	Health Health `json:"health,omitempty"`
 	// RestartPolicy, HostNetwork and Problem describe an existing container. Problem is why Firekeeper must not manage it.

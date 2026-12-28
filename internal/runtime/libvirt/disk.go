@@ -1,0 +1,201 @@
+package libvirt
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	goruntime "runtime"
+
+	"github.com/digitalocean/go-libvirt"
+
+	"github.com/kodykebab/firekeeper/internal/libvirtsocket"
+	"github.com/kodykebab/firekeeper/internal/runtime"
+)
+
+const (
+	// poolName is the storage pool for the disks of new VMs. An admin can define it at another place first.
+	poolName      = "firekeeper"
+	poolDirectory = "/var/lib/libvirt/images/firekeeper"
+	// imageHeaderBytes holds all fields that the check of an image reads.
+	imageHeaderBytes = 104
+)
+
+// HasDisk implements runtime.VMs.
+func (d *Driver) HasDisk(ctx context.Context, name string) (bool, error) {
+	client, disconnect, err := libvirtsocket.Connect(ctx, d.socket)
+	if err != nil {
+		return false, err
+	}
+	defer disconnect()
+	pool, err := openPool(client)
+	if err != nil {
+		return false, err
+	}
+	_, err = client.StorageVolLookupByName(pool, name)
+	if isMissing(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// DeleteDisk implements runtime.VMs.
+func (d *Driver) DeleteDisk(ctx context.Context, name string) error {
+	client, disconnect, err := libvirtsocket.Connect(ctx, d.socket)
+	if err != nil {
+		return err
+	}
+	defer disconnect()
+	pool, err := openPool(client)
+	if err != nil {
+		return err
+	}
+	return deleteVolume(client, pool, name)
+}
+
+// CreateDisk implements runtime.VMs.
+func (d *Driver) CreateDisk(ctx context.Context, request runtime.DiskRequest) (digest string, err error) {
+	if goruntime.GOARCH != "amd64" {
+		return "", fmt.Errorf("%w: Firekeeper creates VMs only on x86-64", runtime.ErrRefused)
+	}
+	response, err := download(ctx, request)
+	if err != nil {
+		return "", err
+	}
+	defer response.Body.Close()
+	client, disconnect, err := libvirtsocket.Connect(ctx, d.socket)
+	if err != nil {
+		return "", err
+	}
+	defer disconnect()
+	pool, err := openPool(client)
+	if err != nil {
+		return "", err
+	}
+	if _, _, _, available, err := client.StoragePoolGetInfo(pool); err != nil {
+		return "", err
+	} else if available < uint64(response.ContentLength) {
+		return "", fmt.Errorf("the image has %d MiB, but only %d MiB are free for disks of VMs", response.ContentLength>>20, available>>20)
+	}
+	image := bufio.NewReader(response.Body)
+	header, err := image.Peek(imageHeaderBytes)
+	if err != nil {
+		return "", fmt.Errorf("the download of the image: %w", err)
+	}
+	if problem := imageProblem(header); problem != "" {
+		return "", errors.New(problem)
+	}
+	volume, err := client.StorageVolCreateXML(pool, volumeXML(request.Name, "qcow2", response.ContentLength), 0)
+	if err != nil {
+		return "", err
+	}
+	hash := sha256.New()
+	if err := client.StorageVolUpload(volume, io.TeeReader(image, hash), 0, uint64(response.ContentLength), 0); err != nil {
+		return "", fmt.Errorf("the download of the image: %w", err)
+	}
+	digest = hex.EncodeToString(hash.Sum(nil))
+	if request.SHA256 != "" && request.SHA256 != digest {
+		return "", fmt.Errorf("the image has the checksum %s, and the manifest wants another one", digest)
+	}
+	// libvirt reads the size of the image only now.
+	if err := client.StoragePoolRefresh(pool, 0); err != nil {
+		return "", err
+	}
+	return digest, grow(client, volume, request.Bytes)
+}
+
+// grow gives the disk its size. It never makes a disk smaller, because that destroys data.
+func grow(client *libvirt.Libvirt, volume libvirt.StorageVol, wanted int64) error {
+	_, capacity, _, err := client.StorageVolGetInfo(volume)
+	switch {
+	case err != nil:
+		return err
+	case uint64(wanted) < capacity:
+		return fmt.Errorf("%w: the disk has %d MiB already, and it cannot become smaller", runtime.ErrRefused, capacity>>20)
+	case uint64(wanted) == capacity:
+		return nil
+	}
+	return client.StorageVolResize(volume, uint64(wanted), 0)
+}
+
+func download(ctx context.Context, request runtime.DiskRequest) (*http.Response, error) {
+	client := &http.Client{CheckRedirect: func(next *http.Request, via []*http.Request) error {
+		if next.URL.Scheme != "https" && request.SHA256 == "" {
+			return errors.New("the server redirects to a connection without TLS. Set the checksum `sha256`")
+		}
+		if len(via) >= 10 {
+			return errors.New("too many redirects")
+		}
+		return nil
+	}}
+	question, err := http.NewRequestWithContext(ctx, http.MethodGet, request.Image, nil)
+	if err != nil {
+		return nil, err
+	}
+	question.Header.Set("User-Agent", "firekeeper")
+	response, err := client.Do(question)
+	if err != nil {
+		return nil, fmt.Errorf("the download of the image: %w", err)
+	}
+	if response.StatusCode != http.StatusOK || response.ContentLength < imageHeaderBytes {
+		response.Body.Close()
+		return nil, fmt.Errorf("the download of the image: the server answered %s with %d bytes", response.Status, response.ContentLength)
+	}
+	return response, nil
+}
+
+// imageProblem returns why the image must not become a disk. An image can name files of the host, which the VM could then read.
+func imageProblem(header []byte) string {
+	const externalData = 1 << 2
+	switch {
+	case !bytes.HasPrefix(header, []byte("QFI\xfb")):
+		return "the image is not in the format qcow2"
+	case binary.BigEndian.Uint64(header[8:]) != 0:
+		return "the image needs another file as its base"
+	case binary.BigEndian.Uint32(header[4:]) >= 3 && binary.BigEndian.Uint64(header[72:])&externalData != 0:
+		return "the image keeps its data in another file"
+	}
+	return ""
+}
+
+func openPool(client *libvirt.Libvirt) (libvirt.StoragePool, error) {
+	pool, err := client.StoragePoolLookupByName(poolName)
+	if isMissing(err) {
+		pool, err = client.StoragePoolDefineXML("<pool type='dir'><name>"+poolName+"</name><target><path>"+poolDirectory+"</path></target></pool>", 0)
+		if err == nil {
+			err = client.StoragePoolBuild(pool, 0)
+		}
+		if err == nil {
+			err = client.StoragePoolSetAutostart(pool, 1)
+		}
+	}
+	if err != nil {
+		return pool, err
+	}
+	active, err := client.StoragePoolIsActive(pool)
+	if err != nil || active != 0 {
+		return pool, err
+	}
+	return pool, client.StoragePoolCreate(pool, 0)
+}
+
+func deleteVolume(client *libvirt.Libvirt, pool libvirt.StoragePool, name string) error {
+	volume, err := client.StorageVolLookupByName(pool, name)
+	if isMissing(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return client.StorageVolDelete(volume, 0)
+}
+
+func volumeXML(name, format string, bytes int64) string {
+	return fmt.Sprintf("<volume><name>%s</name><capacity>%d</capacity><allocation>0</allocation><target><format type='%s'/></target></volume>", name, bytes, format)
+}

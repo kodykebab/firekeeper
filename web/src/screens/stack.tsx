@@ -155,7 +155,7 @@ function RemoveStack({ name, revision }: { name: string; revision: bigint }) {
       action={() => change((id) => stacks.remove({ change: id, stack: name, revision }, deadline()))}
       done={() => navigate("/stacks")}
     >
-      <p>Firekeeper stops the workloads and removes their containers. VMs and containers of other tools stay as they are. The data in the volumes stays on the node.</p>
+      <p>Firekeeper stops the workloads and removes their containers and the VMs that it created. VMs and containers of other tools stay as they are. The data in the volumes and the disks stays on the node.</p>
     </Confirm>
   );
 }

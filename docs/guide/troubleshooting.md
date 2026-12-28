@@ -21,7 +21,7 @@ Start with `fk status`. It shows each problem with its reason. `fk show STACK/WO
 | `CONTAINER_MISSING` | Another tool deleted the [existing container](adopt.md) | Run `fk rm` for the workload, then take over the new container |
 | `CONTAINER_UNSAFE` | Another tool controls the existing container too, or changed its restart policy | Change what the detail names, or run `fk rm` |
 | `DOMAIN_MISSING` | The VM does not exist on the host | Create it again, or run `fk rm` |
-| `DOMAIN_UNSAFE` | A setting of the VM is not safe | Change what the detail names. The [manifest reference](manifest.md#vms) lists the conditions. |
+| `DOMAIN_UNSAFE` | A setting of the VM is not safe | Change what the detail names. The [guide for VMs](vms.md#use-an-existing-vm) lists the conditions. |
 | `DOMAIN_CRASHED` | The VM crashed and is not shut off | Shut it off on the host, then run `fk retry` |
 
 Firekeeper sends no forced stop by itself. When a new version fails, the old one stays only for a workload [without volumes and ports](manifest.md#updates). For the others, apply the old manifest or run `fk rollback` to go back.

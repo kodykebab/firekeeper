@@ -81,6 +81,9 @@ func removeCommand() *cobra.Command {
 				action := "stop and delete the container"
 				if target.GetKind() == pb.WorkloadKind_WORKLOAD_KIND_VM {
 					action = "end the management, the VM keeps running"
+					if target.GetImage() != "" {
+						action = "stop and delete the VM, its disk stays"
+					}
 				}
 				if target.GetExisting() {
 					action = "end the management, the container stays as it is"

@@ -95,7 +95,10 @@ func (e *Engine) launch(ctx context.Context, workload store.Workload, decision p
 
 func (e *Engine) call(ctx context.Context, workload store.Workload, decision planner.Decision) (string, error) {
 	if workload.Intent.IsVM() {
-		return "", e.callVM(ctx, decision)
+		if decision.Action == planner.ActionPull {
+			return e.createDisk(ctx, workload.Intent)
+		}
+		return "", e.callVM(ctx, workload.Intent, decision)
 	}
 	switch decision.Action {
 	case planner.ActionPull:
@@ -175,6 +178,8 @@ func (e *Engine) finish(ctx context.Context, finished result) {
 		if errors.Is(finished.err, runtime.ErrImageMissing) {
 			err = errors.Join(err, e.store.ForgetImage(ctx, intent))
 		}
+	case finished.action == planner.ActionPull && intent.IsVM():
+		err = e.store.SaveDisk(ctx, intent.DiskName(), store.Disk{WorkloadID: intent.WorkloadID, Image: intent.VM.New.Image, SHA256: finished.digest})
 	case finished.action == planner.ActionPull:
 		err = e.store.SaveDigest(ctx, intent, finished.digest)
 	default:

@@ -68,6 +68,12 @@ func exportWorkload(entry Workload) workload {
 	}
 	if intent.IsVM() {
 		result.VM = &vm{Domain: intent.VM.DomainUUID}
+		if created := intent.VM.New; created != nil {
+			result.VM = &vm{
+				Image: created.Image, SHA256: created.SHA256, Memory: size(created.MemoryBytes), CPUs: created.CPUs,
+				Disk: size(created.DiskBytes), Network: created.Network, Keys: created.Keys,
+			}
+		}
 		return result
 	}
 	result.Container = exportContainer(*intent.Container)

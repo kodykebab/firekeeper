@@ -12,7 +12,7 @@ Usage: firekeeper-agent-setup podman|docker [libvirt]
 
   podman    run containers with rootless Podman of the user firekeeper (recommended)
   docker    run containers with the Docker of this host
-  libvirt   also manage existing VMs
+  libvirt   also create and manage VMs
   router    answer browsers for the whole cluster, on port 80 of the private address of this host
   public    let the internet reach the workload with this public_port, through Tailscale Funnel
   cloudflare

@@ -23,8 +23,8 @@ func (e *Engine) observeVMs(ctx context.Context, workloads []store.Workload) (ma
 	var uuids []string
 	for _, workload := range workloads {
 		if intent := workload.Intent; intent.IsVM() && !workload.Finished {
-			bound[intent.VM.DomainUUID] = append(bound[intent.VM.DomainUUID], intent)
-			uuids = append(uuids, intent.VM.DomainUUID)
+			bound[intent.Domain()] = append(bound[intent.Domain()], intent)
+			uuids = append(uuids, intent.Domain())
 		}
 	}
 	domains := map[string]domain{}
@@ -65,8 +65,12 @@ func sharedProblem(intent model.Intent, all []model.Intent) string {
 	return ""
 }
 
-func (e *Engine) callVM(ctx context.Context, decision planner.Decision) error {
+func (e *Engine) callVM(ctx context.Context, intent model.Intent, decision planner.Decision) error {
 	switch decision.Action {
+	case planner.ActionCreate:
+		return e.vms.Define(ctx, runtime.VMRequest{Intent: intent, Disk: intent.DiskName()})
+	case planner.ActionDelete:
+		return e.vms.Undefine(ctx, decision.Target)
 	case planner.ActionStart:
 		return e.vms.Start(ctx, decision.Target)
 	case planner.ActionStop:
@@ -75,4 +79,49 @@ func (e *Engine) callVM(ctx context.Context, decision planner.Decision) error {
 		return e.vms.Kill(ctx, decision.Target)
 	}
 	return fmt.Errorf("%w: %s is not a call for a VM", runtime.ErrRefused, decision.Action)
+}
+
+// createDisk returns the checksum of the image that the disk of a new VM came from. A complete disk stays as it is.
+func (e *Engine) createDisk(ctx context.Context, intent model.Intent) (string, error) {
+	if e.vms == nil {
+		return "", errors.New("agent.yaml names no libvirt socket")
+	}
+	name, image := intent.DiskName(), intent.VM.New.Image
+	exists, err := e.vms.HasDisk(ctx, name)
+	if err != nil {
+		return "", err
+	}
+	disk, known, err := e.store.Disk(ctx, name)
+	if err != nil {
+		return "", err
+	}
+	complete := disk.SHA256 != ""
+	switch {
+	case exists && !known:
+		return "", fmt.Errorf("%w: libvirt has a disk %s already, and Firekeeper did not create it", runtime.ErrRefused, name)
+	case exists && complete && disk.Image != image:
+		return "", fmt.Errorf("%w: the disk %s exists and comes from another image, %s. Use that image, or delete the disk", runtime.ErrRefused, name, disk.Image)
+	case exists && complete:
+		return disk.SHA256, e.checkUnused(ctx, disk.WorkloadID)
+	case complete && disk.WorkloadID == intent.WorkloadID:
+		return "", fmt.Errorf("%w: the disk %s of this VM is gone", runtime.ErrRefused, name)
+	case exists:
+		if err := e.vms.DeleteDisk(ctx, name); err != nil {
+			return "", err
+		}
+	}
+	// The row must be on disk before the download, so a part of an image never counts as a disk.
+	if err := e.store.SaveDisk(ctx, name, store.Disk{WorkloadID: intent.WorkloadID, Image: image}); err != nil {
+		return "", err
+	}
+	return e.vms.CreateDisk(ctx, runtime.DiskRequest{Name: name, Image: image, SHA256: intent.VM.New.SHA256, Bytes: intent.VM.New.DiskBytes})
+}
+
+// checkUnused makes sure that two VMs never have the same disk.
+func (e *Engine) checkUnused(ctx context.Context, workloadID string) error {
+	domains, err := e.vms.List(ctx, []string{workloadID})
+	if err == nil && len(domains) > 0 {
+		return errors.New("an earlier VM still has this disk")
+	}
+	return err
 }

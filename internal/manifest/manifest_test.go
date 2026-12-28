@@ -71,6 +71,7 @@ func TestExportGivesTheSameStack(t *testing.T) {
 		"      memory: 512Mi\n", "      memory: 512Mi\n      lan: true\n",
 		"    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: { freeze_after: 10m }\n    route: { host: notes-db.local, port: 5432 }\n    backup: { dump: [pg_dump, app] }\n",
 		"workloads:\n", "workloads:\n  report:\n    container: { image: example/report, memory: 64Mi }\n    depends_on: { db: healthy }\n    task: { schedule: \"30 3 * * 1-5\", timeout: 10m }\n",
+		"  devbox:\n", "  lab:\n    vm: { image: debian-13, memory: 1Gi, disk: 8Gi, keys: [\"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPnFGdxqDiLJgyxCmtnsiHSRGBV2pN1XX35EYnXaI15J me@laptop\"] }\n    ssh: { user: me }\n  devbox:\n",
 		"node: arch\n", "node: arch\nbackup: { target: nas, at: \"04:30\", exclude: [notes-db], keep: { daily: 2, weekly: 0, monthly: 1 }, freeze_limit: 5m }\n",
 	).Replace(readExample(t))))
 	if err != nil {
@@ -130,6 +131,11 @@ func TestRejected(t *testing.T) {
 		{"restart for a vm", "    stop_timeout: 120s", "    health: { tcp: 22 }\n    on_unhealthy: restart", "needs a container", onlyParser},
 		{"public bind", "bind: loopback", "bind: 0.0.0.0", "bind must be loopback or lan", false},
 		{"unclean directory", "/srv/firekeeper/notes-db", "/srv/../etc", "clean absolute path", onlyParser},
+		{"settings of an existing vm", "    vm:\n", "    vm:\n      memory: 1Gi\n", "an existing VM keeps its own settings", false},
+		{"new vm without a user", "    stop_timeout: 120s", "  lab:\n    vm: { image: debian-13, memory: 1Gi, disk: 8Gi, keys: [\"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPnFGdxqDiLJgyxCmtnsiHSRGBV2pN1XX35EYnXaI15J me@laptop\"] }", "needs ssh.user", onlyParser},
+		{"new vm with a wrong key", "    stop_timeout: 120s", "  lab:\n    vm: { image: debian-13, memory: 1Gi, disk: 8Gi, keys: [secret] }\n    ssh: { user: me }", "public SSH keys", onlyParser},
+		{"new vm from an unknown image", "    stop_timeout: 120s", "  lab:\n    vm: { image: debian, memory: 1Gi, disk: 8Gi, keys: [\"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPnFGdxqDiLJgyxCmtnsiHSRGBV2pN1XX35EYnXaI15J me@laptop\"] }\n    ssh: { user: me }", "must be a URL, or one of", onlyParser},
+		{"new vm without tls", "    stop_timeout: 120s", "  lab:\n    vm: { image: \"http://nas.local/a.qcow2\", memory: 1Gi, disk: 8Gi, keys: [\"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPnFGdxqDiLJgyxCmtnsiHSRGBV2pN1XX35EYnXaI15J me@laptop\"] }\n    ssh: { user: me }", "needs vm.sha256", onlyParser},
 		{"idle vm", "    stop_timeout: 120s", "    idle: { freeze_after: 10m }", "idle needs a container", onlyParser},
 		{"idle with a port", "    on_unhealthy: restart", "    idle: { freeze_after: 10m }", "idle does not work with container.ports", onlyParser},
 		{"idle for a moment", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: { freeze_after: 1s }\n", "must be at least 10s", onlyParser},

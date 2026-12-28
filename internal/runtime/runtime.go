@@ -101,8 +101,30 @@ type TerminalSize struct {
 	Columns uint16 `json:"columns"`
 }
 
-// VMs controls existing libvirt domains.
+// DiskRequest is a new disk that starts as a copy of an image.
+type DiskRequest struct {
+	Name string
+	// Image is a URL. SHA256 can be empty.
+	Image, SHA256 string
+	Bytes         int64
+}
+
+// VMRequest is everything that a new VM needs. Its disk exists.
+type VMRequest struct {
+	Intent model.Intent
+	Disk   string
+}
+
+// VMs controls libvirt domains.
 type VMs interface {
+	HasDisk(ctx context.Context, name string) (bool, error)
+	// CreateDisk returns the checksum of the image. After an error, a part of the disk can remain.
+	CreateDisk(ctx context.Context, request DiskRequest) (sha256 string, err error)
+	DeleteDisk(ctx context.Context, name string) error
+	// Define creates a domain or changes one that is shut off. It can be repeated.
+	Define(ctx context.Context, request VMRequest) error
+	// Undefine deletes a domain that Define made. Its disk stays.
+	Undefine(ctx context.Context, uuid string) error
 	// List returns the state of the domains with these UUIDs. It leaves out missing domains.
 	List(ctx context.Context, uuids []string) ([]model.Instance, error)
 	// Problem returns why Firekeeper must not change the domain, or "".

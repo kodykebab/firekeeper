@@ -33,7 +33,7 @@ func inVMTest(t *testing.T, test func(*node)) {
 	synctest.Test(t, func(t *testing.T) {
 		n := newNode(t)
 		defer func() { n.stop() }()
-		n.vms.Define(domainUUID)
+		n.vms.Add(domainUUID)
 		test(n)
 		n.checkRules()
 	})

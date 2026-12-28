@@ -11,10 +11,14 @@ const startWait = 30 * time.Second
 
 // decideVM decides the next step for one VM.
 func decideVM(in Input) Decision {
-	if in.Intent.Desired == model.DesiredRemoved {
+	missing := len(in.Instances) == 0 || in.Instances[0].State == model.ObservedMissing
+	removed, creates := in.Intent.Desired == model.DesiredRemoved, in.Intent.CreatesVM()
+	switch {
+	case removed && (missing || !creates):
 		return Decision{Action: ActionFinish, Converged: true}
-	}
-	if len(in.Instances) == 0 || in.Instances[0].State == model.ObservedMissing {
+	case missing && creates:
+		return in.createVM()
+	case missing:
 		return block(model.ReasonDomainMissing, "libvirt has no domain with this UUID")
 	}
 	domain := in.Instances[0]
@@ -24,13 +28,45 @@ func decideVM(in Input) Decision {
 	if in.DomainProblem != "" {
 		return block(model.ReasonDomainUnsafe, in.DomainProblem)
 	}
-	if in.Intent.Desired == model.DesiredRunning {
-		return in.runVM(domain)
+	switch {
+	case removed:
+		if decision := in.stopVM(domain); !decision.Converged {
+			return decision
+		}
+		return in.attempt(ActionDelete, domain.RuntimeID)
+	case in.Intent.Desired == model.DesiredStopped:
+		return in.stopVM(domain)
+	case creates && domain.Definition != in.Intent.VM.New.Definition():
+		return in.redefineVM(domain)
 	}
-	return in.stopVM(domain)
+	return in.runVM(domain)
 }
 
-// resolveVMOperation never repeats a call without a known result, because it may still take effect.
+// createVM makes the disk and then the domain. libvirt forgot the domain if the disk is there already.
+func (in Input) createVM() Decision {
+	switch {
+	case in.Record.Operation != nil:
+		return Decision{Action: ActionClearOperation}
+	case in.Intent.Desired == model.DesiredStopped:
+		return Decision{Action: ActionNone, Converged: true}
+	case !in.ImageReady:
+		return in.attempt(ActionPull, "")
+	}
+	return in.attempt(ActionCreate, in.Intent.Domain())
+}
+
+// redefineVM gives a VM its new settings while it is off.
+func (in Input) redefineVM(domain model.Instance) Decision {
+	switch domain.State {
+	case model.ObservedStopped:
+		return in.attempt(ActionCreate, domain.RuntimeID)
+	case model.ObservedRunning:
+		return in.stop(domain)
+	}
+	return in.runVM(domain)
+}
+
+// resolveVMOperation never repeats a start or a stop without a known result, because it may still take effect.
 func (in Input) resolveVMOperation(operation Operation, domain model.Instance) Decision {
 	reached, reason, deadline := false, model.ReasonOperationUnknown, time.Time{}
 	switch operation.Action {
@@ -44,6 +80,8 @@ func (in Input) resolveVMOperation(operation Operation, domain model.Instance) D
 		reason, deadline = model.ReasonStopping, in.Record.StopSentAt.Add(time.Duration(in.Intent.StopTimeout))
 	case ActionKill:
 		reached = domain.State == model.ObservedStopped
+	case ActionCreate, ActionDelete:
+		return Decision{Action: ActionClearOperation}
 	}
 	if reached || in.Intent.ResolveOperation == operation.ID {
 		return Decision{Action: ActionClearOperation, Reached: reached}

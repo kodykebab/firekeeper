@@ -105,6 +105,9 @@ func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifes
 		if err != nil {
 			return stackPlan{}, err
 		}
+		if warning := vmWarning(existing[workload.Intent.Name], change.intent); warning != "" {
+			plan.warnings = append(plan.warnings, warning)
+		}
 		if policy := change.takesPolicy(); policy != "" {
 			plan.warnings = append(plan.warnings, "Firekeeper switches off the restart policy "+policy+" of "+workload.Intent.Name+", because it starts the container itself. `fk rm` puts it back")
 		}
@@ -224,6 +227,9 @@ func planWorkload(existing map[string]model.Intent, wanted manifest.Workload, pu
 	}
 	if old.IsVM() != intent.IsVM() {
 		return plannedChange{}, invalid("%s/%s cannot change between a container and a VM", intent.Stack, intent.Name)
+	}
+	if err := checkVMChange(old, intent); err != nil {
+		return plannedChange{}, err
 	}
 	if takeoverID(old) != takeoverID(intent) {
 		return plannedChange{}, invalid("%s/%s cannot change to or from an existing container. Run `fk rm %s/%s` first", intent.Stack, intent.Name, intent.Stack, intent.Name)

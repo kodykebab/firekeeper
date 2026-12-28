@@ -1,4 +1,4 @@
-// Package libvirt controls existing libvirt domains.
+// Package libvirt controls libvirt domains.
 package libvirt
 
 import (
@@ -132,6 +132,9 @@ func observe(client *libvirt.Libvirt, domain libvirt.Domain, id string) (model.I
 		return model.Instance{}, err
 	}
 	instance := model.Instance{RuntimeID: id, State: observed(state, reason), RawState: stateNames[state], MemoryBytes: int64(kibibytes) << 10}
+	if instance.Definition, err = markOf(client, domain); err != nil {
+		return instance, err
+	}
 	switch instance.State {
 	case model.ObservedPaused:
 		instance.Reason = "libvirt reports " + instance.RawState

@@ -22,6 +22,7 @@ The controller and an agent can share one host.
 - [Manage containers that you already have](docs/guide/adopt.md)
 - [Turn a compose file into a stack](docs/guide/import.md)
 - [Run a task on a schedule](docs/guide/tasks.md)
+- [Create a VM](docs/guide/vms.md)
 - [Open an app in the browser](docs/guide/routes.md)
 - [Open a shell in a container](docs/guide/shell.md)
 - [Use Firekeeper away from home](docs/guide/remote-access.md)

@@ -56,7 +56,7 @@ A workload has either `container` or `vm`.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `container` | | [A container](#containers) |
-| `vm` | | [An existing VM](#vms) |
+| `vm` | | [A VM](vms.md) |
 | `health` | None | [A health check](#health-checks) |
 | `on_unhealthy` | `none` | `restart` restarts an unhealthy container. It needs a health check. |
 | `depends_on` | None | Other workloads of the stack, such as `{ db: healthy }`. The condition is `started` or `healthy`. |
@@ -145,15 +145,7 @@ These connections need no `ports`. An isolated container has no IPv6. It can sti
 
 ## VMs
 
-`vm: { domain: UUID }` binds an existing libvirt VM. `virsh domuuid NAME` prints the UUID. Firekeeper starts and stops the VM. It never creates, changes or deletes it.
-
-The VM is blocked until all of these are true:
-
-- It is persistent and has no managed-save state.
-- Its autostart is off.
-- It does not restart by itself after a crash or a power-off.
-- libvirt can open each of its disks.
-- Each disk file outside the root filesystem has a volume in the manifest.
+`vm` creates a VM from a cloud image, or binds an existing one with `{ domain: UUID }`. [VMs](vms.md) lists the keys.
 
 ## Health checks
 

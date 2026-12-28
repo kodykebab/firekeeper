@@ -98,7 +98,14 @@ type port struct {
 }
 
 type vm struct {
-	Domain string `yaml:"domain"`
+	Domain  string   `yaml:"domain,omitempty"`
+	Image   string   `yaml:"image,omitempty"`
+	SHA256  string   `yaml:"sha256,omitempty"`
+	Memory  size     `yaml:"memory,omitempty"`
+	CPUs    int      `yaml:"cpus,omitempty"`
+	Disk    size     `yaml:"disk,omitempty"`
+	Network string   `yaml:"network,omitempty"`
+	Keys    []string `yaml:"keys,omitempty"`
 }
 
 type ssh struct {

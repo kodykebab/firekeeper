@@ -44,6 +44,7 @@
     }
   },
   "$defs": {
+    "size": { "type": "string", "pattern": "^[1-9][0-9]*(Ki|Mi|Gi|Ti)$" },
     "name": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$" },
     "path": { "type": "string", "pattern": "^/.+" },
     "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
@@ -67,8 +68,17 @@
         "vm": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["domain"],
-          "properties": { "domain": { "type": "string", "pattern": "^[0-9a-fA-F-]{36}$", "description": "The UUID of an existing libvirt domain." } }
+          "oneOf": [{ "required": ["domain"], "maxProperties": 1 }, { "required": ["image", "memory", "disk", "keys"] }],
+          "properties": {
+            "domain": { "type": "string", "pattern": "^[0-9a-fA-F-]{36}$", "description": "The UUID of an existing libvirt domain." },
+            "image": { "type": "string", "description": "A cloud image for a new VM: arch, debian-13, ubuntu-24.04, ubuntu-26.04 or the URL of a qcow2 file." },
+            "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "The checksum of the image." },
+            "memory": { "$ref": "#/$defs/size" },
+            "cpus": { "type": "integer", "minimum": 1, "maximum": 256, "default": 1 },
+            "disk": { "$ref": "#/$defs/size" },
+            "network": { "type": "string", "default": "default", "description": "A libvirt network of the node." },
+            "keys": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Public SSH keys for ssh.user." }
+          }
         },
         "ssh": {
           "type": "object",

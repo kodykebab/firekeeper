@@ -81,6 +81,13 @@ CREATE TABLE backup_requests (
 CREATE TABLE volumes (
 	directory TEXT PRIMARY KEY
 ) STRICT;
+`, `
+CREATE TABLE disks (
+	name TEXT PRIMARY KEY,
+	workload_id TEXT NOT NULL UNIQUE,
+	image TEXT NOT NULL,
+	sha256 TEXT NOT NULL
+) STRICT;
 `}
 
 // ErrConflict means that the controller and the agent disagree about history.
@@ -128,7 +135,7 @@ func (s *Store) Authority(ctx context.Context) (authority model.Authority, err e
 type Workload struct {
 	Intent model.Intent
 	Record planner.Record
-	Digest string // the resolved image, or "" when it must be pulled
+	Digest string // the resolved image, or "" when it must be pulled. A new VM has its complete disk instead.
 	// ImageMissing means that the host lost the image. A pull of the digest brings it back.
 	ImageMissing bool
 	Finished     bool // a removal that is complete
@@ -143,8 +150,8 @@ func (s *Store) Workloads(ctx context.Context) ([]Workload, error) {
 		SELECT intents.workload_id, intents.generation, hash, content, finished,
 			COALESCE(records.generation, 0), COALESCE(record, '{}'),
 			COALESCE(reference, ''), COALESCE(pull, 0), COALESCE(digest, ''), COALESCE(missing, 0),
-			COALESCE(leases.id, ''), COALESCE(ends_at, 0)
-		FROM intents LEFT JOIN records USING (workload_id) LEFT JOIN images USING (workload_id) LEFT JOIN leases USING (workload_id)
+			COALESCE(leases.id, ''), COALESCE(ends_at, 0), COALESCE(image, ''), COALESCE(sha256, '')
+		FROM intents LEFT JOIN records USING (workload_id) LEFT JOIN images USING (workload_id) LEFT JOIN leases USING (workload_id) LEFT JOIN disks USING (workload_id)
 		ORDER BY intents.workload_id`)
 	if err != nil {
 		return nil, err
@@ -155,10 +162,10 @@ func (s *Store) Workloads(ctx context.Context) ([]Workload, error) {
 		var encoded model.EncodedIntent
 		var workload Workload
 		var recordGeneration, pull uint64
-		var record, reference, digest string
+		var record, reference, digest, diskImage, diskDigest string
 		var leaseEnd int64
 		if err := rows.Scan(&encoded.WorkloadID, &encoded.Generation, &encoded.Hash, &encoded.Content, &workload.Finished,
-			&recordGeneration, &record, &reference, &pull, &digest, &workload.ImageMissing, &workload.LeaseID, &leaseEnd); err != nil {
+			&recordGeneration, &record, &reference, &pull, &digest, &workload.ImageMissing, &workload.LeaseID, &leaseEnd, &diskImage, &diskDigest); err != nil {
 			return nil, err
 		}
 		if workload.Intent, err = encoded.Decode(); err != nil {
@@ -172,6 +179,9 @@ func (s *Store) Workloads(ctx context.Context) ([]Workload, error) {
 		}
 		if container := workload.Intent.Container; container != nil && container.Image == reference && container.Pull == pull {
 			workload.Digest = digest
+		}
+		if workload.Intent.CreatesVM() && workload.Intent.VM.New.Image == diskImage {
+			workload.Digest = diskDigest
 		}
 		workload.AwakeUntil = time.Unix(leaseEnd, 0)
 		workloads = append(workloads, workload)

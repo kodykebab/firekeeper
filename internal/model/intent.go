@@ -124,11 +124,6 @@ type Port struct {
 	Protocol  string `json:"protocol"`
 }
 
-// VM binds an existing libvirt domain.
-type VM struct {
-	DomainUUID string `json:"domain_uuid"`
-}
-
 // SSH says how `fk ssh` reaches the SSH server inside the workload.
 type SSH struct {
 	User string `json:"user"`
@@ -248,6 +243,11 @@ func (i Intent) Validate() error {
 	}
 	if i.Container != nil {
 		if err := i.Container.Problem(); err != nil {
+			return fmt.Errorf("workload %s: %w", i.WorkloadID, err)
+		}
+	}
+	if i.VM != nil {
+		if err := i.VMProblem(); err != nil {
 			return fmt.Errorf("workload %s: %w", i.WorkloadID, err)
 		}
 	}

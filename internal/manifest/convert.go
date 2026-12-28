@@ -119,6 +119,11 @@ func (w workload) intent(d document) (model.Intent, error) {
 			intent.SSH.Port = 22
 		}
 	}
+	if intent.IsVM() {
+		if err := intent.VMProblem(); err != nil {
+			return intent, err
+		}
+	}
 	if err := w.setHealth(&intent); err != nil {
 		return intent, err
 	}
@@ -149,10 +154,10 @@ func (w workload) setKind(intent *model.Intent, d document) error {
 	case (w.Container == nil) == (w.VM == nil):
 		return errors.New("set either container or vm")
 	case w.VM != nil:
-		if len(w.VM.Domain) != 36 || !uuidPattern.MatchString(w.VM.Domain) {
-			return errors.New("vm.domain must be the UUID of a libvirt domain")
+		var err error
+		if intent.VM, err = w.VM.model(); err != nil {
+			return err
 		}
-		intent.VM = &model.VM{DomainUUID: strings.ToLower(w.VM.Domain)}
 		if intent.StopTimeout == 0 {
 			intent.StopTimeout = model.Duration(model.DefaultVMStopTimeout)
 		}
@@ -164,6 +169,22 @@ func (w workload) setKind(intent *model.Intent, d document) error {
 	specification, err := w.Container.model(d)
 	intent.Container = specification
 	return err
+}
+
+func (v vm) model() (*model.VM, error) {
+	if v.Domain == "" {
+		return &model.VM{New: &model.NewVM{
+			Image: model.ImageURL(v.Image), SHA256: v.SHA256, MemoryBytes: int64(v.Memory), CPUs: cmp.Or(v.CPUs, 1),
+			DiskBytes: int64(v.Disk), Network: cmp.Or(v.Network, "default"), Keys: v.Keys,
+		}}, nil
+	}
+	if !reflect.DeepEqual(v, vm{Domain: v.Domain}) {
+		return nil, errors.New("vm: an existing VM keeps its own settings. Only domain is possible")
+	}
+	if len(v.Domain) != 36 || !uuidPattern.MatchString(v.Domain) {
+		return nil, errors.New("vm.domain must be the UUID of a libvirt domain")
+	}
+	return &model.VM{DomainUUID: strings.ToLower(v.Domain)}, nil
 }
 
 func (c container) model(d document) (*model.Container, error) {

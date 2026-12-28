@@ -57,6 +57,10 @@ func (d *Driver) Problem(ctx context.Context, id string, volumes []model.Volume)
 	if problem := defined.restartProblem(); problem != "" {
 		return problem, nil
 	}
+	mark, err := markOf(client, domain)
+	if err != nil {
+		return "", err
+	}
 	active, err := client.DomainIsActive(domain)
 	if err != nil {
 		return "", err
@@ -68,7 +72,7 @@ func (d *Driver) Problem(ctx context.Context, id string, volumes []model.Volume)
 				return problem, err
 			}
 		}
-		if problem := disk.volumeProblem(volumes); problem != "" {
+		if problem := disk.volumeProblem(volumes); problem != "" && mark == "" {
 			return problem, nil
 		}
 	}

@@ -50,6 +50,9 @@ func (c *Controller) workloadView(node store.Node, workload store.Workload, fact
 	if intent.Container != nil {
 		view.Kind, view.Image, view.MemoryBytes = pb.WorkloadKind_WORKLOAD_KIND_CONTAINER, intent.Container.Image, intent.Container.MemoryBytes
 	}
+	if intent.CreatesVM() {
+		view.Image, view.MemoryBytes = intent.VM.New.Image, intent.VM.New.MemoryBytes
+	}
 	view.Existing = intent.TakesOver()
 	if intent.Route != nil && facts.router != nil {
 		view.Url = routeURL(intent.Route.Host, facts.router.Information.RouterAddress)
