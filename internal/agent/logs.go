@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"errors"
 
@@ -22,7 +23,9 @@ func (s *session) openLogs(ctx context.Context, request *pb.OpenStream) {
 	ctx, cancel := context.WithCancel(ctx)
 	refusal := ""
 	statuses, _ := s.engine.Statuses()
-	container := statuses[request.GetWorkloadId()].Instance.RuntimeID
+	status := statuses[request.GetWorkloadId()]
+	// After a failed update, a person looks for the reason and not for the old version.
+	container := cmp.Or(status.FailedID, status.Instance.RuntimeID)
 	switch {
 	case len(s.logs) >= maximumLogStreams:
 		refusal = "the agent already sends four log streams"

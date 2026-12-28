@@ -65,7 +65,7 @@ func TestFailedVersion(t *testing.T) {
 func (n *node) checkKept(old string) {
 	n.t.Helper()
 	status := n.status("web")
-	if !status.Blocked || status.Reason != model.ReasonVersionFailed || status.State != model.ObservedRunning || status.Instance.RuntimeID != old {
+	if !status.Blocked || status.Reason != model.ReasonVersionFailed || status.State != model.ObservedRunning || status.Instance.RuntimeID != old || status.FailedID == "" || status.FailedID == old {
 		n.t.Fatalf("status %+v", status)
 	}
 	if got := n.answers("web"); got != old {
