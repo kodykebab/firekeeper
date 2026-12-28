@@ -60,7 +60,7 @@ func (i *images) dial(ctx context.Context, _, _ string) (net.Conn, error) {
 	if len(registry.NodeKey) == 0 {
 		return nil, errNoRegistry
 	}
-	return tunnel.OpenRegistry(ctx, i.key, registry.NodeKey, registry.Addresses)
+	return tunnel.OpenRegistry(ctx, i.key, tunnel.Node{Key: registry.NodeKey, Addresses: registry.Addresses})
 }
 
 // open reports whether this node can keep the images. It runs before each session, because a disk can appear later.

@@ -239,7 +239,7 @@ func enrollDevice(ctx context.Context, text, name string) (fingerprint string, a
 	if known != nil {
 		return "", false, errKnownController
 	}
-	controller, err := remote.Enroll(key, token, func(connection *http.Client) error {
+	controller, err := remote.Enroll(ctx, key, token, func(connection *http.Client) error {
 		response, err := read(ctx, pbconnect.NewIdentityServiceClient(connection, remote.URL).EnrollDevice, &pb.EnrollDeviceRequest{Secret: token.Secret, Name: name})
 		approved = response.GetApproved()
 		return err

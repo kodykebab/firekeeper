@@ -17,8 +17,8 @@ type routeRequest struct {
 }
 
 // OpenRoute connects the router to the workload of a route.
-func OpenRoute(ctx context.Context, key identity.Key, node identity.PublicKey, addresses []string, workloadID string) (net.Conn, error) {
-	return connect(ctx, key, node, addresses, routeProtocol, routeRequest{workloadID}, answerTimeout)
+func OpenRoute(ctx context.Context, key identity.Key, node Node, workloadID string) (net.Conn, error) {
+	return node.connect(ctx, key, routeProtocol, routeRequest{workloadID}, answerTimeout)
 }
 
 func (s *Server) acceptRoute(ctx context.Context, connection *tls.Conn, router identity.PublicKey) (net.Conn, error) {

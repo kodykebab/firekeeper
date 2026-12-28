@@ -129,7 +129,7 @@ func TestRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, key := range map[string]identity.Key{"the admin": c.admin.key, "a stranger": newKey(t)} {
-		if _, err := tunnel.OpenRoute(t.Context(), key, ticket.GetAgentPublicKey(), ticket.GetAgentAddresses(), photos.GetId()); err == nil {
+		if _, err := tunnel.OpenRoute(t.Context(), key, tunnel.Node{Key: ticket.GetAgentPublicKey(), Addresses: ticket.GetAgentAddresses()}, photos.GetId()); err == nil {
 			t.Errorf("%s used the way of the router", name)
 		}
 	}

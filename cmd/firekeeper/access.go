@@ -29,7 +29,7 @@ func (c *client) openTunnel(ctx context.Context, workloadID string, port uint16)
 		return nil, err
 	}
 	ticket := identity.SignedTicket{Content: response.GetTicket(), Signature: response.GetSignature()}
-	connection, err := tunnel.Open(ctx, c.key, response.GetAgentPublicKey(), response.GetAgentAddresses(), ticket)
+	connection, err := tunnel.Open(ctx, c.key, tunnel.Node{Key: response.GetAgentPublicKey(), Addresses: response.GetAgentAddresses()}, ticket)
 	return connection, tunnelError(err)
 }
 

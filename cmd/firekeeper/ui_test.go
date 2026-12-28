@@ -128,7 +128,7 @@ func TestTerminalInTheBrowser(t *testing.T) {
 		if err != nil {
 			return nil, err
 		}
-		return tunnel.OpenShell(ctx, device, node.Public(), []string{nodeListener.Addr().String()}, ticket, terminal, command)
+		return tunnel.OpenShell(ctx, device, tunnel.Node{Key: node.Public(), Addresses: []string{nodeListener.Addr().String()}}, ticket, terminal, command)
 	}
 	go ui.serve(t.Context(), uiListener)
 	open := func(origin, token, workloadID string) (*websocket.Conn, error) {

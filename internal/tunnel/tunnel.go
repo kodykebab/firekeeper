@@ -39,33 +39,38 @@ type reply struct {
 	Error string `json:"error,omitempty"`
 }
 
-// Open connects a device to the workload and the port of its ticket.
-func Open(ctx context.Context, key identity.Key, agent identity.PublicKey, addresses []string, ticket identity.SignedTicket) (net.Conn, error) {
-	return connect(ctx, key, agent, addresses, protocol, ticket, answerTimeout)
+// Node is the agent at the other end.
+type Node struct {
+	Key       identity.PublicKey
+	Addresses []string
+	// Dial is nil for the network of this host.
+	Dial transport.DialFunc
 }
 
-func connect(ctx context.Context, key identity.Key, agent identity.PublicKey, addresses []string, protocol string, message any, timeout time.Duration) (net.Conn, error) {
-	configuration, err := key.ClientTLS(agent)
+// Open connects a device to the workload and the port of its ticket.
+func Open(ctx context.Context, key identity.Key, node Node, ticket identity.SignedTicket) (net.Conn, error) {
+	return node.connect(ctx, key, protocol, ticket, answerTimeout)
+}
+
+func (n Node) connect(ctx context.Context, key identity.Key, protocol string, message any, timeout time.Duration) (net.Conn, error) {
+	configuration, err := key.ClientTLS(n.Key)
 	if err != nil {
 		return nil, err
 	}
 	configuration.NextProtos = []string{protocol}
 	opening, cancel := context.WithTimeout(ctx, openTimeout)
 	defer cancel()
-	socket, err := transport.Dial(opening, addresses)
+	connection, err := transport.Dial(opening, n.Dial, n.Addresses, configuration)
 	if err != nil {
 		return nil, fmt.Errorf("the node does not answer: %w", err)
 	}
-	connection := tls.Client(socket, configuration)
-	if err = connection.HandshakeContext(opening); err == nil {
-		stop := context.AfterFunc(ctx, func() { socket.Close() })
-		err = request(connection, message, timeout)
-		if !stop() && err == nil {
-			err = ctx.Err()
-		}
+	stop := context.AfterFunc(ctx, func() { connection.NetConn().Close() })
+	err = request(connection, message, timeout)
+	if !stop() && err == nil {
+		err = ctx.Err()
 	}
 	if err != nil {
-		socket.Close()
+		connection.NetConn().Close()
 		return nil, err
 	}
 	return connection, nil

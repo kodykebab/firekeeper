@@ -106,7 +106,7 @@ func Enroll(ctx context.Context, path, tokenText, hostname string) (fingerprint 
 	ctx, cancel := context.WithTimeout(ctx, enrollTimeout)
 	defer cancel()
 	var response *connect.Response[pb.EnrollResponse]
-	controller, err := remote.Enroll(key, token, func(client *http.Client) (err error) {
+	controller, err := remote.Enroll(ctx, key, token, func(client *http.Client) (err error) {
 		response, err = pbconnect.NewAgentServiceClient(client, remote.URL).Enroll(ctx,
 			connect.NewRequest(&pb.EnrollRequest{Secret: token.Secret, Hostname: hostname}))
 		return err

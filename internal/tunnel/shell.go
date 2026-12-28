@@ -101,8 +101,8 @@ func (w frameWriter) Write(data []byte) (written int, err error) {
 type Shell struct{ frames *frames }
 
 // OpenShell starts a command with a ticket for a shell. Without a command, the node starts a shell of the container.
-func OpenShell(ctx context.Context, key identity.Key, agent identity.PublicKey, addresses []string, ticket identity.SignedTicket, terminal bool, command []string) (*Shell, error) {
-	connection, err := connect(ctx, key, agent, addresses, shellProtocol, shellRequest{ticket, command, terminal}, answerTimeout)
+func OpenShell(ctx context.Context, key identity.Key, node Node, ticket identity.SignedTicket, terminal bool, command []string) (*Shell, error) {
+	connection, err := node.connect(ctx, key, shellProtocol, shellRequest{ticket, command, terminal}, answerTimeout)
 	if err != nil {
 		return nil, err
 	}

@@ -17,8 +17,8 @@ type Move struct {
 }
 
 // Announce sends the message to an agent. The key of the controller proves it.
-func Announce(ctx context.Context, controller identity.Key, agent identity.PublicKey, addresses []string, move Move) error {
-	connection, err := connect(ctx, controller, agent, addresses, moveProtocol, move, openTimeout)
+func Announce(ctx context.Context, controller identity.Key, node Node, move Move) error {
+	connection, err := node.connect(ctx, controller, moveProtocol, move, openTimeout)
 	if err != nil {
 		return err
 	}

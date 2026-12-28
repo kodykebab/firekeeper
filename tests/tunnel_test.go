@@ -33,7 +33,7 @@ func (d device) ticket(ctx context.Context, workloadID string, port uint32) (*pb
 }
 
 func (d device) open(ctx context.Context, ticket *pb.CreateTicketResponse) (net.Conn, error) {
-	return tunnel.Open(ctx, d.key, ticket.GetAgentPublicKey(), ticket.GetAgentAddresses(), identity.SignedTicket{Content: ticket.GetTicket(), Signature: ticket.GetSignature()})
+	return tunnel.Open(ctx, d.key, tunnel.Node{Key: ticket.GetAgentPublicKey(), Addresses: ticket.GetAgentAddresses()}, identity.SignedTicket{Content: ticket.GetTicket(), Signature: ticket.GetSignature()})
 }
 
 func (c *cluster) openTunnel(from device, workloadID string) net.Conn {

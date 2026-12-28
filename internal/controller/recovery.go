@@ -45,7 +45,7 @@ func (c *Controller) announceMove(ctx context.Context) {
 			if !node.Approved || c.fleet.node(node.ID).online() {
 				continue
 			}
-			if err := tunnel.Announce(ctx, c.key, node.Key, node.Information.Addresses, move); err != nil && ctx.Err() == nil {
+			if err := tunnel.Announce(ctx, c.key, tunnel.Node{Key: node.Key, Addresses: node.Information.Addresses}, move); err != nil && ctx.Err() == nil {
 				c.log.Warn("cannot tell a node that the controller moved", "node", node.Name, "error", err)
 			}
 		}

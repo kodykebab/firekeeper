@@ -33,7 +33,7 @@ func (c *cluster) invite(role pb.Role, withoutApproval bool) identity.Token {
 }
 
 func enroll(c *cluster, key identity.Key, token identity.Token) (id string, err error) {
-	_, err = remote.Enroll(key, token, func(client *http.Client) error {
+	_, err = remote.Enroll(c.Context(), key, token, func(client *http.Client) error {
 		response, err := pbconnect.NewIdentityServiceClient(client, remote.URL).EnrollDevice(c.Context(), connect.NewRequest(&pb.EnrollDeviceRequest{Secret: token.Secret, Name: "phone"}))
 		if err == nil {
 			id = response.Msg.GetDeviceId()

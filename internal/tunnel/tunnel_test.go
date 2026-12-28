@@ -95,7 +95,7 @@ func (f *fixture) ticket(id string, port uint16) identity.SignedTicket {
 
 func (f *fixture) open() net.Conn {
 	f.Helper()
-	connection, err := Open(f.Context(), f.device, f.agent.Public(), []string{f.address}, f.ticket("w1", 80))
+	connection, err := Open(f.Context(), f.device, Node{Key: f.agent.Public(), Addresses: []string{f.address}}, f.ticket("w1", 80))
 	if err != nil {
 		f.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestRefusals(t *testing.T) {
 		"another agent":    {f.device, other.Public(), f.ticket("w1", 80), identity.ErrWrongKey},
 		"no ticket":        {f.device, f.agent.Public(), identity.SignedTicket{}, ErrRefused},
 	} {
-		if _, err := Open(t.Context(), test.device, test.agent, []string{f.address}, test.ticket); !errors.Is(err, test.want) {
+		if _, err := Open(t.Context(), test.device, Node{Key: test.agent, Addresses: []string{f.address}}, test.ticket); !errors.Is(err, test.want) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -196,7 +196,7 @@ func TestSilentConnections(t *testing.T) {
 			t.Fatalf("%d connections", len(f.server.slots))
 		}
 	}
-	if _, err := Open(t.Context(), f.device, f.agent.Public(), []string{f.address}, f.ticket("w1", 80)); err == nil {
+	if _, err := Open(t.Context(), f.device, Node{Key: f.agent.Public(), Addresses: []string{f.address}}, f.ticket("w1", 80)); err == nil {
 		t.Error("the server exceeded its limit")
 	}
 	for _, connection := range silent {
@@ -228,7 +228,7 @@ func TestReplacedController(t *testing.T) {
 func TestMove(t *testing.T) {
 	f := newFixture(t, func(connection *net.TCPConn) { connection.Close() })
 	announce := func(from identity.Key, epoch uint64) error {
-		return Announce(t.Context(), from, f.agent.Public(), []string{f.address}, Move{Epoch: epoch, Addresses: []string{"192.0.2.1:7443"}})
+		return Announce(t.Context(), from, Node{Key: f.agent.Public(), Addresses: []string{f.address}}, Move{Epoch: epoch, Addresses: []string{"192.0.2.1:7443"}})
 	}
 	if err := announce(f.device, 2); err == nil {
 		t.Error("a device moved the agent")
@@ -251,7 +251,7 @@ func TestMove(t *testing.T) {
 func TestRegistry(t *testing.T) {
 	f := newFixture(t, func(*net.TCPConn) {})
 	client := http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return OpenRegistry(ctx, f.device, f.agent.Public(), []string{f.address})
+		return OpenRegistry(ctx, f.device, Node{Key: f.agent.Public(), Addresses: []string{f.address}})
 	}}}
 	defer client.CloseIdleConnections()
 	for _, text := range []string{"first", strings.Repeat("a layer", 100_000)} {
@@ -265,7 +265,7 @@ func TestRegistry(t *testing.T) {
 			t.Errorf("%d bytes came back, %v", len(content), err)
 		}
 	}
-	if _, err := OpenRegistry(t.Context(), f.controller, f.agent.Public(), []string{f.address}); !errors.Is(err, ErrRefused) {
+	if _, err := OpenRegistry(t.Context(), f.controller, Node{Key: f.agent.Public(), Addresses: []string{f.address}}); !errors.Is(err, ErrRefused) {
 		t.Errorf("another key: %v", err)
 	}
 }
@@ -274,7 +274,7 @@ func TestRegistry(t *testing.T) {
 func TestRoute(t *testing.T) {
 	f := newFixture(t, func(connection *net.TCPConn) { io.Copy(connection, connection); connection.Close() })
 	open := func(key identity.Key, id string) (net.Conn, error) {
-		return OpenRoute(t.Context(), key, f.agent.Public(), []string{f.address}, id)
+		return OpenRoute(t.Context(), key, Node{Key: f.agent.Public(), Addresses: []string{f.address}}, id)
 	}
 	connection, err := open(f.device, "w1")
 	if err != nil {

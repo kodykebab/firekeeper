@@ -25,7 +25,7 @@ func (c *client) openShell(ctx context.Context, workloadID string, terminal bool
 		return nil, err
 	}
 	ticket := identity.SignedTicket{Content: response.GetTicket(), Signature: response.GetSignature()}
-	shell, err := tunnel.OpenShell(ctx, c.key, response.GetAgentPublicKey(), response.GetAgentAddresses(), ticket, terminal, command)
+	shell, err := tunnel.OpenShell(ctx, c.key, tunnel.Node{Key: response.GetAgentPublicKey(), Addresses: response.GetAgentAddresses()}, ticket, terminal, command)
 	return shell, tunnelError(err)
 }
 

@@ -2,8 +2,7 @@
 package remote
 
 import (
-	"crypto/tls"
-	"errors"
+	"context"
 	"net/http"
 
 	"github.com/kodykebab/firekeeper/internal/directory"
@@ -37,28 +36,25 @@ func (c Controller) Client(key identity.Key) (*http.Client, error) {
 	return transport.NewClient(configuration, c.Addresses), nil
 }
 
-// Enroll connects to the controller that the token names. The call sends the secret.
-func Enroll(key identity.Key, token identity.Token, call func(*http.Client) error) (Controller, error) {
+// Enroll finds the controller that the token names. The call sends the secret to it.
+func Enroll(ctx context.Context, key identity.Key, token identity.Token, call func(*http.Client) error) (Controller, error) {
 	configuration, err := key.EnrollmentTLS(token)
 	if err != nil {
 		return Controller{}, err
 	}
-	controller := Controller{Addresses: token.Addresses}
-	verify := configuration.VerifyConnection
-	configuration.VerifyConnection = func(state tls.ConnectionState) error {
-		if err := verify(state); err != nil {
-			return err
-		}
-		controller.PublicKey, err = identity.PeerKey(state)
-		return err
-	}
-	client := transport.NewClient(configuration, token.Addresses)
-	defer client.CloseIdleConnections()
-	if err := call(client); err != nil {
+	connection, err := transport.Dial(ctx, nil, token.Addresses, configuration)
+	if err != nil {
 		return Controller{}, err
 	}
-	if controller.PublicKey == nil {
-		return Controller{}, errors.New("the call did not reach the controller")
+	defer connection.Close()
+	controller := Controller{Addresses: token.Addresses}
+	if controller.PublicKey, err = identity.PeerKey(connection.ConnectionState()); err != nil {
+		return Controller{}, err
 	}
-	return controller, nil
+	client, err := controller.Client(key)
+	if err != nil {
+		return Controller{}, err
+	}
+	defer client.CloseIdleConnections()
+	return controller, call(client)
 }

@@ -17,6 +17,8 @@ const (
 	PingInterval = 10 * time.Second
 	pingTimeout  = 10 * time.Second
 	dialTimeout  = 10 * time.Second
+	// dialLead is how long an address may try alone before the next one starts too.
+	dialLead = 250 * time.Millisecond
 	// MaximumMessage is the largest message that a side accepts.
 	MaximumMessage = 1 << 20
 )
@@ -72,14 +74,14 @@ func NewServer(handler http.Handler, configuration *tls.Config) *http.Server {
 	return server
 }
 
-// NewClient returns an HTTP/2 client with mutual TLS. It ignores the host in a URL and connects
-// to the first address that answers.
+// NewClient returns an HTTP/2 client with mutual TLS. It ignores the host in a URL and uses Dial.
 func NewClient(configuration *tls.Config, addresses []string) *http.Client {
+	configuration = configuration.Clone()
+	configuration.NextProtos = []string{"h2"}
 	transport := &http.Transport{
-		TLSClientConfig: configuration, TLSHandshakeTimeout: dialTimeout, Protocols: new(http.Protocols),
-		IdleConnTimeout: 2 * time.Minute,
-		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return Dial(ctx, addresses)
+		Protocols: new(http.Protocols), IdleConnTimeout: 2 * time.Minute,
+		DialTLSContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return Dial(ctx, nil, addresses, configuration)
 		},
 		HTTP2: &http.HTTP2Config{SendPingTimeout: PingInterval, PingTimeout: pingTimeout},
 	}
@@ -87,18 +89,71 @@ func NewClient(configuration *tls.Config, addresses []string) *http.Client {
 	return &http.Client{Transport: transport}
 }
 
-// Dial connects to the first address that answers.
-func Dial(ctx context.Context, addresses []string) (net.Conn, error) {
-	failure := errors.New("no address is known")
-	for index, address := range addresses {
-		connection, err := (&net.Dialer{Timeout: dialTimeout / time.Duration(len(addresses))}).DialContext(ctx, "tcp", address)
-		if err == nil {
-			return connection, nil
+// DialFunc opens one connection, as net.Dialer.DialContext does.
+type DialFunc func(ctx context.Context, network, address string) (net.Conn, error)
+
+// Dial returns the first connection whose peer passes the check of the TLS configuration. Another device can have the
+// address of the peer in a foreign network, so an address that only answers is not enough. Earlier addresses get a
+// small lead. Without a dial function, it uses the network of this host.
+func Dial(ctx context.Context, dial DialFunc, addresses []string, configuration *tls.Config) (*tls.Conn, error) {
+	if len(addresses) == 0 {
+		return nil, errors.New("no address is known")
+	}
+	if dial == nil {
+		dial = (&net.Dialer{}).DialContext
+	}
+	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
+	defer cancel()
+	type result struct {
+		connection *tls.Conn
+		err        error
+	}
+	results := make(chan result)
+	next := time.NewTimer(0)
+	defer next.Stop()
+	var failure error
+	for started, ended := 0, 0; ended < len(addresses); {
+		select {
+		case <-next.C:
+			if started == len(addresses) {
+				continue
+			}
+			address := addresses[started]
+			started++
+			next.Reset(dialLead)
+			go func() {
+				connection, err := handshake(ctx, dial, address, configuration)
+				select {
+				case results <- result{connection, err}:
+				case <-ctx.Done():
+					if err == nil {
+						connection.Close()
+					}
+				}
+			}()
+		case got := <-results:
+			if got.err == nil {
+				return got.connection, nil
+			}
+			failure = errors.Join(failure, got.err)
+			ended++
+			next.Reset(0)
+		case <-ctx.Done():
+			return nil, errors.Join(failure, ctx.Err())
 		}
-		if index == 0 {
-			failure = nil
-		}
-		failure = errors.Join(failure, err)
 	}
 	return nil, failure
+}
+
+func handshake(ctx context.Context, dial DialFunc, address string, configuration *tls.Config) (*tls.Conn, error) {
+	socket, err := dial(ctx, "tcp", address)
+	if err != nil {
+		return nil, err
+	}
+	connection := tls.Client(socket, configuration)
+	if err := connection.HandshakeContext(ctx); err != nil {
+		socket.Close()
+		return nil, fmt.Errorf("%s: %w", address, err)
+	}
+	return connection, nil
 }

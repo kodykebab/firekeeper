@@ -133,7 +133,7 @@ func (r *routes) dial(ctx context.Context, target model.RouteTarget) (net.Conn, 
 		}
 		return connection, nil
 	}
-	connection, err := tunnel.OpenRoute(ctx, r.key, target.NodeKey, target.Addresses, target.WorkloadID)
+	connection, err := tunnel.OpenRoute(ctx, r.key, tunnel.Node{Key: target.NodeKey, Addresses: target.Addresses}, target.WorkloadID)
 	if errors.Is(err, tunnel.ErrRefused) {
 		return nil, errors.Join(router.ErrNotReady, err)
 	}

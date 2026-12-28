@@ -26,7 +26,7 @@ func (d device) shellTicket(ctx context.Context, workloadID string) (*pb.CreateT
 }
 
 func (d device) openShell(ctx context.Context, ticket *pb.CreateTicketResponse, terminal bool, command ...string) (*tunnel.Shell, error) {
-	return tunnel.OpenShell(ctx, d.key, ticket.GetAgentPublicKey(), ticket.GetAgentAddresses(), identity.SignedTicket{Content: ticket.GetTicket(), Signature: ticket.GetSignature()}, terminal, command)
+	return tunnel.OpenShell(ctx, d.key, tunnel.Node{Key: ticket.GetAgentPublicKey(), Addresses: ticket.GetAgentAddresses()}, identity.SignedTicket{Content: ticket.GetTicket(), Signature: ticket.GetSignature()}, terminal, command)
 }
 
 func (c *cluster) shell(from device, workloadID string, terminal bool, command ...string) *tunnel.Shell {
