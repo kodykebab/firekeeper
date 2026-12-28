@@ -1,0 +1,152 @@
+package container
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/containerd/errdefs"
+	"github.com/moby/moby/api/pkg/stdcopy"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/mount"
+	"github.com/moby/moby/client"
+
+	"github.com/kodykebab/firekeeper/internal/runtime"
+)
+
+const (
+	labelHelper = "io.firekeeper.helper"
+	helperImage = "localhost/firekeeper-helper:1"
+	// removeTimeout covers the end of a helper that waits for a slow disk.
+	removeTimeout = time.Minute
+	// maximumHelperError is the end of the output that explains a failure.
+	maximumHelperError = 4096
+)
+
+// certificateFiles are the places where distributions keep the certificates that they trust.
+var certificateFiles = []string{"/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem"}
+
+// RunHelper implements runtime.Containers. The name of the container is the same for each helper, so two never run at once.
+func (d *Driver) RunHelper(ctx context.Context, request runtime.HelperRequest) (err error) {
+	name := "fk-helper-" + d.authority
+	if err := d.removeHelper(ctx, name); err != nil {
+		return fmt.Errorf("end the previous helper: %w", err)
+	}
+	if err := d.ensureHelperImage(ctx); err != nil {
+		return fmt.Errorf("prepare the image of the helper: %w", err)
+	}
+	options, err := d.helperOptions(name, request)
+	if err != nil {
+		return err
+	}
+	created, err := d.client.ContainerCreate(ctx, options)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, d.removeHelper(context.WithoutCancel(ctx), name)) }()
+	attached, err := d.client.ContainerAttach(ctx, created.ID, client.ContainerAttachOptions{Stream: true, Stdout: true, Stderr: true})
+	if err != nil {
+		return err
+	}
+	defer attached.Close()
+	defer context.AfterFunc(ctx, attached.Close)()
+	if _, err := d.client.ContainerStart(ctx, created.ID, client.ContainerStartOptions{}); err != nil {
+		return err
+	}
+	var output tail
+	// The output ends with the helper.
+	_, err = stdcopy.StdCopy(&output, &output, attached.Reader)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if text := strings.TrimSpace(output.String()); text != "" {
+		return errors.New(text)
+	}
+	return err
+}
+
+func (d *Driver) helperOptions(name string, request runtime.HelperRequest) (client.ContainerCreateOptions, error) {
+	program, err := os.Executable()
+	if err != nil {
+		return client.ContainerCreateOptions{}, err
+	}
+	mounts := []mount.Mount{{Type: mount.TypeBind, Source: program, Target: "/firekeeper-agent", ReadOnly: true}}
+	if certificates := trustedCertificates(); certificates != "" {
+		mounts = append(mounts, mount.Mount{Type: mount.TypeBind, Source: certificates, Target: certificateFiles[0], ReadOnly: true})
+	}
+	for _, directory := range request.Directories {
+		// Podman creates a missing directory, maybe on the wrong filesystem.
+		if _, err := os.Stat(directory.Source); err != nil {
+			return client.ContainerCreateOptions{}, err
+		}
+		mounts = append(mounts, mount.Mount{Type: mount.TypeBind, Source: directory.Source, Target: directory.Path, ReadOnly: directory.ReadOnly})
+	}
+	return client.ContainerCreateOptions{
+		Name: name,
+		Config: &container.Config{
+			Image: helperImage, Entrypoint: []string{"/firekeeper-agent", request.Command}, User: "0", AttachStdout: true, AttachStderr: true,
+			Labels: map[string]string{labelHelper: d.authority},
+		},
+		HostConfig: &container.HostConfig{
+			Mounts: mounts, NetworkMode: "bridge", ReadonlyRootfs: true, Tmpfs: map[string]string{"/tmp": ""},
+			RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyDisabled},
+			// SELinux would otherwise ask for a new label on each file of the volumes.
+			SecurityOpt: []string{"label=disable", "no-new-privileges"},
+			// A restore sets the owner and the mode of files that belong to any user.
+			CapDrop: []string{"ALL"}, CapAdd: []string{"CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID"},
+			LogConfig: container.LogConfig{Type: "none"},
+			Resources: container.Resources{Memory: request.MemoryBytes, MemorySwap: request.MemoryBytes},
+		},
+	}, nil
+}
+
+// trustedCertificates returns the file with the certificates of this host, without links that the helper cannot follow.
+func trustedCertificates() string {
+	for _, file := range certificateFiles {
+		if path, err := filepath.EvalSymlinks(file); err == nil {
+			return path
+		}
+	}
+	return ""
+}
+
+// ensureHelperImage makes an empty image. A cleanup of the host can remove it at any time.
+func (d *Driver) ensureHelperImage(ctx context.Context) error {
+	if _, err := d.client.ImageInspect(ctx, helperImage); err == nil || !errdefs.IsNotFound(err) {
+		return err
+	}
+	// Two empty blocks are a tar archive without a file.
+	empty := client.ImageImportSource{Source: bytes.NewReader(make([]byte, 1024)), SourceName: "-"}
+	response, err := d.client.ImageImport(ctx, empty, helperImage, client.ImageImportOptions{})
+	if err != nil {
+		return err
+	}
+	defer response.Close()
+	return copyMessages(io.Discard, response)
+}
+
+// removeHelper also ends a helper that still runs. This is safe at each step of its work.
+func (d *Driver) removeHelper(ctx context.Context, name string) error {
+	ctx, cancel := context.WithTimeout(ctx, removeTimeout)
+	defer cancel()
+	_, err := d.client.ContainerRemove(ctx, name, client.ContainerRemoveOptions{Force: true})
+	if errdefs.IsNotFound(err) {
+		return nil
+	}
+	return err
+}
+
+// tail keeps the end of an output.
+type tail struct{ bytes.Buffer }
+
+func (t *tail) Write(content []byte) (int, error) {
+	t.Buffer.Write(content)
+	t.Next(t.Len() - maximumHelperError)
+	return len(content), nil
+}

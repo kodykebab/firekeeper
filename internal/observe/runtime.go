@@ -22,6 +22,7 @@ import (
 
 const (
 	labelAuthority      = "io.firekeeper.authority"
+	labelHelper         = "io.firekeeper.helper"
 	labelComposeProject = "com.docker.compose.project"
 	labelPodmanCompose  = "io.podman.compose.project"
 )
@@ -79,7 +80,7 @@ func (r *Runtime) list(ctx context.Context, authority string) ([]found, error) {
 	}
 	var result []found
 	for _, item := range list.Items {
-		if item.Labels[labelAuthority] == authority {
+		if item.Labels[labelAuthority] == authority || item.Labels[labelHelper] != "" {
 			continue
 		}
 		details, err := r.client.ContainerInspect(ctx, item.ID, client.ContainerInspectOptions{})

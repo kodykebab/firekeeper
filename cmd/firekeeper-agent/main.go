@@ -18,6 +18,7 @@ import (
 
 	"github.com/kodykebab/firekeeper/internal/agent"
 	"github.com/kodykebab/firekeeper/internal/agent/volume"
+	"github.com/kodykebab/firekeeper/internal/backup"
 	"github.com/kodykebab/firekeeper/internal/logind"
 	"github.com/kodykebab/firekeeper/internal/model"
 	"github.com/kodykebab/firekeeper/internal/observe"
@@ -46,6 +47,13 @@ func main() {
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if flag.Arg(0) == backup.Command {
+		if err := backup.Main(ctx); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := command(ctx, *path, flag.Args()); err != nil {
 		fmt.Fprintln(os.Stderr, "firekeeper-agent:", err)
 		os.Exit(1)

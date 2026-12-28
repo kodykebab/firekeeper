@@ -8,11 +8,19 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kodykebab/firekeeper/internal/backup"
 	"github.com/kodykebab/firekeeper/internal/model"
 )
 
-// TestMain lets the test program be its own dial helper.
+// TestMain lets the test program be its own dial helper and the program of the backup helper.
 func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == backup.Command {
+		if err := backup.Main(context.Background()); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	if len(os.Args) == 3 && os.Args[1] == DialCommand {
 		if err := RunDialHelper(os.Args[2]); err != nil {
 			fmt.Fprintln(os.Stderr, err)

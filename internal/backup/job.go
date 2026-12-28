@@ -12,11 +12,17 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"runtime/debug"
+	"syscall"
 
 	"github.com/kodykebab/firekeeper/internal/model"
 )
 
 const (
+	// Command is the hidden command of the agent that runs Main.
+	Command = "work-on-volumes"
+	// MemoryBytes is the memory limit of the helper.
+	MemoryBytes = 512 << 20
 	// VolumeDirectory holds the volumes in the helper, each one under its name.
 	VolumeDirectory = "/volumes"
 	// SocketDirectory holds the socket that leads to the agent.
@@ -117,7 +123,14 @@ func (h *Helper) do(ctx context.Context, job Job) (Result, error) {
 }
 
 // Main runs a helper in its container.
-func Main(ctx context.Context) error { return (&Helper{}).Run(ctx) }
+func Main(ctx context.Context) error {
+	debug.SetMemoryLimit(MemoryBytes * 3 / 4)
+	// The apps of the host come first.
+	if err := syscall.Setpriority(syscall.PRIO_PGRP, 0, 19); err != nil {
+		return err
+	}
+	return (&Helper{}).Run(ctx)
+}
 
 // StatusError is an answer of the agent that is not a success.
 type StatusError struct {

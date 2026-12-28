@@ -44,8 +44,24 @@ type Containers interface {
 	Exec(ctx context.Context, id string, request ExecRequest) (exitCode int, err error)
 	// Build makes an image from a tar archive, saves it in the registry and returns its digest.
 	Build(ctx context.Context, request BuildRequest) (digest string, err error)
+	// RunHelper runs a command of the agent in a container of its own until it ends. The end of the context also ends it.
+	RunHelper(ctx context.Context, request HelperRequest) error
 	// Watch calls changed after each runtime event, until the stream breaks.
 	Watch(ctx context.Context, changed func()) error
+}
+
+// HelperRequest is a command of the agent that needs the rights of the runtime on some directories.
+type HelperRequest struct {
+	Command     string
+	Directories []HelperDirectory
+	MemoryBytes int64
+}
+
+// HelperDirectory is a directory of the host and its path in the helper.
+type HelperDirectory struct {
+	Source   string
+	Path     string
+	ReadOnly bool
 }
 
 // Registry is the loopback address where the runtime finds the images that Firekeeper built.
