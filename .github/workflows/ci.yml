@@ -19,8 +19,30 @@ jobs:
       - name: format
         run: test -z "$(gofmt -l $(git ls-files '*.go'))"
       - run: go vet ./...
-      - run: go test -race ./...
+      - run: go test -race ./cmd/... ./internal/...
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+  end-to-end:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: every fourth test
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          go test -race -c -o tests/end-to-end.test ./tests
+          cd tests
+          ./end-to-end.test -test.list . | awk -v part="$PART" '/^Test/ && ++count % 4 == part' >part.txt
+          test -s part.txt
+          ./end-to-end.test -test.v -test.timeout 15m -test.run "^($(paste -sd'|' part.txt))\$"
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -57,6 +79,10 @@ jobs:
   packages:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        distribution: [debian, fedora]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -72,8 +98,7 @@ jobs:
         with:
           version: "~> v2"
           args: release --snapshot --clean --skip=sign,docker
-      - run: sh packaging/test/run.sh debian
-      - run: sh packaging/test/run.sh fedora
+      - run: sh packaging/test/run.sh ${{ matrix.distribution }}
       - run: mv .tmp/release .tmp/old
       - uses: goreleaser/goreleaser-action@v7
         env:
@@ -81,8 +106,7 @@ jobs:
         with:
           version: "~> v2"
           args: release --snapshot --clean --skip=sign,docker,before
-      - run: sh packaging/test/upgrade.sh debian .tmp/old .tmp/release
-      - run: sh packaging/test/upgrade.sh fedora .tmp/old .tmp/release
+      - run: sh packaging/test/upgrade.sh ${{ matrix.distribution }} .tmp/old .tmp/release
   generated:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
