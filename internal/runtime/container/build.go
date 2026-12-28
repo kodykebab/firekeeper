@@ -60,12 +60,29 @@ func (d *Driver) forgetBuilds(ctx context.Context, repository, newest string) er
 	}
 	for _, found := range images.Items {
 		old := time.Since(time.Unix(found.Created, 0)) > keepBuild
+		var names []string
+		kept := false
 		for _, tag := range found.RepoTags {
-			if tag != newest && d.isBuilt(tag) && (old || strings.HasPrefix(tag, repository+":")) {
-				// Docker refuses while a container needs the image. Then the next build removes it.
-				if err := d.removeBuilt(ctx, tag); err != nil && !errdefs.IsConflict(err) {
-					return err
+			switch {
+			case d.isBuilt(tag) && !d.isBuildTag(tag):
+			case tag != newest && d.isBuildTag(tag) && (old || strings.HasPrefix(tag, repository+":")):
+				names = append(names, tag)
+			default:
+				kept = true
+			}
+		}
+		if len(names) > 0 && !kept {
+			// Podman keeps an image that was also pulled, until this name is gone too.
+			for _, digest := range found.RepoDigests {
+				if d.isBuilt(digest) {
+					names = append(names, digest)
 				}
+			}
+		}
+		for _, name := range names {
+			// The runtime refuses while a container needs the image. Then a later build or the end of the container removes it.
+			if err := d.removeBuilt(ctx, name); err != nil && !errdefs.IsConflict(err) && !errdefs.IsNotFound(err) {
+				return err
 			}
 		}
 	}
@@ -156,6 +173,11 @@ func (d *Driver) buildSteps(ctx context.Context, image string) []string {
 		image = above.Parent
 		steps = append(steps, image)
 	}
+}
+
+// isBuildTag tells the tag of a build from the digest of a pull. The runtimes list both as tags.
+func (d *Driver) isBuildTag(name string) bool {
+	return d.isBuilt(name) && !strings.Contains(name, "@")
 }
 
 func (d *Driver) isBuilt(image string) bool {

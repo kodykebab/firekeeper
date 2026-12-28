@@ -130,6 +130,11 @@ func TestHostDeploy(t *testing.T) {
 	}
 	h.wantAnswer(id, "one")
 
+	if _, state := deploy(webSource(t, "four", serveWeb)); state != pb.JobState_JOB_STATE_SUCCEEDED {
+		t.Errorf("the deploy after the rollback is %s", state)
+	}
+	h.wantAnswer(id, "four")
+
 	response, err := http.Get("http://" + h.imageAddress + "/v2/")
 	if err != nil {
 		t.Fatal(err)

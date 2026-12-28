@@ -241,7 +241,7 @@ func (d *Driver) Delete(ctx context.Context, id string) error {
 	}
 	if image := details.Container.Config.Labels[labelImage]; d.isBuilt(image) {
 		// The registry still has the image. A tag means that its layers wait for the next build.
-		if built, err := d.client.ImageInspect(ctx, image); err == nil && !slices.ContainsFunc(built.RepoTags, d.isBuilt) {
+		if built, err := d.client.ImageInspect(ctx, image); err == nil && !slices.ContainsFunc(built.RepoTags, d.isBuildTag) {
 			d.removeBuilt(ctx, image)
 		}
 	}
