@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -50,7 +51,8 @@ func (d *dumpReader) Read(to []byte) (int, error) {
 	if d.body == nil {
 		response, err := d.open()
 		if err != nil {
-			return 0, err
+			// An agent that ends gives an error with io.EOF in it, which Kopia takes for the end of the dump.
+			return 0, fmt.Errorf("the dump did not start: %v", err)
 		}
 		d.body = response.Body
 	}

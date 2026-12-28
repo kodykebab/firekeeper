@@ -245,7 +245,20 @@ func TestDumpInBackup(t *testing.T) {
 	if _, err := b.do(b.create("bad", "db")); !errors.Is(err, failure) {
 		t.Errorf("got %v", err)
 	}
-	failure = nil
+	complete, runs := dump, 0
+	dump = ""
+	b.agent.Dump = func(context.Context, string, io.Writer) error {
+		runs++
+		return failure
+	}
+	if _, err := b.do(b.create("silent", "db")); !errors.Is(err, failure) || runs != 1 {
+		t.Errorf("a command that fails without output: %v after %d runs", err, runs)
+	}
+	dump, failure = complete, nil
+	b.agent.Dump = func(_ context.Context, _ string, output io.Writer) error {
+		_, err := io.WriteString(output, dump)
+		return err
+	}
 	if backups := b.must(b.create("later", "db")).Backups; len(backups) != 2 || backups[0].ID != "later" || backups[1].ID != "good" {
 		t.Errorf("got %+v", backups)
 	}

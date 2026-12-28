@@ -101,6 +101,8 @@ func (w *work) sendJob(writer http.ResponseWriter, request *http.Request) {
 }
 
 func (w *work) sendDump(writer http.ResponseWriter, request *http.Request) {
+	// Without a header, the client of the helper would ask again, and the command would run twice.
+	http.NewResponseController(writer).Flush()
 	if err := w.Dump(request.Context(), request.PathValue("workload"), writer); err != nil {
 		w.fail(err)
 		// The helper must see a broken stream and not a short dump.

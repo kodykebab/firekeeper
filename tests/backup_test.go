@@ -433,6 +433,9 @@ func TestBackupReportsProblems(t *testing.T) {
 	c := newBackupCluster(t)
 	c.applyNotes("backup: { target: disk }\n", "    backup: { dump: [exit, \"3\"] }\n")
 	c.waitFor("a failure", func() bool { return strings.Contains(c.state().GetError(), "status 3: wrong") })
+	if state := c.state(); len(state.GetBackups()) != 0 {
+		t.Errorf("a failed dump is a backup: %v", state)
+	}
 	c.waitForSummary("notes", pb.Summary_SUMMARY_RUNNING)
 
 	c.applyNotes("backup: { target: disk }\n", "")
