@@ -50,7 +50,8 @@ A dependency only controls the order of the start. When it fails later, the work
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `image` | Required | An image with a tag or a digest. A short name means `docker.io`. |
+| `image` | | An image with a tag or a digest. A short name means `docker.io`. |
+| `build` | | `{ dockerfile: Dockerfile }` runs the image that [`fk deploy`](deploy.md) builds. The path is relative to the directory of the app. |
 | `memory` | Required | A hard limit with a unit: `Ki`, `Mi`, `Gi` or `Ti`. Swap is off. |
 | `cpus` | No limit | CPU cores, such as `1.5` |
 | `command` | From the image | The program, as a list. It replaces the entry point of the image. |
@@ -60,6 +61,8 @@ A dependency only controls the order of the start. When it fails later, the work
 | `env` | None | Values, or secrets such as `{ secret: db-password }` |
 | `mounts` | None | See below |
 | `ports` | None | See below |
+
+A container has either `image` or `build`.
 
 A mount has a `path` in the container and either `volume` or `secret`. `read_only: true` protects a volume. A secret is always a read-only file.
 

@@ -16,6 +16,8 @@ Use rootless Podman when you can.
 
 An admin of the cluster decides which images run and which directories they get. With Docker, an admin therefore has the same power as root on each node.
 
+`fk deploy` runs the commands of a Dockerfile in containers on the node that builds. They can reach your LAN and the internet. Deploy only source that you trust.
+
 ## Who can read secrets
 
 - The API and the web UI never show a secret value.
@@ -33,6 +35,7 @@ Each node keeps the last five snapshots of the controller. They contain every se
 - The controller listens on port 7443, and the agent listens on port 7444. Both refuse a public address.
 - Each connection uses mutual TLS with the keys that you approved at enrollment. Compare the fingerprint before you approve a node or a device.
 - A port of a container is open only on the node, unless the manifest says `bind: lan`.
+- The runtime of each node gets the images of `fk deploy` on port 7445 of the loopback address. The port needs a password that only the agent knows. It changes with each start of the agent.
 - Containers can reach your LAN and the internet. v0.1 does not isolate them.
 
 ## Lost devices
@@ -44,7 +47,7 @@ Run `fk device revoke` on another admin device. The controller refuses new calls
 | Role | Can do |
 | --- | --- |
 | `viewer` | See state, events and metrics |
-| `operator` | Also start, stop, restart, retry, read logs, and use `fk ssh` and `fk forward` |
+| `operator` | Also start, stop, restart, retry, roll back, read logs, and use `fk ssh` and `fk forward` |
 | `admin` | Everything |
 
 `fk grant DEVICE ROLE` gives a role for the whole cluster. Add `--node` or `--stack` to limit it.

@@ -17,6 +17,7 @@ The controller and an agent can share one host.
 ## Guides
 
 - [Quick start](docs/guide/quick-start.md)
+- [Deploy an app](docs/guide/deploy.md)
 - [Manifest reference](docs/guide/manifest.md)
 - [Security limits](docs/guide/security.md)
 - [Restore a lost controller](docs/guide/restore.md)
