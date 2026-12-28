@@ -146,6 +146,7 @@ func run(ctx context.Context, configuration agent.Configuration) error {
 		},
 		CheckVolume: volume.Problem, VMs: vms, Listen: configuration.ListenAddresses,
 		ImageDirectory: configuration.Images, Registry: registry, Router: configuration.Router,
+		PublicListeners: agent.PublicListeners, PublicAddresses: configuration.PublicAddresses,
 		NewContainers: func(authority string) (runtime.Containers, error) {
 			return container.New(container.Options{
 				Socket: configuration.Runtime, Authority: authority,

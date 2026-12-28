@@ -48,13 +48,48 @@ When another device already uses the name, the router does not announce it and w
 | Not reachable | The node of the app does not answer |
 | Gave no answer | The app ended the connection during the request |
 
+## Open an app to the internet
+
+An app is private until its route names a public port. Then everybody on the internet can open it with HTTPS, through Tailscale Funnel. You need no domain, and your home router needs no open port.
+
+1. Install [Tailscale](https://tailscale.com/download) 1.52 or newer on the node with the router, and connect the node with `sudo tailscale up`.
+2. Add `public_port` to the route and run `fk apply`. The plan warns you that the app is public:
+
+   ```yaml
+   route: { host: notes.local, port: 8080, public_port: 443 }
+   ```
+
+3. Open the port once on the node with the router. If your account does not allow Funnel yet, the command shows a link to turn it on.
+
+   ```sh
+   sudo firekeeper-agent-setup public 443
+   ```
+
+Within a minute, `fk show STACK/WORKLOAD` and the web UI show the public address, such as `https://nas.example.ts.net`. The first visits can fail for some minutes, until the name and the certificate are ready.
+
+Funnel has three ports, so a cluster can have three public apps:
+
+| `public_port` | Address |
+| --- | --- |
+| `443` | `https://nas.example.ts.net` |
+| `8443` | `https://nas.example.ts.net:8443` |
+| `10000` | `https://nas.example.ts.net:10000` |
+
+Know this before you open an app:
+
+- **Firekeeper adds no login.** Use only an app with its own login, or one that everybody may see. Keep it up to date.
+- **Strangers find the address soon.** The certificate puts the name of the node and of your Tailscale network in a public list. Their visits also wake a sleeping app.
+- The app gets the address of the visitor in `X-Forwarded-For`, and `https` in `X-Forwarded-Proto`.
+
+To make the app private again, remove `public_port` and run `fk apply`. The router then answers strangers with "Nothing here". To close the port too, run `sudo tailscale funnel --https=443 off` on the node.
+
 ## Limits
 
-- The router speaks HTTP and no HTTPS. Some browser features, such as the camera, work only with HTTPS.
+- At home, the router speaks HTTP and no HTTPS. Some browser features, such as the camera, work only with HTTPS.
 - An app with a route cannot [connect to your local network](manifest.md#network), unless you allow it.
 - Firekeeper adds no login. Everybody in your home network can open the app, as with `bind: lan`.
 - An open page with a WebSocket keeps the app awake.
-- One app gets at most 64 connections at a time. More requests wait.
+- One app gets at most 64 connections at a time from home, and 64 from the internet. More requests wait. One stranger can use up all 64 from the internet.
 - The app gets the address of the visitor in the header `X-Forwarded-For`.
 
 The routes work while the controller is offline. When the router node is off, no route works.

@@ -9,6 +9,8 @@ import (
 type Route struct {
 	Host string `json:"host"`
 	Port uint16 `json:"port"`
+	// PublicPort opens the workload to the internet on this port of the router node. Zero keeps it private.
+	PublicPort uint16 `json:"public_port,omitempty"`
 }
 
 var hostPattern = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$`)
@@ -23,6 +25,8 @@ func (r Route) Problem() string {
 		return "route.host can have only one part before .local"
 	case r.Port == 0:
 		return "route.port is required"
+	case r.PublicPort != 0 && r.PublicPort != 443 && r.PublicPort != 8443 && r.PublicPort != 10000:
+		return "route.public_port must be 443, 8443 or 10000, because Tailscale Funnel has only these"
 	}
 	return ""
 }
@@ -41,6 +45,7 @@ type Routing struct {
 // RouteTarget says where the router finds a workload.
 type RouteTarget struct {
 	Host       string   `json:"host"`
+	PublicPort uint16   `json:"public_port,omitempty"`
 	WorkloadID string   `json:"workload_id"`
 	NodeKey    []byte   `json:"node_key"`
 	Addresses  []string `json:"addresses"`

@@ -106,7 +106,7 @@ function WorkloadList({ list, receivedAt, refresh }: { list: Workload[]; receive
           { title: "Name", cell: (workload) => <Link to={workloadPath(workload)}>{workload.name}</Link> },
           { title: "State", cell: (workload) => <WorkloadState workload={workload} receivedAt={receivedAt} /> },
           { title: "Wanted", cell: (workload) => (workload.desired === DesiredState.STOPPED ? "Stopped" : "Running") },
-          { title: "Address", cell: (workload) => workload.url && <RouteLink url={workload.url} /> },
+          { title: "Address", cell: ({ url, publicUrl }) => (publicUrl || url) && <RouteLink url={publicUrl || url} /> },
           { title: "Image", cell: (workload) => (workload.image ? <code>{workload.image}</code> : "VM") },
         ]}
       />

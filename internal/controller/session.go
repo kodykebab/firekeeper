@@ -133,6 +133,7 @@ func (s agentService) accept(ctx context.Context, node store.Node, register *pb.
 		Addresses: register.GetAddresses(), AgentVersion: register.GetAgentVersion(),
 		OperatingSystem: register.GetOperatingSystem(), MemoryBytes: register.GetMemoryBytes(),
 		Architecture: register.GetArchitecture(), KeepsImages: register.GetKeepsImages(), RouterAddress: register.GetRouterAddress(),
+		PublicAddresses: register.GetPublicAddresses(),
 	}
 	err = s.store.Write(ctx, actorController, func(tx *store.Tx) error { return tx.SaveNodeInformation(node.ID, information) })
 	old := node.Information

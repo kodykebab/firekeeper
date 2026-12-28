@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"context"
 	"io"
 	"net"
 	"net/http"
@@ -247,4 +248,58 @@ func TestRouteStartsRestedWorkload(t *testing.T) {
 	if text := c.eventText("workload.crashed"); text != "" {
 		t.Errorf("the sleep looks like a crash: %s", text)
 	}
+}
+
+// TestPublicRoute makes an app public and private again, also while the controller is away.
+func TestPublicRoute(t *testing.T) {
+	c := newCluster(t)
+	home, public := freeAddress(t), freeAddress(t)
+	c.addNode("arch", runsRouter(home), func(options *agent.Options) {
+		options.PublicListeners = map[uint16]string{443: public}
+		options.PublicAddresses = func(context.Context) ([]string, error) { return []string{"nas.example.ts.net:443"}, nil }
+	})
+	pi, _ := c.addNode("pi")
+	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+	c.waitForNode("pi", pb.Connectivity_CONNECTIVITY_ONLINE)
+	publicManifest := func(stack string) string {
+		return strings.Replace(routeManifest(stack, "pi", stack+".local"), "port: 8080 }", "port: 8080, public_port: 443 }", 1)
+	}
+	ids := map[string]string{}
+	for stack, manifest := range map[string]string{"notes": publicManifest("notes"), "photos": routeManifest("photos", "pi", "photos.local")} {
+		if _, err := c.apply(c.admin, manifest); err != nil {
+			t.Fatal(err)
+		}
+		c.waitForSummary(stack, pb.Summary_SUMMARY_RUNNING)
+		ids[stack] = c.workload(stack).GetId()
+		pi.Serve(ids[stack], answerHTTP(ids[stack]))
+	}
+	if url := c.workload("notes").GetPublicUrl(); url != "https://nas.example.ts.net" {
+		t.Errorf("the public address is %q", url)
+	}
+	if url := c.workload("photos").GetPublicUrl(); url != "" {
+		t.Errorf("the private app has the public address %q", url)
+	}
+	_, err := c.apply(c.admin, publicManifest("shop"))
+	wantCode(t, "a second workload with the public port", err, connect.CodeInvalidArgument)
+	plan, err := c.admin.stacks().Plan(t.Context(), connect.NewRequest(&pb.PlanRequest{Manifest: publicManifest("notes")}))
+	if err != nil || !strings.Contains(strings.Join(plan.Msg.GetStacks()[0].GetWarnings(), " "), "notes/web is public. Everybody on the internet can open it. Its address is https://nas.example.ts.net") {
+		t.Errorf("the plan does not warn: %v, %v", plan, err)
+	}
+
+	c.waitForAnswer(public, "nas.example.ts.net", ids["notes"])
+	c.waitForAnswer(public, "photos.local", ids["notes"]) // a stranger wrote the name of the private app
+	c.waitForAnswer(home, "photos.local", ids["photos"])
+
+	c.stop()
+	c.waitForAnswer(public, "nas.example.ts.net", ids["notes"])
+	c.startController()
+	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+
+	if _, err := c.apply(c.admin, routeManifest("notes", "pi", "notes.local")); err != nil {
+		t.Fatal(err)
+	}
+	c.waitFor("the app is private again", func() bool {
+		status, _ := visit(t, public, "nas.example.ts.net")
+		return status == http.StatusNotFound
+	})
 }

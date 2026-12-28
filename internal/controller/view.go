@@ -52,6 +52,10 @@ func (c *Controller) workloadView(node store.Node, workload store.Workload, fact
 	if intent.Route != nil && facts.router != nil {
 		view.Url = routeURL(intent.Route.Host, facts.router.Information.RouterAddress)
 	}
+	if intent.Route != nil && intent.Route.PublicPort != 0 {
+		view.PublicPort = uint32(intent.Route.PublicPort)
+		view.PublicUrl = publicURL(intent.Route.PublicPort, facts.router)
+	}
 	if intent.FreezeAfter > 0 {
 		view.FreezeAfter = durationpb.New(time.Duration(intent.FreezeAfter))
 	}

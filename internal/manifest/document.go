@@ -44,8 +44,9 @@ type idle struct {
 }
 
 type route struct {
-	Host string `yaml:"host"`
-	Port uint16 `yaml:"port"`
+	Host       string `yaml:"host"`
+	Port       uint16 `yaml:"port"`
+	PublicPort uint16 `yaml:"public_port,omitempty"`
 }
 
 type container struct {

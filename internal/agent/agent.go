@@ -157,6 +157,10 @@ type Options struct {
 	Registry runtime.Registry
 	// Router is where the router listens. It is empty on a node without the router.
 	Router string
+	// PublicListeners holds the loopback address of the router for each public port.
+	PublicListeners map[uint16]string
+	// PublicAddresses returns the addresses in the internet that lead to these listeners.
+	PublicAddresses func(context.Context) ([]string, error)
 }
 
 // Run works until the context ends. Workloads keep running after it.
@@ -199,7 +203,7 @@ func Run(ctx context.Context, options Options) error {
 		controller, err := remote.Load(filepath.Join(options.Directory, controllerFile))
 		return controller.PublicKey, err
 	}
-	if agent.routes, err = newRoutes(options.Router, key, database, agent.engine, options.Log); err != nil {
+	if agent.routes, err = newRoutes(options, key, database, agent.engine); err != nil {
 		return err
 	}
 	server, err := tunnel.NewServer(key, options.Log, tunnel.Handlers{
@@ -298,7 +302,7 @@ func (a *Agent) session(ctx context.Context) error {
 		return err
 	}
 	live := &session{Agent: a, stream: stream, received: make(chan *pb.SessionResponse), failed: make(chan error, 1),
-		service: service, addresses: register.GetAddresses(), logs: map[string]context.CancelFunc{}, logsEnded: make(chan string), fetching: make(chan struct{}, 1),
+		service: service, addresses: register.GetAddresses(), publicAddresses: register.GetPublicAddresses(), logs: map[string]context.CancelFunc{}, logsEnded: make(chan string), fetching: make(chan struct{}, 1),
 		sent: sentObservation{minutes: a.heard.Add(-overlap), wakes: a.heard.Add(-overlap)}}
 	go live.receive(ctx)
 	if err := live.send(&pb.SessionRequest{Message: &pb.SessionRequest_Register{Register: register}}); err != nil {
@@ -320,6 +324,7 @@ func (a *Agent) register(ctx context.Context) (*pb.Register, error) {
 		ProtocolVersion: protocolVersion, BootId: a.host.BootID, ProcessId: a.processID, Authority: wire.FromAuthority(authority),
 		AgentVersion: Version, MemoryBytes: a.host.MemoryBytes, Addresses: a.access.listen(ctx), OperatingSystem: a.host.OperatingSystem,
 		Architecture: goruntime.GOARCH, KeepsImages: a.images.open(), RouterAddress: a.routes.address,
+		PublicAddresses: a.routes.publicAddresses(ctx),
 	}
 	for _, encoded := range intents {
 		message.Workloads = append(message.Workloads, &pb.KnownWorkload{WorkloadId: encoded.WorkloadID, Generation: encoded.Generation, Hash: encoded.Hash})

@@ -52,7 +52,7 @@ The controller leaves your Tailscale network and forgets its login. The passkeys
 ## Limits
 
 - A Tailscale without its own network interface (`--tun=userspace-networking`) can reach the controller only through its proxy, which Firekeeper does not use.
-- A port with `bind: lan` and a [route](routes.md) stay in the local network.
+- A port with `bind: lan` and a [route](routes.md) stay in the local network, unless the route is [public](routes.md#open-an-app-to-the-internet).
 - A passkey belongs to one address. When you rename the machine or your Tailscale network, invite each browser again.
 - The connection needs about 20 MB more memory on the host of the controller.
 - The shell in a browser goes through the controller. `fk shell` and `fk ui` connect to the node themselves.

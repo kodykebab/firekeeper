@@ -79,6 +79,7 @@ export function clusterIn(condition: Condition): FakeController {
   };
   const web = {
     ...database, id: "w-web", name: "web", image: "ghcr.io/example/notes:1.4", memoryBytes: 256n << 20n, hasSsh: false, url: "http://notes.local", isolated: true,
+    publicPort: 443, publicUrl: blocked ? "" : "https://nas.example.ts.net",
     summary: stale ? Summary.UNKNOWN : blocked ? Summary.BLOCKED : Summary.RUNNING,
     advice: blocked ? "Read the logs, fix the cause, then run `fk retry`." : "",
     warning: blocked ? "The image keeps data in /data, and no volume of the stack is mounted there." : "",

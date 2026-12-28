@@ -702,8 +702,10 @@ type Register struct {
 	KeepsImages bool `protobuf:"varint,11,opt,name=keeps_images,json=keepsImages,proto3" json:"keeps_images,omitempty"`
 	// Where the router of this node listens. Empty on a node without the router.
 	RouterAddress string `protobuf:"bytes,12,opt,name=router_address,json=routerAddress,proto3" json:"router_address,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Where the internet reaches the router of this node, such as "nas.example.ts.net:443".
+	PublicAddresses []string `protobuf:"bytes,13,rep,name=public_addresses,json=publicAddresses,proto3" json:"public_addresses,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Register) Reset() {
@@ -818,6 +820,13 @@ func (x *Register) GetRouterAddress() string {
 		return x.RouterAddress
 	}
 	return ""
+}
+
+func (x *Register) GetPublicAddresses() []string {
+	if x != nil {
+		return x.PublicAddresses
+	}
+	return nil
 }
 
 type KnownWorkload struct {
@@ -2147,11 +2156,13 @@ func (x *Routing) GetTargets() []*RouteTarget {
 }
 
 type RouteTarget struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Host          string                 `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
-	WorkloadId    string                 `protobuf:"bytes,2,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
-	NodeKey       []byte                 `protobuf:"bytes,3,opt,name=node_key,json=nodeKey,proto3" json:"node_key,omitempty"`
-	Addresses     []string               `protobuf:"bytes,4,rep,name=addresses,proto3" json:"addresses,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Host       string                 `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
+	WorkloadId string                 `protobuf:"bytes,2,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
+	NodeKey    []byte                 `protobuf:"bytes,3,opt,name=node_key,json=nodeKey,proto3" json:"node_key,omitempty"`
+	Addresses  []string               `protobuf:"bytes,4,rep,name=addresses,proto3" json:"addresses,omitempty"`
+	// Zero for a route that is not public.
+	PublicPort    uint32 `protobuf:"varint,5,opt,name=public_port,json=publicPort,proto3" json:"public_port,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2212,6 +2223,13 @@ func (x *RouteTarget) GetAddresses() []string {
 		return x.Addresses
 	}
 	return nil
+}
+
+func (x *RouteTarget) GetPublicPort() uint32 {
+	if x != nil {
+		return x.PublicPort
+	}
+	return 0
 }
 
 // OpenBuild asks the agent to call Build.
@@ -2843,7 +2861,7 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	" \x01(\v2\x1a.firekeeper.v1.ObservedSetH\x00R\vobservedSetB\t\n" +
 	"\amessage\"/\n" +
 	"\x13ControllerAddresses\x12\x18\n" +
-	"\atailnet\x18\x01 \x03(\tR\atailnet\"\xe0\x03\n" +
+	"\atailnet\x18\x01 \x03(\tR\atailnet\"\x8b\x04\n" +
 	"\bRegister\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\x12\x17\n" +
 	"\aboot_id\x18\x02 \x01(\tR\x06bootId\x12\x1d\n" +
@@ -2858,7 +2876,8 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	"\farchitecture\x18\n" +
 	" \x01(\tR\farchitecture\x12!\n" +
 	"\fkeeps_images\x18\v \x01(\bR\vkeepsImages\x12%\n" +
-	"\x0erouter_address\x18\f \x01(\tR\rrouterAddress\"d\n" +
+	"\x0erouter_address\x18\f \x01(\tR\rrouterAddress\x12)\n" +
+	"\x10public_addresses\x18\r \x03(\tR\x0fpublicAddresses\"d\n" +
 	"\rKnownWorkload\x12\x1f\n" +
 	"\vworkload_id\x18\x01 \x01(\tR\n" +
 	"workloadId\x12\x1e\n" +
@@ -2962,13 +2981,15 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	"\aRouting\x12\x1d\n" +
 	"\n" +
 	"router_key\x18\x01 \x01(\fR\trouterKey\x124\n" +
-	"\atargets\x18\x02 \x03(\v2\x1a.firekeeper.v1.RouteTargetR\atargets\"{\n" +
+	"\atargets\x18\x02 \x03(\v2\x1a.firekeeper.v1.RouteTargetR\atargets\"\x9c\x01\n" +
 	"\vRouteTarget\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x1f\n" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +
 	"workloadId\x12\x19\n" +
 	"\bnode_key\x18\x03 \x01(\fR\anodeKey\x12\x1c\n" +
-	"\taddresses\x18\x04 \x03(\tR\taddresses\"g\n" +
+	"\taddresses\x18\x04 \x03(\tR\taddresses\x12\x1f\n" +
+	"\vpublic_port\x18\x05 \x01(\rR\n" +
+	"publicPort\"g\n" +
 	"\tOpenBuild\x12\x19\n" +
 	"\bbuild_id\x18\x01 \x01(\tR\abuildId\x12\x1f\n" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +

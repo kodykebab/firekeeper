@@ -136,6 +136,10 @@ message Workload {
   google.protobuf.Duration stop_after = 23;
   // The container cannot connect to private addresses outside its stack.
   bool isolated = 24;
+  // The port of the router node that opens the workload to the internet. Zero for a private workload.
+  uint32 public_port = 25;
+  // The address in the internet. Empty while the router node does not publish the port.
+  string public_url = 26;
 }
 
 // Change identifies one change request. A retry uses the same request ID.

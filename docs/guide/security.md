@@ -41,6 +41,10 @@ Each node keeps the last five snapshots of the controller. They contain every se
 - Through Tailscale, the key of a node works only on the [machine that used it first](remote-access.md#3-connect-nodes-and-computers-elsewhere). In the local network there is no such check.
 - A port of a container is open only on the node, unless the manifest says `bind: lan`.
 - A [route](routes.md) opens one port of an app to everybody in your LAN, without a login and without encryption between the browser and the router. The router reaches other nodes with mutual TLS, and it can reach only the ports of routes.
+- A route with `public_port` opens this one app to [everybody on the internet](routes.md#open-an-app-to-the-internet). Only an admin of the stack can set it. Root must also open the port on the node with the router.
+  - `tailscaled` of this node receives the requests and ends the encryption. Tailscale forwards the encrypted traffic. It cannot read it, but it gives out the names and so decides where they lead.
+  - The agent takes these requests on ports 7446 to 7448 of the loopback address. The port alone chooses the app, so a stranger who writes the name of a private app gets the public one. The web UI and the API of Firekeeper are never public.
+  - Firekeeper does not stop attacks on the app itself or a flood of requests. An isolated app cannot reach your local network, but a VM or an app with `lan: true` can. The plan says so.
 - The runtime of each node gets the images of `fk deploy` on port 7445 of the loopback address. The port needs a password that only the agent knows. It changes with each start of the agent.
 - A container with `build` or `route` cannot [connect to your local network](manifest.md#network), unless the manifest says `lan: true`. All other containers can.
 - The isolation covers private addresses. A device with a public address in your home network stays reachable, as any address on the internet.

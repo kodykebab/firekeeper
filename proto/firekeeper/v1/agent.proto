@@ -91,6 +91,8 @@ message Register {
   bool keeps_images = 11;
   // Where the router of this node listens. Empty on a node without the router.
   string router_address = 12;
+  // Where the internet reaches the router of this node, such as "nas.example.ts.net:443".
+  repeated string public_addresses = 13;
 }
 
 message KnownWorkload {
@@ -257,6 +259,8 @@ message RouteTarget {
   string workload_id = 2;
   bytes node_key = 3;
   repeated string addresses = 4;
+  // Zero for a route that is not public.
+  uint32 public_port = 5;
 }
 
 // OpenBuild asks the agent to call Build.

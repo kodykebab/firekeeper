@@ -25,7 +25,12 @@ import (
 type routes struct {
 	// address is empty, unless this node runs the router.
 	address string
-	router  *router.Router
+	// listeners and published come from the options PublicListeners and PublicAddresses.
+	listeners map[uint16]string
+	published func(context.Context) ([]string, error)
+	// lastPublished stays while tailscaled gives no answer.
+	lastPublished []string
+	router        *router.Router
 	// names is nil on a node that announces no names.
 	names  *mdns.Responder
 	key    identity.Key
@@ -34,27 +39,44 @@ type routes struct {
 	log    *slog.Logger
 }
 
-func newRoutes(address string, key identity.Key, database *store.Store, engine *engine.Engine, log *slog.Logger) (*routes, error) {
-	r := &routes{address: address, key: key, store: database, engine: engine, log: log}
-	if address == "" {
+func newRoutes(options Options, key identity.Key, database *store.Store, engine *engine.Engine) (*routes, error) {
+	r := &routes{
+		address: options.Router, listeners: options.PublicListeners, published: options.PublicAddresses,
+		key: key, store: database, engine: engine, log: options.Log,
+	}
+	if r.address == "" {
 		return r, nil
 	}
-	listen, err := netip.ParseAddrPort(address)
+	listen, err := netip.ParseAddrPort(r.address)
 	if err != nil {
 		return nil, err
 	}
-	r.router = router.New(r.dial, log)
+	r.router = router.New(r.dial, r.log)
 	if listen.Addr().Is4() && !listen.Addr().IsLoopback() {
-		r.names = mdns.New(listen.Addr(), log)
+		r.names = mdns.New(listen.Addr(), r.log)
 	}
 	return r, nil
+}
+
+// publicAddresses returns where the internet reaches the router. It runs before and during each session.
+func (r *routes) publicAddresses(ctx context.Context) []string {
+	if r.router == nil || r.published == nil {
+		return nil
+	}
+	addresses, err := r.published(ctx)
+	if err != nil {
+		r.log.Error("the public addresses are not known", "error", err)
+		return r.lastPublished
+	}
+	r.lastPublished = addresses
+	return addresses
 }
 
 func (r *routes) save(ctx context.Context, message *pb.Routing) error {
 	routing := model.Routing{RouterKey: message.GetRouterKey()}
 	for _, target := range message.GetTargets() {
 		routing.Targets = append(routing.Targets, model.RouteTarget{
-			Host: target.GetHost(), WorkloadID: target.GetWorkloadId(), NodeKey: target.GetNodeKey(), Addresses: target.GetAddresses(),
+			Host: target.GetHost(), PublicPort: uint16(target.GetPublicPort()), WorkloadID: target.GetWorkloadId(), NodeKey: target.GetNodeKey(), Addresses: target.GetAddresses(),
 		})
 	}
 	if err := r.store.SaveRouting(ctx, routing); err != nil {
@@ -96,12 +118,19 @@ func (r *routes) serve(ctx context.Context) {
 	if r.names != nil {
 		workers.Go(func() { r.names.Run(ctx) })
 	}
+	for port, address := range r.listeners {
+		workers.Go(func() { r.keepListening(ctx, address, r.router.Public(port)) })
+	}
+	r.keepListening(ctx, r.address, r.router)
+}
+
+func (r *routes) keepListening(ctx context.Context, address string, handler http.Handler) {
 	for ctx.Err() == nil {
-		err := r.listen(ctx)
+		err := r.listen(ctx, address, handler)
 		if ctx.Err() != nil {
 			return
 		}
-		r.log.Error("the router does not work", "address", r.address, "error", err)
+		r.log.Error("the router does not work", "address", address, "error", err)
 		select {
 		case <-ctx.Done():
 		case <-time.After(30 * time.Second):
@@ -109,13 +138,13 @@ func (r *routes) serve(ctx context.Context) {
 	}
 }
 
-func (r *routes) listen(ctx context.Context) error {
-	listener, err := transport.Listen(ctx, r.address)
+func (r *routes) listen(ctx context.Context, address string, handler http.Handler) error {
+	listener, err := transport.Listen(ctx, address)
 	if err != nil {
 		return err
 	}
 	server := http.Server{
-		Handler: r.router, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: time.Minute,
+		Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: time.Minute,
 		ErrorLog: slog.NewLogLogger(r.log.Handler(), slog.LevelDebug),
 	}
 	defer context.AfterFunc(ctx, func() { server.Close() })()

@@ -148,10 +148,18 @@ func printWorkload(workload *pb.Workload) {
 		add("Local network", "blocked")
 	}
 	add("Address", workload.GetUrl())
+	add("Public address", publicAddress(workload))
 	add("Reason", reason(workload))
 	add("Next step", workload.GetAdvice())
 	add("Warning", workload.GetWarning())
 	table(rows...)
+}
+
+func publicAddress(workload *pb.Workload) string {
+	if workload.GetPublicPort() != 0 && workload.GetPublicUrl() == "" {
+		return fmt.Sprintf("not open. Run `sudo firekeeper-agent-setup public %d` on the node with the router", workload.GetPublicPort())
+	}
+	return workload.GetPublicUrl()
 }
 
 func keepAwakeCommand() *cobra.Command {

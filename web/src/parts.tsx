@@ -97,7 +97,7 @@ export function Facts({ facts, narrow }: { facts: [string, ReactNode][]; narrow?
 export function RouteLink({ url }: { url: string }) {
   return (
     <a href={url} target="_blank" rel="noreferrer">
-      {url.replace("http://", "")}
+      {url.replace(/^https?:\/\//, "")}
     </a>
   );
 }

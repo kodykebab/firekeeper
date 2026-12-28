@@ -79,6 +79,13 @@ cd / && sudo -u firekeeper podman unshare chown -R 999:999 /srv/data/notes
 3. Try the router without the name: `curl -H "Host: notes.local" http://192.168.1.20`. When this works, your device does not find the name. Check that it is in the same network and uses no VPN.
 4. Read the log of the router node: `sudo journalctl -u firekeeper-agent -e`. It says when the port is in use or when another device has the name.
 
+## A public app does not open
+
+1. Run `fk show STACK/WORKLOAD`. When it says that the public address is not open, run the command that it names on the node with the router.
+2. Run `sudo tailscale funnel status` on this node. It must show your port with a proxy to `http://127.0.0.1:7446`, `7447` or `7448`. After a new name for the machine in Tailscale, run `sudo firekeeper-agent-setup public PORT` again.
+3. "Nothing here" means that no route has this `public_port`. The other pages mean the same [as at home](routes.md#what-a-visitor-sees).
+4. When the browser does not find the name or reports the certificate, wait 10 minutes after the first setup.
+
 ## The web UI does not open on a phone
 
 Run `fk tailnet status`. It shows the address or the step that is missing.

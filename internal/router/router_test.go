@@ -86,6 +86,45 @@ func TestRequest(t *testing.T) {
 	}
 }
 
+// TestPublic checks that a stranger reaches only the workload of the public port, and learns nothing about the others.
+func TestPublic(t *testing.T) {
+	f := newFixture(t, func(writer http.ResponseWriter, request *http.Request) {
+		io.WriteString(writer, strings.Join([]string{request.Host, request.Header.Get("X-Forwarded-For"), request.Header.Get("X-Forwarded-Proto")}, " "))
+	})
+	home := f.server
+	open := func(port uint16) {
+		f.server = httptest.NewServer(f.router.Public(port))
+		t.Cleanup(f.server.Close)
+	}
+	open(443)
+	if response, _ := f.get("notes.local", nil); response.StatusCode != http.StatusNotFound || f.dials != 0 {
+		t.Errorf("a private workload answers %d in the internet", response.StatusCode)
+	}
+	f.router.SetTargets([]model.RouteTarget{{Host: "notes.local", PublicPort: 443}, {Host: "stopped.local", PublicPort: 8443}, {Host: "photos.local"}})
+	for _, host := range []string{"nas.example.ts.net", "photos.local"} {
+		response, body := f.get(host, http.Header{"X-Forwarded-For": {"203.0.113.9"}, "X-Forwarded-Proto": {"https"}})
+		if want := host + " 203.0.113.9 https"; response.StatusCode != http.StatusOK || body != want {
+			t.Errorf("%d %q, want %q", response.StatusCode, body, want)
+		}
+	}
+	open(8443)
+	if response, body := f.get("nas.example.ts.net:8443", nil); response.StatusCode != http.StatusServiceUnavailable || strings.Contains(body, "stopped.local") {
+		t.Errorf("a stopped app answers %d: %s", response.StatusCode, body)
+	}
+
+	// Strangers can use up only their own requests.
+	for range maximumRequests {
+		f.router.publicRequests <- struct{}{}
+	}
+	if response, _ := f.get("nas.example.ts.net", nil); response.StatusCode != http.StatusServiceUnavailable {
+		t.Errorf("one request too many answers %d", response.StatusCode)
+	}
+	f.server = home
+	if response, _ := f.get("notes.local", nil); response.StatusCode != http.StatusOK {
+		t.Errorf("the home gets %d while the internet is busy", response.StatusCode)
+	}
+}
+
 func TestFailures(t *testing.T) {
 	f := newFixture(t, func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) })
 	for host, want := range map[string]struct {

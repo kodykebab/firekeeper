@@ -34,12 +34,19 @@ type Dial func(context.Context, model.RouteTarget) (net.Conn, error)
 
 // Router is the HTTP handler for all routes.
 type Router struct {
-	dial     Dial
-	log      *slog.Logger
-	requests chan struct{}
+	dial Dial
+	log  *slog.Logger
+	// Strangers from the internet must not use up the requests of the home, so each side has its own limit.
+	requests, publicRequests chan struct{}
 
-	mutex sync.RWMutex
-	hosts map[string]*backend
+	mutex    sync.RWMutex
+	backends map[entry]*backend
+}
+
+// entry is what chooses the workload: the host name at home, and only the port in the internet.
+type entry struct {
+	host       string
+	publicPort uint16
 }
 
 type backend struct {
@@ -50,56 +57,75 @@ type backend struct {
 
 // New returns a router without routes.
 func New(dial Dial, log *slog.Logger) *Router {
-	return &Router{dial: dial, log: log, requests: make(chan struct{}, maximumRequests)}
+	return &Router{dial: dial, log: log, requests: make(chan struct{}, maximumRequests), publicRequests: make(chan struct{}, maximumRequests)}
 }
 
 // SetTargets replaces the routes. Open requests of a removed route continue.
 func (r *Router) SetTargets(targets []model.RouteTarget) {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
-	hosts := map[string]*backend{}
-	for _, target := range targets {
-		if old := r.hosts[target.Host]; old != nil && reflect.DeepEqual(old.target, target) {
-			hosts[target.Host] = old
+	backends := map[entry]*backend{}
+	use := func(entry entry, target model.RouteTarget) {
+		if old := r.backends[entry]; old != nil && reflect.DeepEqual(old.target, target) {
+			backends[entry] = old
 		} else {
-			hosts[target.Host] = r.newBackend(target)
+			backends[entry] = r.newBackend(target, entry.publicPort != 0)
 		}
 	}
-	for host, old := range r.hosts {
-		if hosts[host] != old {
+	for _, target := range targets {
+		use(entry{host: target.Host}, target)
+		if target.PublicPort != 0 {
+			use(entry{publicPort: target.PublicPort}, target)
+		}
+	}
+	for entry, old := range r.backends {
+		if backends[entry] != old {
 			old.transport.CloseIdleConnections()
 		}
 	}
-	r.hosts = hosts
+	r.backends = backends
 }
 
-// ServeHTTP implements http.Handler.
+// ServeHTTP answers the browsers at home.
 func (r *Router) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
+	host := request.Host
+	if name, _, err := net.SplitHostPort(host); err == nil {
+		host = name
+	}
+	r.serve(writer, request, entry{host: strings.ToLower(strings.TrimSuffix(host, "."))}, r.requests)
+}
+
+// Public returns the handler for a port in the internet. It ignores the host name, because a stranger could write the
+// name of a private workload there.
+func (r *Router) Public(port uint16) http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		r.serve(writer, request, entry{publicPort: port}, r.publicRequests)
+	})
+}
+
+func (r *Router) serve(writer http.ResponseWriter, request *http.Request, entry entry, requests chan struct{}) {
 	select {
-	case r.requests <- struct{}{}:
-		defer func() { <-r.requests }()
+	case requests <- struct{}{}:
+		defer func() { <-requests }()
 	default:
 		showPage(writer, http.StatusServiceUnavailable, "Too many requests", "The router has too many open requests. Try again in a moment.")
 		return
 	}
-	backend := r.backend(request.Host)
+	r.mutex.RLock()
+	backend := r.backends[entry]
+	r.mutex.RUnlock()
 	if backend == nil {
-		showPage(writer, http.StatusNotFound, "Nothing here", "No app of this cluster uses this name.")
+		showPage(writer, http.StatusNotFound, "Nothing here", "No app of this cluster uses this address.")
 		return
 	}
 	backend.proxy.ServeHTTP(writer, request)
 }
 
-func (r *Router) backend(host string) *backend {
-	if name, _, err := net.SplitHostPort(host); err == nil {
-		host = name
+func (r *Router) newBackend(target model.RouteTarget, public bool) *backend {
+	name := target.Host
+	if public {
+		name = "This app" // the name at home is not for strangers
 	}
-	r.mutex.RLock()
-	defer r.mutex.RUnlock()
-	return r.hosts[strings.ToLower(strings.TrimSuffix(host, "."))]
-}
-
-func (r *Router) newBackend(target model.RouteTarget) *backend {
 	transport := &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			connection, err := r.dial(ctx, target)
@@ -118,9 +144,23 @@ func (r *Router) newBackend(target model.RouteTarget) *backend {
 			request.Out.URL.Scheme, request.Out.URL.Host = "http", target.Host
 			request.Out.Host = request.In.Host
 			request.SetXForwarded()
+			if public {
+				// Only tailscaled connects here. It replaced what the visitor wrote in these headers.
+				for _, header := range []string{"X-Forwarded-For", "X-Forwarded-Proto"} {
+					request.Out.Header[header] = request.In.Header[header]
+				}
+			}
 		},
 		ErrorHandler: func(writer http.ResponseWriter, request *http.Request, err error) {
-			r.fail(writer, request, target.Host, err)
+			if request.Context().Err() != nil {
+				return // the visitor is gone
+			}
+			level := slog.LevelWarn
+			if public {
+				level = slog.LevelDebug // strangers must not fill the log
+			}
+			r.log.Log(request.Context(), level, "a request failed", "host", target.Host, "error", err)
+			fail(writer, request, name, err)
 		},
 	}
 	return &backend{target: target, transport: transport, proxy: proxy}
@@ -131,21 +171,17 @@ type dialError struct{ error }
 
 func (e *dialError) Unwrap() error { return e.error }
 
-func (r *Router) fail(writer http.ResponseWriter, request *http.Request, host string, err error) {
-	if request.Context().Err() != nil {
-		return // the visitor is gone
-	}
-	r.log.Warn("a request failed", "host", host, "error", err)
+func fail(writer http.ResponseWriter, request *http.Request, name string, err error) {
 	var unconnected *dialError
 	switch {
 	case errors.Is(err, ErrNotReady):
 		writer.Header().Set("Retry-After", "5")
-		showPage(writer, http.StatusServiceUnavailable, host+" is not ready", "The app is stopped, or it needs more time to start.")
+		showPage(writer, http.StatusServiceUnavailable, name+" is not ready", "The app is stopped, or it needs more time to start.")
 	case errors.As(err, &unconnected):
 		writer.Header().Set("Retry-After", "30")
-		showPage(writer, http.StatusServiceUnavailable, host+" is not reachable", "The computer that runs the app does not answer.")
+		showPage(writer, http.StatusServiceUnavailable, name+" is not reachable", "The computer that runs the app does not answer.")
 	default:
-		showPage(writer, http.StatusBadGateway, host+" gave no answer", "The app ended the connection before its answer was complete.")
+		showPage(writer, http.StatusBadGateway, name+" gave no answer", "The app ended the connection before its answer was complete.")
 	}
 }
 

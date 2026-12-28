@@ -21,6 +21,10 @@ const accessPort = "7444"
 
 const imageAddress = "127.0.0.1:7445"
 
+// PublicListeners are the loopback addresses to which tailscaled sends the requests for each public port.
+// firekeeper-agent-setup has the same list.
+var PublicListeners = map[uint16]string{443: "127.0.0.1:7446", 8443: "127.0.0.1:7447", 10000: "127.0.0.1:7448"}
+
 // Configuration is the content of agent.yaml.
 type Configuration struct {
 	Directory string `yaml:"directory"`
@@ -109,6 +113,11 @@ func (c Configuration) ListenAddresses(ctx context.Context) ([]string, error) {
 		lanErr = nil // a server with a public address has only the tailnet
 	}
 	return addresses, errors.Join(lanErr, tailnetErr)
+}
+
+// PublicAddresses returns the addresses in the internet that lead to the router of this host.
+func (c Configuration) PublicAddresses(ctx context.Context) ([]string, error) {
+	return funnelAddresses(ctx, tailscaledSocket, PublicListeners)
 }
 
 // ThisHost describes the machine. A value that cannot be read stays empty.

@@ -22,9 +22,11 @@ type NodeInformation struct {
 	// KeepsImages means that the node offers a directory for the images of deployed apps.
 	KeepsImages bool `json:"keeps_images,omitempty"`
 	// RouterAddress is where the router of the node listens, or empty.
-	RouterAddress  string    `json:"router_address,omitempty"`
-	AnnouncedSleep time.Time `json:"announced_sleep,omitzero"`
-	LastSeen       time.Time `json:"last_seen,omitzero"`
+	RouterAddress string `json:"router_address,omitempty"`
+	// PublicAddresses are where the internet reaches this router, such as nas.example.ts.net:443.
+	PublicAddresses []string  `json:"public_addresses,omitempty"`
+	AnnouncedSleep  time.Time `json:"announced_sleep,omitzero"`
+	LastSeen        time.Time `json:"last_seen,omitzero"`
 }
 
 // Machine is a machine in the tailnet. Its ID stays when its name or its address changes.

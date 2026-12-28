@@ -46,7 +46,7 @@ type session struct {
 	fetching chan struct{}
 	sent     sentObservation
 	// addresses are the ones that the controller knows.
-	addresses []string
+	addresses, publicAddresses []string
 }
 
 func (s *session) receive(ctx context.Context) {
@@ -106,7 +106,7 @@ func (s *session) run(ctx context.Context) error {
 			err = s.sleep(ctx, announced)
 		case err = <-s.failed:
 		case <-addresses.C:
-			if !slices.Equal(s.access.listen(ctx), s.addresses) {
+			if !slices.Equal(s.access.listen(ctx), s.addresses) || !slices.Equal(s.routes.publicAddresses(ctx), s.publicAddresses) {
 				err = errors.New("the addresses of this host changed")
 			}
 		case <-s.moved:
