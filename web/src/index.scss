@@ -383,6 +383,38 @@ html[data-facts="rows"] .facts > div {
   padding: 12px;
 }
 
+.qr-code {
+  inline-size: 220px;
+  max-inline-size: 100%;
+}
+
+.door {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-inline: auto;
+  max-inline-size: 432px;
+  padding: 15vh 16px 32px;
+}
+
+.door .fingerprint {
+  background: var(--cds-layer-01);
+}
+
+.door .cds--text-input-wrapper,
+.door .cds--form-item {
+  inline-size: 100%;
+}
+
+.door__name {
+  font-weight: 600;
+}
+
+.door__hint {
+  color: var(--cds-text-secondary);
+}
+
 summary {
   cursor: pointer;
 }

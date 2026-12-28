@@ -5,7 +5,9 @@ import (
 	"os"
 	"strings"
 
+	"github.com/skip2/go-qrcode"
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 )
@@ -28,7 +30,7 @@ func deviceInviteCommand() *cobra.Command {
 	var role string
 	var trusted bool
 	command := &cobra.Command{
-		Use: "invite", Short: "Create a token for a new device", Args: arguments(0, 0),
+		Use: "invite", Short: "Invite a new device or a browser", Args: arguments(0, 0),
 		RunE: withClient(func(command *cobra.Command, c *client, _ []string) error {
 			wanted, err := parseRole(role)
 			if err != nil {
@@ -40,12 +42,27 @@ func deviceInviteCommand() *cobra.Command {
 			}
 			return show(command, response, func() {
 				fmt.Printf("Run this on the new device before %s:\n\n  fk device join %s\n", localTime(response.GetExpiresAt()), response.GetToken())
+				printLink(response.GetLink())
 			})
 		}),
 	}
 	command.Flags().StringVar(&role, "role", "viewer", "viewer, operator or admin")
 	command.Flags().BoolVar(&trusted, "without-approval", false, "let the device connect without a check of its fingerprint")
 	return command
+}
+
+// printLink shows the invitation for a browser. A phone reads the code with its camera.
+func printLink(link string) {
+	if link == "" {
+		return
+	}
+	fmt.Printf("\nFor a phone or a browser in your Tailscale network, open this link instead:\n\n  %s\n", link)
+	if code, err := qrcode.New(link, qrcode.Medium); err == nil && term.IsTerminal(int(os.Stdout.Fd())) {
+		fmt.Println()
+		for line := range strings.Lines(code.ToSmallString(false)) {
+			fmt.Printf("\x1b[97;40m%s\x1b[0m\n", strings.TrimSpace(line)) // white on black in every color theme
+		}
+	}
 }
 
 func deviceJoinCommand() *cobra.Command {

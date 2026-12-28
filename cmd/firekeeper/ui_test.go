@@ -21,6 +21,7 @@ import (
 	"github.com/kodykebab/firekeeper/internal/identity"
 	"github.com/kodykebab/firekeeper/internal/runtime"
 	"github.com/kodykebab/firekeeper/internal/tunnel"
+	"github.com/kodykebab/firekeeper/web"
 )
 
 type roundTrip func(*http.Request) (*http.Response, error)
@@ -135,7 +136,7 @@ func TestTerminalInTheBrowser(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		configuration.Protocol = []string{terminalProtocol, token}
+		configuration.Protocol = []string{web.TerminalProtocol, token}
 		return websocket.DialConfig(configuration)
 	}
 
@@ -152,7 +153,7 @@ func TestTerminalInTheBrowser(t *testing.T) {
 	websocket.Message.Send(browser, `{"rows":33,"columns":99}`)
 	websocket.Message.Send(browser, []byte("hello\n"))
 	var output string
-	var end terminalEnd
+	var end web.TerminalEnd
 	for end.ExitCode == 0 && end.Error == "" {
 		var message []byte
 		if err := websocket.Message.Receive(browser, &message); err != nil {

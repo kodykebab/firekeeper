@@ -35,6 +35,9 @@ Each node keeps the last five snapshots of the controller. They contain every se
 
 - The controller listens on port 7443, and the agent listens on port 7444. Both refuse a public address.
 - Each connection uses mutual TLS with the keys that you approved at enrollment. Compare the fingerprint before you approve a node or a device.
+- With [remote access](remote-access.md), the controller also serves the web UI on port 443 inside your Tailscale network. The host itself does not open this port. Each person in your Tailscale network can load the sign-in page, and only an approved passkey opens the UI.
+- For this connection, the Tailscale library opens one UDP port on all addresses of the host. It accepts only encrypted packets of your Tailscale network. The library does not ask your router to open a port.
+- Tailscale controls which machines are in your network, and its servers see which machines connect. They do not see the content. Without a passkey, access to your Tailscale account does not give access to Firekeeper.
 - A port of a container is open only on the node, unless the manifest says `bind: lan`.
 - A [route](routes.md) opens one port of an app to everybody in your LAN, without a login and without encryption between the browser and the router. The router reaches other nodes with mutual TLS, and it can reach only the ports of routes.
 - The runtime of each node gets the images of `fk deploy` on port 7445 of the loopback address. The port needs a password that only the agent knows. It changes with each start of the agent.
@@ -45,7 +48,7 @@ Each node keeps the last five snapshots of the controller. They contain every se
 
 ## Lost devices
 
-Run `fk device revoke` on another admin device. The controller refuses new calls of the lost device at once and ends its open streams within 60 seconds. An agent closes the open tunnels of this device when it next hears from the controller. A ticket for a new tunnel is valid for 60 seconds.
+Run `fk device revoke` on another admin device. The controller refuses new calls of the lost device at once and ends its open streams within 60 seconds. An agent closes the open tunnels of this device when it next hears from the controller. A ticket for a new tunnel is valid for 60 seconds. For a phone, also remove its passkey from your passkey manager, and remove the phone from your Tailscale network.
 
 ## Roles
 

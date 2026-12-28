@@ -22,6 +22,8 @@ const (
 	keyFile       = "controller.key"
 	secretKeyFile = "secrets.key"
 	databaseFile  = "firekeeper.db"
+	// TailnetDirectory holds the keys of the controller in the tailnet, inside the state directory. No snapshot has them.
+	TailnetDirectory = "tailnet"
 )
 
 // Configuration is the content of controller.yaml.

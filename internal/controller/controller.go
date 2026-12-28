@@ -18,6 +18,7 @@ import (
 	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
 	"github.com/kodykebab/firekeeper/internal/identity"
 	"github.com/kodykebab/firekeeper/internal/transport"
+	"github.com/kodykebab/firekeeper/web"
 )
 
 // Version is set at build time.
@@ -35,11 +36,12 @@ type Controller struct {
 	metrics       *metricstore.Store
 	limits        limits
 	snapshots     *snapshotter
+	tailnet       Tailnet
 	epoch         uint64
 }
 
 // Open loads the state of an initialized controller.
-func Open(configuration Configuration, log *slog.Logger) (*Controller, error) {
+func Open(configuration Configuration, tailnet Tailnet, log *slog.Logger) (*Controller, error) {
 	key, err := identity.LoadKey(filepath.Join(configuration.Directory, keyFile))
 	if err != nil {
 		return nil, err
@@ -66,7 +68,7 @@ func Open(configuration Configuration, log *slog.Logger) (*Controller, error) {
 	}
 	return &Controller{
 		configuration: configuration, store: database, key: key, secrets: secrets, log: log, fleet: newFleet(),
-		snapshots: snapshots, epoch: authority.Epoch, metrics: history,
+		snapshots: snapshots, tailnet: tailnet, epoch: authority.Epoch, metrics: history,
 	}, nil
 }
 
@@ -79,7 +81,8 @@ func (c *Controller) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	server := transport.NewServer(c.handler(), security)
+	api := c.api()
+	server := transport.NewServer(withPeerKey(api), security)
 	server.ErrorLog = slog.NewLogLogger(c.log.Handler(), slog.LevelDebug)
 	stopped := make(chan error, len(c.configuration.Listen))
 	for _, address := range c.configuration.Listen {
@@ -96,6 +99,7 @@ func (c *Controller) Run(ctx context.Context) error {
 	workers.Go(func() { c.keepSnapshots(ctx) })
 	workers.Go(func() { c.announceMove(ctx) })
 	workers.Go(func() { c.saveMetrics(ctx) })
+	workers.Go(func() { c.tailnet.Run(ctx, newBrowserServer(c, api, web.Files())) })
 	// Nothing writes into the directory after Run returns.
 	defer workers.Wait()
 	defer cancel()
@@ -108,7 +112,7 @@ func (c *Controller) Run(ctx context.Context) error {
 	}
 }
 
-func (c *Controller) handler() http.Handler {
+func (c *Controller) api() http.Handler {
 	options := []connect.HandlerOption{
 		connect.WithInterceptors(guard{c}), connect.WithReadMaxBytes(transport.MaximumMessage),
 		connect.WithRecover(func(_ context.Context, spec connect.Spec, _ http.Header, reason any) error {
@@ -129,7 +133,8 @@ func (c *Controller) handler() http.Handler {
 	mux.Handle(pbconnect.NewIdentityServiceHandler(identityService{Controller: c}, options...))
 	mux.Handle(pbconnect.NewAccessServiceHandler(accessService{c}, options...))
 	mux.Handle(pbconnect.NewSecretServiceHandler(secretService{c}, options...))
-	return withPeerKey(mux)
+	mux.Handle(pbconnect.NewTailnetServiceHandler(tailnetService{c}, options...))
+	return mux
 }
 
 // monitor reports nodes that become silent and deletes old history.

@@ -88,6 +88,8 @@ curl http://localhost:8080
 
 Run `fk device invite --role admin` on the first computer, and `fk device join TOKEN` on the second one. Then compare the fingerprint and approve it with `fk device approve`.
 
+A phone, or a computer without `fk`, uses the [web UI in its browser](remote-access.md).
+
 ## Upgrade
 
 [`fk upgrade`](upgrade.md) brings all hosts to a new version.

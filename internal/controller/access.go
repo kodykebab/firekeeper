@@ -52,6 +52,10 @@ var rules = map[string]rule{
 	pbconnect.IdentityServiceGrantProcedure:        {role: store.RoleAdmin},
 	pbconnect.IdentityServiceRevokeGrantProcedure:  {role: store.RoleAdmin},
 
+	pbconnect.TailnetServiceGetProcedure:        {role: store.RoleAdmin},
+	pbconnect.TailnetServiceConnectProcedure:    {role: store.RoleAdmin},
+	pbconnect.TailnetServiceDisconnectProcedure: {role: store.RoleAdmin},
+
 	pbconnect.SecretServiceSetProcedure:    {role: store.RoleAdmin},
 	pbconnect.SecretServiceListProcedure:   {role: store.RoleAdmin},
 	pbconnect.SecretServiceRemoveProcedure: {role: store.RoleAdmin},

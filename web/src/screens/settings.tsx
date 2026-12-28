@@ -1,39 +1,40 @@
-import { Button, Modal, PasswordInput, Select, SelectItem, TextInput } from "@carbon/react";
+import { Button, PasswordInput, Select, SelectItem, TextInput } from "@carbon/react";
 import { useState } from "react";
 
 import { Role } from "../gen/firekeeper/v1/common_pb";
 import type { Device, GrantEntry, Secret } from "../gen/firekeeper/v1/identity_pb";
 import type { Node } from "../gen/firekeeper/v1/node_pb";
-import { change, deadline, identities, ifAllowed, nodes, secrets } from "../api";
+import { change, deadline, identities, ifAllowed, nodes, secrets, tailnet } from "../api";
+import { InviteDevice, RoleSelect } from "../invite";
 import { Loaded, useLive } from "../live";
-import { Command, Confirm, Facts, Rows, Screen, Section, useAction } from "../parts";
+import { Command, Confirm, Facts, Rows, Screen, Section } from "../parts";
+import { onTailnet, signOut } from "../session";
 import { State } from "../status";
+import { RemoteAccess } from "../tailnet";
 import { localTime, word } from "../words";
 
 const load = async () => {
-  const [me, deviceList, secretList, nodeList] = await Promise.all([
+  const [me, deviceList, secretList, connection, nodeList] = await Promise.all([
     identities.whoAmI({}, deadline()),
     ifAllowed(identities.list({}, deadline())),
     ifAllowed(secrets.list({}, deadline())),
+    ifAllowed(tailnet.get({}, deadline())),
     nodes.list({}, deadline()),
   ]);
-  return { me, devices: deviceList?.devices, secrets: secretList?.secrets, nodes: nodeList.nodes };
+  return { me, devices: deviceList?.devices, secrets: secretList?.secrets, tailnet: connection?.tailnet, nodes: nodeList.nodes };
 };
 
 export function SettingsScreen() {
   const live = useLive(load);
   return (
-    <Screen title="Settings" live={live}>
+    <Screen title="Settings" live={live} action={onTailnet && <SignOut />}>
       <Loaded live={live}>
         {(data) => (
           <>
             {data.devices && <Devices devices={data.devices} mine={data.me.device?.id ?? ""} refresh={live.refresh} />}
+            {data.tailnet && <RemoteAccess status={data.tailnet} refresh={live.refresh} />}
             {data.secrets && <Secrets secrets={data.secrets} refresh={live.refresh} />}
             <Snapshots nodes={data.nodes} />
-            <Section title="Passkeys">
-              <p className="empty">Passkeys need an HTTPS address, which this version does not have yet. The command below opens the UI with the key of the device.</p>
-              <Command text="fk ui" />
-            </Section>
             <Section title="Versions">
               <Facts
                 facts={[
@@ -49,6 +50,14 @@ export function SettingsScreen() {
         )}
       </Loaded>
     </Screen>
+  );
+}
+
+function SignOut() {
+  return (
+    <Button size="md" kind="ghost" onClick={signOut}>
+      Sign out
+    </Button>
   );
 }
 
@@ -130,16 +139,6 @@ function DeviceActions({ device, refresh }: { device: Device; refresh: () => voi
   );
 }
 
-function RoleSelect({ role, choose }: { role: Role; choose: (role: Role) => void }) {
-  return (
-    <Select id="role" labelText="Role" value={role} onChange={(event) => choose(Number(event.target.value))}>
-      <SelectItem value={Role.VIEWER} text="Viewer: sees everything except logs" />
-      <SelectItem value={Role.OPERATOR} text="Operator: also starts, stops and connects" />
-      <SelectItem value={Role.ADMIN} text="Admin: also changes stacks, nodes and devices" />
-    </Select>
-  );
-}
-
 function GrantRole({ device, refresh }: { device: Device; refresh: () => void }) {
   const [role, setRole] = useState(Role.VIEWER);
   const [scope, setScope] = useState("");
@@ -164,52 +163,6 @@ function GrantRole({ device, refresh }: { device: Device; refresh: () => void })
       </Select>
       {scope && <TextInput id="scope-name" labelText={`Name of the ${scope}`} value={name} onChange={(event) => setName(event.target.value)} />}
     </Confirm>
-  );
-}
-
-function InviteDevice({ refresh }: { refresh: () => void }) {
-  const [open, setOpen] = useState(false);
-  const [role, setRole] = useState(Role.VIEWER);
-  const [invitation, setInvitation] = useState<{ token: string; until: string }>();
-  const { run, running, status } = useAction(refresh);
-  const close = () => {
-    setOpen(false);
-    setInvitation(undefined);
-  };
-  const invite = () =>
-    run("Create invitation", async () => {
-      const reply = await change((id) => identities.inviteDevice({ change: id, role }, deadline()));
-      setInvitation({ token: reply.token, until: localTime(reply.expiresAt) });
-    });
-  return (
-    <>
-      <Button size="md" kind="tertiary" onClick={() => setOpen(true)}>
-        Invite device
-      </Button>
-      {open && (
-        <Modal
-          open
-          modalHeading="Invite a device"
-          primaryButtonText={invitation ? "Done" : "Create invitation"}
-          secondaryButtonText={invitation ? undefined : "Cancel"}
-          primaryButtonDisabled={running}
-          onRequestClose={close}
-          onRequestSubmit={invitation ? close : invite}
-        >
-          <div className="stack">
-            {invitation ? (
-              <>
-                <p>Run this command on the device. It works once, until {invitation.until}. Then approve the device here.</p>
-                <Command text={`fk device join ${invitation.token}`} />
-              </>
-            ) : (
-              <RoleSelect role={role} choose={setRole} />
-            )}
-            {status}
-          </div>
-        </Modal>
-      )}
-    </>
   );
 }
 

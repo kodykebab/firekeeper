@@ -24,13 +24,18 @@ type identityService struct {
 func (s identityService) EnrollDevice(ctx context.Context, request *connect.Request[pb.EnrollDeviceRequest]) (*connect.Response[pb.EnrollDeviceResponse], error) {
 	var device store.Device
 	err := s.store.Write(ctx, actorController, func(tx *store.Tx) (err error) {
-		device, err = tx.EnrollDevice(request.Msg.GetSecret(), request.Msg.GetName(), peerKey(ctx))
-		if err != nil {
-			return err
-		}
-		return tx.AddEvent(store.Event{Kind: "device.enrolled", Message: device.Name + " used an invitation, fingerprint " + device.Key.Fingerprint()})
+		device, err = enrollDevice(tx, request.Msg.GetSecret(), request.Msg.GetName(), peerKey(ctx))
+		return err
 	})
 	return connect.NewResponse(&pb.EnrollDeviceResponse{DeviceId: device.ID, Approved: device.Approved}), err
+}
+
+func enrollDevice(tx *store.Tx, secret []byte, name string, key identity.PublicKey) (store.Device, error) {
+	device, err := tx.EnrollDevice(secret, name, key)
+	if err != nil {
+		return device, err
+	}
+	return device, tx.AddEvent(store.Event{Kind: "device.enrolled", Message: device.Name + " used an invitation, fingerprint " + device.Key.Fingerprint()})
 }
 
 func (s identityService) WhoAmI(ctx context.Context, _ *connect.Request[pb.WhoAmIRequest]) (*connect.Response[pb.WhoAmIResponse], error) {
@@ -66,6 +71,10 @@ func (s identityService) InviteDevice(ctx context.Context, request *connect.Requ
 	if err != nil {
 		return nil, err
 	}
+	tailnet, err := s.tailnet.Status(ctx)
+	if err != nil {
+		return nil, err
+	}
 	response := &pb.InviteDeviceResponse{}
 	err = s.change(ctx, request.Msg, response, func(tx *store.Tx) ([]string, error) {
 		granted := role(request.Msg.GetRole())
@@ -84,6 +93,9 @@ func (s identityService) InviteDevice(ctx context.Context, request *connect.Requ
 		return nil, tx.AddEvent(store.Event{Kind: "device.invited", Message: "an invitation for a device with the role " + string(granted) + " was created"})
 	})
 	response.Token = text
+	if tailnet.GetState() == pb.TailnetState_TAILNET_STATE_ONLINE {
+		response.Link = joinLink(tailnet.GetHost(), token.Secret)
+	}
 	return connect.NewResponse(response), err
 }
 

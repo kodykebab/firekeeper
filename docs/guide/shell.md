@@ -21,7 +21,7 @@ fk shell notes/db -- pg_dump notes > notes.sql
 
 Without a command you get `bash`, or `sh` when the container has no `bash`. `fk` ends with the exit code of the command. The web UI has the same shell on the page of the workload.
 
-You need the role `admin` for the stack. Your computer must reach TCP port 7444 of the node, because the shell does not go through the controller.
+You need the role `admin` for the stack. Your computer must reach TCP port 7444 of the node, because the shell does not go through the controller. A browser on [another device](remote-access.md) needs no such access, because the controller connects for it.
 
 ## What happens
 

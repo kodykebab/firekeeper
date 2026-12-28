@@ -6,6 +6,7 @@ import { DeployService } from "./gen/firekeeper/v1/deploy_pb";
 import { IdentityService, SecretService } from "./gen/firekeeper/v1/identity_pb";
 import { DiscoveryService, MetricsService, NodeService } from "./gen/firekeeper/v1/node_pb";
 import { StackService } from "./gen/firekeeper/v1/stack_pb";
+import { TailnetService } from "./gen/firekeeper/v1/tailnet_pb";
 import { EventService, JobService, WorkloadService } from "./gen/firekeeper/v1/workload_pb";
 
 const tokenKey = "firekeeper-session";
@@ -29,6 +30,7 @@ export const jobs = createClient(JobService, transport);
 export const events = createClient(EventService, transport);
 export const identities = createClient(IdentityService, transport);
 export const secrets = createClient(SecretService, transport);
+export const tailnet = createClient(TailnetService, transport);
 
 /** Exchanges the code in the link of `fk ui` for the session of this browser. */
 export async function openSession(): Promise<void> {
@@ -73,12 +75,12 @@ function isUnknown(error: unknown): boolean {
   return unknownCodes.includes(ConnectError.from(error).code);
 }
 
-/** Returns undefined when the role of this device does not allow the call. */
+/** Returns undefined when the role of this device does not allow the call, or when the controller is too old for it. */
 export async function ifAllowed<Result>(call: Promise<Result>): Promise<Result | undefined> {
   try {
     return await call;
   } catch (error) {
-    if (ConnectError.from(error).code === Code.PermissionDenied) return undefined;
+    if ([Code.PermissionDenied, Code.Unimplemented].includes(ConnectError.from(error).code)) return undefined;
     throw error;
   }
 }

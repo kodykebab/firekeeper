@@ -35,7 +35,7 @@ func CreateKey(path string) (Key, error) {
 	if err != nil {
 		return Key{}, err
 	}
-	content, err := x509.MarshalPKCS8PrivateKey(key.private)
+	content, err := key.Encode()
 	if err != nil {
 		return Key{}, err
 	}
@@ -43,7 +43,7 @@ func CreateKey(path string) (Key, error) {
 	if err != nil {
 		return Key{}, err
 	}
-	err = pem.Encode(file, &pem.Block{Type: "PRIVATE KEY", Bytes: content})
+	_, err = file.Write(content)
 	return key, errors.Join(err, file.Sync(), file.Close())
 }
 
@@ -65,6 +65,12 @@ func LoadKey(path string) (Key, error) {
 		return Key{}, fmt.Errorf("%s: %w", path, err)
 	}
 	return key, nil
+}
+
+// Encode returns the content of a key file.
+func (k Key) Encode() ([]byte, error) {
+	content, err := x509.MarshalPKCS8PrivateKey(k.private)
+	return pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: content}), err
 }
 
 // ParseKey reads the content of a key file.

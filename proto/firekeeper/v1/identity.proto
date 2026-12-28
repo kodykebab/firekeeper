@@ -17,8 +17,6 @@ service IdentityService {
   rpc List(IdentityServiceListRequest) returns (IdentityServiceListResponse);
   rpc Grant(GrantRequest) returns (GrantResponse);
   rpc RevokeGrant(RevokeGrantRequest) returns (RevokeGrantResponse);
-  rpc BeginPasskey(BeginPasskeyRequest) returns (BeginPasskeyResponse);
-  rpc FinishPasskey(FinishPasskeyRequest) returns (FinishPasskeyResponse);
 }
 
 service SecretService {
@@ -75,6 +73,8 @@ message InviteDeviceResponse {
   // The controller shows the token once.
   string token = 1;
   google.protobuf.Timestamp expires_at = 2;
+  // The same invitation for a browser. It is empty while the controller is not in a tailnet.
+  string link = 3 [debug_redact = true];
 }
 
 message IdentityServiceApproveRequest {
@@ -113,18 +113,6 @@ message RevokeGrantRequest {
 }
 
 message RevokeGrantResponse {}
-
-message BeginPasskeyRequest {}
-
-message BeginPasskeyResponse {
-  string options_json = 1;
-}
-
-message FinishPasskeyRequest {
-  string credential_json = 1;
-}
-
-message FinishPasskeyResponse {}
 
 message Secret {
   string name = 1;

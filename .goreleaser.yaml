@@ -28,6 +28,8 @@ builds:
     id: controller
     main: ./cmd/firekeeper-controller
     binary: firekeeper-controller
+    # Without these tags, the controller refuses to connect to Tailscale.
+    tags: [ts_omit_peerapiserver, ts_omit_portmapper, ts_omit_logtail]
     ldflags: ["-s -w -X github.com/kodykebab/firekeeper/internal/controller.Version={{ .Version }}"]
     goos: [linux, darwin]
 

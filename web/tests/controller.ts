@@ -7,9 +7,10 @@ import { DeployService } from "../src/gen/firekeeper/v1/deploy_pb";
 import { IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
 import { DiscoveryService, MetricsService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
 import { PlannedChange, StackService } from "../src/gen/firekeeper/v1/stack_pb";
+import { TailnetService, TailnetState } from "../src/gen/firekeeper/v1/tailnet_pb";
 import { EventService, JobService, JobState, WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
 
-const services = [StackService, WorkloadService, DeployService, NodeService, DiscoveryService, MetricsService, JobService, EventService, IdentityService, SecretService];
+const services = [StackService, WorkloadService, DeployService, NodeService, DiscoveryService, MetricsService, JobService, EventService, IdentityService, SecretService, TailnetService];
 
 export type Condition = "fresh" | "stale" | "blocked" | "empty";
 
@@ -180,6 +181,14 @@ export function clusterIn(condition: Condition): FakeController {
       workloads: empty
         ? []
         : [{ workload: reports, asleep: hours(0.82 * Number(period!.seconds) / 3600), awake: hours(0.18 * Number(period!.seconds) / 3600), wakes: blocked ? 0 : 41, ...(!blocked && { wakeP50: durationFromMs(38), wakeP95: durationFromMs(2_140) }) }],
+    }))
+    .on(TailnetService.method.get, () => ({
+      tailnet: {
+        fresh: { state: TailnetState.ONLINE, host: "firekeeper.example.ts.net" },
+        stale: { state: TailnetState.NEEDS_CERTIFICATE, host: "firekeeper.example.ts.net", problem: "the certificate authority did not answer" },
+        blocked: { state: TailnetState.NEEDS_LOGIN, loginUrl: "https://login.tailscale.com/a/0123456789ab" },
+        empty: { state: TailnetState.OFF },
+      }[condition],
     }))
     .on(IdentityService.method.whoAmI, () => ({ device: { id: "d-laptop", name: "laptop" }, authorityId: "1f0c", controllerVersion: "0.1.0" }))
     .on(IdentityService.method.list, () => ({

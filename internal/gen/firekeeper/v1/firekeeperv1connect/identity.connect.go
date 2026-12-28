@@ -56,12 +56,6 @@ const (
 	// IdentityServiceRevokeGrantProcedure is the fully-qualified name of the IdentityService's
 	// RevokeGrant RPC.
 	IdentityServiceRevokeGrantProcedure = "/firekeeper.v1.IdentityService/RevokeGrant"
-	// IdentityServiceBeginPasskeyProcedure is the fully-qualified name of the IdentityService's
-	// BeginPasskey RPC.
-	IdentityServiceBeginPasskeyProcedure = "/firekeeper.v1.IdentityService/BeginPasskey"
-	// IdentityServiceFinishPasskeyProcedure is the fully-qualified name of the IdentityService's
-	// FinishPasskey RPC.
-	IdentityServiceFinishPasskeyProcedure = "/firekeeper.v1.IdentityService/FinishPasskey"
 	// SecretServiceSetProcedure is the fully-qualified name of the SecretService's Set RPC.
 	SecretServiceSetProcedure = "/firekeeper.v1.SecretService/Set"
 	// SecretServiceListProcedure is the fully-qualified name of the SecretService's List RPC.
@@ -84,8 +78,6 @@ type IdentityServiceClient interface {
 	List(context.Context, *connect.Request[v1.IdentityServiceListRequest]) (*connect.Response[v1.IdentityServiceListResponse], error)
 	Grant(context.Context, *connect.Request[v1.GrantRequest]) (*connect.Response[v1.GrantResponse], error)
 	RevokeGrant(context.Context, *connect.Request[v1.RevokeGrantRequest]) (*connect.Response[v1.RevokeGrantResponse], error)
-	BeginPasskey(context.Context, *connect.Request[v1.BeginPasskeyRequest]) (*connect.Response[v1.BeginPasskeyResponse], error)
-	FinishPasskey(context.Context, *connect.Request[v1.FinishPasskeyRequest]) (*connect.Response[v1.FinishPasskeyResponse], error)
 }
 
 // NewIdentityServiceClient constructs a client for the firekeeper.v1.IdentityService service. By
@@ -147,33 +139,19 @@ func NewIdentityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(identityServiceMethods.ByName("RevokeGrant")),
 			connect.WithClientOptions(opts...),
 		),
-		beginPasskey: connect.NewClient[v1.BeginPasskeyRequest, v1.BeginPasskeyResponse](
-			httpClient,
-			baseURL+IdentityServiceBeginPasskeyProcedure,
-			connect.WithSchema(identityServiceMethods.ByName("BeginPasskey")),
-			connect.WithClientOptions(opts...),
-		),
-		finishPasskey: connect.NewClient[v1.FinishPasskeyRequest, v1.FinishPasskeyResponse](
-			httpClient,
-			baseURL+IdentityServiceFinishPasskeyProcedure,
-			connect.WithSchema(identityServiceMethods.ByName("FinishPasskey")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // identityServiceClient implements IdentityServiceClient.
 type identityServiceClient struct {
-	enrollDevice  *connect.Client[v1.EnrollDeviceRequest, v1.EnrollDeviceResponse]
-	whoAmI        *connect.Client[v1.WhoAmIRequest, v1.WhoAmIResponse]
-	inviteDevice  *connect.Client[v1.InviteDeviceRequest, v1.InviteDeviceResponse]
-	approve       *connect.Client[v1.IdentityServiceApproveRequest, v1.IdentityServiceApproveResponse]
-	revoke        *connect.Client[v1.RevokeRequest, v1.RevokeResponse]
-	list          *connect.Client[v1.IdentityServiceListRequest, v1.IdentityServiceListResponse]
-	grant         *connect.Client[v1.GrantRequest, v1.GrantResponse]
-	revokeGrant   *connect.Client[v1.RevokeGrantRequest, v1.RevokeGrantResponse]
-	beginPasskey  *connect.Client[v1.BeginPasskeyRequest, v1.BeginPasskeyResponse]
-	finishPasskey *connect.Client[v1.FinishPasskeyRequest, v1.FinishPasskeyResponse]
+	enrollDevice *connect.Client[v1.EnrollDeviceRequest, v1.EnrollDeviceResponse]
+	whoAmI       *connect.Client[v1.WhoAmIRequest, v1.WhoAmIResponse]
+	inviteDevice *connect.Client[v1.InviteDeviceRequest, v1.InviteDeviceResponse]
+	approve      *connect.Client[v1.IdentityServiceApproveRequest, v1.IdentityServiceApproveResponse]
+	revoke       *connect.Client[v1.RevokeRequest, v1.RevokeResponse]
+	list         *connect.Client[v1.IdentityServiceListRequest, v1.IdentityServiceListResponse]
+	grant        *connect.Client[v1.GrantRequest, v1.GrantResponse]
+	revokeGrant  *connect.Client[v1.RevokeGrantRequest, v1.RevokeGrantResponse]
 }
 
 // EnrollDevice calls firekeeper.v1.IdentityService.EnrollDevice.
@@ -216,16 +194,6 @@ func (c *identityServiceClient) RevokeGrant(ctx context.Context, req *connect.Re
 	return c.revokeGrant.CallUnary(ctx, req)
 }
 
-// BeginPasskey calls firekeeper.v1.IdentityService.BeginPasskey.
-func (c *identityServiceClient) BeginPasskey(ctx context.Context, req *connect.Request[v1.BeginPasskeyRequest]) (*connect.Response[v1.BeginPasskeyResponse], error) {
-	return c.beginPasskey.CallUnary(ctx, req)
-}
-
-// FinishPasskey calls firekeeper.v1.IdentityService.FinishPasskey.
-func (c *identityServiceClient) FinishPasskey(ctx context.Context, req *connect.Request[v1.FinishPasskeyRequest]) (*connect.Response[v1.FinishPasskeyResponse], error) {
-	return c.finishPasskey.CallUnary(ctx, req)
-}
-
 // IdentityServiceHandler is an implementation of the firekeeper.v1.IdentityService service.
 type IdentityServiceHandler interface {
 	// Uses up an invitation. The caller proves its key through mTLS.
@@ -237,8 +205,6 @@ type IdentityServiceHandler interface {
 	List(context.Context, *connect.Request[v1.IdentityServiceListRequest]) (*connect.Response[v1.IdentityServiceListResponse], error)
 	Grant(context.Context, *connect.Request[v1.GrantRequest]) (*connect.Response[v1.GrantResponse], error)
 	RevokeGrant(context.Context, *connect.Request[v1.RevokeGrantRequest]) (*connect.Response[v1.RevokeGrantResponse], error)
-	BeginPasskey(context.Context, *connect.Request[v1.BeginPasskeyRequest]) (*connect.Response[v1.BeginPasskeyResponse], error)
-	FinishPasskey(context.Context, *connect.Request[v1.FinishPasskeyRequest]) (*connect.Response[v1.FinishPasskeyResponse], error)
 }
 
 // NewIdentityServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -296,18 +262,6 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 		connect.WithSchema(identityServiceMethods.ByName("RevokeGrant")),
 		connect.WithHandlerOptions(opts...),
 	)
-	identityServiceBeginPasskeyHandler := connect.NewUnaryHandler(
-		IdentityServiceBeginPasskeyProcedure,
-		svc.BeginPasskey,
-		connect.WithSchema(identityServiceMethods.ByName("BeginPasskey")),
-		connect.WithHandlerOptions(opts...),
-	)
-	identityServiceFinishPasskeyHandler := connect.NewUnaryHandler(
-		IdentityServiceFinishPasskeyProcedure,
-		svc.FinishPasskey,
-		connect.WithSchema(identityServiceMethods.ByName("FinishPasskey")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/firekeeper.v1.IdentityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case IdentityServiceEnrollDeviceProcedure:
@@ -326,10 +280,6 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 			identityServiceGrantHandler.ServeHTTP(w, r)
 		case IdentityServiceRevokeGrantProcedure:
 			identityServiceRevokeGrantHandler.ServeHTTP(w, r)
-		case IdentityServiceBeginPasskeyProcedure:
-			identityServiceBeginPasskeyHandler.ServeHTTP(w, r)
-		case IdentityServiceFinishPasskeyProcedure:
-			identityServiceFinishPasskeyHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -369,14 +319,6 @@ func (UnimplementedIdentityServiceHandler) Grant(context.Context, *connect.Reque
 
 func (UnimplementedIdentityServiceHandler) RevokeGrant(context.Context, *connect.Request[v1.RevokeGrantRequest]) (*connect.Response[v1.RevokeGrantResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.IdentityService.RevokeGrant is not implemented"))
-}
-
-func (UnimplementedIdentityServiceHandler) BeginPasskey(context.Context, *connect.Request[v1.BeginPasskeyRequest]) (*connect.Response[v1.BeginPasskeyResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.IdentityService.BeginPasskey is not implemented"))
-}
-
-func (UnimplementedIdentityServiceHandler) FinishPasskey(context.Context, *connect.Request[v1.FinishPasskeyRequest]) (*connect.Response[v1.FinishPasskeyResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.IdentityService.FinishPasskey is not implemented"))
 }
 
 // SecretServiceClient is a client for the firekeeper.v1.SecretService service.

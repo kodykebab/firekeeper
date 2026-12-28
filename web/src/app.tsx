@@ -24,6 +24,7 @@ import { SettingsScreen } from "./screens/settings";
 import { StackScreen } from "./screens/stack";
 import { StacksScreen } from "./screens/stacks";
 import { WorkloadScreen } from "./screens/workload";
+import { Gate } from "./gate";
 import { Notice } from "./live";
 import { Screen } from "./parts";
 
@@ -45,42 +46,44 @@ export function App() {
   const dark = useDarkTheme();
   return (
     <Theme theme={dark ? "g100" : "white"} className="theme">
-      <HeaderContainer
-        render={({ isSideNavExpanded, onClickSideNavExpand }) => (
-          <>
-            <Header aria-label="Firekeeper">
-              <SkipToContent />
-              <HeaderMenuButton
-                aria-label={isSideNavExpanded ? "Close menu" : "Open menu"}
-                onClick={onClickSideNavExpand}
-                isActive={isSideNavExpanded}
-              />
-              <HeaderName as={Link} to="/" prefix="">
-                Firekeeper
-              </HeaderName>
-            </Header>
-            <Navigation open={isSideNavExpanded} close={() => isSideNavExpanded && onClickSideNavExpand()} />
-          </>
-        )}
-      />
-      <Content id="main-content">
-        <Suspense fallback={null}>
-          <Routes>
-            <Route index element={<OverviewScreen />} />
-            <Route path="nodes" element={<NodesScreen />} />
-            <Route path="nodes/:name" element={<NodeScreen />} />
-            <Route path="stacks" element={<StacksScreen />} />
-            <Route path="stacks/:name" element={<StackScreen />} />
-            <Route path="apply" element={<ApplyScreen />} />
-            <Route path="workloads/:id" element={<WorkloadScreen />} />
-            <Route path="idle" element={<IdleScreen />} />
-            <Route path="discovered" element={<DiscoveredScreen />} />
-            <Route path="activity" element={<ActivityScreen />} />
-            <Route path="settings" element={<SettingsScreen />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </Suspense>
-      </Content>
+      <Gate>
+        <HeaderContainer
+          render={({ isSideNavExpanded, onClickSideNavExpand }) => (
+            <>
+              <Header aria-label="Firekeeper">
+                <SkipToContent />
+                <HeaderMenuButton
+                  aria-label={isSideNavExpanded ? "Close menu" : "Open menu"}
+                  onClick={onClickSideNavExpand}
+                  isActive={isSideNavExpanded}
+                />
+                <HeaderName as={Link} to="/" prefix="">
+                  Firekeeper
+                </HeaderName>
+              </Header>
+              <Navigation open={isSideNavExpanded} close={() => isSideNavExpanded && onClickSideNavExpand()} />
+            </>
+          )}
+        />
+        <Content id="main-content">
+          <Suspense fallback={null}>
+            <Routes>
+              <Route index element={<OverviewScreen />} />
+              <Route path="nodes" element={<NodesScreen />} />
+              <Route path="nodes/:name" element={<NodeScreen />} />
+              <Route path="stacks" element={<StacksScreen />} />
+              <Route path="stacks/:name" element={<StackScreen />} />
+              <Route path="apply" element={<ApplyScreen />} />
+              <Route path="workloads/:id" element={<WorkloadScreen />} />
+              <Route path="idle" element={<IdleScreen />} />
+              <Route path="discovered" element={<DiscoveredScreen />} />
+              <Route path="activity" element={<ActivityScreen />} />
+              <Route path="settings" element={<SettingsScreen />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        </Content>
+      </Gate>
       {Tweaks && (
         <Suspense fallback={null}>
           <Tweaks />

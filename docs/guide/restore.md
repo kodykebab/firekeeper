@@ -11,6 +11,8 @@ A snapshot is at most one day old. After a change, the controller makes a new on
 
 Make sure that the old controller cannot start again. Two controllers with the same key confuse your devices.
 
+If you use [remote access](remote-access.md), delete the old machine `firekeeper` in the [list of machines](https://login.tailscale.com/admin/machines) too. Otherwise the new controller gets another name, and the passkeys do not work.
+
 ## 2. Get a snapshot
 
 Run this on any node:
@@ -47,6 +49,8 @@ Run this on your other devices:
 ```sh
 fk controller address ADDRESS:7443
 ```
+
+The login to Tailscale is not in the snapshot. Run `fk tailnet connect` to get remote access back.
 
 ## 5. Resolve differences
 

@@ -2,6 +2,7 @@ import { InlineNotification, SkeletonText } from "@carbon/react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { isSignedOut, messageOf } from "./api";
+import { onTailnet } from "./session";
 import { short } from "./words";
 
 const pollIntervalMs = 4_000;
@@ -86,7 +87,7 @@ export function Loaded<Data>({ live, children }: { live: Live<Data>; children: (
 
 function LoadError({ error, hasData }: { error: unknown; hasData: boolean }) {
   if (isSignedOut(error)) {
-    return <Notice kind="error" title="This session ended" text="Run `fk ui` again and open the new link." />;
+    return <Notice kind="error" title="This session ended" text={onTailnet ? "Load this page again to sign in." : "Run `fk ui` again and open the new link."} />;
   }
   return <Notice kind="error" title={hasData ? "The screen shows old data" : "Nothing to show"} text={messageOf(error)} />;
 }

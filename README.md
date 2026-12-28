@@ -20,6 +20,7 @@ The controller and an agent can share one host.
 - [Deploy an app](docs/guide/deploy.md)
 - [Open an app in the browser](docs/guide/routes.md)
 - [Open a shell in a container](docs/guide/shell.md)
+- [Use the web UI on any device](docs/guide/remote-access.md)
 - [Upgrade Firekeeper](docs/guide/upgrade.md)
 - [Manifest reference](docs/guide/manifest.md)
 - [Security limits](docs/guide/security.md)
@@ -33,9 +34,12 @@ The [specification](docs/spec-v0.1.md) defines the behavior, and [decisions.md](
 ```sh
 npm --prefix web ci
 npm --prefix web run build
+export GOFLAGS=-tags=ts_omit_peerapiserver,ts_omit_portmapper,ts_omit_logtail
 go build -o bin/ ./cmd/...
 go test ./...
 ```
+
+The tags remove parts of the Tailscale library that would listen on every address of the host, open a port on the home router or send logs. Without them, the controller refuses to connect to Tailscale, and one test is skipped.
 
 This command builds the packages with [GoReleaser](https://goreleaser.com). They appear in `.tmp/release`.
 

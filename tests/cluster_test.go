@@ -32,6 +32,7 @@ import (
 type cluster struct {
 	*testing.T
 	configuration controller.Configuration
+	tailnet       *fakeTailnet
 	controllerKey identity.PublicKey
 	recovery      *age.X25519Identity
 	stop          func()
@@ -72,7 +73,7 @@ func (d device) identities() pbconnect.IdentityServiceClient {
 
 func newCluster(t *testing.T) *cluster {
 	t.Helper()
-	c := &cluster{T: t, configuration: controller.Configuration{Directory: filepath.Join(t.TempDir(), "controller"), Listen: []string{freeAddress(t)}}}
+	c := &cluster{T: t, tailnet: &fakeTailnet{}, configuration: controller.Configuration{Directory: filepath.Join(t.TempDir(), "controller"), Listen: []string{freeAddress(t)}}}
 	key := newKey(t)
 	var err error
 	if c.recovery, err = age.GenerateX25519Identity(); err != nil {
@@ -119,7 +120,7 @@ func (c *cluster) device(key identity.Key) device {
 
 func (c *cluster) startController() {
 	c.Helper()
-	running, err := controller.Open(c.configuration, c.logger("controller"))
+	running, err := controller.Open(c.configuration, c.tailnet, c.logger("controller"))
 	if err != nil {
 		c.Fatal(err)
 	}

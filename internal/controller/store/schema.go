@@ -135,4 +135,11 @@ CREATE TABLE deploys (
 	created_at INTEGER NOT NULL,
 	UNIQUE (workload_id, image)
 ) STRICT;
+`, `
+CREATE TABLE passkeys (
+	device_id TEXT PRIMARY KEY REFERENCES devices ON DELETE CASCADE,
+	credential TEXT NOT NULL,
+	-- the encrypted private key of the device. The controller uses it for the browser, which cannot hold it
+	device_key BLOB NOT NULL
+) STRICT;
 `}

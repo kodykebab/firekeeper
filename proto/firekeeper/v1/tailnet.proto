@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package firekeeper.v1;
+
+option go_package = "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1";
+
+// The controller joins the Tailscale network of the user and serves the web UI there.
+service TailnetService {
+  rpc Get(TailnetServiceGetRequest) returns (TailnetServiceGetResponse);
+  // Starts the connection. A repeat gives the present state, and a new login link if the login ended.
+  rpc Connect(ConnectRequest) returns (ConnectResponse);
+  // Leaves the network and deletes its keys. The passkeys stay, but they work only under the same address.
+  rpc Disconnect(DisconnectRequest) returns (DisconnectResponse);
+}
+
+enum TailnetState {
+  TAILNET_STATE_UNSPECIFIED = 0;
+  TAILNET_STATE_OFF = 1;
+  TAILNET_STATE_STARTING = 2;
+  // The user must open login_url.
+  TAILNET_STATE_NEEDS_LOGIN = 3;
+  // An admin of the network must approve the machine.
+  TAILNET_STATE_NEEDS_APPROVAL = 4;
+  // MagicDNS or HTTPS certificates are off in the settings of the network.
+  TAILNET_STATE_NEEDS_HTTPS = 5;
+  // The first certificate is not here yet. problem says why, after a failure.
+  TAILNET_STATE_NEEDS_CERTIFICATE = 6;
+  TAILNET_STATE_ONLINE = 7;
+}
+
+message Tailnet {
+  TailnetState state = 1;
+  string login_url = 2 [debug_redact = true];
+  // The host name of the controller in the network.
+  string host = 3;
+  string problem = 4;
+}
+
+message TailnetServiceGetRequest {}
+
+message TailnetServiceGetResponse {
+  Tailnet tailnet = 1;
+}
+
+message ConnectRequest {}
+
+message ConnectResponse {
+  Tailnet tailnet = 1;
+}
+
+message DisconnectRequest {}
+
+message DisconnectResponse {}

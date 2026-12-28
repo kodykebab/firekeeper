@@ -51,6 +51,7 @@ type client struct {
 	access     pbconnect.AccessServiceClient
 	discovery  pbconnect.DiscoveryServiceClient
 	metrics    pbconnect.MetricsServiceClient
+	tailnet    pbconnect.TailnetServiceClient
 }
 
 // home returns the directory with the key and the controller of this device.
@@ -133,6 +134,7 @@ func newClient() (*client, error) {
 		access:     pbconnect.NewAccessServiceClient(connection, remote.URL),
 		discovery:  pbconnect.NewDiscoveryServiceClient(connection, remote.URL),
 		metrics:    pbconnect.NewMetricsServiceClient(connection, remote.URL),
+		tailnet:    pbconnect.NewTailnetServiceClient(connection, remote.URL),
 	}, nil
 }
 

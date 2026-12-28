@@ -14,7 +14,6 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"path"
 	"runtime"
 	"strings"
 	"sync"
@@ -31,9 +30,6 @@ const (
 	apiPrefix = "/firekeeper.v1."
 	// codeLifetime limits how long a stolen link works.
 	codeLifetime = 2 * time.Minute
-	// Carbon and the editor add style elements, so styles need the exception.
-	contentPolicy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; " +
-		"connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 )
 
 func uiCommand() *cobra.Command {
@@ -125,7 +121,7 @@ func (s *uiServer) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 		return
 	}
 	isAPI := strings.HasPrefix(request.URL.Path, apiPrefix)
-	terminalOf, isTerminal := strings.CutPrefix(request.URL.Path, "/terminal/")
+	terminalOf, isTerminal := strings.CutPrefix(request.URL.Path, web.TerminalPath)
 	if (isAPI || isTerminal || request.URL.Path == "/session") && request.Header.Get("Origin") != "http://"+s.address {
 		http.Error(writer, "wrong origin", http.StatusForbidden)
 		return
@@ -134,17 +130,24 @@ func (s *uiServer) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 	case request.URL.Path == "/session":
 		s.openSession(writer, request)
 	case isAPI:
-		given := strings.TrimPrefix(request.Header.Get("Authorization"), "Bearer ")
-		if subtle.ConstantTimeCompare([]byte(given), []byte(s.token)) != 1 {
-			http.Error(writer, "the session ended", http.StatusUnauthorized)
-			return
+		if s.signedIn(writer, strings.TrimPrefix(request.Header.Get("Authorization"), "Bearer ")) {
+			s.api.ServeHTTP(writer, request)
 		}
-		s.api.ServeHTTP(writer, request)
 	case isTerminal:
-		s.serveTerminal(writer, request, terminalOf)
+		if s.signedIn(writer, web.TerminalToken(request)) {
+			web.ServeTerminal(writer, request, func(ctx context.Context) (*tunnel.Shell, error) { return s.openShell(ctx, terminalOf, true, nil) })
+		}
 	default:
-		s.serveFile(writer, request)
+		web.ServeFile(s.files, writer, request)
 	}
+}
+
+func (s *uiServer) signedIn(writer http.ResponseWriter, given string) bool {
+	if subtle.ConstantTimeCompare([]byte(given), []byte(s.token)) != 1 {
+		http.Error(writer, "the session ended", http.StatusUnauthorized)
+		return false
+	}
+	return true
 }
 
 func (s *uiServer) openSession(writer http.ResponseWriter, request *http.Request) {
@@ -166,25 +169,4 @@ func (s *uiServer) openSession(writer http.ResponseWriter, request *http.Request
 	writer.Header().Set("Content-Type", "application/json")
 	writer.Header().Set("Cache-Control", "no-store")
 	json.NewEncoder(writer).Encode(map[string]string{"token": s.token})
-}
-
-func (s *uiServer) serveFile(writer http.ResponseWriter, request *http.Request) {
-	header := writer.Header()
-	header.Set("Content-Security-Policy", contentPolicy)
-	header.Set("X-Content-Type-Options", "nosniff")
-	header.Set("Referrer-Policy", "no-referrer")
-	name := strings.TrimPrefix(path.Clean(request.URL.Path), "/")
-	if information, err := fs.Stat(s.files, name); err == nil && !information.IsDir() {
-		http.ServeFileFS(writer, request, s.files, name)
-		return
-	}
-	// Every other path is a screen of the UI.
-	page, err := fs.ReadFile(s.files, "index.html")
-	if err != nil {
-		http.Error(writer, "this program was built without the UI. Run `npm run build` in web/ first", http.StatusNotFound)
-		return
-	}
-	header.Set("Content-Type", "text/html; charset=utf-8")
-	header.Set("Cache-Control", "no-store")
-	writer.Write(page)
 }
