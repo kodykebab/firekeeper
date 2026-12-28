@@ -65,6 +65,13 @@ cd / && sudo -u firekeeper podman unshare chown -R 999:999 /srv/data/notes
 - The clocks of the controller and the node may differ by at most 60 seconds. The error names the difference.
 - For a VM in a bridged network, Firekeeper knows the address only after the VM talked to its host.
 
+## A route does not open
+
+1. Open the address from `fk show STACK/WORKLOAD`. Without an address there, no node runs the [router](routes.md#1-choose-a-node-for-the-router).
+2. When the browser shows a page of Firekeeper, the name and the router work. [The page says](routes.md#what-a-visitor-sees) what is missing.
+3. Try the router without the name: `curl -H "Host: notes.local" http://192.168.1.20`. When this works, your device does not find the name. Check that it is in the same network and uses no VPN.
+4. Read the log of the router node: `sudo journalctl -u firekeeper-agent -e`. It says when the port is in use or when another device has the name.
+
 ## A metric is missing
 
 `NOT_SUPPORTED` for the disk use of a rootless container means that the user session has no `io` controller. `firekeeper-agent-setup podman` sets this up before the first container starts.
