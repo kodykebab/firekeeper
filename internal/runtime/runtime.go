@@ -112,5 +112,5 @@ type CreateRequest struct {
 
 // ContainerName returns the name that is unique for each generation of a workload.
 func ContainerName(intent model.Intent) string {
-	return "fk-" + intent.Stack + "." + intent.Name + "-" + strconv.FormatUint(intent.Generation, 10)
+	return "fk-" + intent.Stack + "." + intent.Name + "-" + strconv.FormatUint(intent.InstanceGeneration(), 10)
 }

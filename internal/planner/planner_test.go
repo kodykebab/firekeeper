@@ -182,6 +182,7 @@ func TestSwitchTable(t *testing.T) {
 		{"rejected", with(input(running, old, ended), rejected), ActionBlock, "", model.ReasonVersionFailed},
 		{"rejected, after a boot", with(input(running, idle, ended), rejected), ActionStart, "c1", ""},
 		{"rejected, the old one is gone", with(input(running, ended), rejected), ActionStart, "c2", ""},
+		{"only the route changed", with(input(running, next, old), func(in *Input) { in.Intent.Generation, in.Intent.ContainerGeneration = 3, 2 }), ActionStop, "c1", ""},
 		{"a third version arrives", with(input(running, next, old), func(in *Input) { in.Intent.Generation = 3 }), ActionStop, "c2", ""},
 	})
 }

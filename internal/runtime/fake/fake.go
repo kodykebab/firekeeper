@@ -120,7 +120,7 @@ func (c *Containers) Create(ctx context.Context, request runtime.CreateRequest) 
 		id = "c" + strconv.Itoa(c.next)
 		c.names[name] = id
 		c.instances[id] = &instance{name: name, environment: request.Environment, exclusive: request.Intent.Exclusive(), Instance: model.Instance{
-			RuntimeID: id, WorkloadID: workload, Authority: request.Authority, Generation: request.Intent.Generation,
+			RuntimeID: id, WorkloadID: workload, Authority: request.Authority, Generation: request.Intent.InstanceGeneration(),
 			State: model.ObservedCreated, RawState: "created", ImageDigest: request.Image, Secrets: request.Secrets,
 			ImageVolumes: c.volumes,
 		}}

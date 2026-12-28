@@ -127,7 +127,7 @@ func (e *Engine) inputs(ctx context.Context, workloads []store.Workload, holds m
 		input.StoppingSince = e.trackStopping(input)
 		if input.Fresh {
 			input.Health = e.health(ctx, input)
-			input.Record = input.Record.SeenHealthy(input.Health, input.Instances, intent.Generation).SeenAwake(input.Instances)
+			input.Record = input.Record.SeenHealthy(input.Health, input.Instances, intent.InstanceGeneration()).SeenAwake(input.Instances)
 		}
 		input.InUse = e.used(intent.WorkloadID) || workload.AwakeUntil.After(seen.at)
 		thawed[intent.WorkloadID] = workload.Record.FrozenID != "" && input.Record.FrozenID == ""
@@ -188,7 +188,7 @@ func peer(input planner.Input) planner.Peer {
 		switch instance.State {
 		case model.ObservedRunning:
 			result.Running, result.Stopped = input.Fresh, false
-			result.Current = result.Current || input.Intent.IsVM() || input.Record.Serves(instance, input.Intent.Generation)
+			result.Current = result.Current || input.Intent.IsVM() || input.Record.Serves(instance, input.Intent.InstanceGeneration())
 		case model.ObservedCreated, model.ObservedStopped, model.ObservedCrashed:
 		default:
 			result.Stopped = false

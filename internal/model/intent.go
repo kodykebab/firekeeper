@@ -37,12 +37,15 @@ const (
 
 // Intent is the desired state and configuration of one workload at one generation.
 type Intent struct {
-	WorkloadID  string       `json:"workload_id"`
-	Stack       string       `json:"stack"`
-	Name        string       `json:"name"`
-	Generation  uint64       `json:"generation"`
-	Desired     DesiredState `json:"desired"`
-	StopTimeout Duration     `json:"stop_timeout"`
+	WorkloadID string `json:"workload_id"`
+	Stack      string `json:"stack"`
+	Name       string `json:"name"`
+	Generation uint64 `json:"generation"`
+	// ContainerGeneration is an older generation whose container stays, because no later change affects it. Zero means
+	// that this generation needs a container of its own.
+	ContainerGeneration uint64       `json:"container_generation,omitempty"`
+	Desired             DesiredState `json:"desired"`
+	StopTimeout         Duration     `json:"stop_timeout"`
 
 	// Exactly one of Container and VM is set.
 	Container *Container `json:"container,omitempty"`
@@ -156,6 +159,20 @@ type Volume struct {
 // IsVM reports whether the workload is a VM.
 func (i Intent) IsVM() bool { return i.VM != nil }
 
+// NextGeneration begins a change that needs a new container.
+func (i *Intent) NextGeneration() {
+	i.Generation++
+	i.ContainerGeneration = 0
+}
+
+// InstanceGeneration returns the generation of the container that the intent wants.
+func (i Intent) InstanceGeneration() uint64 {
+	if i.ContainerGeneration != 0 {
+		return i.ContainerGeneration
+	}
+	return i.Generation
+}
+
 // Exclusive reports whether two containers of the workload must never run together, because they
 // would write to one volume or need the same port of the node.
 func (i Intent) Exclusive() bool {
@@ -193,6 +210,9 @@ func (i Intent) Validate() error {
 	}
 	if i.Generation == 0 {
 		return fmt.Errorf("workload %s: generation is zero", i.WorkloadID)
+	}
+	if i.ContainerGeneration > i.Generation || i.ContainerGeneration != 0 && i.IsVM() {
+		return fmt.Errorf("workload %s: container generation %d is not valid", i.WorkloadID, i.ContainerGeneration)
 	}
 	switch i.Desired {
 	case DesiredRunning, DesiredStopped, DesiredRemoved:

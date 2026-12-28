@@ -39,7 +39,7 @@ func (d *Driver) Create(ctx context.Context, request runtime.CreateRequest) (str
 	configuration := request.Intent.Container
 	labels := map[string]string{
 		labelAuthority: request.Authority, labelWorkload: request.Intent.WorkloadID,
-		labelGeneration: strconv.FormatUint(request.Intent.Generation, 10),
+		labelGeneration: strconv.FormatUint(request.Intent.InstanceGeneration(), 10),
 		labelName:       request.Intent.Stack + "/" + request.Intent.Name,
 		// Podman reports the tag of the image instead of its digest.
 		labelImage: request.Image, labelSecrets: string(secrets),

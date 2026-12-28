@@ -28,6 +28,8 @@ workloads:
 
 After `fk apply`, open `http://notes.local`. `fk show STACK/WORKLOAD` and the web UI show the address.
 
+A later change of the route does not restart the app. Only the first route and the removal of the last one can need a new container, because a route [isolates the app](manifest.md#network). `fk apply` shows this before the change.
+
 ## Which names work
 
 | Name | What it needs |
@@ -50,7 +52,7 @@ When another device already uses the name, the router does not announce it and w
 
 ## Open an app to the internet
 
-An app is private until its route has a public address. Then everybody on the internet can open it with HTTPS. Your home router needs no open port. There are two ways:
+An app is private until its route has a public address. Then everybody on the internet can open it with HTTPS. Your home router needs no open port. The app does not restart, but other containers of its stack can, because they [lose the local network](manifest.md#network). There are two ways:
 
 | | [Tailscale Funnel](#with-tailscale-funnel) | [Cloudflare Tunnel](#with-your-own-domain-through-cloudflare) |
 | --- | --- | --- |
@@ -92,7 +94,7 @@ Funnel has three ports, so a cluster can have three public apps:
 
 The certificate puts the name of the node and of your Tailscale network in a public list.
 
-To make the app private again, remove `public_port` and run `fk apply`. The router then answers strangers with "Nothing here". To close the port too, run `sudo tailscale funnel --https=443 off` on the node.
+To make the app private again, remove `public_port` and run `fk apply`. The router then cuts the open connections of strangers and answers them with "Nothing here". To close the port too, run `sudo tailscale funnel --https=443 off` on the node.
 
 ### With your own domain through Cloudflare
 
@@ -123,7 +125,7 @@ Within a minute, `fk show STACK/WORKLOAD` and the web UI show the public address
 - Use a name directly below your domain, such as `notes.example.com`. The free certificate does not cover `notes.home.example.com`.
 - Cloudflare limits the size of an upload, and its terms for the free plan do not allow an app that mainly sends video or other large files.
 
-To make the app private again, remove `public_host` and run `fk apply`. The router refuses strangers at once, and Firekeeper deletes the DNS record. `fk cloudflare disconnect` deletes the tunnel, all its records and the saved token. Delete the API token in your Cloudflare profile too.
+To make the app private again, remove `public_host` and run `fk apply`. The router cuts the open connections of strangers and refuses new ones, and Firekeeper deletes the DNS record. `fk cloudflare disconnect` deletes the tunnel, all its records and the saved token. Delete the API token in your Cloudflare profile too.
 
 ## Limits
 

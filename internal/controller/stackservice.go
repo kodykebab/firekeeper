@@ -115,7 +115,7 @@ func (s stackService) Remove(ctx context.Context, request *connect.Request[pb.Re
 			if intent.Desired == model.DesiredRemoved {
 				continue
 			}
-			intent.Generation++
+			intent.NextGeneration()
 			intent.Desired, intent.ForceStop, intent.ResolveOperation = model.DesiredRemoved, false, ""
 			job, err := tx.SaveIntent(intent, "remove")
 			if err != nil {

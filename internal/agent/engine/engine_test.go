@@ -89,13 +89,22 @@ func (n *node) want(name string, change func(*model.Intent)) {
 			Container:   &model.Container{Image: "example/" + name + ":1", MemoryBytes: 1 << 20},
 		}
 	}
-	intent.Generation++
+	intent.NextGeneration()
 	change(&intent)
 	n.intents[name] = intent
 	if err := n.accept(); err != nil {
 		n.t.Fatal(err)
 	}
 	n.engine.Wake()
+}
+
+// reroute changes only the route, as the controller does it.
+func (n *node) reroute(name, host string) {
+	n.t.Helper()
+	kept := n.intents[name].InstanceGeneration()
+	n.want(name, func(intent *model.Intent) {
+		intent.ContainerGeneration, intent.Route = kept, &model.Route{Host: host, Port: 80}
+	})
 }
 
 func (n *node) accept() error {
@@ -126,7 +135,7 @@ func (n *node) status(name string) model.WorkloadStatus {
 func (n *node) checkRunning(name string) {
 	n.t.Helper()
 	containers := n.runtime.Of(name)
-	if len(containers) != 1 || containers[0].State != model.ObservedRunning || containers[0].Generation != n.intents[name].Generation {
+	if len(containers) != 1 || containers[0].State != model.ObservedRunning || containers[0].Generation != n.intents[name].InstanceGeneration() {
 		n.t.Errorf("%s: containers %+v, status %+v", name, containers, n.status(name))
 	}
 	n.checkRules()

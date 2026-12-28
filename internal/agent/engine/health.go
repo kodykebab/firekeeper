@@ -117,7 +117,7 @@ func (e *Engine) health(ctx context.Context, input planner.Input) model.Health {
 	intent := input.Intent
 	var running *model.Instance
 	for index, instance := range input.Instances {
-		if instance.State == model.ObservedRunning && (intent.IsVM() || input.Record.Serves(instance, intent.Generation)) {
+		if instance.State == model.ObservedRunning && (intent.IsVM() || input.Record.Serves(instance, intent.InstanceGeneration())) {
 			running = &input.Instances[index]
 		}
 	}

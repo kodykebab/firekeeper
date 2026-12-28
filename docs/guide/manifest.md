@@ -62,7 +62,7 @@ A dependency only controls the order of the start. When it fails later, the work
 | `env` | None | Values, or secrets such as `{ secret: db-password }` |
 | `mounts` | None | See below |
 | `ports` | None | See below |
-| `lan` | `false` | `true` lets a container with `build` or `route` [connect to your local network](#network). Other containers always can. |
+| `lan` | `false` | `true` lets an [isolated container](#network) connect to your local network. Other containers always can. |
 
 A container has either `image` or `build`.
 

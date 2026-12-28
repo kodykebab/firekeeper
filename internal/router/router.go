@@ -29,6 +29,8 @@ const (
 // ErrNotReady means that the node answers, but the workload does not.
 var ErrNotReady = errors.New("the workload is not ready")
 
+var errPrivate = errors.New("the workload is private now")
+
 // Dial connects to the port of a route.
 type Dial func(context.Context, model.RouteTarget) (net.Conn, error)
 
@@ -52,7 +54,10 @@ type entry struct {
 }
 
 type backend struct {
-	target    model.RouteTarget
+	target model.RouteTarget
+	// open ends when the internet loses this workload. A new address of its node changes nothing.
+	open      context.Context
+	close     context.CancelFunc
 	transport *http.Transport
 	proxy     *httputil.ReverseProxy
 }
@@ -62,16 +67,21 @@ func New(dial Dial, log *slog.Logger) *Router {
 	return &Router{dial: dial, log: log, requests: make(chan struct{}, maximumRequests), publicRequests: make(chan struct{}, maximumRequests)}
 }
 
-// SetTargets replaces the routes. Open requests of a removed route continue.
+// SetTargets replaces the routes. It ends the open connections of strangers to a workload that is private now. At home, open
+// requests of a removed route continue.
 func (r *Router) SetTargets(targets []model.RouteTarget) {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
 	backends := map[entry]*backend{}
 	use := func(entry entry, target model.RouteTarget) {
-		if old := r.backends[entry]; old != nil && reflect.DeepEqual(old.target, target) {
+		old := r.backends[entry]
+		if old != nil && reflect.DeepEqual(old.target, target) {
 			backends[entry] = old
-		} else {
-			backends[entry] = r.newBackend(target, entry.host == "")
+			return
+		}
+		backends[entry] = r.newBackend(target, entry.host == "")
+		if old != nil && old.target.WorkloadID == target.WorkloadID {
+			backends[entry].open, backends[entry].close = old.open, old.close
 		}
 	}
 	for _, target := range targets {
@@ -84,8 +94,12 @@ func (r *Router) SetTargets(targets []model.RouteTarget) {
 		}
 	}
 	for entry, old := range r.backends {
-		if backends[entry] != old {
-			old.transport.CloseIdleConnections()
+		if backends[entry] == old {
+			continue
+		}
+		old.transport.CloseIdleConnections()
+		if entry.host == "" && (backends[entry] == nil || backends[entry].open != old.open) {
+			old.close()
 		}
 	}
 	r.backends = backends
@@ -141,10 +155,13 @@ func (r *Router) serve(writer http.ResponseWriter, request *http.Request, entry 
 	backend := r.backends[entry]
 	r.mutex.RUnlock()
 	if backend == nil {
-		showPage(writer, http.StatusNotFound, "Nothing here", "No app of this cluster uses this address.")
+		showNothing(writer)
 		return
 	}
-	backend.proxy.ServeHTTP(writer, request)
+	ctx, cancel := context.WithCancelCause(request.Context())
+	defer cancel(nil)
+	defer context.AfterFunc(backend.open, func() { cancel(errPrivate) })()
+	backend.proxy.ServeHTTP(writer, request.WithContext(ctx))
 }
 
 func (r *Router) newBackend(target model.RouteTarget, public bool) *backend {
@@ -178,6 +195,10 @@ func (r *Router) newBackend(target model.RouteTarget, public bool) *backend {
 			}
 		},
 		ErrorHandler: func(writer http.ResponseWriter, request *http.Request, err error) {
+			if context.Cause(request.Context()) == errPrivate {
+				showNothing(writer)
+				return
+			}
 			if request.Context().Err() != nil {
 				return // the visitor is gone
 			}
@@ -189,7 +210,8 @@ func (r *Router) newBackend(target model.RouteTarget, public bool) *backend {
 			fail(writer, request, name, err)
 		},
 	}
-	return &backend{target: target, transport: transport, proxy: proxy}
+	open, end := context.WithCancel(context.Background())
+	return &backend{target: target, open: open, close: end, transport: transport, proxy: proxy}
 }
 
 // dialError tells a missing connection from an app that failed during a request.
@@ -209,6 +231,10 @@ func fail(writer http.ResponseWriter, request *http.Request, name string, err er
 	default:
 		showPage(writer, http.StatusBadGateway, name+" gave no answer", "The app ended the connection before its answer was complete.")
 	}
+}
+
+func showNothing(writer http.ResponseWriter) {
+	showPage(writer, http.StatusNotFound, "Nothing here", "No app of this cluster uses this address.")
 }
 
 // showPage needs no escaping, because a host name of a route has only letters, digits, dots and hyphens.

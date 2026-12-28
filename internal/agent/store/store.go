@@ -150,7 +150,7 @@ func (s *Store) Workloads(ctx context.Context) ([]Workload, error) {
 		if err := json.Unmarshal([]byte(record), &workload.Record); err != nil {
 			return nil, fmt.Errorf("record of %s: %w", encoded.WorkloadID, err)
 		}
-		if recordGeneration != encoded.Generation {
+		if recordGeneration != workload.Intent.InstanceGeneration() {
 			workload.Record = workload.Record.ForNewGeneration()
 		}
 		if container := workload.Intent.Container; container != nil && container.Image == reference && container.Pull == pull {
@@ -190,7 +190,7 @@ func (s *Store) SaveRecord(ctx context.Context, intent model.Intent, record plan
 	_, err = s.database.ExecContext(ctx, `
 		INSERT INTO records VALUES (?, ?, ?)
 		ON CONFLICT (workload_id) DO UPDATE SET generation = excluded.generation, record = excluded.record`,
-		intent.WorkloadID, intent.Generation, string(content))
+		intent.WorkloadID, intent.InstanceGeneration(), string(content))
 	return err
 }
 

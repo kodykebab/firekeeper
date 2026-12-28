@@ -15,7 +15,7 @@ type Operation struct {
 	Target string `json:"target,omitempty"`
 }
 
-// Record is what the agent remembers about its work on one generation.
+// Record is what the agent remembers about its work on one generation of the container.
 type Record struct {
 	Starts      []time.Time `json:"starts,omitempty"`
 	Attempts    int         `json:"attempts,omitempty"`

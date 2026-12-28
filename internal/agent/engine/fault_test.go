@@ -133,7 +133,7 @@ func randomHistory(t *testing.T, random *rand.Rand) {
 }
 
 func (n *node) randomEvent(random *rand.Rand, name string) {
-	switch random.IntN(14) {
+	switch random.IntN(16) {
 	case 0:
 		n.want(name, func(intent *model.Intent) { intent.Desired = model.DesiredRunning })
 	case 1:
@@ -162,6 +162,8 @@ func (n *node) randomEvent(random *rand.Rand, name string) {
 		if old.Generation > 1 {
 			n.sendOldGeneration(name)
 		}
+	case 14, 15:
+		n.reroute(name, fmt.Sprintf("%s-%d.local", name, random.IntN(1000)))
 	}
 }
 

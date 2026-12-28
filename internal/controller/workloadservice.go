@@ -256,7 +256,7 @@ func (c *Controller) changeWorkload(tx *store.Tx, node store.Node, intent model.
 	if changed, err := change.edit(&intent); err != nil || !changed {
 		return "", err
 	}
-	intent.Generation++
+	intent.NextGeneration()
 	job, err := tx.SaveIntent(intent, change.kind)
 	if err != nil {
 		return "", err

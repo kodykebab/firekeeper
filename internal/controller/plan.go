@@ -120,7 +120,7 @@ func isPublic(wanted manifest.Stack, saved []store.Workload) bool {
 }
 
 func (c plannedChange) replacesContainer() bool {
-	return c.kind == pb.PlannedChange_PLANNED_CHANGE_UPDATE && c.intent.Container != nil && c.intent.Desired == model.DesiredRunning
+	return c.kind == pb.PlannedChange_PLANNED_CHANGE_UPDATE && c.intent.Container != nil && c.intent.ContainerGeneration == 0 && c.intent.Desired == model.DesiredRunning
 }
 
 func planWorkload(existing map[string]model.Intent, wanted manifest.Workload, pull bool) (plannedChange, error) {
@@ -137,6 +137,7 @@ func planWorkload(existing map[string]model.Intent, wanted manifest.Workload, pu
 		return plannedChange{}, invalid("%s/%s cannot change between a container and a VM", intent.Stack, intent.Name)
 	}
 	intent.WorkloadID, intent.Generation, intent.Restart = old.WorkloadID, old.Generation, old.Restart
+	intent.ContainerGeneration = old.ContainerGeneration
 	if !wanted.StateSet {
 		intent.Desired = old.Desired
 	}
@@ -159,7 +160,11 @@ func planWorkload(existing map[string]model.Intent, wanted manifest.Workload, pu
 	if len(fields) == 0 {
 		return plannedChange{kind: pb.PlannedChange_PLANNED_CHANGE_NONE, intent: old}, nil
 	}
-	intent.Generation++
+	intent.NextGeneration()
+	// Only the router uses the route, but the first one can isolate the container.
+	if intent.Container != nil && slices.Equal(fields, []string{"route"}) && intent.Isolated() == old.Isolated() {
+		intent.ContainerGeneration = old.InstanceGeneration()
+	}
 	return plannedChange{kind: pb.PlannedChange_PLANNED_CHANGE_UPDATE, intent: intent, fields: fields}, nil
 }
 

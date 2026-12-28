@@ -29,6 +29,45 @@ func (n *node) serve(name string) {
 	n.runtime.Serve(name, func(connection net.Conn) { io.Copy(io.Discard, connection); connection.Close() })
 }
 
+// TestRouteChange checks that a change of only the route touches no container, whatever its state.
+func TestRouteChange(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := newNode(t)
+		defer func() { n.stop() }()
+		n.serve("web")
+		n.want("web", rests)
+		time.Sleep(time.Minute)
+		quiet := func(when string) {
+			t.Helper()
+			before := n.runtime.Calls()
+			n.reroute("web", when+".local")
+			time.Sleep(time.Minute)
+			n.kill()
+			n.start()
+			time.Sleep(time.Minute)
+			if calls := n.runtime.Calls(); !slices.Equal(calls, before) {
+				t.Errorf("%s: the new route caused %q", when, calls[len(before):])
+			}
+			if status := n.status("web"); !status.Converged || status.ObservedGeneration != n.intents["web"].Generation {
+				t.Errorf("%s: %+v", when, status)
+			}
+			n.checkRules()
+		}
+		quiet("running")
+		time.Sleep(11 * time.Minute)
+		n.checkAsleep("web")
+		quiet("frozen")
+		time.Sleep(2 * time.Hour)
+		n.checkAtRest("web")
+		quiet("at-rest")
+
+		// The next change of the container still replaces it.
+		n.want("web", func(intent *model.Intent) { intent.Container.CPUs = 1 })
+		time.Sleep(time.Minute)
+		n.checkRunning("web")
+	})
+}
+
 func TestStopAfterFreeze(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		n := newNode(t)

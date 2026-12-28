@@ -300,7 +300,7 @@ func (d difference) controllerVersion() (model.EncodedIntent, error) {
 	if d.agent != nil {
 		intent.Generation = max(intent.Generation, d.agent.Generation)
 	}
-	intent.Generation++
+	intent.NextGeneration()
 	intent.ForceStop = false // an old forced stop must not run again
 	return model.NewEncodedIntent(intent)
 }

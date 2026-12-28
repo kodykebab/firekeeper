@@ -129,6 +129,16 @@ stopped() {
 	wait_for "a clean stop of the frozen container" "sudo grep stopped /srv/data/notes/sleeper"
 }
 
+# reroute checks that a new public name leaves the containers alone.
+reroute() {
+	before=$(podman ps -q --no-trunc | sort)
+	sed -i 's/web.example.com/www.example.com/' demo.yaml
+	fk apply -f demo.yaml --yes --wait
+	wait_for "the new name reaches the app" "sudo curl -s --unix-socket /run/firekeeper-agent/public.sock http://www.example.com | grep nginx"
+	[ "$(podman ps -q --no-trunc | sort)" = "$before" ] || { echo "FAILED: a new name replaced a container" >&2; exit 1; }
+	echo "ok: a new name keeps the containers"
+}
+
 # tunnel runs a program with the name cloudflared, which tries what a stranger in the Cloudflare account could try.
 tunnel() {
 	sudo tee /usr/local/bin/cloudflared >/dev/null <<-EOF

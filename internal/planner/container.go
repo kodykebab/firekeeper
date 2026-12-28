@@ -37,10 +37,10 @@ func (in Input) sortInstances() (current *model.Instance, older []model.Instance
 		}
 		seen[instance.Generation] = true
 		switch {
-		case instance.Generation > in.Intent.Generation:
+		case instance.Generation > in.Intent.InstanceGeneration():
 			decision := block(model.ReasonNewerGeneration, "a container of a newer generation exists")
 			return nil, nil, &decision
-		case instance.Generation < in.Intent.Generation:
+		case instance.Generation < in.Intent.InstanceGeneration():
 			older = append(older, instance)
 		default:
 			current = &in.Instances[index]
@@ -168,7 +168,7 @@ func (in Input) Asleep() bool {
 
 func (in Input) current() *model.Instance {
 	for index, instance := range in.Instances {
-		if instance.Generation == in.Intent.Generation {
+		if instance.Generation == in.Intent.InstanceGeneration() {
 			return &in.Instances[index]
 		}
 	}
