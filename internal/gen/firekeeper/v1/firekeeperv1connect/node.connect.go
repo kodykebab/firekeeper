@@ -52,6 +52,13 @@ const (
 	// NodeServiceSetBuildLimitsProcedure is the fully-qualified name of the NodeService's
 	// SetBuildLimits RPC.
 	NodeServiceSetBuildLimitsProcedure = "/firekeeper.v1.NodeService/SetBuildLimits"
+	// NodeServiceSetHostSleepProcedure is the fully-qualified name of the NodeService's SetHostSleep
+	// RPC.
+	NodeServiceSetHostSleepProcedure = "/firekeeper.v1.NodeService/SetHostSleep"
+	// NodeServiceTestWakeProcedure is the fully-qualified name of the NodeService's TestWake RPC.
+	NodeServiceTestWakeProcedure = "/firekeeper.v1.NodeService/TestWake"
+	// NodeServiceWakeHostProcedure is the fully-qualified name of the NodeService's WakeHost RPC.
+	NodeServiceWakeHostProcedure = "/firekeeper.v1.NodeService/WakeHost"
 	// NodeServiceRecoverProcedure is the fully-qualified name of the NodeService's Recover RPC.
 	NodeServiceRecoverProcedure = "/firekeeper.v1.NodeService/Recover"
 	// NodeServiceTakeSnapshotProcedure is the fully-qualified name of the NodeService's TakeSnapshot
@@ -81,6 +88,12 @@ type NodeServiceClient interface {
 	SetHold(context.Context, *connect.Request[v1.SetHoldRequest]) (*connect.Response[v1.SetHoldResponse], error)
 	// Changes the limits of the next builds on the node. A running build keeps its own.
 	SetBuildLimits(context.Context, *connect.Request[v1.SetBuildLimitsRequest]) (*connect.Response[v1.SetBuildLimitsResponse], error)
+	// Changes when the host sleeps. It needs a wake test that passed.
+	SetHostSleep(context.Context, *connect.Request[v1.SetHostSleepRequest]) (*connect.Response[v1.SetHostSleepResponse], error)
+	// Suspends the host once and wakes it. The reply comes at once, and HostSleep.test shows the result.
+	TestWake(context.Context, *connect.Request[v1.TestWakeRequest]) (*connect.Response[v1.TestWakeResponse], error)
+	// Wakes a host and waits until its agent is connected.
+	WakeHost(context.Context, *connect.Request[v1.WakeHostRequest]) (*connect.Response[v1.WakeHostResponse], error)
 	Recover(context.Context, *connect.Request[v1.RecoverRequest]) (*connect.Response[v1.RecoverResponse], error)
 	// Makes an encrypted snapshot of the controller now and sends it. The nodes fetch it too, and Node.snapshot_at shows
 	// which one has it.
@@ -140,6 +153,24 @@ func NewNodeServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(nodeServiceMethods.ByName("SetBuildLimits")),
 			connect.WithClientOptions(opts...),
 		),
+		setHostSleep: connect.NewClient[v1.SetHostSleepRequest, v1.SetHostSleepResponse](
+			httpClient,
+			baseURL+NodeServiceSetHostSleepProcedure,
+			connect.WithSchema(nodeServiceMethods.ByName("SetHostSleep")),
+			connect.WithClientOptions(opts...),
+		),
+		testWake: connect.NewClient[v1.TestWakeRequest, v1.TestWakeResponse](
+			httpClient,
+			baseURL+NodeServiceTestWakeProcedure,
+			connect.WithSchema(nodeServiceMethods.ByName("TestWake")),
+			connect.WithClientOptions(opts...),
+		),
+		wakeHost: connect.NewClient[v1.WakeHostRequest, v1.WakeHostResponse](
+			httpClient,
+			baseURL+NodeServiceWakeHostProcedure,
+			connect.WithSchema(nodeServiceMethods.ByName("WakeHost")),
+			connect.WithClientOptions(opts...),
+		),
 		recover: connect.NewClient[v1.RecoverRequest, v1.RecoverResponse](
 			httpClient,
 			baseURL+NodeServiceRecoverProcedure,
@@ -164,6 +195,9 @@ type nodeServiceClient struct {
 	list           *connect.Client[v1.NodeServiceListRequest, v1.NodeServiceListResponse]
 	setHold        *connect.Client[v1.SetHoldRequest, v1.SetHoldResponse]
 	setBuildLimits *connect.Client[v1.SetBuildLimitsRequest, v1.SetBuildLimitsResponse]
+	setHostSleep   *connect.Client[v1.SetHostSleepRequest, v1.SetHostSleepResponse]
+	testWake       *connect.Client[v1.TestWakeRequest, v1.TestWakeResponse]
+	wakeHost       *connect.Client[v1.WakeHostRequest, v1.WakeHostResponse]
 	recover        *connect.Client[v1.RecoverRequest, v1.RecoverResponse]
 	takeSnapshot   *connect.Client[v1.TakeSnapshotRequest, v1.TakeSnapshotResponse]
 }
@@ -203,6 +237,21 @@ func (c *nodeServiceClient) SetBuildLimits(ctx context.Context, req *connect.Req
 	return c.setBuildLimits.CallUnary(ctx, req)
 }
 
+// SetHostSleep calls firekeeper.v1.NodeService.SetHostSleep.
+func (c *nodeServiceClient) SetHostSleep(ctx context.Context, req *connect.Request[v1.SetHostSleepRequest]) (*connect.Response[v1.SetHostSleepResponse], error) {
+	return c.setHostSleep.CallUnary(ctx, req)
+}
+
+// TestWake calls firekeeper.v1.NodeService.TestWake.
+func (c *nodeServiceClient) TestWake(ctx context.Context, req *connect.Request[v1.TestWakeRequest]) (*connect.Response[v1.TestWakeResponse], error) {
+	return c.testWake.CallUnary(ctx, req)
+}
+
+// WakeHost calls firekeeper.v1.NodeService.WakeHost.
+func (c *nodeServiceClient) WakeHost(ctx context.Context, req *connect.Request[v1.WakeHostRequest]) (*connect.Response[v1.WakeHostResponse], error) {
+	return c.wakeHost.CallUnary(ctx, req)
+}
+
 // Recover calls firekeeper.v1.NodeService.Recover.
 func (c *nodeServiceClient) Recover(ctx context.Context, req *connect.Request[v1.RecoverRequest]) (*connect.Response[v1.RecoverResponse], error) {
 	return c.recover.CallUnary(ctx, req)
@@ -223,6 +272,12 @@ type NodeServiceHandler interface {
 	SetHold(context.Context, *connect.Request[v1.SetHoldRequest]) (*connect.Response[v1.SetHoldResponse], error)
 	// Changes the limits of the next builds on the node. A running build keeps its own.
 	SetBuildLimits(context.Context, *connect.Request[v1.SetBuildLimitsRequest]) (*connect.Response[v1.SetBuildLimitsResponse], error)
+	// Changes when the host sleeps. It needs a wake test that passed.
+	SetHostSleep(context.Context, *connect.Request[v1.SetHostSleepRequest]) (*connect.Response[v1.SetHostSleepResponse], error)
+	// Suspends the host once and wakes it. The reply comes at once, and HostSleep.test shows the result.
+	TestWake(context.Context, *connect.Request[v1.TestWakeRequest]) (*connect.Response[v1.TestWakeResponse], error)
+	// Wakes a host and waits until its agent is connected.
+	WakeHost(context.Context, *connect.Request[v1.WakeHostRequest]) (*connect.Response[v1.WakeHostResponse], error)
 	Recover(context.Context, *connect.Request[v1.RecoverRequest]) (*connect.Response[v1.RecoverResponse], error)
 	// Makes an encrypted snapshot of the controller now and sends it. The nodes fetch it too, and Node.snapshot_at shows
 	// which one has it.
@@ -278,6 +333,24 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(nodeServiceMethods.ByName("SetBuildLimits")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nodeServiceSetHostSleepHandler := connect.NewUnaryHandler(
+		NodeServiceSetHostSleepProcedure,
+		svc.SetHostSleep,
+		connect.WithSchema(nodeServiceMethods.ByName("SetHostSleep")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nodeServiceTestWakeHandler := connect.NewUnaryHandler(
+		NodeServiceTestWakeProcedure,
+		svc.TestWake,
+		connect.WithSchema(nodeServiceMethods.ByName("TestWake")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nodeServiceWakeHostHandler := connect.NewUnaryHandler(
+		NodeServiceWakeHostProcedure,
+		svc.WakeHost,
+		connect.WithSchema(nodeServiceMethods.ByName("WakeHost")),
+		connect.WithHandlerOptions(opts...),
+	)
 	nodeServiceRecoverHandler := connect.NewUnaryHandler(
 		NodeServiceRecoverProcedure,
 		svc.Recover,
@@ -306,6 +379,12 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 			nodeServiceSetHoldHandler.ServeHTTP(w, r)
 		case NodeServiceSetBuildLimitsProcedure:
 			nodeServiceSetBuildLimitsHandler.ServeHTTP(w, r)
+		case NodeServiceSetHostSleepProcedure:
+			nodeServiceSetHostSleepHandler.ServeHTTP(w, r)
+		case NodeServiceTestWakeProcedure:
+			nodeServiceTestWakeHandler.ServeHTTP(w, r)
+		case NodeServiceWakeHostProcedure:
+			nodeServiceWakeHostHandler.ServeHTTP(w, r)
 		case NodeServiceRecoverProcedure:
 			nodeServiceRecoverHandler.ServeHTTP(w, r)
 		case NodeServiceTakeSnapshotProcedure:
@@ -345,6 +424,18 @@ func (UnimplementedNodeServiceHandler) SetHold(context.Context, *connect.Request
 
 func (UnimplementedNodeServiceHandler) SetBuildLimits(context.Context, *connect.Request[v1.SetBuildLimitsRequest]) (*connect.Response[v1.SetBuildLimitsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.NodeService.SetBuildLimits is not implemented"))
+}
+
+func (UnimplementedNodeServiceHandler) SetHostSleep(context.Context, *connect.Request[v1.SetHostSleepRequest]) (*connect.Response[v1.SetHostSleepResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.NodeService.SetHostSleep is not implemented"))
+}
+
+func (UnimplementedNodeServiceHandler) TestWake(context.Context, *connect.Request[v1.TestWakeRequest]) (*connect.Response[v1.TestWakeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.NodeService.TestWake is not implemented"))
+}
+
+func (UnimplementedNodeServiceHandler) WakeHost(context.Context, *connect.Request[v1.WakeHostRequest]) (*connect.Response[v1.WakeHostResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.NodeService.WakeHost is not implemented"))
 }
 
 func (UnimplementedNodeServiceHandler) Recover(context.Context, *connect.Request[v1.RecoverRequest]) (*connect.Response[v1.RecoverResponse], error) {

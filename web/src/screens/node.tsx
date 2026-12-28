@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { type Difference, type Node, Winner } from "../gen/firekeeper/v1/node_pb";
 import { change, deadline, events, ifAllowed, nodes, workloads } from "../api";
 import { buildLimitsText, ChangeBuildLimits } from "../buildlimits";
+import { HostSleepActions, hostSleepText, StaysAwake, wakeTestText } from "../hostsleep";
 import { Loaded, Notice, useLive } from "../live";
 import { Metrics } from "../metrics";
 import { Confirm, Facts, Rows, Screen, Section, useAction } from "../parts";
@@ -43,12 +44,15 @@ export function NodeScreen() {
                   ["System", node.operatingSystem],
                   ["Memory", node.memoryBytes ? bytes(node.memoryBytes) : ""],
                   ["Builds", buildLimitsText(node)],
+                  ["Host sleep", node.sleep ? hostSleepText(node.sleep) : ""],
+                  ["Wake test", node.sleep ? wakeTestText(node.sleep) : ""],
                   ["Agent", node.agentVersion],
                   ["Addresses", node.addresses.join(", ")],
                   ["Controller snapshot", node.snapshotAt ? localTime(node.snapshotAt) : "none"],
                   ["Fingerprint", <code>{node.fingerprint}</code>],
                 ]}
               />
+              {node.sleep && <StaysAwake sleep={node.sleep} />}
             </section>
             {node.reasons.includes("RECOVERY_HOLD") && <Recovery node={node} refresh={live.refresh} />}
             <Section title="Workloads">
@@ -103,6 +107,7 @@ function NodeActions({ node, stacks, refresh }: { node: Node; stacks: string[]; 
         {node.approved && node.buildLimits && node.defaultBuildLimits && (
           <ChangeBuildLimits node={node} limits={node.buildLimits} defaults={node.defaultBuildLimits} refresh={refresh} />
         )}
+        {node.approved && node.sleep && <HostSleepActions node={node} sleep={node.sleep} refresh={refresh} />}
         <Confirm
           label="Remove node"
           title={`Remove ${node.name}?`}

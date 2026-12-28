@@ -5,7 +5,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: "list",
-  use: { baseURL: "http://127.0.0.1:4173", trace: "retain-on-failure" },
+  // Without this, a check of the contrast can see a color in the middle of its transition.
+  use: { baseURL: "http://127.0.0.1:4173", trace: "retain-on-failure", contextOptions: { reducedMotion: "reduce" } },
   webServer: { command: "npx vite preview --host 127.0.0.1 --port 4173 --strictPort", url: "http://127.0.0.1:4173" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },

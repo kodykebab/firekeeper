@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { ChannelService } from "../src/gen/firekeeper/v1/channel_pb";
+import { Connectivity } from "../src/gen/firekeeper/v1/common_pb";
 import { DiscoveryService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
 import { StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { EventService, WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
@@ -159,6 +160,55 @@ test("a node on another machine needs a new approval", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "They are the same" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   expect(controller.sent("Approve")[0].id).toBe("n-arch");
+});
+
+test("a host sleeps only after a wake test that passed", async ({ page }) => {
+  const controller = clusterIn("blocked").on(NodeService.method.testWake, () => ({}));
+  await controller.attach(page);
+  await page.goto("/nodes/arch");
+  await expect(page.getByText("no packet woke the host")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Host sleep" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Test wake" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("somebody must switch it on")).toBeVisible();
+  await expectUsable(page);
+  await dialog.getByRole("button", { name: "Suspend and wake" }).click();
+  await expect(dialog).toBeHidden();
+  expect(controller.sent("TestWake")[0].id).toBe("n-arch");
+});
+
+test("the time before a host sleeps can change", async ({ page }) => {
+  const controller = clusterIn("fresh").on(NodeService.method.setHostSleep, () => ({}));
+  await controller.attach(page);
+  await page.goto("/nodes/arch");
+  await expect(page.getByText("ada is logged in")).toBeVisible();
+  const change = async (minutes: string, names: string) => {
+    await page.getByRole("button", { name: "Host sleep" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Minutes without use").fill(minutes);
+    await dialog.getByLabel("Other containers and VMs that may run").fill(names);
+    await expectUsable(page);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+  };
+  await change("45", "pihole, shop-db-1");
+  await change("", "");
+  const [later, never] = controller.sent("SetHostSleep");
+  expect(later).toMatchObject({ id: "n-arch", ignored: ["pihole", "shop-db-1"] });
+  expect(later.after.seconds).toBe(2_700n);
+  expect(never.after).toBeUndefined();
+});
+
+test("a sleeping host can wake", async ({ page }) => {
+  const controller = clusterIn("fresh").on(NodeService.method.wakeHost, () => ({}));
+  const sleeping = { id: "n-attic", name: "attic", approved: true, connectivity: Connectivity.SLEEPING, announcedSleepAt: { seconds: 1_790_000_000n, nanos: 0 }, sleep: {} };
+  controller.on(NodeService.method.get, () => ({ node: sleeping }));
+  await controller.attach(page);
+  await page.goto("/nodes/attic");
+  await expect(page.getByText("Sleeping", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Wake host" }).click();
+  await expect.poll(() => controller.sent("WakeHost").length).toBe(1);
+  await expectUsable(page);
 });
 
 test("the removal of a lost node names its stacks", async ({ page }) => {

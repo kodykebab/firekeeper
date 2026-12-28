@@ -68,9 +68,14 @@ type Agent struct {
 	backups    *backups
 	// building holds a token while a build runs.
 	building chan struct{}
-	// moved gets a value when the controller has a new address.
-	moved    chan struct{}
-	sleeping chan announcement
+	// connectNow gets a value when the controller moved or the host resumed, so the next session does not wait.
+	connectNow chan struct{}
+	sleeping   chan announcement
+	// suspender is nil on a host without logind.
+	suspender Suspender
+	sendWake  func(context.Context, model.NetworkCard) error
+	// networkCard is the option NetworkCard.
+	networkCard func() (model.NetworkCard, error)
 	// heard is the time of the last message of the controller. Only connect uses it.
 	heard time.Time
 }
@@ -154,6 +159,12 @@ type Options struct {
 	// WatchHost calls the handler before the host sleeps or stops. It ends with the context.
 	// Without it, only the age of a scan protects the workloads after a sleep.
 	WatchHost func(context.Context, logind.Handler)
+	// Suspender is nil on a host that the agent cannot suspend.
+	Suspender Suspender
+	// NetworkCard returns the card that other hosts can wake.
+	NetworkCard func() (model.NetworkCard, error)
+	// SendWake sends a packet that wakes the host with this card.
+	SendWake func(context.Context, model.NetworkCard) error
 	// ImageDirectory is empty on a node that does not keep the images of deployed apps.
 	ImageDirectory string
 	// Registry is where the runtime of this host finds the images.
@@ -194,8 +205,9 @@ func Run(ctx context.Context, options Options) error {
 	}
 	agent := &Agent{
 		store: database, containers: containers, key: key, log: options.Log, host: options.Host,
-		processID: uuid.NewString(), published: make(chan struct{}, 1), sleeping: make(chan announcement), moved: make(chan struct{}, 1),
+		processID: uuid.NewString(), published: make(chan struct{}, 1), sleeping: make(chan announcement), connectNow: make(chan struct{}, 1),
 		directory: options.Directory, snapshots: snapshotDirectory(options.Directory), images: newImages(options, key, database), building: make(chan struct{}, 1),
+		suspender: options.Suspender, sendWake: options.SendWake, networkCard: options.NetworkCard,
 	}
 	agent.engine = engine.New(engine.Options{
 		Store: database, Containers: containers, VMs: options.VMs, Log: options.Log, CheckVolume: options.CheckVolume, Changed: agent.publish,
@@ -281,7 +293,7 @@ func (a *Agent) connect(ctx context.Context) {
 		a.log.Warn("the session ended", "error", err, "retry_in", pause.Round(time.Millisecond).String())
 		select {
 		case <-ctx.Done():
-		case <-a.moved:
+		case <-a.connectNow:
 			delay = time.Second
 		case <-time.After(pause):
 		}
@@ -316,7 +328,8 @@ func (a *Agent) session(ctx context.Context) error {
 	}
 	live := &session{Agent: a, stream: stream, received: make(chan *pb.SessionResponse), failed: make(chan error, 1),
 		service: service, addresses: register.GetAddresses(), publicAddresses: register.GetPublicAddresses(), logs: map[string]context.CancelFunc{}, logsEnded: make(chan string), fetching: make(chan struct{}, 1),
-		sent: sentObservation{minutes: a.heard.Add(-overlap), wakes: a.heard.Add(-overlap)}}
+		sent:  sentObservation{minutes: a.heard.Add(-overlap), wakes: a.heard.Add(-overlap)},
+		sleep: hostSleep{suspended: make(chan error, 1)}}
 	go live.receive(ctx)
 	if err := live.send(&pb.SessionRequest{Message: &pb.SessionRequest_Register{Register: register}}); err != nil {
 		return err
@@ -338,6 +351,11 @@ func (a *Agent) register(ctx context.Context) (*pb.Register, error) {
 		AgentVersion: Version, MemoryBytes: a.host.MemoryBytes, Addresses: a.access.listen(ctx), OperatingSystem: a.host.OperatingSystem,
 		Architecture: goruntime.GOARCH, KeepsImages: a.images.open(), RouterAddress: a.routes.address,
 		PublicAddresses: a.routes.publicAddresses(ctx),
+	}
+	if card, err := a.networkCard(); err != nil {
+		a.log.Debug("no other host can wake this one", "error", err)
+	} else {
+		message.NetworkCard = wire.FromNetworkCard(card)
 	}
 	for _, encoded := range intents {
 		message.Workloads = append(message.Workloads, &pb.KnownWorkload{WorkloadId: encoded.WorkloadID, Generation: encoded.Generation, Hash: encoded.Hash})
@@ -372,11 +390,15 @@ func (a *Agent) move(ctx context.Context, move tunnel.Move) error {
 		return err
 	}
 	a.log.Info("the controller moved", "addresses", move.Addresses)
+	a.reconnect()
+	return nil
+}
+
+func (a *Agent) reconnect() {
 	select {
-	case a.moved <- struct{}{}:
+	case a.connectNow <- struct{}{}:
 	default:
 	}
-	return nil
 }
 
 // SetController changes the addresses of the controller, also while the agent runs. Its key stays.

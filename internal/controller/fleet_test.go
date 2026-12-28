@@ -35,47 +35,47 @@ func TestFreshness(t *testing.T) {
 		fresh bool
 	}{
 		"prompt report": {func(f *fleet, s *session) {
-			f.report(s, f.challenge(s), time.Second, running(1), nil)
+			f.report(s, f.challenge(s), time.Second, running(1), nil, nil)
 		}, true},
 		"delayed report": {func(f *fleet, s *session) {
 			value := f.challenge(s)
 			time.Sleep(46 * time.Second)
-			f.report(s, value, 0, running(1), nil)
+			f.report(s, value, 0, running(1), nil, nil)
 		}, false},
 		"old sample in a prompt report": {func(f *fleet, s *session) {
-			f.report(s, f.challenge(s), 46*time.Second, running(1), nil)
+			f.report(s, f.challenge(s), 46*time.Second, running(1), nil, nil)
 		}, false},
 		"sample from the future": {func(f *fleet, s *session) {
-			f.report(s, f.challenge(s), -time.Second, running(1), nil)
+			f.report(s, f.challenge(s), -time.Second, running(1), nil, nil)
 		}, false},
 		"unknown challenge": {func(f *fleet, s *session) {
 			f.challenge(s)
-			f.report(s, []byte("guess"), 0, running(1), nil)
+			f.report(s, []byte("guess"), 0, running(1), nil, nil)
 		}, false},
 		"challenge of an earlier session": {func(f *fleet, s *session) {
 			value := f.challenge(s)
-			f.report(open(t, f, "p"), value, 0, running(1), nil)
+			f.report(open(t, f, "p"), value, 0, running(1), nil, nil)
 		}, false},
 		"replay on a replaced session": {func(f *fleet, s *session) {
 			value := f.challenge(s)
 			open(t, f, "p")
-			f.report(s, value, 0, running(1), nil)
+			f.report(s, value, 0, running(1), nil, nil)
 		}, false},
 		"time passes": {func(f *fleet, s *session) {
-			f.report(s, f.challenge(s), 0, running(1), nil)
+			f.report(s, f.challenge(s), 0, running(1), nil, nil)
 			time.Sleep(45 * time.Second)
 		}, false},
 		"the session ends": {func(f *fleet, s *session) {
-			f.report(s, f.challenge(s), 0, running(1), nil)
+			f.report(s, f.challenge(s), 0, running(1), nil, nil)
 			f.close(s)
 		}, false},
 		"the host announces sleep": {func(f *fleet, s *session) {
-			f.report(s, f.challenge(s), 0, running(1), nil)
+			f.report(s, f.challenge(s), 0, running(1), nil, nil)
 			f.announceSleep(s)
 		}, false},
 		"the runtime stops answering": {func(f *fleet, s *session) {
-			f.report(s, f.challenge(s), 0, running(1), nil)
-			f.report(s, f.challenge(s), 0, []model.WorkloadStatus{{WorkloadID: "w", AcceptedGeneration: 1, State: model.ObservedUnknown}}, nil)
+			f.report(s, f.challenge(s), 0, running(1), nil, nil)
+			f.report(s, f.challenge(s), 0, []model.WorkloadStatus{{WorkloadID: "w", AcceptedGeneration: 1, State: model.ObservedUnknown}}, nil, nil)
 		}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -104,11 +104,11 @@ func TestConnectivity(t *testing.T) {
 		want("before the first session", pb.Connectivity_CONNECTIVITY_UNKNOWN)
 		s := open(t, f, "p")
 		want("after the registration", pb.Connectivity_CONNECTIVITY_RECOVERING)
-		f.report(s, f.challenge(s), 0, running(1), nil)
+		f.report(s, f.challenge(s), 0, running(1), nil, nil)
 		want("after the inventory", pb.Connectivity_CONNECTIVITY_ONLINE)
 		time.Sleep(30 * time.Second)
 		want("30 seconds of silence", pb.Connectivity_CONNECTIVITY_STALE)
-		f.report(s, f.challenge(s), 0, running(1), nil)
+		f.report(s, f.challenge(s), 0, running(1), nil, nil)
 		f.close(s)
 		want("a lost session", pb.Connectivity_CONNECTIVITY_STALE)
 		time.Sleep(61 * time.Second)

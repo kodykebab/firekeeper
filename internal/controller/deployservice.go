@@ -44,6 +44,9 @@ func (s deployService) Deploy(ctx context.Context, stream *deployStream) error {
 	limits := node.BuildLimits.OrDefault(node.Information.MemoryBytes)
 	ctx, cancel := context.WithTimeout(ctx, limits.Time+deployMargin)
 	defer cancel()
+	if err := s.awaken(ctx, node); err != nil {
+		return err
+	}
 	open, err := s.fleet.openBuild(node, intent.WorkloadID, intent.Container.Build.Dockerfile)
 	if err != nil {
 		return connect.NewError(connect.CodeFailedPrecondition, err)

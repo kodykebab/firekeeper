@@ -125,11 +125,7 @@ func (c *Controller) findings(tx *store.Tx, startedAt, now time.Time) ([]finding
 		if !node.Approved {
 			continue
 		}
-		found, err := c.nodeFinding(tx, node, now.Sub(startedAt))
-		if err != nil {
-			return nil, err
-		}
-		findings = append(findings, found)
+		findings = append(findings, c.nodeFinding(node, now.Sub(startedAt)))
 		workloads, err := tx.NodeWorkloads(node.ID)
 		if err != nil {
 			return nil, err
@@ -146,21 +142,19 @@ func (c *Controller) findings(tx *store.Tx, startedAt, now time.Time) ([]finding
 	return append(findings, backups...), err
 }
 
-func (c *Controller) nodeFinding(tx *store.Tx, node store.Node, running time.Duration) (finding, error) {
+func (c *Controller) nodeFinding(node store.Node, running time.Duration) finding {
 	found := finding{id: "node/" + node.ID, problem: model.Problem{Name: "The node " + node.Name, Node: node.Name}}
 	live := c.fleet.node(node.ID)
 	lost := live.heartbeatAge > unreachableAge
 	if !live.heard {
 		// The controller started without this node.
-		lost = running > unreachableAge
-		asleep, err := tx.AnnouncedSleep(node.Name)
-		if err != nil || asleep || !lost {
-			return found, err
+		if lost = running > unreachableAge; !lost {
+			return found
 		}
 	}
 	reason := slices.IndexFunc(live.reasons, func(reason string) bool { return slices.Contains(nodeReasons, reason) })
 	switch {
-	case !live.sleepAnnounced.IsZero(), slices.Contains(live.reasons, string(model.ReasonMaintenance)):
+	case live.sleeping(), slices.Contains(live.reasons, string(model.ReasonMaintenance)):
 	case lost:
 		found.condition, found.problem.Text = conditionBad, "does not answer"
 	case reason >= 0:
@@ -168,7 +162,7 @@ func (c *Controller) nodeFinding(tx *store.Tx, node store.Node, running time.Dur
 	default:
 		found.condition = conditionGood
 	}
-	return found, nil
+	return found
 }
 
 func workloadFinding(view *pb.Workload) finding {

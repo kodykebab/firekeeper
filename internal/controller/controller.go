@@ -42,6 +42,9 @@ type Controller struct {
 	// tailnetAddresses is nil until the state of the tailnet is known.
 	tailnetAddresses atomic.Pointer[[]string]
 	publicNames      publicNames
+	// wakeNow makes the loop wakeHosts look at once.
+	wakeNow   chan struct{}
+	wakeTests chan store.Node
 }
 
 // Open loads the state of an initialized controller. cloudflareURL is the address of the API of Cloudflare.
@@ -75,11 +78,35 @@ func Open(configuration Configuration, tailnet Tailnet, cloudflareURL string, lo
 	if err != nil {
 		return nil, errors.Join(err, database.Close())
 	}
-	return &Controller{
+	controller := &Controller{
 		configuration: configuration, store: database, key: key, secrets: secrets, log: log, fleet: newFleet(),
 		snapshots: snapshots, tailnet: tailnet, epoch: authority.Epoch, metrics: history,
-		publicNames: publicNames{url: cloudflareURL},
-	}, nil
+		publicNames: publicNames{url: cloudflareURL}, wakeNow: make(chan struct{}, 1), wakeTests: make(chan store.Node, 1),
+	}
+	if err := controller.recallSleep(); err != nil {
+		return nil, errors.Join(err, controller.Close())
+	}
+	return controller, nil
+}
+
+// recallSleep keeps a host that sleeps from looking lost after a restart.
+func (c *Controller) recallSleep() error {
+	return c.store.Read(context.Background(), func(tx *store.Tx) error {
+		nodes, err := tx.Nodes()
+		if err != nil {
+			return err
+		}
+		for _, node := range nodes {
+			at, err := tx.AnnouncedSleep(node.Name)
+			if err != nil {
+				return err
+			}
+			if !at.IsZero() {
+				c.fleet.recallSleep(node.ID, at)
+			}
+		}
+		return nil
+	})
 }
 
 // Close closes the databases.
@@ -115,6 +142,8 @@ func (c *Controller) Run(ctx context.Context) error {
 	workers.Go(func() { c.watchTailnet(ctx) })
 	workers.Go(func() { c.keepPublicNames(ctx) })
 	workers.Go(func() { c.sendMessages(ctx) })
+	workers.Go(func() { c.wakeHosts(ctx) })
+	workers.Go(func() { c.runWakeTests(ctx) })
 	// Nothing writes into the directory after Run returns.
 	defer workers.Wait()
 	defer cancel()

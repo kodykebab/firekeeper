@@ -25,9 +25,9 @@ type NodeInformation struct {
 	// RouterAddress is where the router of the node listens, or empty.
 	RouterAddress string `json:"router_address,omitempty"`
 	// PublicAddresses are where the internet reaches this router, such as nas.example.ts.net:443.
-	PublicAddresses []string  `json:"public_addresses,omitempty"`
-	AnnouncedSleep  time.Time `json:"announced_sleep,omitzero"`
-	LastSeen        time.Time `json:"last_seen,omitzero"`
+	PublicAddresses []string `json:"public_addresses,omitempty"`
+	// NetworkCard gets the packets that wake the host.
+	NetworkCard model.NetworkCard `json:"network_card,omitzero"`
 }
 
 // Machine is a machine in the tailnet. Its ID stays when its name or its address changes.
@@ -52,6 +52,8 @@ type Node struct {
 	RefusedMachine Machine
 	// BuildLimits are only what an admin set.
 	BuildLimits model.BuildLimits
+	Sleep       model.HostSleep
+	WakeTest    model.WakeTest
 }
 
 // EnrollNode uses up an invitation and saves the key of the node.
@@ -79,7 +81,7 @@ func (t *Tx) EnrollNode(secret []byte, hostname string, key identity.PublicKey) 
 	return node, err
 }
 
-const selectNode = "SELECT id, name, public_key, approved, created_at, information, epoch, machine, refused_machine, build_limits FROM nodes "
+const selectNode = "SELECT id, name, public_key, approved, created_at, information, epoch, machine, refused_machine, build_limits, sleep, wake_test FROM nodes "
 
 // Nodes returns all nodes.
 func (t *Tx) Nodes() ([]Node, error) { return t.nodes(selectNode + "ORDER BY name") }
@@ -114,12 +116,13 @@ func (t *Tx) nodes(query string, values ...any) ([]Node, error) {
 	for rows.Next() {
 		var node Node
 		var createdAt int64
-		var information, machine, refused, limits string
-		if err := rows.Scan(&node.ID, &node.Name, (*[]byte)(&node.Key), &node.Approved, &createdAt, &information, &node.Epoch, &machine, &refused, &limits); err != nil {
+		var information, machine, refused, limits, sleep, wakeTest string
+		if err := rows.Scan(&node.ID, &node.Name, (*[]byte)(&node.Key), &node.Approved, &createdAt, &information, &node.Epoch, &machine, &refused, &limits, &sleep, &wakeTest); err != nil {
 			return nil, err
 		}
 		if err := errors.Join(json.Unmarshal([]byte(information), &node.Information), json.Unmarshal([]byte(machine), &node.Machine),
-			json.Unmarshal([]byte(refused), &node.RefusedMachine), json.Unmarshal([]byte(limits), &node.BuildLimits)); err != nil {
+			json.Unmarshal([]byte(refused), &node.RefusedMachine), json.Unmarshal([]byte(limits), &node.BuildLimits),
+			json.Unmarshal([]byte(sleep), &node.Sleep), json.Unmarshal([]byte(wakeTest), &node.WakeTest)); err != nil {
 			return nil, err
 		}
 		node.Key, node.CreatedAt = bytes.Clone(node.Key), timeOf(createdAt)
@@ -130,20 +133,30 @@ func (t *Tx) nodes(query string, values ...any) ([]Node, error) {
 
 // SaveNodeInformation saves what the agent said about its host.
 func (t *Tx) SaveNodeInformation(id string, information NodeInformation) error {
-	content, err := json.Marshal(information)
-	if err != nil {
-		return err
-	}
-	return t.exec(ErrNotFound, "UPDATE nodes SET information = ? WHERE id = ?", string(content), id)
+	return t.saveNodeField("information", id, information)
 }
 
 // SaveBuildLimits replaces the limits that an admin set.
 func (t *Tx) SaveBuildLimits(id string, limits model.BuildLimits) error {
-	content, err := json.Marshal(limits)
+	return t.saveNodeField("build_limits", id, limits)
+}
+
+// SaveHostSleep replaces what an admin set about the sleep of the host.
+func (t *Tx) SaveHostSleep(id string, sleep model.HostSleep) error {
+	return t.saveNodeField("sleep", id, sleep)
+}
+
+// SaveWakeTest replaces the result of the last wake test.
+func (t *Tx) SaveWakeTest(id string, test model.WakeTest) error {
+	return t.saveNodeField("wake_test", id, test)
+}
+
+func (t *Tx) saveNodeField(column, id string, value any) error {
+	content, err := json.Marshal(value)
 	if err != nil {
 		return err
 	}
-	return t.exec(ErrNotFound, "UPDATE nodes SET build_limits = ? WHERE id = ?", string(content), id)
+	return t.exec(ErrNotFound, "UPDATE nodes SET "+column+" = ? WHERE id = ?", string(content), id)
 }
 
 // SaveMachine keeps the first machine of a node. Every other one waits for an approval.

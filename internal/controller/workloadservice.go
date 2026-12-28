@@ -186,6 +186,9 @@ func (s workloadService) KeepAwake(ctx context.Context, request *connect.Request
 	if intent.FreezeAfter == 0 {
 		return nil, invalid("%s/%s never sleeps, because its manifest has no idle", intent.Stack, intent.Name)
 	}
+	if err := s.awaken(ctx, node); err != nil {
+		return nil, err
+	}
 	lease := &pb.KeepAwake{WorkloadId: intent.WorkloadID, LeaseId: request.Msg.GetChange().GetRequestId(), Duration: request.Msg.GetDuration()}
 	response := &pb.KeepAwakeResponse{}
 	err := s.fleet.request(ctx, node.ID, &pb.SessionResponse{Message: &pb.SessionResponse_KeepAwake{KeepAwake: lease}}, func() bool {

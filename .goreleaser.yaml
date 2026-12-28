@@ -67,6 +67,8 @@ nfpms:
       - { src: packaging/firekeeper-tunnel.service, dst: /usr/lib/systemd/system/firekeeper-tunnel.service }
       - { src: packaging/firekeeper-tunnel.path, dst: /usr/lib/systemd/system/firekeeper-tunnel.path }
       - { src: packaging/firekeeper-tunnel-restart.service, dst: /usr/lib/systemd/system/firekeeper-tunnel-restart.service }
+      - { src: packaging/firekeeper-wake@.service, dst: /usr/lib/systemd/system/firekeeper-wake@.service }
+      - { src: packaging/firekeeper-sleep.rules, dst: /usr/share/firekeeper/sleep.rules }
       - { src: packaging/public-resolvers.conf, dst: /usr/share/firekeeper/public-resolvers.conf }
       - { src: packaging/firekeeper-agent-setup, dst: /usr/bin/firekeeper-agent-setup, file_info: { mode: 0755 } }
     scripts: { postinstall: packaging/after-install.sh, preremove: packaging/before-remove-agent.sh }

@@ -61,6 +61,8 @@ enum Connectivity {
   CONNECTIVITY_ONLINE = 3;
   CONNECTIVITY_STALE = 4;
   CONNECTIVITY_UNREACHABLE = 5;
+  // The host announced sleep. The controller cannot know whether it still has power.
+  CONNECTIVITY_SLEEPING = 6;
 }
 
 enum Role {

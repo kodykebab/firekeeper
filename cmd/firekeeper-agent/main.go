@@ -25,6 +25,7 @@ import (
 	"github.com/kodykebab/firekeeper/internal/runtime"
 	"github.com/kodykebab/firekeeper/internal/runtime/container"
 	"github.com/kodykebab/firekeeper/internal/runtime/libvirt"
+	"github.com/kodykebab/firekeeper/internal/wake"
 )
 
 const usage = `Usage:
@@ -181,11 +182,13 @@ func run(ctx context.Context, configuration agent.Configuration) error {
 		defer runtime.Close()
 		observed = append(observed, runtime)
 	}
+	connectBus := func() (*dbus.Conn, error) { return dbus.ConnectSystemBus() }
 	return agent.Run(ctx, agent.Options{
 		Directory: configuration.Directory, Host: agent.ThisHost(), Log: log, Observed: observed, Domains: domains,
 		WatchHost: func(ctx context.Context, handler logind.Handler) {
-			logind.Watch(ctx, func() (*dbus.Conn, error) { return dbus.ConnectSystemBus() }, handler, log)
+			logind.Watch(ctx, connectBus, handler, log)
 		},
+		Suspender: logind.NewSuspender(connectBus), NetworkCard: configuration.NetworkCard, SendWake: wake.Send,
 		CheckVolume: volume.Problem, Filesystem: volume.Filesystem, VMs: vms, Listen: configuration.ListenAddresses,
 		ImageDirectory: configuration.Images, Registry: registry, Router: configuration.Router,
 		PublicListeners: agent.PublicListeners, PublicAddresses: configuration.PublicAddresses,

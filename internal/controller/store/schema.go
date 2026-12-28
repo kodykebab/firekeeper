@@ -209,4 +209,7 @@ CREATE TABLE messages (
 	content TEXT NOT NULL,
 	created_at INTEGER NOT NULL
 ) STRICT;
+`, `
+ALTER TABLE nodes ADD COLUMN sleep TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE nodes ADD COLUMN wake_test TEXT NOT NULL DEFAULT '{}';
 `}

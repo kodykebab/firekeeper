@@ -12,6 +12,7 @@ import (
 	"strings"
 	"syscall"
 
+	"connectrpc.com/connect"
 	"github.com/spf13/cobra"
 
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
@@ -22,9 +23,20 @@ import (
 // maximumForwards limits the open connections of one `fk forward`.
 const maximumForwards = 64
 
+// ticket waits longer than other calls, because the controller first wakes a host that sleeps.
+func (c *client) ticket(ctx context.Context, request *pb.CreateTicketRequest) (*pb.CreateTicketResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, hostWakeTimeout)
+	defer cancel()
+	response, err := c.access.CreateTicket(ctx, connect.NewRequest(request))
+	if err != nil {
+		return nil, err
+	}
+	return response.Msg, nil
+}
+
 // openTunnel gets a ticket and connects through the agent to one port of a workload.
 func (c *client) openTunnel(ctx context.Context, workloadID string, port uint16) (net.Conn, error) {
-	response, err := read(ctx, c.access.CreateTicket, &pb.CreateTicketRequest{WorkloadId: workloadID, Port: uint32(port)})
+	response, err := c.ticket(ctx, &pb.CreateTicketRequest{WorkloadId: workloadID, Port: uint32(port)})
 	if err != nil {
 		return nil, err
 	}

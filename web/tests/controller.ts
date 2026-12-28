@@ -115,6 +115,9 @@ export function clusterIn(condition: Condition): FakeController {
     agentVersion: "0.1.0", memoryBytes: 32n << 30n, addresses: ["192.0.2.10:7444"], operatingSystem: "Arch Linux", snapshotAt: stale ? undefined : ago(5 * 60 * minute),
     refusedMachine: blocked ? "arch-2.example.ts.net" : "",
     buildLimits: { time: durationFromMs(90 * minute), memoryBytes: 16n << 30n }, defaultBuildLimits: { time: durationFromMs(30 * minute), memoryBytes: 16n << 30n },
+    sleep: blocked
+      ? { test: { at: ago(3 * minute), problem: "no packet woke the host" } }
+      : { after: durationFromMs(30 * minute), ignored: ["pihole"], obstacles: stale ? [] : ["notes/web is not asleep", "ada is logged in"], test: { at: ago(3_000 * minute), took: durationFromMs(7_400) } },
   };
   const waiting = { id: "n-pi", name: "pi", fingerprint, connectivity: Connectivity.UNKNOWN };
   const nodes = empty ? [] : blocked ? [arch, waiting] : [arch];

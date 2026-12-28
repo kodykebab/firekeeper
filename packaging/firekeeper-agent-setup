@@ -8,6 +8,7 @@ Usage: firekeeper-agent-setup podman|docker [libvirt]
        firekeeper-agent-setup router ADDRESS[:PORT]
        firekeeper-agent-setup public 443|8443|10000
        firekeeper-agent-setup cloudflare
+       firekeeper-agent-setup sleep [INTERFACE]
 
   podman    run containers with rootless Podman of the user firekeeper (recommended)
   docker    run containers with the Docker of this host
@@ -16,6 +17,7 @@ Usage: firekeeper-agent-setup podman|docker [libvirt]
   public    let the internet reach the workload with this public_port, through Tailscale Funnel
   cloudflare
             let the internet reach the workloads with a public_host, through your Cloudflare account
+  sleep     let the agent suspend this host, and let a packet to its Ethernet card wake it
 
 Access to Docker or libvirt gives the user firekeeper the same power as root on this host.
 EOF
@@ -123,6 +125,26 @@ setup_cloudflare() {
 	echo "The tunnel starts as soon as the cluster is connected. To connect it, run: fk cloudflare connect"
 }
 
+setup_sleep() {
+	[ -e $configuration ] || { echo "Prepare the host with podman or docker first." >&2; exit 1; }
+	command -v ethtool >/dev/null || { echo "Install ethtool first." >&2; exit 1; }
+	[ -d /etc/polkit-1/rules.d ] || { echo "Install polkit 0.106 or later first." >&2; exit 1; }
+	grep -qw mem /sys/power/state || { echo "The kernel of this host cannot suspend it to memory." >&2; exit 1; }
+	card=${1:-$(ip -4 route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n 1)}
+	[ -n "$card" ] || { echo "This host has no default route. Name its Ethernet card." >&2; exit 1; }
+	# The packet must arrive at a real card, and not at a bridge above it.
+	[ -e "/sys/class/net/$card/device" ] || { echo "$card is not a network card. Name the card behind it: firekeeper-agent-setup sleep INTERFACE" >&2; exit 1; }
+	ethtool "$card" | grep -q 'Supports Wake-on:.*g' || { echo "$card cannot wake this host. Turn on Wake-on-LAN in the firmware, or use another card." >&2; exit 1; }
+	install -m 0644 /usr/share/firekeeper/sleep.rules /etc/polkit-1/rules.d/50-firekeeper.rules
+	systemctl enable --now "firekeeper-wake@$(systemd-escape "$card").service"
+	# With this, the clock wakes the host for its backups and after a failed test.
+	mkdir -p /etc/systemd/system/firekeeper-agent.service.d
+	printf '[Service]\nAmbientCapabilities=CAP_WAKE_ALARM\n' >/etc/systemd/system/firekeeper-agent.service.d/sleep.conf
+	systemctl daemon-reload
+	systemctl try-restart firekeeper-agent
+	echo "The host is ready. Test it now: fk node test-wake NODE"
+}
+
 [ $# -ge 1 ] && [ $# -le 2 ] || usage
 [ "$(id -u)" = 0 ] || { echo "Run this as root." >&2; exit 1; }
 if [ "$1" = router ]; then
@@ -138,6 +160,10 @@ fi
 if [ "$1" = cloudflare ]; then
 	[ $# = 1 ] || usage
 	setup_cloudflare
+	exit
+fi
+if [ "$1" = sleep ]; then
+	setup_sleep "${2:-}"
 	exit
 fi
 [ "${2:-libvirt}" = libvirt ] || usage

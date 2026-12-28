@@ -22,6 +22,7 @@ import (
 	"github.com/kodykebab/firekeeper/internal/router"
 	"github.com/kodykebab/firekeeper/internal/transport"
 	"github.com/kodykebab/firekeeper/internal/tunnel"
+	"github.com/kodykebab/firekeeper/internal/wire"
 )
 
 // routes connects the router of the cluster with the workloads of this node, and runs the router on one node.
@@ -44,13 +45,15 @@ type routes struct {
 	store  *store.Store
 	engine *engine.Engine
 	log    *slog.Logger
+	// sendWake is the option SendWake.
+	sendWake func(context.Context, model.NetworkCard) error
 }
 
 func newRoutes(options Options, key identity.Key, database *store.Store, engine *engine.Engine) (*routes, error) {
 	r := &routes{
 		address: options.Router, listeners: options.PublicListeners, published: options.PublicAddresses,
 		publicSocket: options.PublicSocket, tokenFile: filepath.Join(options.Directory, "tunnel-token"),
-		key: key, store: database, engine: engine, log: options.Log,
+		key: key, store: database, engine: engine, log: options.Log, sendWake: options.SendWake,
 	}
 	if r.address == "" {
 		return r, nil
@@ -85,6 +88,7 @@ func (r *routes) save(ctx context.Context, message *pb.Routing) error {
 	for _, target := range message.GetTargets() {
 		routing.Targets = append(routing.Targets, model.RouteTarget{
 			Host: target.GetHost(), PublicPort: uint16(target.GetPublicPort()), PublicHost: target.GetPublicHost(), WorkloadID: target.GetWorkloadId(), NodeKey: target.GetNodeKey(), Addresses: target.GetAddresses(),
+			NetworkCard: wire.ToNetworkCard(target.GetNetworkCard()),
 		})
 	}
 	if err := r.store.SaveRouting(ctx, routing); err != nil {
@@ -212,6 +216,25 @@ func (r *routes) dial(ctx context.Context, target model.RouteTarget) (net.Conn, 
 		}
 		return connection, nil
 	}
+	if target.NetworkCard.IsZero() {
+		return r.open(ctx, target)
+	}
+	ctx, cancel := context.WithTimeout(ctx, hostWakeTimeout)
+	defer cancel()
+	go r.keepWaking(ctx, target.NetworkCard)
+	for {
+		connection, err := r.open(ctx, target)
+		if err == nil || errors.Is(err, router.ErrNotReady) || ctx.Err() != nil {
+			return connection, err
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(time.Second):
+		}
+	}
+}
+
+func (r *routes) open(ctx context.Context, target model.RouteTarget) (net.Conn, error) {
 	connection, err := tunnel.OpenRoute(ctx, r.key, tunnel.Node{Key: target.NodeKey, Addresses: target.Addresses}, target.WorkloadID)
 	if errors.Is(err, tunnel.ErrRefused) {
 		return nil, errors.Join(router.ErrNotReady, err)

@@ -134,11 +134,11 @@ func (s agentService) accept(ctx context.Context, node store.Node, register *pb.
 		Addresses: register.GetAddresses(), AgentVersion: register.GetAgentVersion(),
 		OperatingSystem: register.GetOperatingSystem(), MemoryBytes: register.GetMemoryBytes(),
 		Architecture: register.GetArchitecture(), KeepsImages: register.GetKeepsImages(), RouterAddress: register.GetRouterAddress(),
-		PublicAddresses: register.GetPublicAddresses(),
+		PublicAddresses: register.GetPublicAddresses(), NetworkCard: wire.ToNetworkCard(register.GetNetworkCard()),
 	}
 	err = s.store.Write(ctx, actorController, func(tx *store.Tx) error { return tx.SaveNodeInformation(node.ID, information) })
 	old := node.Information
-	if old.AgentVersion == "" || old.KeepsImages != information.KeepsImages || old.RouterAddress != information.RouterAddress ||
+	if old.AgentVersion == "" || old.KeepsImages != information.KeepsImages || old.RouterAddress != information.RouterAddress || !old.NetworkCard.Equal(information.NetworkCard) ||
 		!slices.Equal(old.Addresses, information.Addresses) {
 		s.fleet.allIntentsChanged()
 	}
@@ -176,10 +176,12 @@ type agentSession struct {
 	// offered is the last snapshot that the agent heard of, and offeredAt is when.
 	offered, offeredAt time.Time
 	saved              map[string]savedStatus
+	// policy is the last one that the agent got.
+	policy *pb.SleepPolicy
 }
 
 func (s *agentSession) run(ctx context.Context, received <-chan *pb.SessionRequest, failed <-chan error) error {
-	s.saved = map[string]savedStatus{}
+	s.saved, s.policy = map[string]savedStatus{}, &pb.SleepPolicy{}
 	if err := s.sendIntent(ctx); err != nil {
 		return err
 	}
@@ -199,9 +201,9 @@ func (s *agentSession) run(ctx context.Context, received <-chan *pb.SessionReque
 			silence.Reset(onlineAge)
 			err = s.handle(ctx, message)
 		case <-challenge.C:
-			err = s.sendChallenge()
+			err = errors.Join(s.sendSleepPolicy(ctx), s.sendChallenge())
 		case <-s.live.intentChanged:
-			err = s.sendIntent(ctx)
+			err = errors.Join(s.sendIntent(ctx), s.sendSleepPolicy(ctx))
 		case <-repeat.C:
 			if s.confirmed != s.sent {
 				err = s.sendIntent(ctx)
@@ -319,6 +321,8 @@ func (s *agentSession) handle(ctx context.Context, message *pb.SessionRequest) e
 		s.fleet.announceSleep(s.live)
 		s.metrics.Announce(s.node.ID, time.Now())
 		s.nodeEvent(ctx, s.node.ID, store.Event{Kind: "node.sleep", Message: "the host announced sleep"})
+	case *pb.SessionRequest_SuspendFailed:
+		s.fleet.suspendFailed(s.live, content.SuspendFailed.GetError())
 	case *pb.SessionRequest_SavedIntents:
 		s.fleet.keepSavedIntents(s.live, content.SavedIntents)
 	case nil:
@@ -330,7 +334,7 @@ func (s *agentSession) handle(ctx context.Context, message *pb.SessionRequest) e
 }
 
 func (s *agentSession) report(ctx context.Context, report *pb.Report) error {
-	if len(report.GetWorkloads()) > 1000 || len(report.GetReasons()) > 20 || len(report.GetTunnels()) > 1000 {
+	if len(report.GetWorkloads()) > 1000 || len(report.GetReasons()) > 20 || len(report.GetTunnels()) > 1000 || len(report.GetSleepObstacles()) > 1000 {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("the report is too long"))
 	}
 	if err := s.closeTunnels(ctx, report.GetTunnels()); err != nil {
@@ -343,7 +347,7 @@ func (s *agentSession) report(ctx context.Context, report *pb.Report) error {
 	if err := s.offerSnapshot(wire.ToTime(report.GetSnapshotAt())); err != nil {
 		return err
 	}
-	fresh := s.fleet.report(s.live, report.GetChallenge(), report.GetSampleAge().AsDuration(), statuses, slices.Clone(report.GetReasons()))
+	fresh := s.fleet.report(s.live, report.GetChallenge(), report.GetSampleAge().AsDuration(), statuses, slices.Clone(report.GetReasons()), slices.Clone(report.GetSleepObstacles()))
 	return s.progress(ctx, fresh)
 }
 

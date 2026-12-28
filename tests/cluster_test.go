@@ -205,6 +205,9 @@ func (c *cluster) startAgent(directory string, containers runtime.Containers, ad
 		CheckVolume: func(model.Volume) string { return "" },
 		Listen:      func(context.Context) ([]string, error) { return []string{"127.0.0.1:0"}, nil },
 		Registry:    runtime.Registry{Address: freeAddress(c.T), Password: "test"},
+		NetworkCard: func() (model.NetworkCard, error) {
+			return model.NetworkCard{}, errors.New("this host has no network card")
+		},
 	}
 	for _, change := range adjust {
 		change(&options)

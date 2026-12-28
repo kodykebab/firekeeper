@@ -19,7 +19,7 @@ func nodeCommand() *cobra.Command {
 	command.AddCommand(nodeInviteCommand(), nodeListCommand(), nodeShowCommand(), nodeApproveCommand(), nodeRemoveCommand(), nodeRecoverCommand(),
 		nodeHoldCommand("hold", "Stop all changes on a node. The agent only observes", true),
 		nodeHoldCommand("unhold", "End the maintenance hold", false),
-		nodeBuildLimitsCommand(),
+		nodeBuildLimitsCommand(), nodeSleepCommand(), nodeTestWakeCommand(), nodeWakeCommand(),
 	)
 	return command
 }
@@ -33,7 +33,7 @@ func nodeState(node *pb.Node) string {
 	}
 	text := word(node.GetConnectivity(), "CONNECTIVITY_")
 	if at := node.GetAnnouncedSleepAt(); at != nil {
-		text += ", announced sleep at " + localTime(at)
+		text += " since " + localTime(at)
 	}
 	return text
 }
@@ -100,8 +100,12 @@ func nodeShowCommand() *cobra.Command {
 					[]string{"System", node.GetOperatingSystem()}, []string{"Memory", fmt.Sprintf("%d MiB", node.GetMemoryBytes()>>20)},
 					[]string{"Addresses", strings.Join(node.GetAddresses(), ", ")}, []string{"Agent", node.GetAgentVersion()},
 					[]string{"Fingerprint", node.GetFingerprint()}, []string{"Snapshot", localTime(node.GetSnapshotAt())},
-					[]string{"Builds", buildLimitsText(node)},
+					[]string{"Builds", buildLimitsText(node)}, []string{"Sleep", hostSleepText(node.GetSleep())},
+					[]string{"Wake test", wakeTestText(node.GetSleep().GetTest())},
 				)
+				if obstacles := node.GetSleep().GetObstacles(); len(obstacles) > 0 {
+					fmt.Printf("\nThe host stays awake because:\n  %s\n", strings.Join(obstacles, "\n  "))
+				}
 				if machine := node.GetRefusedMachine(); machine != "" {
 					fmt.Printf("\nSomebody used the key of this node on the Tailscale machine %s. If you moved the node, run:\n  fk node approve %s %s\n", machine, node.GetName(), node.GetFingerprint())
 				}

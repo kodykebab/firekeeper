@@ -1,7 +1,6 @@
 package controller
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -87,44 +86,32 @@ func TestDescribe(t *testing.T) {
 
 // TestNodeFinding covers a node that never came back after the controller started, and a host that sleeps.
 func TestNodeFinding(t *testing.T) {
-	database, err := store.Create(filepath.Join(t.TempDir(), "firekeeper.db"), model.Authority{ID: "home", Epoch: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer database.Close()
 	c := &Controller{fleet: newFleet()}
 	node := store.Node{ID: "n-1", Name: "arch"}
-	check := func(what string, running time.Duration, event string, want condition) {
+	check := func(what string, running time.Duration, want condition) {
 		t.Helper()
-		err := database.Write(t.Context(), actorController, func(tx *store.Tx) error {
-			if event != "" {
-				if err := tx.AddEvent(store.Event{Kind: event, Node: node.Name}); err != nil {
-					return err
-				}
-			}
-			found, err := c.nodeFinding(tx, node, running)
-			if found.condition != want {
-				t.Errorf("%s: %+v", what, found)
-			}
-			return err
-		})
-		if err != nil {
-			t.Fatal(err)
+		if found := c.nodeFinding(node, running); found.condition != want {
+			t.Errorf("%s: %+v", what, found)
 		}
 	}
-	check("the controller just started", time.Second, "node.connected", conditionUnknown)
-	check("the node did not come back", 2*time.Minute, "", conditionBad)
-	check("the host went to sleep before", 2*time.Minute, "node.sleep", conditionUnknown)
+	check("the controller just started", time.Second, conditionUnknown)
+	check("the node did not come back", 2*time.Minute, conditionBad)
+	c.fleet.recallSleep(node.ID, time.Now().Add(-time.Hour))
+	check("the host went to sleep before", 2*time.Minute, conditionUnknown)
+	c.fleet.startWaking(node.ID)
+	check("somebody wakes the host", 2*time.Minute, conditionUnknown)
+	c.fleet.giveUpWaking(node.ID)
+	check("the host did not wake up", 2*time.Minute, conditionBad)
 
 	live := &liveNode{lastHeartbeat: time.Now()}
 	c.fleet.nodes[node.ID] = live
-	check("a heartbeat", time.Hour, "", conditionGood)
+	check("a heartbeat", time.Hour, conditionGood)
 	live.reasons = []string{string(model.ReasonStateUnwritable)}
-	check("a full disk", time.Hour, "", conditionBad)
+	check("a full disk", time.Hour, conditionBad)
 	live.reasons, live.lastHeartbeat = nil, time.Now().Add(-2*time.Minute)
-	check("silence", time.Hour, "", conditionBad)
+	check("silence", time.Hour, conditionBad)
 	live.reasons = []string{string(model.ReasonMaintenance)}
-	check("silence during maintenance", time.Hour, "", conditionUnknown)
+	check("silence during maintenance", time.Hour, conditionUnknown)
 	live.reasons, live.sleepAnnounced = nil, time.Now()
-	check("sleep", time.Hour, "", conditionUnknown)
+	check("sleep", time.Hour, conditionUnknown)
 }

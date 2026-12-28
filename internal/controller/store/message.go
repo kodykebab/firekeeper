@@ -1,7 +1,9 @@
 package store
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -152,9 +154,14 @@ func (t *Tx) SaveDelivery(message WaitingMessage, problem string) error {
 	return t.exec(nil, "UPDATE channels SET problem = '', sent_at = ? WHERE name = ?", milliseconds(t.now), message.Channel)
 }
 
-// AnnouncedSleep returns whether the last thing that a node said was that it goes to sleep.
-func (t *Tx) AnnouncedSleep(node string) (asleep bool, err error) {
-	err = t.tx.QueryRow(`SELECT COALESCE((SELECT kind = 'node.sleep' FROM events
-		WHERE node = ? AND kind IN ('node.sleep', 'node.connected') ORDER BY id DESC LIMIT 1), 0)`, node).Scan(&asleep)
-	return asleep, err
+// AnnouncedSleep returns when a node said that it goes to sleep, or zero when something else happened since.
+func (t *Tx) AnnouncedSleep(node string) (time.Time, error) {
+	var kind string
+	var at int64
+	err := t.tx.QueryRow(`SELECT kind, time FROM events WHERE node = ? AND kind IN ('node.sleep', 'node.connected', 'node.wake_failed')
+		ORDER BY id DESC LIMIT 1`, node).Scan(&kind, &at)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && kind != "node.sleep" {
+		return time.Time{}, nil
+	}
+	return timeOf(at), err
 }

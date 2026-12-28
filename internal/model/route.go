@@ -64,4 +64,6 @@ type RouteTarget struct {
 	WorkloadID string   `json:"workload_id"`
 	NodeKey    []byte   `json:"node_key"`
 	Addresses  []string `json:"addresses"`
+	// NetworkCard is set when the host can sleep. The router then wakes it.
+	NetworkCard NetworkCard `json:"network_card,omitzero"`
 }

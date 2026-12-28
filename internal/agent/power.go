@@ -44,26 +44,29 @@ func (p *power) Wake() {
 		close(p.awake)
 		p.awake = nil
 	}
+	if p.suspender != nil {
+		p.suspender.Resumed()
+	}
 	p.engine.Resume()
 	p.observer.Refresh()
+	p.reconnect()
 }
 
 // Shutdown implements logind.Handler.
 func (p *power) Shutdown(ctx context.Context) { p.engine.PrepareForStop(ctx) }
 
-// sleep announces the sleep. A report after it would tell the controller that the host is
+// announce tells the controller about the sleep. A report after it would tell the controller that the host is
 // awake. The session ends after the resume, because its connection is probably dead.
-func (s *session) sleep(ctx context.Context, announced announcement) error {
+func (s *session) announce(ctx context.Context, announced announcement) error {
 	err := s.send(&pb.SessionRequest{Message: &pb.SessionRequest_SleepAnnounced{SleepAnnounced: &pb.SleepAnnounced{At: wire.FromTime(time.Now())}}})
 	close(announced.sent)
 	if err != nil {
 		return err
 	}
+	// A new session before the sleep would also tell the controller that the host is awake, so a lost connection waits too.
 	select {
 	case <-announced.awake:
 		return errors.New("the host resumed")
-	case err := <-s.failed:
-		return err
 	case <-ctx.Done():
 		return ctx.Err()
 	}

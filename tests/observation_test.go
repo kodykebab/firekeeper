@@ -356,8 +356,7 @@ func TestSleep(t *testing.T) {
 	}
 	cancel()
 	h.waitFor("the announcement", func() bool {
-		node := h.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
-		return node.GetAnnouncedSleepAt() != nil
+		return h.waitForNode("arch", pb.Connectivity_CONNECTIVITY_SLEEPING).GetAnnouncedSleepAt() != nil
 	})
 	if h.workload("notes").GetFresh() {
 		t.Error("the state of a sleeping host is fresh")

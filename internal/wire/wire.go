@@ -2,6 +2,7 @@
 package wire
 
 import (
+	"net/netip"
 	"strings"
 	"time"
 
@@ -107,6 +108,23 @@ func FromBuildLimits(limits model.BuildLimits) *pb.BuildLimits {
 // ToBuildLimits returns the limits of a message.
 func ToBuildLimits(message *pb.BuildLimits) model.BuildLimits {
 	return model.BuildLimits{Time: message.GetTime().AsDuration(), MemoryBytes: message.GetMemoryBytes()}
+}
+
+// FromNetworkCard returns nil for a host without an address in a LAN.
+func FromNetworkCard(card model.NetworkCard) *pb.NetworkCard {
+	if card.IsZero() {
+		return nil
+	}
+	return &pb.NetworkCard{Address: card.Address, Network: card.Network.String()}
+}
+
+// ToNetworkCard returns the zero value for a message without a valid network.
+func ToNetworkCard(message *pb.NetworkCard) model.NetworkCard {
+	network, err := netip.ParsePrefix(message.GetNetwork())
+	if err != nil {
+		return model.NetworkCard{}
+	}
+	return model.NetworkCard{Address: message.GetAddress(), Network: network}
 }
 
 // FromDiscovered converts a workload that Firekeeper does not manage.

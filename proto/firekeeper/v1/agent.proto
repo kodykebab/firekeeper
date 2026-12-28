@@ -46,6 +46,7 @@ message SessionRequest {
     SleepAnnounced sleep_announced = 4;
     SavedIntents saved_intents = 20;
     BackupReport backup_report = 5;
+    SuspendFailed suspend_failed = 6;
     Inventory inventory = 10;
     Metrics metrics = 11;
   }
@@ -65,6 +66,9 @@ message SessionResponse {
     Routing routing = 11;
     ControllerAddresses controller_addresses = 12;
     BackupPlan backup_plan = 13;
+    SleepPolicy sleep_policy = 14;
+    SuspendHost suspend_host = 15;
+    SendWakePacket send_wake_packet = 16;
     SendSavedIntents send_saved_intents = 20;
     SnapshotAvailable snapshot_available = 21;
     CloseTunnel close_tunnel = 30;
@@ -95,6 +99,16 @@ message Register {
   string router_address = 12;
   // Where the internet reaches the router of this node, such as "nas.example.ts.net:443".
   repeated string public_addresses = 13;
+  // Not set when the host has no address in a LAN.
+  NetworkCard network_card = 14;
+}
+
+// NetworkCard is where a Wake-on-LAN packet for a host must arrive.
+message NetworkCard {
+  // The hardware address.
+  bytes address = 1;
+  // The address of the host with the length of its network, such as "192.168.1.20/24".
+  string network = 2;
 }
 
 message KnownWorkload {
@@ -154,6 +168,29 @@ message Report {
   google.protobuf.Timestamp snapshot_at = 20;
   // The controller answers with CloseTunnel for each device that lost its right.
   repeated Tunnel tunnels = 30;
+  // What keeps the host awake. Empty without a SleepPolicy that allows sleep.
+  repeated string sleep_obstacles = 31;
+}
+
+// SleepPolicy lets the agent suspend its host. It holds until the next one or the end of the session.
+message SleepPolicy {
+  // Not set forbids sleep.
+  google.protobuf.Duration after = 1;
+  // Names of containers and VMs that Firekeeper does not manage, and that may run.
+  repeated string ignored = 2;
+}
+
+// SuspendHost suspends the host at once for a wake test. The clock of the host wakes it when nothing else does.
+message SuspendHost {}
+
+// SuspendFailed means that the host stays awake.
+message SuspendFailed {
+  string error = 1;
+}
+
+// SendWakePacket asks an agent in the same LAN to wake a host.
+message SendWakePacket {
+  NetworkCard network_card = 1;
 }
 
 // Tunnel is one open connection of a device to a workload.
@@ -279,6 +316,8 @@ message RouteTarget {
   uint32 public_port = 5;
   // Empty for a route without a name in Cloudflare.
   string public_host = 6;
+  // Set when the host of the workload can sleep. The router then wakes it.
+  NetworkCard network_card = 7;
 }
 
 // OpenBuild asks the agent to call Build.

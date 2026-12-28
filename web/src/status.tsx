@@ -16,7 +16,7 @@ import { Connectivity, ObservedState, Summary, type Workload } from "./gen/firek
 import type { Node } from "./gen/firekeeper/v1/node_pb";
 import { JobState } from "./gen/firekeeper/v1/workload_pb";
 import { useNow } from "./live";
-import { ageAt, word } from "./words";
+import { ageAt, localTime, word } from "./words";
 
 type Tone = "good" | "warning" | "bad" | "active" | "quiet" | "asleep" | "unknown" | "info";
 
@@ -80,6 +80,7 @@ const connectivityTones: Record<Connectivity, Tone> = {
   [Connectivity.ONLINE]: "good",
   [Connectivity.STALE]: "unknown",
   [Connectivity.UNREACHABLE]: "unknown",
+  [Connectivity.SLEEPING]: "asleep",
 };
 
 export function NodeState({ node, receivedAt }: { node: Node; receivedAt: number }) {
@@ -89,8 +90,7 @@ export function NodeState({ node, receivedAt }: { node: Node; receivedAt: number
   if (!online && node.refusedMachine) return <State tone="bad" text="Refused" detail="another Tailscale machine" />;
   if (online && !node.ready) return <State tone="warning" text="Online, not ready" detail={node.reasons.join(", ")} />;
   const heard = node.lastHeartbeatAge ? `heard ${ageAt(node.lastHeartbeatAge, receivedAt, now)}` : "not heard since the controller started";
-  // The controller cannot know that the host still sleeps.
-  const detail = node.announcedSleepAt ? `announced sleep, ${heard}` : heard;
+  const detail = node.connectivity === Connectivity.SLEEPING ? `since ${localTime(node.announcedSleepAt)}` : heard;
   return <State tone={connectivityTones[node.connectivity]} text={word(Connectivity, node.connectivity)} detail={online ? undefined : detail} />;
 }
 

@@ -14,7 +14,9 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/kodykebab/firekeeper/internal/model"
 	"github.com/kodykebab/firekeeper/internal/transport"
+	"github.com/kodykebab/firekeeper/internal/wake"
 )
 
 const accessPort = "7444"
@@ -94,6 +96,15 @@ func (c Configuration) Address() (string, error) {
 		return c.LANAddress, nil
 	}
 	return transport.LANAddress()
+}
+
+// NetworkCard returns the card with the LAN address of this host.
+func (c Configuration) NetworkCard() (model.NetworkCard, error) {
+	address, err := c.Address()
+	if err != nil {
+		return model.NetworkCard{}, err
+	}
+	return wake.Card(address)
 }
 
 // ListenAddresses returns the addresses for tunnels, in the LAN and in the tailnet. An error about one of them does not

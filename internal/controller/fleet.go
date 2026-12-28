@@ -27,6 +27,7 @@ const confirmTimeout = 10 * time.Second
 var (
 	errSecondAgent  = errors.New("another agent with the same key is connected")
 	errNotConnected = errors.New("the node is not connected")
+	errSleeping     = errors.New("the host of the node sleeps. Wake it with `fk node wake`")
 )
 
 // fleet is what the controller knows from the live sessions. A restart forgets it.
@@ -37,6 +38,8 @@ type fleet struct {
 	logs map[string]*logStream
 	// running holds the builds by their random ID.
 	running map[string]*build
+	// test is the wake test that runs now, or nil.
+	test *wakeTest
 	// bell closes when anything changes. A new channel then takes its place.
 	bell chan struct{}
 }
@@ -46,11 +49,22 @@ type liveNode struct {
 	lastHeartbeat time.Time
 	reasons       []string
 	observations  map[string]observation
-	// sleepAnnounced is zero again after the next heartbeat.
+	// sleepAnnounced is zero again after the next heartbeat, and when the host does not wake up.
 	sleepAnnounced time.Time
+	// wakingSince is when the host got the first packet. It is zero while nobody wakes the host.
+	wakingSince time.Time
+	// sleepObstacles are what the agent named in its last report.
+	sleepObstacles []string
 	// savedIntents is the last answer to SendSavedIntents.
 	savedIntents *pb.SavedIntents
 	snapshotAt   time.Time
+}
+
+// wakeTest is a test that suspends one host and wakes it.
+type wakeTest struct {
+	nodeID string
+	// problem is why the host does not sleep.
+	problem string
 }
 
 // observation is the last known state of a workload.
@@ -124,7 +138,7 @@ func (f *fleet) open(nodeID, processID string) (*session, error) {
 		nodeID: nodeID, processID: processID, intentChanged: make(chan struct{}, 1),
 		outgoing: make(chan *pb.SessionResponse, 8), replaced: make(chan struct{}), ended: make(chan struct{}),
 	}
-	node.lastHeartbeat, node.reasons, node.sleepAnnounced = time.Now(), nil, time.Time{}
+	node.lastHeartbeat, node.reasons, node.sleepAnnounced, node.wakingSince, node.sleepObstacles = time.Now(), nil, time.Time{}, time.Time{}, nil
 	f.forgetSamples(node)
 	f.ringLocked()
 	return node.session, nil
@@ -163,14 +177,14 @@ func (f *fleet) challenge(to *session) []byte {
 }
 
 // report takes a report of a session. It returns the samples that are fresh.
-func (f *fleet) report(from *session, value []byte, sampleAge time.Duration, statuses []model.WorkloadStatus, reasons []string) []model.WorkloadStatus {
+func (f *fleet) report(from *session, value []byte, sampleAge time.Duration, statuses []model.WorkloadStatus, reasons, sleepObstacles []string) []model.WorkloadStatus {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 	node := f.nodes[from.nodeID]
 	if node == nil || node.session != from {
 		return nil // R13
 	}
-	node.lastHeartbeat, node.reasons, node.sleepAnnounced = time.Now(), reasons, time.Time{}
+	node.lastHeartbeat, node.reasons, node.sleepAnnounced, node.sleepObstacles = time.Now(), reasons, time.Time{}, sleepObstacles
 	from.reported = true
 	f.forgetSamples(node)
 	defer f.ringLocked()
@@ -253,6 +267,83 @@ func (f *fleet) announceSleep(from *session) {
 	f.ringLocked()
 }
 
+// recallSleep restores the announcement of a host after a restart of the controller.
+func (f *fleet) recallSleep(nodeID string, at time.Time) {
+	f.nodes[nodeID] = &liveNode{observations: map[string]observation{}, sleepAnnounced: at}
+}
+
+// startWaking makes the loop wakeHosts send packets to a node without a session.
+func (f *fleet) startWaking(nodeID string) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	node := f.nodes[nodeID]
+	if node == nil {
+		node = &liveNode{observations: map[string]observation{}}
+		f.nodes[nodeID] = node
+	}
+	if node.wakingSince.IsZero() {
+		node.wakingSince = time.Now()
+		f.ringLocked()
+	}
+}
+
+// giveUpWaking makes a host that did not wake up count as lost.
+func (f *fleet) giveUpWaking(nodeID string) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	if node := f.nodes[nodeID]; node != nil {
+		node.wakingSince, node.sleepAnnounced = time.Time{}, time.Time{}
+		if node.session != nil {
+			close(node.session.replaced)
+			node.session = nil
+		}
+		f.ringLocked()
+	}
+}
+
+// startTest reports false when another test runs.
+func (f *fleet) startTest(nodeID string) bool {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	if f.test != nil {
+		return false
+	}
+	f.test = &wakeTest{nodeID: nodeID}
+	return true
+}
+
+func (f *fleet) endTest() {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	f.test = nil
+	f.ringLocked()
+}
+
+func (f *fleet) tests(nodeID string) bool {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	return f.test != nil && f.test.nodeID == nodeID
+}
+
+// suspendFailed keeps the reason of a host that does not sleep for a test.
+func (f *fleet) suspendFailed(from *session, problem string) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	if f.test != nil && f.test.nodeID == from.nodeID {
+		f.test.problem = problem
+		f.ringLocked()
+	}
+}
+
+func (f *fleet) suspendProblem() string {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	if f.test == nil {
+		return ""
+	}
+	return f.test.problem
+}
+
 // intentChanged tells the session of a node to send the new intent.
 func (f *fleet) intentChanged(nodeID string) {
 	f.mutex.Lock()
@@ -296,6 +387,9 @@ func (f *fleet) send(nodeID string, message *pb.SessionResponse) error {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 	node := f.nodes[nodeID]
+	if node != nil && !node.sleepAnnounced.IsZero() {
+		return errSleeping
+	}
 	if node == nil || node.session == nil {
 		return errNotConnected
 	}
@@ -334,10 +428,14 @@ type nodeState struct {
 	heartbeatAge   time.Duration
 	heard          bool
 	sleepAnnounced time.Time
+	wakingSince    time.Time
+	sleepObstacles []string
 	snapshotAt     time.Time
 }
 
 func (s nodeState) online() bool { return s.connectivity == pb.Connectivity_CONNECTIVITY_ONLINE }
+
+func (s nodeState) sleeping() bool { return s.connectivity == pb.Connectivity_CONNECTIVITY_SLEEPING }
 
 func (f *fleet) node(nodeID string) nodeState {
 	f.mutex.Lock()
@@ -346,8 +444,18 @@ func (f *fleet) node(nodeID string) nodeState {
 	if node == nil {
 		return nodeState{connectivity: pb.Connectivity_CONNECTIVITY_UNKNOWN}
 	}
-	state := nodeState{reasons: slices.Clone(node.reasons), heartbeatAge: time.Since(node.lastHeartbeat), heard: true, sleepAnnounced: node.sleepAnnounced, snapshotAt: node.snapshotAt}
+	state := nodeState{
+		reasons: slices.Clone(node.reasons), heard: !node.lastHeartbeat.IsZero(), sleepAnnounced: node.sleepAnnounced,
+		wakingSince: node.wakingSince, sleepObstacles: slices.Clone(node.sleepObstacles), snapshotAt: node.snapshotAt,
+	}
+	if state.heard {
+		state.heartbeatAge = time.Since(node.lastHeartbeat)
+	}
 	switch {
+	case !state.sleepAnnounced.IsZero():
+		state.connectivity = pb.Connectivity_CONNECTIVITY_SLEEPING
+	case !state.heard:
+		state.connectivity = pb.Connectivity_CONNECTIVITY_UNKNOWN
 	case state.heartbeatAge > unreachableAge:
 		state.connectivity = pb.Connectivity_CONNECTIVITY_UNREACHABLE
 	case node.session == nil || state.heartbeatAge >= onlineAge:

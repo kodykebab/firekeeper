@@ -21,7 +21,7 @@ import (
 
 // openShell gets a ticket and starts a command in the container of a workload. No command means a shell.
 func (c *client) openShell(ctx context.Context, workloadID string, terminal bool, command []string) (*tunnel.Shell, error) {
-	response, err := read(ctx, c.access.CreateTicket, &pb.CreateTicketRequest{WorkloadId: workloadID, Shell: true})
+	response, err := c.ticket(ctx, &pb.CreateTicketRequest{WorkloadId: workloadID, Shell: true})
 	if err != nil {
 		return nil, err
 	}

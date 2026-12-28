@@ -2,11 +2,13 @@ package logind
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -192,4 +194,70 @@ func TestLostBus(t *testing.T) {
 	calls.want(t, "sleep")
 	client.Close()
 	calls.want(t, "wake")
+}
+
+// sessionClass answers for one session of logind.
+type sessionClass string
+
+func (c sessionClass) Get(string, string) (dbus.Variant, *dbus.Error) {
+	return dbus.MakeVariant(string(c)), nil
+}
+
+// suspendingLogind also lists sessions and inhibitors, and counts the requests to suspend.
+type suspendingLogind struct {
+	fakeLogind
+	suspended chan bool
+	refusal   *dbus.Error
+}
+
+func (suspendingLogind) ListSessions() ([]session, *dbus.Error) {
+	return []session{{ID: "1", User: "ada", Path: path + "/session/_1"}, {ID: "2", User: "firekeeper", Path: path + "/session/_2"}, {ID: "3", User: "ada", Path: path + "/session/_1"}}, nil
+}
+
+func (suspendingLogind) ListInhibitors() ([]inhibitor, *dbus.Error) {
+	return []inhibitor{
+		{What: "shutdown:sleep", Who: "Firekeeper agent", Why: "announce", Mode: "delay"},
+		{What: "handle-lid-switch", Who: "desktop", Why: "a screen", Mode: "block"},
+		{What: "shutdown:sleep", Who: "apt", Why: "an installation", Mode: "block"},
+	}, nil
+}
+
+func (l suspendingLogind) Suspend(interactive bool) *dbus.Error {
+	if l.refusal != nil {
+		return l.refusal
+	}
+	l.suspended <- interactive
+	return nil
+}
+
+func TestSuspender(t *testing.T) {
+	address := privateBus(t)
+	server := connection(t, address)
+	fake := suspendingLogind{suspended: make(chan bool, 1)}
+	for objectPath, object := range map[dbus.ObjectPath]any{path + "/session/_1": sessionClass("user"), path + "/session/_2": sessionClass("manager")} {
+		if err := server.Export(object, objectPath, "org.freedesktop.DBus.Properties"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := server.Export(fake, path, manager); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := server.RequestName(service, 0); err != nil {
+		t.Fatal(err)
+	}
+	suspender := NewSuspender(func() (*dbus.Conn, error) { return dbus.Connect(address) })
+	obstacles, err := suspender.Obstacles(t.Context())
+	if want := []string{"ada is logged in", "the program apt forbids it: an installation"}; err != nil || !slices.Equal(obstacles, want) {
+		t.Errorf("%q, %v", obstacles, err)
+	}
+	if err := suspender.Suspend(t.Context(), time.Time{}); err != nil || <-fake.suspended {
+		t.Errorf("suspend: %v", err)
+	}
+	fake.refusal = dbus.NewError("org.freedesktop.DBus.Error.InteractiveAuthorizationRequired", nil)
+	if err := server.Export(fake, path, manager); err != nil {
+		t.Fatal(err)
+	}
+	if err := suspender.Suspend(t.Context(), time.Time{}); !errors.Is(err, errNotAllowed) {
+		t.Errorf("without the right: %v", err)
+	}
 }

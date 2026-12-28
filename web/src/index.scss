@@ -378,6 +378,11 @@ html[data-facts="rows"] .facts > div {
   max-inline-size: 100%;
 }
 
+.reasons {
+  list-style: disc;
+  padding-inline-start: 20px;
+}
+
 .fingerprint {
   background: var(--cds-layer-02);
   padding: 12px;

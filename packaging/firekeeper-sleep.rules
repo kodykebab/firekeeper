@@ -1,0 +1,7 @@
+// Written by firekeeper-agent-setup sleep. The agent may suspend this host, also while somebody is logged in, because an
+// admin can start a wake test over SSH.
+polkit.addRule(function (action, subject) {
+	if (subject.user === "firekeeper" && (action.id === "org.freedesktop.login1.suspend" || action.id === "org.freedesktop.login1.suspend-multiple-sessions")) {
+		return polkit.Result.YES;
+	}
+});

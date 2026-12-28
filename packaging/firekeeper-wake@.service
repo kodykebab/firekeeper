@@ -1,0 +1,11 @@
+[Unit]
+Description=Let a Wake-on-LAN packet to %I wake this host
+# A driver or a network manager can turn it off again, so this runs before each sleep.
+Before=sleep.target
+
+[Service]
+Type=oneshot
+ExecStart=ethtool --change %I wol g
+
+[Install]
+WantedBy=sleep.target

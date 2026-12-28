@@ -128,7 +128,7 @@ var advice = map[model.Reason]string{
 	model.ReasonRecoveryHold:     "Run `fk node recover` for the node.",
 }
 
-func (c *Controller) nodeView(node store.Node) *pb.Node {
+func (c *Controller) nodeView(tx *store.Tx, node store.Node) (*pb.Node, error) {
 	live := c.fleet.node(node.ID)
 	view := &pb.Node{
 		Id: node.ID, Name: node.Name, Approved: node.Approved, Fingerprint: node.Key.Fingerprint(), Connectivity: live.connectivity,
@@ -142,5 +142,7 @@ func (c *Controller) nodeView(node store.Node) *pb.Node {
 	if live.heard {
 		view.LastHeartbeatAge = durationpb.New(live.heartbeatAge)
 	}
-	return view
+	var err error
+	view.Sleep, err = c.hostSleepView(tx, node, live)
+	return view, err
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/wire"
 )
 
 // routerNode returns the node that runs the router, or nil. The oldest one wins, so a second one changes nothing.
@@ -61,10 +62,14 @@ func (c *Controller) routingFor(tx *store.Tx, nodeID string) (*pb.Routing, error
 		if index < 0 || !nodes[index].Approved {
 			continue
 		}
-		message.Targets = append(message.Targets, &pb.RouteTarget{
+		target := &pb.RouteTarget{
 			Host: intent.Route.Host, WorkloadId: intent.WorkloadID, NodeKey: nodes[index].Key, Addresses: nodes[index].Information.Addresses,
 			PublicPort: uint32(intent.Route.PublicPort), PublicHost: intent.Route.PublicHost,
-		})
+		}
+		if nodes[index].Sleep.After != 0 {
+			target.NetworkCard = wire.FromNetworkCard(nodes[index].Information.NetworkCard)
+		}
+		message.Targets = append(message.Targets, target)
 	}
 	tunnel, err := tx.Cloudflare()
 	if errors.Is(err, store.ErrNotFound) || tunnel.Leaving {

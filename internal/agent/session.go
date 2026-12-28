@@ -47,6 +47,7 @@ type session struct {
 	sent     sentObservation
 	// sentBackups is the last state of the backups that the controller got.
 	sentBackups []byte
+	sleep       hostSleep
 	// addresses are the ones that the controller knows.
 	addresses, publicAddresses []string
 }
@@ -85,6 +86,8 @@ func (s *session) run(ctx context.Context) error {
 	defer silence.Stop()
 	addresses := time.NewTicker(addressInterval)
 	defer addresses.Stop()
+	sleepCheck := time.NewTicker(sleepCheckInterval)
+	defer sleepCheck.Stop()
 	var reportDue <-chan time.Time
 	for {
 		var err error
@@ -105,14 +108,18 @@ func (s *session) run(ctx context.Context) error {
 				err = errors.Join(s.sendObservation(), s.sendBackups(ctx))
 			}
 		case announced := <-s.sleeping:
-			err = s.sleep(ctx, announced)
+			err = s.announce(ctx, announced)
+		case <-sleepCheck.C:
+			s.considerSleep(ctx)
+		case failure := <-s.sleep.suspended:
+			err = s.endSuspend(failure)
 		case err = <-s.failed:
 		case <-addresses.C:
 			if !slices.Equal(s.access.listen(ctx), s.addresses) || !slices.Equal(s.routes.publicAddresses(ctx), s.publicAddresses) {
 				err = errors.New("the addresses of this host changed")
 			}
-		case <-s.moved:
-			err = errors.New("the controller moved")
+		case <-s.connectNow:
+			err = errors.New("the controller moved or the host resumed")
 		case <-silence.C:
 			err = errors.New("the controller does not answer")
 		case <-ctx.Done():
@@ -157,6 +164,12 @@ func (s *session) handle(ctx context.Context, message *pb.SessionResponse) error
 		return s.routes.save(ctx, content.Routing)
 	case *pb.SessionResponse_BackupPlan:
 		return s.backups.save(ctx, content.BackupPlan)
+	case *pb.SessionResponse_SleepPolicy:
+		s.setSleepPolicy(ctx, content.SleepPolicy)
+	case *pb.SessionResponse_SuspendHost:
+		return s.testSuspend(ctx)
+	case *pb.SessionResponse_SendWakePacket:
+		s.sendWakePacket(ctx, content.SendWakePacket)
 	case *pb.SessionResponse_ControllerAddresses:
 		return remote.SaveTailnet(filepath.Join(s.directory, controllerFile), content.ControllerAddresses.GetTailnet())
 	case *pb.SessionResponse_OpenBuild:
@@ -221,7 +234,7 @@ func (s *session) report(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	message := &pb.Report{Challenge: s.challenge, SnapshotAt: wire.FromTime(snapshotAt), Tunnels: s.access.report()}
+	message := &pb.Report{Challenge: s.challenge, SnapshotAt: wire.FromTime(snapshotAt), Tunnels: s.access.report(), SleepObstacles: s.sleep.obstacles}
 	var age time.Duration
 	for _, status := range statuses {
 		age = max(age, model.Age(status.SampledAt))

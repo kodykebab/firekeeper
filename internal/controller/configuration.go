@@ -36,6 +36,8 @@ type Configuration struct {
 	Shell bool `yaml:"shell,omitempty"`
 	// MessageDelay is how long a problem lasts before a message. Only tests change it.
 	MessageDelay time.Duration `yaml:"-"`
+	// SleepTimes are the times around the sleep of a host. Only tests change them.
+	SleepTimes *SleepTimes `yaml:"-"`
 }
 
 // LoadConfiguration reads the file and rejects unknown keys.

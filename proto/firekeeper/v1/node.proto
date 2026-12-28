@@ -17,6 +17,12 @@ service NodeService {
   rpc SetHold(SetHoldRequest) returns (SetHoldResponse);
   // Changes the limits of the next builds on the node. A running build keeps its own.
   rpc SetBuildLimits(SetBuildLimitsRequest) returns (SetBuildLimitsResponse);
+  // Changes when the host sleeps. It needs a wake test that passed.
+  rpc SetHostSleep(SetHostSleepRequest) returns (SetHostSleepResponse);
+  // Suspends the host once and wakes it. The reply comes at once, and HostSleep.test shows the result.
+  rpc TestWake(TestWakeRequest) returns (TestWakeResponse);
+  // Wakes a host and waits until its agent is connected.
+  rpc WakeHost(WakeHostRequest) returns (WakeHostResponse);
   rpc Recover(RecoverRequest) returns (RecoverResponse);
   // Makes an encrypted snapshot of the controller now and sends it. The nodes fetch it too, and Node.snapshot_at shows
   // which one has it.
@@ -59,6 +65,29 @@ message Node {
   // The limits that hold now, and those that hold when no admin sets any.
   BuildLimits build_limits = 16;
   BuildLimits default_build_limits = 17;
+  HostSleep sleep = 18;
+}
+
+// HostSleep says when the host sleeps, and what keeps it awake.
+message HostSleep {
+  // How long nobody must need the host before it sleeps. Not set means never.
+  google.protobuf.Duration after = 1;
+  // Containers and VMs that Firekeeper does not manage, and that may run while the host goes to sleep.
+  repeated string ignored = 2;
+  // What keeps the host awake now.
+  repeated string obstacles = 3;
+  WakeTest test = 4;
+}
+
+// WakeTest is the last test that suspended the host and woke it.
+message WakeTest {
+  bool running = 1;
+  // Not set without a complete test.
+  google.protobuf.Timestamp at = 2;
+  // From the first packet until the agent was connected.
+  google.protobuf.Duration took = 3;
+  // Empty for a test that passed.
+  string problem = 4;
 }
 
 // BuildLimits bound one build on a node. A field that is not set means the default.
@@ -128,6 +157,31 @@ message SetBuildLimitsRequest {
 }
 
 message SetBuildLimitsResponse {}
+
+message SetHostSleepRequest {
+  Change change = 1;
+  string id = 2;
+  // Not set means that the host never sleeps.
+  google.protobuf.Duration after = 3;
+  // Replaces the list.
+  repeated string ignored = 4;
+}
+
+message SetHostSleepResponse {}
+
+message TestWakeRequest {
+  Change change = 1;
+  string id = 2;
+}
+
+message TestWakeResponse {}
+
+message WakeHostRequest {
+  Change change = 1;
+  string id = 2;
+}
+
+message WakeHostResponse {}
 
 message TakeSnapshotRequest {}
 

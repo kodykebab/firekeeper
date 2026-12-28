@@ -65,6 +65,17 @@ func (u *upgrade) look(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	for index, node := range nodes.GetNodes() {
+		if node.GetConnectivity() != pb.Connectivity_CONNECTIVITY_SLEEPING || node.GetSleep().GetAfter() == nil {
+			continue
+		}
+		fmt.Printf("%s: waking the host\n", node.GetName())
+		if awake, err := u.wakeHost(ctx, node.GetName()); err != nil {
+			fmt.Printf("%s: %v\n", node.GetName(), err)
+		} else {
+			nodes.Nodes[index] = awake
+		}
+	}
 	u.nodes = slices.DeleteFunc(nodes.GetNodes(), func(node *pb.Node) bool { return !node.GetApproved() })
 	slices.SortFunc(u.nodes, func(a, b *pb.Node) int { return cmp.Compare(a.GetName(), b.GetName()) })
 	workloads, err := read(ctx, u.workloads.List, &pb.WorkloadServiceListRequest{})

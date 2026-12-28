@@ -139,8 +139,11 @@ func (s nodeService) Get(ctx context.Context, request *connect.Request[pb.NodeSe
 		if err != nil {
 			return err
 		}
-		response.Node = s.nodeView(node)
-		return callerOf(ctx).require(store.RoleViewer, node.ID, "")
+		if err := callerOf(ctx).require(store.RoleViewer, node.ID, ""); err != nil {
+			return err
+		}
+		response.Node, err = s.nodeView(tx, node)
+		return err
 	})
 	return connect.NewResponse(response), err
 }
@@ -149,12 +152,20 @@ func (s nodeService) List(ctx context.Context, _ *connect.Request[pb.NodeService
 	response := &pb.NodeServiceListResponse{}
 	err := s.store.Read(ctx, func(tx *store.Tx) error {
 		nodes, err := tx.Nodes()
-		for _, node := range nodes {
-			if callerOf(ctx).can(store.RoleViewer, node.ID, "") {
-				response.Nodes = append(response.Nodes, s.nodeView(node))
-			}
+		if err != nil {
+			return err
 		}
-		return err
+		for _, node := range nodes {
+			if !callerOf(ctx).can(store.RoleViewer, node.ID, "") {
+				continue
+			}
+			view, err := s.nodeView(tx, node)
+			if err != nil {
+				return err
+			}
+			response.Nodes = append(response.Nodes, view)
+		}
+		return nil
 	})
 	return connect.NewResponse(response), err
 }

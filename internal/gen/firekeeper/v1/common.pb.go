@@ -322,6 +322,8 @@ const (
 	Connectivity_CONNECTIVITY_ONLINE      Connectivity = 3
 	Connectivity_CONNECTIVITY_STALE       Connectivity = 4
 	Connectivity_CONNECTIVITY_UNREACHABLE Connectivity = 5
+	// The host announced sleep. The controller cannot know whether it still has power.
+	Connectivity_CONNECTIVITY_SLEEPING Connectivity = 6
 )
 
 // Enum value maps for Connectivity.
@@ -333,6 +335,7 @@ var (
 		3: "CONNECTIVITY_ONLINE",
 		4: "CONNECTIVITY_STALE",
 		5: "CONNECTIVITY_UNREACHABLE",
+		6: "CONNECTIVITY_SLEEPING",
 	}
 	Connectivity_value = map[string]int32{
 		"CONNECTIVITY_UNSPECIFIED": 0,
@@ -341,6 +344,7 @@ var (
 		"CONNECTIVITY_ONLINE":      3,
 		"CONNECTIVITY_STALE":       4,
 		"CONNECTIVITY_UNREACHABLE": 5,
+		"CONNECTIVITY_SLEEPING":    6,
 	}
 )
 
@@ -1094,14 +1098,15 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\fWorkloadKind\x12\x1d\n" +
 	"\x19WORKLOAD_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17WORKLOAD_KIND_CONTAINER\x10\x01\x12\x14\n" +
-	"\x10WORKLOAD_KIND_VM\x10\x02*\xb2\x01\n" +
+	"\x10WORKLOAD_KIND_VM\x10\x02*\xcd\x01\n" +
 	"\fConnectivity\x12\x1c\n" +
 	"\x18CONNECTIVITY_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14CONNECTIVITY_UNKNOWN\x10\x01\x12\x1b\n" +
 	"\x17CONNECTIVITY_RECOVERING\x10\x02\x12\x17\n" +
 	"\x13CONNECTIVITY_ONLINE\x10\x03\x12\x16\n" +
 	"\x12CONNECTIVITY_STALE\x10\x04\x12\x1c\n" +
-	"\x18CONNECTIVITY_UNREACHABLE\x10\x05*P\n" +
+	"\x18CONNECTIVITY_UNREACHABLE\x10\x05\x12\x19\n" +
+	"\x15CONNECTIVITY_SLEEPING\x10\x06*P\n" +
 	"\x04Role\x12\x14\n" +
 	"\x10ROLE_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vROLE_VIEWER\x10\x01\x12\x11\n" +

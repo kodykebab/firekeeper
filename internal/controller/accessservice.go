@@ -50,6 +50,9 @@ func (s accessService) CreateTicket(ctx context.Context, request *connect.Reques
 	case len(node.Information.Addresses) == 0:
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the node "+node.Name+" has no address for tunnels. See the log of its agent"))
 	}
+	if err := s.awaken(ctx, node); err != nil {
+		return nil, err
+	}
 	if shell {
 		// Without this entry there is no shell. The command stays out of it, because it can hold a secret.
 		err := s.store.Write(ctx, callerOf(ctx).Name, func(tx *store.Tx) error {
