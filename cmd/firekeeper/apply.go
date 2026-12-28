@@ -74,6 +74,10 @@ func printPlan(plan *pb.PlanResponse) (changes bool) {
 			}
 			fmt.Println(line)
 		}
+		if stack.GetChangesBackup() {
+			changes = true
+			fmt.Println("  update   the backups of the stack")
+		}
 		for _, warning := range stack.GetWarnings() {
 			fmt.Println("  warning:", warning)
 		}
@@ -117,7 +121,8 @@ func (c *client) apply(ctx context.Context, text string, pull, yes bool, waiting
 	if err != nil {
 		return err
 	}
-	if changes := printPlan(plan); changes {
+	changes := printPlan(plan)
+	if changes {
 		if err := confirm("Apply these changes?", yes); err != nil {
 			return err
 		}
@@ -125,6 +130,10 @@ func (c *client) apply(ctx context.Context, text string, pull, yes bool, waiting
 	jobs, err := c.save(ctx, plan, text, pull)
 	if err != nil {
 		return err
+	}
+	if changes && len(jobs) == 0 {
+		fmt.Println("Saved.") // only the backups changed, which needs no job
+		return nil
 	}
 	return c.finish(ctx, jobs, waiting)
 }

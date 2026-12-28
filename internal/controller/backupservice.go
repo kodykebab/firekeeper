@@ -417,21 +417,24 @@ func toTarget(tx *store.Tx, wanted *pb.BackupTarget, saved model.BackupTarget) (
 		if target.SFTP.PrivateKey == "" && saved.SFTP != nil && saved.SFTP.Host == target.SFTP.Host {
 			target.SFTP.PrivateKey = saved.SFTP.PrivateKey
 		}
-		return target, checkSFTP(*target.SFTP)
+		return target, checkSFTP(target.SFTP)
 	}
 	return target, invalid("a target needs a directory, S3 or SFTP")
 }
 
-func checkSFTP(target model.SFTPTarget) error {
+func checkSFTP(target *model.SFTPTarget) error {
 	if target.Host == "" || strings.ContainsAny(target.Host, " \t\r\n,") || target.Port > 65535 || target.User == "" || target.Directory == "" {
 		return invalid("an SFTP target needs a host, a user and a directory")
 	}
 	if _, err := ssh.ParseRawPrivateKey([]byte(target.PrivateKey)); err != nil {
 		return invalid("the private key of the SFTP target cannot be used: %v", err)
 	}
-	if _, _, _, rest, err := ssh.ParseAuthorizedKey([]byte(target.HostKey)); err != nil || len(rest) > 0 {
+	key, _, _, rest, err := ssh.ParseAuthorizedKey([]byte(target.HostKey))
+	if err != nil || len(rest) > 0 {
 		return invalid("the host key must be one public key of the server, such as \"ssh-ed25519 AAAA...\". Get it with: ssh-keyscan -t ed25519 HOST")
 	}
+	// The user can paste a line of ssh-keyscan, which starts with the host.
+	target.HostKey = strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key)))
 	return nil
 }
 

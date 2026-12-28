@@ -255,7 +255,7 @@ func (p *stackPlan) checkBackup(tx *store.Tx, intents []model.Intent) error {
 	}
 	targets, err := tx.BackupTargets()
 	if err == nil && !slices.ContainsFunc(targets, func(target store.BackupTarget) bool { return target.Name == p.backup.Target }) {
-		return invalid("the backup target %s does not exist. Run: fk backup target set %s", p.backup.Target, p.backup.Target)
+		return invalid("the backup target %s does not exist. Add it with: fk backup target set --help", p.backup.Target)
 	}
 	return err
 }
