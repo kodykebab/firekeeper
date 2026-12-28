@@ -243,6 +243,29 @@ test("a new channel sends its URL and forgets it", async ({ page }) => {
   await expect(dialog.getByLabel("URL")).toHaveValue("");
 });
 
+test("a channel for email sends only the fields of email", async ({ page }) => {
+  const controller = clusterIn("empty").on(ChannelService.method.setChannel, () => ({}));
+  await controller.attach(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Add channel" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Kind").selectOption("Telegram");
+  await dialog.getByLabel("ID of the chat").fill("42");
+  await dialog.getByLabel("Kind").selectOption("Email");
+  await dialog.getByLabel("Name").fill("mail");
+  await dialog.getByLabel("Mail server").fill("smtps://smtp.example.com");
+  await dialog.getByLabel("From").fill("home@example.com");
+  await dialog.getByLabel("To", { exact: true }).fill("me@example.com");
+  await expectUsable(page);
+  await dialog.getByLabel("Kind").selectOption("Discord");
+  await dialog.getByLabel("URL of the webhook").fill("https://discord.com/api/webhooks/1/key");
+  await dialog.getByRole("button", { name: "Send and save" }).click();
+  await expect(dialog).toBeHidden();
+  const [sent] = controller.sent("SetChannel");
+  expect(sent).toMatchObject({ name: "mail", kind: 4, url: "https://discord.com/api/webhooks/1/key" });
+  expect(sent).toMatchObject({ recipient: "", sender: "" });
+});
+
 test("old data says that it is old", async ({ page }) => {
   const controller = clusterIn("fresh");
   await controller.attach(page);

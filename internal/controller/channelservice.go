@@ -54,13 +54,12 @@ func (s channelService) SetChannel(ctx context.Context, request *connect.Request
 	if !targetName.MatchString(name) {
 		return nil, invalid("the name of a channel has 1 to 32 lowercase letters, digits or hyphens")
 	}
-	channel := message.Channel{Kind: message.Ntfy, URL: request.Msg.GetUrl(), Token: request.Msg.GetToken()}
-	switch request.Msg.GetKind() {
-	case pb.ChannelKind_CHANNEL_KIND_NTFY:
-	case pb.ChannelKind_CHANNEL_KIND_WEBHOOK:
-		channel.Kind = message.Webhook
-	default:
-		return nil, invalid("the kind of the channel must be ntfy or webhook")
+	channel := message.Channel{
+		Kind: wire.Name[message.Kind](request.Msg.GetKind(), "CHANNEL_KIND_"), URL: request.Msg.GetUrl(), Token: request.Msg.GetToken(),
+		Recipient: request.Msg.GetRecipient(), Sender: request.Msg.GetSender(), User: request.Msg.GetUser(),
+	}
+	if channel.Kind == message.Telegram {
+		channel.URL = message.TelegramServer
 	}
 	if err := channel.Check(); err != nil {
 		return nil, invalid("%v", err)

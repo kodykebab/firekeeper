@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file firekeeper/v1/channel.proto.
  */
 export const file_firekeeper_v1_channel: GenFile = /*@__PURE__*/
-  fileDesc("ChtmaXJla2VlcGVyL3YxL2NoYW5uZWwucHJvdG8SDWZpcmVrZWVwZXIudjEijQEKB0NoYW5uZWwSDAoEbmFtZRgBIAEoCRIoCgRraW5kGAIgASgOMhouZmlyZWtlZXBlci52MS5DaGFubmVsS2luZBIMCgRob3N0GAMgASgJEisKB3NlbnRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3Byb2JsZW0YBSABKAkiFQoTTGlzdENoYW5uZWxzUmVxdWVzdCJAChRMaXN0Q2hhbm5lbHNSZXNwb25zZRIoCghjaGFubmVscxgBIAMoCzIWLmZpcmVrZWVwZXIudjEuQ2hhbm5lbCKYAQoRU2V0Q2hhbm5lbFJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USDAoEbmFtZRgCIAEoCRIoCgRraW5kGAMgASgOMhouZmlyZWtlZXBlci52MS5DaGFubmVsS2luZBIQCgN1cmwYBCABKAlCA4ABARISCgV0b2tlbhgFIAEoCUIDgAEBIhQKElNldENoYW5uZWxSZXNwb25zZSJLChRSZW1vdmVDaGFubmVsUmVxdWVzdBIlCgZjaGFuZ2UYASABKAsyFS5maXJla2VlcGVyLnYxLkNoYW5nZRIMCgRuYW1lGAIgASgJIhcKFVJlbW92ZUNoYW5uZWxSZXNwb25zZSpcCgtDaGFubmVsS2luZBIcChhDSEFOTkVMX0tJTkRfVU5TUEVDSUZJRUQQABIVChFDSEFOTkVMX0tJTkRfTlRGWRABEhgKFENIQU5ORUxfS0lORF9XRUJIT09LEAIymAIKDkNoYW5uZWxTZXJ2aWNlElcKDExpc3RDaGFubmVscxIiLmZpcmVrZWVwZXIudjEuTGlzdENoYW5uZWxzUmVxdWVzdBojLmZpcmVrZWVwZXIudjEuTGlzdENoYW5uZWxzUmVzcG9uc2USUQoKU2V0Q2hhbm5lbBIgLmZpcmVrZWVwZXIudjEuU2V0Q2hhbm5lbFJlcXVlc3QaIS5maXJla2VlcGVyLnYxLlNldENoYW5uZWxSZXNwb25zZRJaCg1SZW1vdmVDaGFubmVsEiMuZmlyZWtlZXBlci52MS5SZW1vdmVDaGFubmVsUmVxdWVzdBokLmZpcmVrZWVwZXIudjEuUmVtb3ZlQ2hhbm5lbFJlc3BvbnNlQklaR2dpdGh1Yi5jb20va29keWtlYmFiL2ZpcmVrZWVwZXIvaW50ZXJuYWwvZ2VuL2ZpcmVrZWVwZXIvdjE7ZmlyZWtlZXBlcnYxYgZwcm90bzM", [file_firekeeper_v1_common, file_google_protobuf_timestamp]);
+  fileDesc("ChtmaXJla2VlcGVyL3YxL2NoYW5uZWwucHJvdG8SDWZpcmVrZWVwZXIudjEijQEKB0NoYW5uZWwSDAoEbmFtZRgBIAEoCRIoCgRraW5kGAIgASgOMhouZmlyZWtlZXBlci52MS5DaGFubmVsS2luZBIMCgRob3N0GAMgASgJEisKB3NlbnRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3Byb2JsZW0YBSABKAkiFQoTTGlzdENoYW5uZWxzUmVxdWVzdCJAChRMaXN0Q2hhbm5lbHNSZXNwb25zZRIoCghjaGFubmVscxgBIAMoCzIWLmZpcmVrZWVwZXIudjEuQ2hhbm5lbCLJAQoRU2V0Q2hhbm5lbFJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USDAoEbmFtZRgCIAEoCRIoCgRraW5kGAMgASgOMhouZmlyZWtlZXBlci52MS5DaGFubmVsS2luZBIQCgN1cmwYBCABKAlCA4ABARISCgV0b2tlbhgFIAEoCUIDgAEBEhEKCXJlY2lwaWVudBgGIAEoCRIOCgZzZW5kZXIYByABKAkSDAoEdXNlchgIIAEoCSIUChJTZXRDaGFubmVsUmVzcG9uc2UiSwoUUmVtb3ZlQ2hhbm5lbFJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USDAoEbmFtZRgCIAEoCSIXChVSZW1vdmVDaGFubmVsUmVzcG9uc2UqwgEKC0NoYW5uZWxLaW5kEhwKGENIQU5ORUxfS0lORF9VTlNQRUNJRklFRBAAEhUKEUNIQU5ORUxfS0lORF9OVEZZEAESGAoUQ0hBTk5FTF9LSU5EX1dFQkhPT0sQAhIXChNDSEFOTkVMX0tJTkRfR09USUZZEAMSGAoUQ0hBTk5FTF9LSU5EX0RJU0NPUkQQBBIZChVDSEFOTkVMX0tJTkRfVEVMRUdSQU0QBRIWChJDSEFOTkVMX0tJTkRfRU1BSUwQBjKYAgoOQ2hhbm5lbFNlcnZpY2USVwoMTGlzdENoYW5uZWxzEiIuZmlyZWtlZXBlci52MS5MaXN0Q2hhbm5lbHNSZXF1ZXN0GiMuZmlyZWtlZXBlci52MS5MaXN0Q2hhbm5lbHNSZXNwb25zZRJRCgpTZXRDaGFubmVsEiAuZmlyZWtlZXBlci52MS5TZXRDaGFubmVsUmVxdWVzdBohLmZpcmVrZWVwZXIudjEuU2V0Q2hhbm5lbFJlc3BvbnNlEloKDVJlbW92ZUNoYW5uZWwSIy5maXJla2VlcGVyLnYxLlJlbW92ZUNoYW5uZWxSZXF1ZXN0GiQuZmlyZWtlZXBlci52MS5SZW1vdmVDaGFubmVsUmVzcG9uc2VCSVpHZ2l0aHViLmNvbS9rb2R5a2ViYWIvZmlyZWtlZXBlci9pbnRlcm5hbC9nZW4vZmlyZWtlZXBlci92MTtmaXJla2VlcGVydjFiBnByb3RvMw", [file_firekeeper_v1_common, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message firekeeper.v1.Channel
@@ -107,14 +107,39 @@ export type SetChannelRequest = Message<"firekeeper.v1.SetChannelRequest"> & {
   kind: ChannelKind;
 
   /**
+   * Telegram needs none.
+   *
    * @generated from field: string url = 4;
    */
   url: string;
 
   /**
+   * The password for email.
+   *
    * @generated from field: string token = 5;
    */
   token: string;
+
+  /**
+   * A chat of Telegram or an email address.
+   *
+   * @generated from field: string recipient = 6;
+   */
+  recipient: string;
+
+  /**
+   * Only for email.
+   *
+   * @generated from field: string sender = 7;
+   */
+  sender: string;
+
+  /**
+   * The name for the login at the mail server. Without it, the sender is the name.
+   *
+   * @generated from field: string user = 8;
+   */
+  user: string;
 };
 
 /**
@@ -190,6 +215,26 @@ export enum ChannelKind {
    * @generated from enum value: CHANNEL_KIND_WEBHOOK = 2;
    */
   WEBHOOK = 2,
+
+  /**
+   * @generated from enum value: CHANNEL_KIND_GOTIFY = 3;
+   */
+  GOTIFY = 3,
+
+  /**
+   * @generated from enum value: CHANNEL_KIND_DISCORD = 4;
+   */
+  DISCORD = 4,
+
+  /**
+   * @generated from enum value: CHANNEL_KIND_TELEGRAM = 5;
+   */
+  TELEGRAM = 5,
+
+  /**
+   * @generated from enum value: CHANNEL_KIND_EMAIL = 6;
+   */
+  EMAIL = 6,
 }
 
 /**

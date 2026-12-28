@@ -18,6 +18,20 @@ An admin of the cluster adds a **channel** here, or on the page Settings of the 
 
 If your server needs an access token, write it to a file and add `--token FILE`.
 
+## To Gotify, Discord, Telegram or email
+
+Each command asks for the secret and reads it from the terminal, or from standard input.
+
+| Service | Command | Secret |
+| --- | --- | --- |
+| Gotify | `fk channel set gotify phone --url https://gotify.example.com` | Token of an app, from the page Apps |
+| Discord | `fk channel set discord team` | URL of a webhook, from the settings of the Discord channel |
+| Telegram | `fk channel set telegram phone --chat 123456789` | Token of a bot, from `@BotFather` |
+| Email | `fk channel set email mail --server smtps://smtp.example.com --from home@example.com --to me@example.com` | Password of the mail account |
+
+- **Telegram:** send a message to your bot first, because a bot cannot start a chat. The page `https://api.telegram.org/bot<TOKEN>/getUpdates` then shows the ID of the chat.
+- **Email:** `smtps://` uses TLS from the start, on port 465. `smtp://` uses port 587 and switches to TLS when the server offers it. Firekeeper never sends a password without TLS. Add `--user NAME` if the login is not the address of the sender. Many mail services need an app password. An empty password means no login, such as for a mail server at home.
+
 ## To another service with a webhook
 
 ```sh

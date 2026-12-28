@@ -19,6 +19,10 @@ enum ChannelKind {
   CHANNEL_KIND_UNSPECIFIED = 0;
   CHANNEL_KIND_NTFY = 1;
   CHANNEL_KIND_WEBHOOK = 2;
+  CHANNEL_KIND_GOTIFY = 3;
+  CHANNEL_KIND_DISCORD = 4;
+  CHANNEL_KIND_TELEGRAM = 5;
+  CHANNEL_KIND_EMAIL = 6;
 }
 
 message Channel {
@@ -41,8 +45,16 @@ message SetChannelRequest {
   Change change = 1;
   string name = 2;
   ChannelKind kind = 3;
+  // Telegram needs none.
   string url = 4 [debug_redact = true];
+  // The password for email.
   string token = 5 [debug_redact = true];
+  // A chat of Telegram or an email address.
+  string recipient = 6;
+  // Only for email.
+  string sender = 7;
+  // The name for the login at the mail server. Without it, the sender is the name.
+  string user = 8;
 }
 
 message SetChannelResponse {}

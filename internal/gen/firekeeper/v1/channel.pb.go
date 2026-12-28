@@ -28,6 +28,10 @@ const (
 	ChannelKind_CHANNEL_KIND_UNSPECIFIED ChannelKind = 0
 	ChannelKind_CHANNEL_KIND_NTFY        ChannelKind = 1
 	ChannelKind_CHANNEL_KIND_WEBHOOK     ChannelKind = 2
+	ChannelKind_CHANNEL_KIND_GOTIFY      ChannelKind = 3
+	ChannelKind_CHANNEL_KIND_DISCORD     ChannelKind = 4
+	ChannelKind_CHANNEL_KIND_TELEGRAM    ChannelKind = 5
+	ChannelKind_CHANNEL_KIND_EMAIL       ChannelKind = 6
 )
 
 // Enum value maps for ChannelKind.
@@ -36,11 +40,19 @@ var (
 		0: "CHANNEL_KIND_UNSPECIFIED",
 		1: "CHANNEL_KIND_NTFY",
 		2: "CHANNEL_KIND_WEBHOOK",
+		3: "CHANNEL_KIND_GOTIFY",
+		4: "CHANNEL_KIND_DISCORD",
+		5: "CHANNEL_KIND_TELEGRAM",
+		6: "CHANNEL_KIND_EMAIL",
 	}
 	ChannelKind_value = map[string]int32{
 		"CHANNEL_KIND_UNSPECIFIED": 0,
 		"CHANNEL_KIND_NTFY":        1,
 		"CHANNEL_KIND_WEBHOOK":     2,
+		"CHANNEL_KIND_GOTIFY":      3,
+		"CHANNEL_KIND_DISCORD":     4,
+		"CHANNEL_KIND_TELEGRAM":    5,
+		"CHANNEL_KIND_EMAIL":       6,
 	}
 )
 
@@ -230,12 +242,20 @@ func (x *ListChannelsResponse) GetChannels() []*Channel {
 }
 
 type SetChannelRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Change        *Change                `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Kind          ChannelKind            `protobuf:"varint,3,opt,name=kind,proto3,enum=firekeeper.v1.ChannelKind" json:"kind,omitempty"`
-	Url           string                 `protobuf:"bytes,4,opt,name=url,proto3" json:"url,omitempty"`
-	Token         string                 `protobuf:"bytes,5,opt,name=token,proto3" json:"token,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Change *Change                `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
+	Name   string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Kind   ChannelKind            `protobuf:"varint,3,opt,name=kind,proto3,enum=firekeeper.v1.ChannelKind" json:"kind,omitempty"`
+	// Telegram needs none.
+	Url string `protobuf:"bytes,4,opt,name=url,proto3" json:"url,omitempty"`
+	// The password for email.
+	Token string `protobuf:"bytes,5,opt,name=token,proto3" json:"token,omitempty"`
+	// A chat of Telegram or an email address.
+	Recipient string `protobuf:"bytes,6,opt,name=recipient,proto3" json:"recipient,omitempty"`
+	// Only for email.
+	Sender string `protobuf:"bytes,7,opt,name=sender,proto3" json:"sender,omitempty"`
+	// The name for the login at the mail server. Without it, the sender is the name.
+	User          string `protobuf:"bytes,8,opt,name=user,proto3" json:"user,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -301,6 +321,27 @@ func (x *SetChannelRequest) GetUrl() string {
 func (x *SetChannelRequest) GetToken() string {
 	if x != nil {
 		return x.Token
+	}
+	return ""
+}
+
+func (x *SetChannelRequest) GetRecipient() string {
+	if x != nil {
+		return x.Recipient
+	}
+	return ""
+}
+
+func (x *SetChannelRequest) GetSender() string {
+	if x != nil {
+		return x.Sender
+	}
+	return ""
+}
+
+func (x *SetChannelRequest) GetUser() string {
+	if x != nil {
+		return x.User
 	}
 	return ""
 }
@@ -442,22 +483,29 @@ const file_firekeeper_v1_channel_proto_rawDesc = "" +
 	"\aproblem\x18\x05 \x01(\tR\aproblem\"\x15\n" +
 	"\x13ListChannelsRequest\"J\n" +
 	"\x14ListChannelsResponse\x122\n" +
-	"\bchannels\x18\x01 \x03(\v2\x16.firekeeper.v1.ChannelR\bchannels\"\xb8\x01\n" +
+	"\bchannels\x18\x01 \x03(\v2\x16.firekeeper.v1.ChannelR\bchannels\"\x82\x02\n" +
 	"\x11SetChannelRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12.\n" +
 	"\x04kind\x18\x03 \x01(\x0e2\x1a.firekeeper.v1.ChannelKindR\x04kind\x12\x15\n" +
 	"\x03url\x18\x04 \x01(\tB\x03\x80\x01\x01R\x03url\x12\x19\n" +
-	"\x05token\x18\x05 \x01(\tB\x03\x80\x01\x01R\x05token\"\x14\n" +
+	"\x05token\x18\x05 \x01(\tB\x03\x80\x01\x01R\x05token\x12\x1c\n" +
+	"\trecipient\x18\x06 \x01(\tR\trecipient\x12\x16\n" +
+	"\x06sender\x18\a \x01(\tR\x06sender\x12\x12\n" +
+	"\x04user\x18\b \x01(\tR\x04user\"\x14\n" +
 	"\x12SetChannelResponse\"Y\n" +
 	"\x14RemoveChannelRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"\x17\n" +
-	"\x15RemoveChannelResponse*\\\n" +
+	"\x15RemoveChannelResponse*\xc2\x01\n" +
 	"\vChannelKind\x12\x1c\n" +
 	"\x18CHANNEL_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11CHANNEL_KIND_NTFY\x10\x01\x12\x18\n" +
-	"\x14CHANNEL_KIND_WEBHOOK\x10\x022\x98\x02\n" +
+	"\x14CHANNEL_KIND_WEBHOOK\x10\x02\x12\x17\n" +
+	"\x13CHANNEL_KIND_GOTIFY\x10\x03\x12\x18\n" +
+	"\x14CHANNEL_KIND_DISCORD\x10\x04\x12\x19\n" +
+	"\x15CHANNEL_KIND_TELEGRAM\x10\x05\x12\x16\n" +
+	"\x12CHANNEL_KIND_EMAIL\x10\x062\x98\x02\n" +
 	"\x0eChannelService\x12W\n" +
 	"\fListChannels\x12\".firekeeper.v1.ListChannelsRequest\x1a#.firekeeper.v1.ListChannelsResponse\x12Q\n" +
 	"\n" +

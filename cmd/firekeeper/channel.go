@@ -13,10 +13,7 @@ import (
 func channelCommand() *cobra.Command {
 	command := &cobra.Command{Use: "channel", Short: "Manage where messages about failures go"}
 	set := &cobra.Command{Use: "set", Short: "Add a channel or replace it"}
-	set.AddCommand(
-		setChannelCommand("ntfy", "Send to a topic of ntfy", "A topic of ntfy.sh works like a password. Use a long random name, such as https://ntfy.sh/fk-8c1fh2m0qz.", pb.ChannelKind_CHANNEL_KIND_NTFY),
-		setChannelCommand("webhook", "Send JSON to a URL", "The service gets a POST request with JSON.", pb.ChannelKind_CHANNEL_KIND_WEBHOOK),
-	)
+	set.AddCommand(ntfyCommand(), gotifyCommand(), discordCommand(), telegramCommand(), emailCommand(), webhookCommand())
 	command.AddCommand(channelListCommand(), set, channelRemoveCommand())
 	return command
 }
@@ -44,24 +41,68 @@ func channelListCommand() *cobra.Command {
 	}
 }
 
-func setChannelCommand(use, summary, long string, kind pb.ChannelKind) *cobra.Command {
-	var tokenPath string
-	command := &cobra.Command{
-		Use: use + " NAME", Short: summary + ". The URL comes from standard input", Args: arguments(1, 1),
-		Long: long + "\n\nThe URL comes from standard input, because it is often a secret. Firekeeper sends a first message at once, and saves the channel only when it arrives.",
+func ntfyCommand() *cobra.Command {
+	request := &pb.SetChannelRequest{Kind: pb.ChannelKind_CHANNEL_KIND_NTFY}
+	command := setChannelCommand(request, &request.Url, "ntfy", "Send to a topic of ntfy", "URL")
+	command.Long = "A topic of ntfy.sh works like a password. Use a long random name, such as https://ntfy.sh/fk-8c1fh2m0qz.\n\n" + command.Long
+	command.Flags().Var(tokenFile{request}, "token", "file with an access token")
+	return command
+}
+
+func webhookCommand() *cobra.Command {
+	request := &pb.SetChannelRequest{Kind: pb.ChannelKind_CHANNEL_KIND_WEBHOOK}
+	command := setChannelCommand(request, &request.Url, "webhook", "Send JSON to a URL", "URL")
+	command.Flags().Var(tokenFile{request}, "token", "file with an access token")
+	return command
+}
+
+func discordCommand() *cobra.Command {
+	request := &pb.SetChannelRequest{Kind: pb.ChannelKind_CHANNEL_KIND_DISCORD}
+	command := setChannelCommand(request, &request.Url, "discord", "Send to a channel of Discord", "URL of the webhook")
+	return command
+}
+
+func gotifyCommand() *cobra.Command {
+	request := &pb.SetChannelRequest{Kind: pb.ChannelKind_CHANNEL_KIND_GOTIFY}
+	command := setChannelCommand(request, &request.Token, "gotify", "Send to an app of Gotify", "token of the app")
+	command.Flags().StringVar(&request.Url, "url", "", "URL of the server, such as https://gotify.example.com")
+	command.MarkFlagRequired("url")
+	return command
+}
+
+func telegramCommand() *cobra.Command {
+	request := &pb.SetChannelRequest{Kind: pb.ChannelKind_CHANNEL_KIND_TELEGRAM}
+	command := setChannelCommand(request, &request.Token, "telegram", "Send to a chat of Telegram", "token of the bot")
+	command.Flags().StringVar(&request.Recipient, "chat", "", "ID of the chat, or @NAME of a public channel")
+	command.MarkFlagRequired("chat")
+	return command
+}
+
+func emailCommand() *cobra.Command {
+	request := &pb.SetChannelRequest{Kind: pb.ChannelKind_CHANNEL_KIND_EMAIL}
+	command := setChannelCommand(request, &request.Token, "email", "Send emails", "password")
+	command.Long += " An empty password means no login."
+	command.Flags().StringVar(&request.Url, "server", "", "mail server, such as smtps://smtp.example.com")
+	command.Flags().StringVar(&request.Sender, "from", "", "address of the sender")
+	command.Flags().StringVar(&request.Recipient, "to", "", "address of the recipient")
+	command.Flags().StringVar(&request.User, "user", "", "name for the login, if it is not the address of the sender")
+	for _, flag := range []string{"server", "from", "to"} {
+		command.MarkFlagRequired(flag)
+	}
+	return command
+}
+
+// setChannelCommand reads the secret from standard input. Flags can fill the rest of the request.
+func setChannelCommand(request *pb.SetChannelRequest, secret *string, use, summary, name string) *cobra.Command {
+	return &cobra.Command{
+		Use: use + " NAME", Short: summary + ". The " + name + " comes from standard input", Args: arguments(1, 1),
+		Long: "The " + name + " comes from standard input, because it is a secret. Firekeeper sends a first message at once, and saves the channel only when it arrives.",
 		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
-			url, err := readSecret("URL: ")
+			content, err := readSecret("The " + name + ": ")
 			if err != nil {
 				return err
 			}
-			request := &pb.SetChannelRequest{Name: given[0], Kind: kind, Url: strings.TrimSpace(string(url))}
-			if tokenPath != "" {
-				token, err := os.ReadFile(tokenPath)
-				if err != nil {
-					return exitError{exitUsage, err}
-				}
-				request.Token = strings.TrimSpace(string(token))
-			}
+			*secret, request.Name = strings.TrimSpace(string(content)), given[0]
 			if _, err := change(command.Context(), c, c.channels.SetChannel, request); err != nil {
 				return err
 			}
@@ -69,8 +110,21 @@ func setChannelCommand(use, summary, long string, kind pb.ChannelKind) *cobra.Co
 			return nil
 		}),
 	}
-	command.Flags().StringVar(&tokenPath, "token", "", "file with an access token")
-	return command
+}
+
+// tokenFile is a flag that reads the token from a file.
+type tokenFile struct{ request *pb.SetChannelRequest }
+
+func (f tokenFile) String() string { return "" }
+func (f tokenFile) Type() string   { return "string" }
+
+func (f tokenFile) Set(path string) error {
+	token, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	f.request.Token = strings.TrimSpace(string(token))
+	return nil
 }
 
 func channelRemoveCommand() *cobra.Command {
