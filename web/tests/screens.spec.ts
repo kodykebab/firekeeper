@@ -32,7 +32,7 @@ const screens: { path: string; title: string; says: Record<Condition, string[]> 
   },
   { path: "/discovered", title: "Discovered", says: { fresh: ["immich", "Stop observing"], stale: ["was running 9 min ago"], blocked: ["Observe", "podman (alex) on arch did not answer"], empty: ["Nothing found"] } },
   { path: "/activity", title: "Activity", says: { fresh: ["restart requested"], stale: ["NODE_OFFLINE"], blocked: ["CRASH_LOOP"], empty: ["No jobs match", "No events match"] } },
-  { path: "/settings", title: "Settings", says: { fresh: ["laptop (this device)", "Viewer on stack notes", "firekeeper.example.ts.net", "The tunnel is online", "In Cloudflare", "Shells are on", "fk upgrade --packages DIRECTORY"], stale: ["None", "The certificate failed", "Cloudflare does not answer"], blocked: ["Waits for approval", "Sign in to Tailscale", "The tunnel is offline", "A record with that host already exists"], empty: ["No secrets", "Shells are off", "fk tailnet connect", "in your own domain"] } },
+  { path: "/settings", title: "Settings", says: { fresh: ["laptop (this device)", "Viewer on stack notes", "Ntfy at ntfy.sh", "firekeeper.example.ts.net", "The tunnel is online", "In Cloudflare", "Shells are on", "fk upgrade --packages DIRECTORY"], stale: ["None", "The certificate failed", "Cloudflare does not answer"], blocked: ["Waits for approval", "ntfy.sh refused the message", "Sign in to Tailscale", "The tunnel is offline", "A record with that host already exists"], empty: ["No secrets", "Nobody hears about a failure", "Shells are off", "fk tailnet connect", "in your own domain"] } },
 ];
 
 for (const { path, title, says } of screens) {

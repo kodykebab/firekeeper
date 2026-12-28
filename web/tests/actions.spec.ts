@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { ChannelService } from "../src/gen/firekeeper/v1/channel_pb";
 import { DiscoveryService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
 import { StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { EventService, WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
@@ -173,6 +174,22 @@ test("the removal of a lost node names its stacks", async ({ page }) => {
   const [request] = controller.sent("Remove");
   expect(request).toMatchObject({ id: "n-arch" });
   expect(request.stacks).toBeGreaterThan(0);
+});
+
+test("a new channel sends its URL and forgets it", async ({ page }) => {
+  const controller = clusterIn("empty").on(ChannelService.method.setChannel, () => ({}));
+  await controller.attach(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Add channel" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name").fill("phone");
+  await dialog.getByLabel("URL").fill("https://ntfy.example.com/topic ");
+  await expectUsable(page);
+  await dialog.getByRole("button", { name: "Send and save" }).click();
+  await expect(dialog).toBeHidden();
+  expect(controller.sent("SetChannel")).toMatchObject([{ name: "phone", kind: 1, url: "https://ntfy.example.com/topic" }]);
+  await page.getByRole("button", { name: "Add channel" }).click();
+  await expect(dialog.getByLabel("URL")).toHaveValue("");
 });
 
 test("old data says that it is old", async ({ page }) => {

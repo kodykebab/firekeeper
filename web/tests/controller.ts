@@ -8,11 +8,12 @@ import { AccessService, IdentityService, SecretService } from "../src/gen/fireke
 import { DiscoveryService, MetricsService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
 import { PlannedChange, StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { BackupAction, BackupService } from "../src/gen/firekeeper/v1/backup_pb";
+import { ChannelKind, ChannelService } from "../src/gen/firekeeper/v1/channel_pb";
 import { CloudflareService } from "../src/gen/firekeeper/v1/cloudflare_pb";
 import { TailnetService, TailnetState } from "../src/gen/firekeeper/v1/tailnet_pb";
 import { EventService, JobService, JobState, WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
 
-const services = [StackService, WorkloadService, DeployService, NodeService, DiscoveryService, MetricsService, JobService, EventService, IdentityService, SecretService, AccessService, TailnetService, CloudflareService, BackupService];
+const services = [StackService, WorkloadService, DeployService, NodeService, DiscoveryService, MetricsService, JobService, EventService, IdentityService, SecretService, AccessService, TailnetService, CloudflareService, ChannelService, BackupService];
 
 export type Condition = "fresh" | "stale" | "blocked" | "empty";
 
@@ -214,6 +215,9 @@ export function clusterIn(condition: Condition): FakeController {
         blocked: { connected: true, domains: ["example.com"], names: [{ host: "www.example.com", problem: "The name www.example.com is not in Cloudflare. A record with that host already exists." }] },
         empty: {},
       }[condition],
+    }))
+    .on(ChannelService.method.listChannels, () => ({
+      channels: empty ? [] : [{ name: "phone", kind: ChannelKind.NTFY, host: "ntfy.sh", sentAt: ago(90 * minute), problem: blocked ? "ntfy.sh refused the message: 403 Forbidden" : "" }],
     }))
     .on(BackupService.method.listBackups, () => ({ stacks: empty ? [] : [stackBackups, photos] }))
     .on(BackupService.method.listBackupTargets, () => ({ targets: empty ? [] : [usb] }))

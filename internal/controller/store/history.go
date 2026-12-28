@@ -187,6 +187,7 @@ func limit(requested int) int {
 const (
 	historyAge  = 30 * 24 * time.Hour
 	requestAge  = 90 * 24 * time.Hour
+	messageAge  = 24 * time.Hour
 	historyRows = 50_000
 )
 
@@ -198,6 +199,7 @@ func (t *Tx) Trim() error {
 		values    []any
 	}{
 		{"DELETE FROM backup_requests WHERE finished_at BETWEEN 1 AND ?", []any{oldest}},
+		{"DELETE FROM messages WHERE created_at < ?", []any{milliseconds(t.now.Add(-messageAge))}},
 		{"DELETE FROM events WHERE time < ? OR id <= (SELECT max(id) FROM events) - ?", []any{oldest, historyRows}},
 		{"DELETE FROM jobs WHERE finished_at > 0 AND (finished_at < ? OR sequence <= (SELECT max(sequence) FROM jobs) - ?)", []any{oldest, historyRows}},
 		{"DELETE FROM requests WHERE created_at < ?", []any{milliseconds(t.now.Add(-requestAge))}},

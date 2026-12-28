@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package firekeeper.v1;
+
+import "firekeeper/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1";
+
+// The controller sends a message to every channel when something fails, and again when it works.
+service ChannelService {
+  rpc ListChannels(ListChannelsRequest) returns (ListChannelsResponse);
+  // Sends a first message, and saves the channel only when it arrives.
+  rpc SetChannel(SetChannelRequest) returns (SetChannelResponse);
+  rpc RemoveChannel(RemoveChannelRequest) returns (RemoveChannelResponse);
+}
+
+enum ChannelKind {
+  CHANNEL_KIND_UNSPECIFIED = 0;
+  CHANNEL_KIND_NTFY = 1;
+  CHANNEL_KIND_WEBHOOK = 2;
+}
+
+message Channel {
+  string name = 1;
+  ChannelKind kind = 2;
+  // The rest of the URL can be a secret.
+  string host = 3;
+  google.protobuf.Timestamp sent_at = 4;
+  // Why the last message did not arrive. The controller tries again.
+  string problem = 5;
+}
+
+message ListChannelsRequest {}
+
+message ListChannelsResponse {
+  repeated Channel channels = 1;
+}
+
+message SetChannelRequest {
+  Change change = 1;
+  string name = 2;
+  ChannelKind kind = 3;
+  string url = 4 [debug_redact = true];
+  string token = 5 [debug_redact = true];
+}
+
+message SetChannelResponse {}
+
+message RemoveChannelRequest {
+  Change change = 1;
+  string name = 2;
+}
+
+message RemoveChannelResponse {}

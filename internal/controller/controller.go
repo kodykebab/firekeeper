@@ -114,6 +114,7 @@ func (c *Controller) Run(ctx context.Context) error {
 	})
 	workers.Go(func() { c.watchTailnet(ctx) })
 	workers.Go(func() { c.keepPublicNames(ctx) })
+	workers.Go(func() { c.sendMessages(ctx) })
 	// Nothing writes into the directory after Run returns.
 	defer workers.Wait()
 	defer cancel()
@@ -150,6 +151,7 @@ func (c *Controller) api() http.Handler {
 	mux.Handle(pbconnect.NewBackupServiceHandler(backupService{c}, options...))
 	mux.Handle(pbconnect.NewTailnetServiceHandler(tailnetService{c}, options...))
 	mux.Handle(pbconnect.NewCloudflareServiceHandler(cloudflareService{c}, options...))
+	mux.Handle(pbconnect.NewChannelServiceHandler(channelService{c}, options...))
 	return mux
 }
 

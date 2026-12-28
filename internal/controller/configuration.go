@@ -34,6 +34,8 @@ type Configuration struct {
 	Addresses []string `yaml:"addresses,omitempty"`
 	// Shell is the old switch for shells. It counts until an admin uses the new one.
 	Shell bool `yaml:"shell,omitempty"`
+	// MessageDelay is how long a problem lasts before a message. Only tests change it.
+	MessageDelay time.Duration `yaml:"-"`
 }
 
 // LoadConfiguration reads the file and rejects unknown keys.

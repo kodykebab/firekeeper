@@ -7,6 +7,7 @@ import { DeployService } from "./gen/firekeeper/v1/deploy_pb";
 import { AccessService, IdentityService, SecretService } from "./gen/firekeeper/v1/identity_pb";
 import { DiscoveryService, MetricsService, NodeService } from "./gen/firekeeper/v1/node_pb";
 import { StackService } from "./gen/firekeeper/v1/stack_pb";
+import { ChannelService } from "./gen/firekeeper/v1/channel_pb";
 import { CloudflareService } from "./gen/firekeeper/v1/cloudflare_pb";
 import { TailnetService } from "./gen/firekeeper/v1/tailnet_pb";
 import { EventService, JobService, WorkloadService } from "./gen/firekeeper/v1/workload_pb";
@@ -36,6 +37,7 @@ export const secrets = createClient(SecretService, transport);
 export const tailnet = createClient(TailnetService, transport);
 export const backups = createClient(BackupService, transport);
 export const cloudflare = createClient(CloudflareService, transport);
+export const channels = createClient(ChannelService, transport);
 
 /** Exchanges the code in the link of `fk ui` for the session of this browser. */
 export async function openSession(): Promise<void> {

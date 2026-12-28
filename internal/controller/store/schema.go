@@ -189,4 +189,24 @@ CREATE TABLE backup_requests (
 	finished_at INTEGER NOT NULL DEFAULT 0,
 	error TEXT NOT NULL DEFAULT ''
 ) STRICT;
+`, `
+CREATE TABLE channels (
+	name TEXT PRIMARY KEY,
+	content BLOB NOT NULL,
+	sent_at INTEGER NOT NULL,
+	problem TEXT NOT NULL DEFAULT ''
+) STRICT;
+
+CREATE TABLE problems (
+	id TEXT PRIMARY KEY,
+	content TEXT NOT NULL
+) STRICT;
+
+-- messages that wait for their channel
+CREATE TABLE messages (
+	sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+	channel TEXT NOT NULL REFERENCES channels ON DELETE CASCADE,
+	content TEXT NOT NULL,
+	created_at INTEGER NOT NULL
+) STRICT;
 `}

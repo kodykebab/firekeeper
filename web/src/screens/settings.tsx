@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Role } from "../gen/firekeeper/v1/common_pb";
 import type { Device, GrantEntry, Secret } from "../gen/firekeeper/v1/identity_pb";
 import type { Node } from "../gen/firekeeper/v1/node_pb";
-import { access, change, cloudflare, deadline, identities, ifAllowed, nodes, secrets, tailnet } from "../api";
+import { access, change, channels, cloudflare, deadline, identities, ifAllowed, nodes, secrets, tailnet } from "../api";
+import { Channels } from "../channels";
 import { CloudflareAccount } from "../cloudflare";
 import { InviteDevice, RoleSelect } from "../invite";
 import { Loaded, useLive } from "../live";
@@ -16,16 +17,17 @@ import { RemoteAccess } from "../tailnet";
 import { localTime, word } from "../words";
 
 const load = async () => {
-  const [me, deviceList, secretList, connection, account, shells, nodeList] = await Promise.all([
+  const [me, deviceList, secretList, connection, account, channelList, shells, nodeList] = await Promise.all([
     identities.whoAmI({}, deadline()),
     ifAllowed(identities.list({}, deadline())),
     ifAllowed(secrets.list({}, deadline())),
     ifAllowed(tailnet.get({}, deadline())),
     ifAllowed(cloudflare.get({}, deadline())),
+    ifAllowed(channels.listChannels({}, deadline())),
     ifAllowed(access.getShellsAllowed({}, deadline())),
     nodes.list({}, deadline()),
   ]);
-  return { me, devices: deviceList?.devices, secrets: secretList?.secrets, tailnet: connection?.tailnet, cloudflare: account?.cloudflare, shells, nodes: nodeList.nodes };
+  return { me, devices: deviceList?.devices, secrets: secretList?.secrets, tailnet: connection?.tailnet, cloudflare: account?.cloudflare, channels: channelList?.channels, shells, nodes: nodeList.nodes };
 };
 
 export function SettingsScreen() {
@@ -36,6 +38,7 @@ export function SettingsScreen() {
         {(data) => (
           <>
             {data.devices && <Devices devices={data.devices} mine={data.me.device?.id ?? ""} refresh={live.refresh} />}
+            {data.channels && <Channels channels={data.channels} refresh={live.refresh} />}
             {data.tailnet && <RemoteAccess status={data.tailnet} refresh={live.refresh} />}
             {data.cloudflare && <CloudflareAccount status={data.cloudflare} refresh={live.refresh} />}
             {data.secrets && <Secrets secrets={data.secrets} refresh={live.refresh} />}
