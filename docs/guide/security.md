@@ -40,6 +40,10 @@ Each node keeps the last five snapshots of the controller. They contain every se
 - A short-lived container reads the files of the volumes for a backup. It mounts them read-only. Its rights go only as far as reading each file and setting owners and modes.
 - An admin of a node can restore a backup into any empty directory of this node.
 
+## Messages
+
+A [message about a failure](messages.md) contains the names of nodes, stacks and workloads, and the reason. It contains no output of an app. The controller encrypts the URL and the token of a channel and never shows them. The service behind the channel can read the messages.
+
 ## Network
 
 - The controller listens on port 7443, and the agent listens on port 7444. Both refuse a public address.

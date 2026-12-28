@@ -106,4 +106,4 @@ sudo chown firekeeper: /srv/data/notes
 
 With rootless Podman, root in the container is the user `firekeeper` on the host. An image that runs as another user needs a different owner. The [manifest reference](manifest.md#volumes) explains the fields.
 
-Then [turn on backups](backup.md) for the stack.
+Then [turn on backups](backup.md) for the stack, and [get a message](messages.md) when something fails.

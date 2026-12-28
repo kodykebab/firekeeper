@@ -41,7 +41,7 @@ node: homelab
 backup: { target: cloud }
 ```
 
-`fk backup` shows each stack with its last backup. A stack with volumes and without backups is `NOT PROTECTED`. The [manifest reference](manifest.md#backups) has the time, the number of backups and the volumes to leave out.
+`fk backup` shows each stack with its last backup. A stack with volumes and without backups is `NOT PROTECTED`. Firekeeper can [send you a message](messages.md) when a backup fails. The [manifest reference](manifest.md#backups) has the time, the number of backups and the volumes to leave out.
 
 The app continues to run during the copy. Firekeeper freezes it only for the last changes, usually for less than a few seconds, so the files are the state of one moment. Visitors of a [route](routes.md) wait during this time.
 
