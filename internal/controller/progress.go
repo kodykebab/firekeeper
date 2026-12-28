@@ -120,7 +120,7 @@ func jobState(status model.WorkloadStatus) store.JobState {
 	switch {
 	case status.Converged:
 		return store.JobSucceeded
-	case status.Blocked && status.Reason == model.ReasonActionFailed:
+	case status.Blocked && (status.Reason == model.ReasonActionFailed || status.Reason == model.ReasonVersionFailed):
 		return store.JobFailed
 	case status.Blocked:
 		return store.JobBlocked

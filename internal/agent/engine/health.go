@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/planner"
 )
 
 // startupInterval is the longest pause between checks before the first healthy result.
@@ -112,11 +113,12 @@ func (m *monitor) probe(ctx context.Context) error {
 }
 
 // health returns the health of the running instance. It starts, replaces and stops its monitor.
-func (e *Engine) health(ctx context.Context, intent model.Intent, instances []model.Instance) model.Health {
+func (e *Engine) health(ctx context.Context, input planner.Input) model.Health {
+	intent := input.Intent
 	var running *model.Instance
-	for index, instance := range instances {
-		if instance.State == model.ObservedRunning && (intent.IsVM() || instance.Generation == intent.Generation) {
-			running = &instances[index]
+	for index, instance := range input.Instances {
+		if instance.State == model.ObservedRunning && (intent.IsVM() || input.Record.Serves(instance, intent.Generation)) {
+			running = &input.Instances[index]
 		}
 	}
 	current := e.monitors[intent.WorkloadID]

@@ -26,13 +26,16 @@ func (c *Containers) Pause(workload string) {
 	})
 }
 
-// Unpause resumes a container that Pause stopped.
+// Unpause resumes every container of a workload that Pause stopped.
 func (c *Containers) Unpause(workload string) {
-	c.change(workload, model.ObservedPaused, func(target *instance) {
-		if target.pausedOutside {
+	c.mutex.Lock()
+	for _, target := range c.instances {
+		if target.WorkloadID == workload && target.pausedOutside && target.State == model.ObservedPaused {
 			target.State, target.RawState, target.pausedOutside = model.ObservedRunning, "running", false
 		}
-	})
+	}
+	c.mutex.Unlock()
+	c.signal()
 }
 
 // Vanish deletes a stopped container of a workload, as another tool would.
@@ -82,6 +85,13 @@ func (c *Containers) Uptime(workload string) time.Duration {
 		}
 	}
 	return 0
+}
+
+// Break makes the containers of an image refuse every connection.
+func (c *Containers) Break(image string) {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	c.broken = append(c.broken, image+"@sha256:fake")
 }
 
 // Serve sets what answers connections to the workload. Nil refuses them.

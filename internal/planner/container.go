@@ -1,6 +1,8 @@
 package planner
 
 import (
+	"cmp"
+	"slices"
 	"time"
 
 	"github.com/kodykebab/firekeeper/internal/model"
@@ -25,7 +27,7 @@ func decideContainer(in Input) Decision {
 	return in.stopContainers(true)
 }
 
-// sortInstances finds the container of the current generation and the older ones.
+// sortInstances finds the container of the current generation and the older ones, the oldest first.
 func (in Input) sortInstances() (current *model.Instance, older []model.Instance, problem *Decision) {
 	seen := map[uint64]bool{}
 	for index, instance := range in.Instances {
@@ -44,10 +46,17 @@ func (in Input) sortInstances() (current *model.Instance, older []model.Instance
 			current = &in.Instances[index]
 		}
 	}
+	slices.SortFunc(older, func(a, b model.Instance) int { return cmp.Compare(a.Generation, b.Generation) })
 	return current, older, nil
 }
 
 func (in Input) runContainer(current *model.Instance, older []model.Instance) Decision {
+	if kept := in.kept(older); kept != nil {
+		return in.keepOlder(current, *kept)
+	}
+	if running := active(older); running != nil && !in.Intent.Exclusive() {
+		return in.switchFrom(*running, older, current)
+	}
 	if current != nil && current.State == model.ObservedRunning {
 		return in.keepRunning(*current, older)
 	}

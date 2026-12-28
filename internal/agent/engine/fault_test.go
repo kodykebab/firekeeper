@@ -102,7 +102,9 @@ func randomHistory(t *testing.T, random *rand.Rand) {
 			if name == "web" {
 				intent.DependsOn = map[string]model.Condition{"db": model.ConditionStarted}
 			}
-			if name != "cache" {
+			if name == "cache" {
+				intent.Container.Ports = []model.Port{{Container: 80, Host: 8080, Protocol: "tcp"}}
+			} else {
 				intent.FreezeAfter = model.Duration(20 * time.Second)
 			}
 		})

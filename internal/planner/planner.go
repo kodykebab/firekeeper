@@ -34,6 +34,7 @@ const (
 	ActionDelete         Action = "DELETE"
 	ActionFreeze         Action = "FREEZE"
 	ActionThaw           Action = "THAW"
+	ActionReject         Action = "REJECT" // the new version failed, so the old container stays
 	ActionClearOperation Action = "CLEAR_OPERATION"
 	ActionFinish         Action = "FINISH" // the removal is complete, or the VM is no longer managed
 )

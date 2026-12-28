@@ -105,6 +105,15 @@ A health check has exactly one of `tcp`, `http` and `runtime`. The ports are the
 
 With `on_unhealthy: restart`, Firekeeper restarts a container only if it was healthy before. A slow start therefore causes no restart.
 
+## Updates
+
+Each change of a running container creates a new one. What happens to the old one depends on the workload:
+
+- **No volume and no `ports`:** the new container starts next to the old one. The old one stops when the new one is healthy, or after 5 seconds when the workload has no health check. A health check makes this switch safe. If the new container ends, or is not healthy after 2 minutes, the old one stays.
+- **A volume or `ports`:** the old container stops first, because two containers must not write to one volume or use one port. The workload has a short downtime.
+
+During a switch, both containers can use their full `memory`.
+
 ## Idle workloads
 
 ```yaml

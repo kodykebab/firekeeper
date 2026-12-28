@@ -118,6 +118,40 @@ func TestFreezeTable(t *testing.T) {
 	})
 }
 
+func withVolume(in *Input) { in.Intent.Volumes = []model.Volume{{Name: "data"}} }
+
+func withHealth(health model.Health) func(*Input) {
+	return func(in *Input) { in.Intent.Health, in.Health = &model.HealthCheck{}, health }
+}
+
+func rejected(in *Input) { in.Record.Rejection = &Rejection{KeptID: "c1", Detail: "it failed"} }
+
+func ranFor(age time.Duration) func(*Input) {
+	return func(in *Input) { in.Instances[1].StartedAt = now.Add(-age) }
+}
+
+func TestSwitchTable(t *testing.T) {
+	const running = model.DesiredRunning
+	old, next := container("c1", 1, model.ObservedRunning), container("c2", 2, model.ObservedRunning)
+	ended, idle := container("c2", 2, model.ObservedStopped), container("c1", 1, model.ObservedStopped)
+	check(t, []expectation{
+		{"new one created", input(running, old, container("c2", 2, model.ObservedCreated)), ActionStart, "c2", ""},
+		{"no check, a moment", with(input(running, old, next), ranFor(time.Second)), ActionWait, "", model.ReasonSwitching},
+		{"no check, long enough", with(input(running, old, next), ranFor(SwitchUptime)), ActionStop, "c1", ""},
+		{"not healthy yet", with(input(running, old, next), withHealth("")), ActionWait, "", model.ReasonSwitching},
+		{"healthy", with(input(running, old, next), withHealth(model.HealthHealthy)), ActionStop, "c1", ""},
+		{"never healthy", with(input(running, old, next), withHealth(model.HealthUnhealthy), ranFor(SwitchTimeout)), ActionReject, "c1", ""},
+		{"new one ended", input(running, old, ended), ActionReject, "c1", ""},
+		{"new one ended after the switch", with(input(running, old, ended), stopSent(time.Second)), ActionWait, "", model.ReasonStopping},
+		{"new one with a volume", with(input(running, old, next), withVolume), ActionStop, "c1", ""},
+		{"rejected, still runs", with(input(running, old, next), rejected), ActionStop, "c2", ""},
+		{"rejected", with(input(running, old, ended), rejected), ActionBlock, "", model.ReasonVersionFailed},
+		{"rejected, after a boot", with(input(running, idle, ended), rejected), ActionStart, "c1", ""},
+		{"rejected, the old one is gone", with(input(running, ended), rejected), ActionStart, "c2", ""},
+		{"a third version arrives", with(input(running, next, old), func(in *Input) { in.Intent.Generation = 3 }), ActionStop, "c2", ""},
+	})
+}
+
 // TestContainerTable covers acceptance test A01 for section 8.1 of the spec.
 func TestContainerTable(t *testing.T) {
 	const running, stopped, removed = model.DesiredRunning, model.DesiredStopped, model.DesiredRemoved
@@ -129,7 +163,8 @@ func TestContainerTable(t *testing.T) {
 		{"exited", input(running, container("c2", 2, model.ObservedCrashed)), ActionStart, "c2", ""},
 		{"exited, at the crash limit", with(input(running, container("c2", 2, model.ObservedCrashed)), fiveStarts), ActionBlock, "", model.ReasonCrashLoop},
 		{"older runs, image not pulled", with(input(running, container("c1", 1, model.ObservedRunning)), func(in *Input) { in.ImageReady = false }), ActionPull, "", ""},
-		{"older runs", input(running, container("c1", 1, model.ObservedRunning)), ActionStop, "c1", ""},
+		{"older runs", input(running, container("c1", 1, model.ObservedRunning)), ActionCreate, "", ""},
+		{"older runs with a volume", with(input(running, container("c1", 1, model.ObservedRunning)), withVolume), ActionStop, "c1", ""},
 		{"older runs, volume missing", with(input(running, container("c1", 1, model.ObservedRunning)), func(in *Input) { in.VolumeProblem = "gone" }), ActionWait, "", model.ReasonVolumeNotReady},
 		{"older exited", input(running, container("c1", 1, model.ObservedStopped)), ActionCreate, "", ""},
 		{"older exited, new runs", input(running, container("c1", 1, model.ObservedStopped), container("c2", 2, model.ObservedRunning)), ActionDelete, "c1", ""},

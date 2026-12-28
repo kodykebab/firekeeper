@@ -143,6 +143,12 @@ type Volume struct {
 // IsVM reports whether the workload is a VM.
 func (i Intent) IsVM() bool { return i.VM != nil }
 
+// Exclusive reports whether two containers of the workload must never run together, because they
+// would write to one volume or need the same port of the node.
+func (i Intent) Exclusive() bool {
+	return i.IsVM() || len(i.Volumes) > 0 || len(i.Container.Ports) > 0
+}
+
 // SecretNames returns the names of the secrets that the workload needs.
 func (i Intent) SecretNames() []string {
 	if i.Container == nil {

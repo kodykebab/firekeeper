@@ -22,13 +22,8 @@ func status(input planner.Input, decision planner.Decision, at time.Time) model.
 	}
 	result.ObservedGeneration = input.Intent.Generation
 	result.State = model.ObservedMissing
-	for _, instance := range input.Instances {
-		if result.State == model.ObservedMissing || instance.State == model.ObservedRunning || instance.Generation > result.Instance.Generation {
-			result.State, result.Instance = instance.State, instance
-		}
-		if instance.State == model.ObservedRunning {
-			break
-		}
+	if instance := input.Serving(decision); instance != nil {
+		result.State, result.Instance = instance.State, *instance
 	}
 	// An exit that nobody requested is a crash, also with exit code 0.
 	exited := result.State == model.ObservedStopped && result.Instance.Generation == input.Intent.Generation

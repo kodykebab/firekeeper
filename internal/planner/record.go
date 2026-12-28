@@ -32,13 +32,35 @@ type Record struct {
 	HealthyStart     time.Time `json:"healthy_start,omitzero"`
 	CompletedRestart uint64    `json:"completed_restart,omitempty"`
 	// FrozenID names the container that the agent froze. Another tool paused any other one.
-	FrozenID  string     `json:"frozen_id,omitempty"`
+	FrozenID string `json:"frozen_id,omitempty"`
+	// Rejection is set when the container of this generation failed next to an older one.
+	Rejection *Rejection `json:"rejection,omitempty"`
 	Operation *Operation `json:"operation,omitempty"`
+}
+
+// Rejection names the older container that stays, and why the new one failed.
+type Rejection struct {
+	KeptID string `json:"kept_id"`
+	Detail string `json:"detail"`
 }
 
 // ForNewGeneration returns the record with new limits. An unresolved operation stays.
 func (r Record) ForNewGeneration() Record {
 	return Record{CompletedRestart: r.CompletedRestart, FrozenID: r.FrozenID, Operation: r.Operation}
+}
+
+// Reject notes that the new container failed and that the target of the decision stays.
+func (r Record) Reject(decision Decision) Record {
+	r.Rejection = &Rejection{KeptID: decision.Target, Detail: decision.Detail}
+	return r
+}
+
+// Serves reports whether the instance is the one that should run now.
+func (r Record) Serves(instance model.Instance, generation uint64) bool {
+	if r.Rejection != nil {
+		return instance.RuntimeID == r.Rejection.KeptID
+	}
+	return instance.Generation == generation
 }
 
 func (r Record) froze(instance model.Instance) bool {

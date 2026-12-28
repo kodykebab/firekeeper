@@ -27,6 +27,10 @@ func (e *Engine) act(ctx context.Context, workload store.Workload, input planner
 	case planner.ActionClearOperation:
 		e.Wake()
 		return e.store.SaveRecord(ctx, workload.Intent, record.Clear(decision.Reached, workload.Intent))
+	case planner.ActionReject:
+		e.log.Warn("the new version failed", "workload", workload.Intent.Stack+"/"+workload.Intent.Name, "generation", workload.Intent.Generation, "reason", decision.Detail)
+		e.Wake()
+		return e.store.SaveRecord(ctx, workload.Intent, record.Reject(decision))
 	case planner.ActionFinish:
 		e.Wake()
 		return e.store.Finish(ctx, workload.Intent)

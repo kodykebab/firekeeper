@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ type Containers struct {
 	names     map[string]string
 	images    map[string]bool
 	services  map[string]func(net.Conn)
+	broken    []string
 	volumes   []string
 
 	// IgnoreStop makes containers of these workloads ignore the stop signal.
@@ -36,6 +38,8 @@ type instance struct {
 	model.Instance
 	name        string
 	environment map[string]string
+	// exclusive marks a container that must never run next to another one of its workload.
+	exclusive bool
 	// foreign marks a container that Firekeeper must never touch.
 	foreign bool
 	// pausedOutside marks a pause that Firekeeper must not end.
@@ -96,7 +100,7 @@ func (c *Containers) Create(ctx context.Context, request runtime.CreateRequest) 
 		c.next++
 		id = "c" + strconv.Itoa(c.next)
 		c.names[name] = id
-		c.instances[id] = &instance{name: name, environment: request.Environment, Instance: model.Instance{
+		c.instances[id] = &instance{name: name, environment: request.Environment, exclusive: request.Intent.Exclusive(), Instance: model.Instance{
 			RuntimeID: id, WorkloadID: workload, Authority: request.Authority, Generation: request.Intent.Generation,
 			State: model.ObservedCreated, RawState: "created", ImageDigest: request.Image, Secrets: request.Secrets,
 			ImageVolumes: c.volumes,
@@ -113,10 +117,14 @@ func (c *Containers) Start(ctx context.Context, id string) error {
 		if target == nil {
 			return errors.New("no such container")
 		}
+		running := 0
 		for _, other := range c.instances {
 			if other.WorkloadID == target.WorkloadID && other != target && !other.foreign && other.State == model.ObservedRunning {
-				c.violate("%s started while %s of the same workload runs", id, other.RuntimeID)
+				running++
 			}
+		}
+		if running > 1 || running == 1 && target.exclusive {
+			c.violate("%s started while %d containers of the same workload run", id, running)
 		}
 		if target.State != model.ObservedRunning {
 			target.State, target.RawState, target.StartedAt = model.ObservedRunning, "running", time.Now()
@@ -201,7 +209,7 @@ func (c *Containers) Dial(ctx context.Context, id string, _ uint16) (net.Conn, e
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 	target := c.instances[id]
-	if target == nil || target.State != model.ObservedRunning || c.services[target.WorkloadID] == nil {
+	if target == nil || target.State != model.ObservedRunning || c.services[target.WorkloadID] == nil || slices.Contains(c.broken, target.ImageDigest) {
 		return nil, errors.New("connection refused")
 	}
 	client, server := net.Pipe()

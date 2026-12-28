@@ -126,7 +126,7 @@ func (e *Engine) inputs(ctx context.Context, workloads []store.Workload, holds m
 		}
 		input.StoppingSince = e.trackStopping(input)
 		if input.Fresh {
-			input.Health = e.health(ctx, intent, input.Instances)
+			input.Health = e.health(ctx, input)
 			input.Record = input.Record.SeenHealthy(input.Health, input.Instances, intent.Generation).SeenAwake(input.Instances)
 		}
 		input.InUse = e.used(intent.WorkloadID) || workload.AwakeUntil.After(seen.at)
@@ -183,7 +183,7 @@ func peer(input planner.Input) planner.Peer {
 		switch instance.State {
 		case model.ObservedRunning:
 			result.Running, result.Stopped = input.Fresh, false
-			result.Current = input.Intent.IsVM() || instance.Generation == input.Intent.Generation
+			result.Current = result.Current || input.Intent.IsVM() || input.Record.Serves(instance, input.Intent.Generation)
 		case model.ObservedCreated, model.ObservedStopped, model.ObservedCrashed:
 		default:
 			result.Stopped = false
@@ -200,6 +200,8 @@ func untilNext(input planner.Input, decision planner.Decision) time.Duration {
 		at = input.Record.NextAttempt
 	case model.ReasonStopping:
 		at = input.NextStop()
+	case model.ReasonSwitching:
+		at = input.NextSwitch()
 	default:
 		if at = input.NextFreeze(); at.IsZero() || decision.Action != planner.ActionNone {
 			return sweepInterval

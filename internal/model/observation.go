@@ -70,6 +70,8 @@ const (
 	ReasonVolumeNotReady     Reason = "VOLUME_NOT_READY"
 	ReasonRetryLater         Reason = "RETRY_LATER"
 	ReasonStopping           Reason = "STOPPING"
+	ReasonSwitching          Reason = "SWITCHING"
+	ReasonVersionFailed      Reason = "VERSION_FAILED"
 	ReasonPaused             Reason = "PAUSED"
 	ReasonDuplicate          Reason = "DUPLICATE"
 	ReasonNewerGeneration    Reason = "NEWER_GENERATION"

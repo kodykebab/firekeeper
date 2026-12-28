@@ -12,6 +12,7 @@ import (
 
 	"github.com/kodykebab/firekeeper/internal/agent/store"
 	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/planner"
 	"github.com/kodykebab/firekeeper/internal/runtime/fake"
 )
 
@@ -149,7 +150,7 @@ func TestStartReplaceStopRemove(t *testing.T) {
 		time.Sleep(time.Second)
 		n.checkRunning("web")
 		n.want("web", func(intent *model.Intent) { intent.Container.CPUs = 2 })
-		time.Sleep(time.Second)
+		time.Sleep(planner.SwitchUptime + time.Second)
 		n.checkRunning("web")
 		n.want("web", stopped)
 		time.Sleep(time.Second)
