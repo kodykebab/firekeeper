@@ -37,35 +37,38 @@ type reply struct {
 
 // Open connects a device to the workload and the port of its ticket.
 func Open(ctx context.Context, key identity.Key, agent identity.PublicKey, addresses []string, ticket identity.SignedTicket) (net.Conn, error) {
-	return connect(ctx, key, agent, addresses, protocol, ticket)
+	return connect(ctx, key, agent, addresses, protocol, ticket, openTimeout)
 }
 
-func connect(ctx context.Context, key identity.Key, agent identity.PublicKey, addresses []string, protocol string, message any) (net.Conn, error) {
+func connect(ctx context.Context, key identity.Key, agent identity.PublicKey, addresses []string, protocol string, message any, timeout time.Duration) (net.Conn, error) {
 	configuration, err := key.ClientTLS(agent)
 	if err != nil {
 		return nil, err
 	}
 	configuration.NextProtos = []string{protocol}
-	ctx, cancel := context.WithTimeout(ctx, openTimeout)
+	opening, cancel := context.WithTimeout(ctx, openTimeout)
 	defer cancel()
-	socket, err := transport.Dial(ctx, addresses)
+	socket, err := transport.Dial(opening, addresses)
 	if err != nil {
 		return nil, fmt.Errorf("the node does not answer: %w", err)
 	}
 	connection := tls.Client(socket, configuration)
-	if err := request(ctx, connection, message); err != nil {
+	if err = connection.HandshakeContext(opening); err == nil {
+		stop := context.AfterFunc(ctx, func() { socket.Close() })
+		err = request(connection, message, timeout)
+		if !stop() && err == nil {
+			err = ctx.Err()
+		}
+	}
+	if err != nil {
 		socket.Close()
 		return nil, err
 	}
 	return connection, nil
 }
 
-func request(ctx context.Context, connection *tls.Conn, message any) error {
-	if err := connection.HandshakeContext(ctx); err != nil {
-		return err
-	}
-	deadline, _ := ctx.Deadline()
-	connection.SetDeadline(deadline)
+func request(connection *tls.Conn, message any, timeout time.Duration) error {
+	connection.SetDeadline(time.Now().Add(timeout))
 	if err := send(connection, message); err != nil {
 		return err
 	}

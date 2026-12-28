@@ -33,12 +33,18 @@ type workload struct {
 	OnUnhealthy string            `yaml:"on_unhealthy,omitempty"`
 	DependsOn   map[string]string `yaml:"depends_on,omitempty"`
 	Idle        *idle             `yaml:"idle,omitempty"`
+	Route       *route            `yaml:"route,omitempty"`
 	State       string            `yaml:"state,omitempty"`
 	StopTimeout duration          `yaml:"stop_timeout,omitempty"`
 }
 
 type idle struct {
 	FreezeAfter duration `yaml:"freeze_after"`
+}
+
+type route struct {
+	Host string `yaml:"host"`
+	Port uint16 `yaml:"port"`
 }
 
 type container struct {

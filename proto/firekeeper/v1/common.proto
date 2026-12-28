@@ -130,6 +130,8 @@ message Workload {
   // Set only with has_ssh.
   string ssh_user = 20;
   uint32 ssh_port = 21;
+  // The address for a browser. Empty without a route or without a router.
+  string url = 22;
 }
 
 // Change identifies one change request. A retry uses the same request ID.

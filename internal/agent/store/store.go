@@ -59,6 +59,11 @@ CREATE TABLE image_registry (
 	one INTEGER PRIMARY KEY CHECK (one = 1),
 	content TEXT NOT NULL
 ) STRICT;
+`, `
+CREATE TABLE routing (
+	one INTEGER PRIMARY KEY CHECK (one = 1),
+	content TEXT NOT NULL
+) STRICT;
 `}
 
 // ErrConflict means that the controller and the agent disagree about history.
@@ -240,6 +245,30 @@ func (s *Store) ImageRegistry(ctx context.Context) (registry model.ImageRegistry
 		return registry, err
 	}
 	return registry, json.Unmarshal([]byte(content), &registry)
+}
+
+// SaveRouting replaces the routes, so the router also works without the controller.
+func (s *Store) SaveRouting(ctx context.Context, routing model.Routing) error {
+	content, err := json.Marshal(routing)
+	if err != nil {
+		return err
+	}
+	_, err = s.database.ExecContext(ctx, `INSERT INTO routing VALUES (1, ?)
+		ON CONFLICT (one) DO UPDATE SET content = excluded.content`, string(content))
+	return err
+}
+
+// Routing returns the saved routes. It is empty when no node runs the router.
+func (s *Store) Routing(ctx context.Context) (routing model.Routing, err error) {
+	var content string
+	err = s.database.QueryRowContext(ctx, "SELECT content FROM routing").Scan(&content)
+	if errors.Is(err, sql.ErrNoRows) {
+		return routing, nil
+	}
+	if err != nil {
+		return routing, err
+	}
+	return routing, json.Unmarshal([]byte(content), &routing)
 }
 
 // Secrets returns the saved secrets by name.

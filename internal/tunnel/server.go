@@ -16,7 +16,21 @@ import (
 )
 
 // maximumTunnels limits all connections of a server, also those without a ticket yet.
-const maximumTunnels = 128
+const maximumTunnels = 256
+
+// Handlers are the parts of an agent that a connection can reach.
+type Handlers struct {
+	// Controller returns the key that signs the tickets now.
+	Controller func() (identity.PublicKey, error)
+	// Dial connects to a port of a managed workload, and to nothing else.
+	Dial func(ctx context.Context, workloadID string, port uint16) (net.Conn, error)
+	// Moved takes the new addresses of the controller.
+	Moved func(context.Context, Move) error
+	// Registry returns the images for another node, or why it may not have them.
+	Registry func(node identity.PublicKey) (http.Handler, error)
+	// Route connects the router to the port of a route, or says why it may not.
+	Route func(ctx context.Context, router identity.PublicKey, workloadID string) (net.Conn, error)
+}
 
 // Session is one open tunnel.
 type Session struct {
@@ -27,16 +41,9 @@ type Session struct {
 
 // Server opens tunnels for devices with a ticket.
 type Server struct {
-	// controller returns the key that signs the tickets now.
-	controller func() (identity.PublicKey, error)
-	security   *tls.Config
-	log        *slog.Logger
-	// dial connects to a port of a managed workload, and to nothing else.
-	dial func(ctx context.Context, workloadID string, port uint16) (net.Conn, error)
-	// moved takes the new addresses of the controller.
-	moved func(context.Context, Move) error
-	// registry returns the images for another node, or why it may not have them.
-	registry func(node identity.PublicKey) (http.Handler, error)
+	Handlers
+	security *tls.Config
+	log      *slog.Logger
 	slots    chan struct{}
 
 	mutex sync.Mutex
@@ -49,17 +56,14 @@ type openTunnel struct {
 }
 
 // NewServer returns a server that trusts one controller.
-func NewServer(key identity.Key, controller func() (identity.PublicKey, error), log *slog.Logger,
-	dial func(context.Context, string, uint16) (net.Conn, error), moved func(context.Context, Move) error,
-	registry func(identity.PublicKey) (http.Handler, error),
-) (*Server, error) {
+func NewServer(key identity.Key, log *slog.Logger, handlers Handlers) (*Server, error) {
 	security, err := key.ServerTLS()
 	if err != nil {
 		return nil, err
 	}
-	security.NextProtos = []string{protocol, moveProtocol, registryProtocol}
+	security.NextProtos = []string{protocol, moveProtocol, registryProtocol, routeProtocol}
 	return &Server{
-		controller: controller, security: security, log: log, dial: dial, moved: moved, registry: registry,
+		Handlers: handlers, security: security, log: log,
 		slots: make(chan struct{}, maximumTunnels), open: map[string]openTunnel{},
 	}, nil
 }
@@ -125,6 +129,13 @@ func (s *Server) handle(ctx context.Context, socket net.Conn) {
 	if workload == nil {
 		return // the controller moved, or a node ended its use of the registry
 	}
+	if session.ID == "" {
+		// The router has no ticket that the controller can take back.
+		socket.SetDeadline(time.Time{})
+		defer context.AfterFunc(ctx, func() { workload.Close() })()
+		Join(connection, workload)
+		return
+	}
 	socket.SetDeadline(time.Time{})
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -145,9 +156,10 @@ func (s *Server) handle(ctx context.Context, socket net.Conn) {
 	log.Info("a tunnel ended")
 }
 
-// accept checks the ticket and connects to the workload. It tells the device about a refusal.
-func (s *Server) accept(ctx context.Context, connection *tls.Conn) (Session, net.Conn, error) {
-	ctx, cancel := context.WithTimeout(ctx, openTimeout)
+// accept checks the ticket and connects to the workload. It tells the device about a refusal. The connection of
+// the router has no session.
+func (s *Server) accept(server context.Context, connection *tls.Conn) (Session, net.Conn, error) {
+	ctx, cancel := context.WithTimeout(server, openTimeout)
 	defer cancel()
 	if err := connection.HandshakeContext(ctx); err != nil {
 		return Session{}, nil, err
@@ -161,6 +173,9 @@ func (s *Server) accept(ctx context.Context, connection *tls.Conn) (Session, net
 		return Session{}, nil, s.acceptMove(ctx, connection, device)
 	case registryProtocol:
 		return Session{}, nil, s.serveRegistry(connection, device)
+	case routeProtocol:
+		workload, err := s.acceptRoute(server, connection, device)
+		return Session{}, workload, err
 	}
 	var signed identity.SignedTicket
 	if err := receive(connection, &signed); err != nil {
@@ -178,7 +193,7 @@ func (s *Server) accept(ctx context.Context, connection *tls.Conn) (Session, net
 }
 
 func (s *Server) connect(ctx context.Context, signed identity.SignedTicket, device identity.PublicKey) (Session, net.Conn, error) {
-	controller, err := s.controller()
+	controller, err := s.Controller()
 	if err != nil {
 		return Session{}, nil, err
 	}
@@ -186,6 +201,6 @@ func (s *Server) connect(ctx context.Context, signed identity.SignedTicket, devi
 	if err != nil {
 		return Session{}, nil, err
 	}
-	workload, err := s.dial(ctx, ticket.WorkloadID, ticket.Port)
+	workload, err := s.Dial(ctx, ticket.WorkloadID, ticket.Port)
 	return Session{ID: uuid.NewString(), Device: device, WorkloadID: ticket.WorkloadID}, workload, err
 }

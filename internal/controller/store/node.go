@@ -19,7 +19,9 @@ type NodeInformation struct {
 	MemoryBytes     int64    `json:"memory_bytes,omitempty"`
 	Architecture    string   `json:"architecture,omitempty"`
 	// KeepsImages means that the node offers a directory for the images of deployed apps.
-	KeepsImages    bool      `json:"keeps_images,omitempty"`
+	KeepsImages bool `json:"keeps_images,omitempty"`
+	// RouterAddress is where the router of the node listens, or empty.
+	RouterAddress  string    `json:"router_address,omitempty"`
 	AnnouncedSleep time.Time `json:"announced_sleep,omitzero"`
 	LastSeen       time.Time `json:"last_seen,omitzero"`
 }

@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { DesiredState, type Workload } from "../gen/firekeeper/v1/common_pb";
 import { change, deadline, stacks, workloads } from "../api";
 import { Loaded, useLive } from "../live";
-import { Confirm, Facts, Rows, Screen, Section, useAction } from "../parts";
+import { Confirm, Facts, RouteLink, Rows, Screen, Section, useAction } from "../parts";
 import { WorkloadState } from "../status";
 import { targetOf, workloadPath } from "./workload";
 
@@ -106,6 +106,7 @@ function WorkloadList({ list, receivedAt, refresh }: { list: Workload[]; receive
           { title: "Name", cell: (workload) => <Link to={workloadPath(workload)}>{workload.name}</Link> },
           { title: "State", cell: (workload) => <WorkloadState workload={workload} receivedAt={receivedAt} /> },
           { title: "Wanted", cell: (workload) => (workload.desired === DesiredState.STOPPED ? "Stopped" : "Running") },
+          { title: "Address", cell: (workload) => workload.url && <RouteLink url={workload.url} /> },
           { title: "Image", cell: (workload) => (workload.image ? <code>{workload.image}</code> : "VM") },
         ]}
       />

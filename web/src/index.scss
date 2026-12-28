@@ -300,6 +300,10 @@ pre {
     padding: 4px 0;
   }
 
+  .rows td:empty {
+    display: none;
+  }
+
   .rows td::before {
     color: var(--cds-text-secondary);
     content: attr(data-title);

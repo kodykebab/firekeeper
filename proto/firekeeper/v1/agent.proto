@@ -61,6 +61,7 @@ message SessionResponse {
     KeepAwake keep_awake = 7;
     ImageRegistry image_registry = 8;
     OpenBuild open_build = 9;
+    Routing routing = 11;
     SendSavedIntents send_saved_intents = 20;
     SnapshotAvailable snapshot_available = 21;
     CloseTunnel close_tunnel = 30;
@@ -82,6 +83,8 @@ message Register {
   string architecture = 10;
   // This node keeps the images of deployed apps.
   bool keeps_images = 11;
+  // Where the router of this node listens. Empty on a node without the router.
+  string router_address = 12;
 }
 
 message KnownWorkload {
@@ -223,6 +226,20 @@ message ImageRegistry {
   repeated string needed_images = 4;
   // The controller knows the images of every node, so the others can go.
   bool complete = 5;
+}
+
+// Routing says which node runs the router. Without a key, no node does.
+message Routing {
+  bytes router_key = 1;
+  // Only the router gets them.
+  repeated RouteTarget targets = 2;
+}
+
+message RouteTarget {
+  string host = 1;
+  string workload_id = 2;
+  bytes node_key = 3;
+  repeated string addresses = 4;
 }
 
 // OpenBuild asks the agent to call Build.

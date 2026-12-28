@@ -141,6 +141,7 @@ func printWorkload(workload *pb.Workload) {
 	if workload.GetFreezeAfter() != nil {
 		add("Sleeps after", workload.GetFreezeAfter().AsDuration().String())
 	}
+	add("Address", workload.GetUrl())
 	add("Reason", reason(workload))
 	add("Next step", workload.GetAdvice())
 	add("Warning", workload.GetWarning())

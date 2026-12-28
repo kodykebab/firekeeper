@@ -6,7 +6,7 @@ import { DesiredState, Health, ObservedState, Summary, type Workload, WorkloadKi
 import { change, deadline, deploys, events, ifAllowed, workloads } from "../api";
 import { Loaded, Notice, useLive, useNow } from "../live";
 import { Metrics } from "../metrics";
-import { Command, Confirm, Facts, Screen, Section, useAction } from "../parts";
+import { Command, Confirm, Facts, RouteLink, Screen, Section, useAction } from "../parts";
 import { WorkloadState } from "../status";
 import { bytes, short, word } from "../words";
 import { EventRows } from "./activity";
@@ -73,6 +73,7 @@ function Status({ workload, receivedAt, refresh }: { workload: Workload; receive
       <Actions workload={workload} refresh={refresh} />
       <Facts
         facts={[
+          ["Address", workload.url && <RouteLink url={workload.url} />],
           ["Node", <Link to={`/nodes/${workload.node}`}>{workload.node}</Link>],
           ["Stack", <Link to={`/stacks/${workload.stack}`}>{workload.stack}</Link>],
           ["Wanted", word(DesiredState, workload.desired)],

@@ -145,7 +145,7 @@ func run(ctx context.Context, configuration agent.Configuration) error {
 			logind.Watch(ctx, func() (*dbus.Conn, error) { return dbus.ConnectSystemBus() }, handler, log)
 		},
 		CheckVolume: volume.Problem, VMs: vms, Listen: configuration.ListenAddresses,
-		ImageDirectory: configuration.Images, Registry: registry,
+		ImageDirectory: configuration.Images, Registry: registry, Router: configuration.Router,
 		NewContainers: func(authority string) (runtime.Containers, error) {
 			return container.New(container.Options{
 				Socket: configuration.Runtime, Authority: authority,

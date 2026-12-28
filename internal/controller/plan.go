@@ -154,6 +154,9 @@ func (p *stackPlan) check(tx *store.Tx) error {
 	if err := checkPorts(intents); err != nil {
 		return err
 	}
+	if err := p.checkRoutes(tx); err != nil {
+		return err
+	}
 	secrets, err := tx.Secrets()
 	if err != nil {
 		return err
@@ -168,7 +171,7 @@ func (p *stackPlan) check(tx *store.Tx) error {
 	return nil
 }
 
-// together returns the intents of the node after the plan.
+// together returns the given intents after the plan.
 func (p *stackPlan) together(saved []store.Workload) []model.Intent {
 	planned := map[string]bool{}
 	var intents []model.Intent

@@ -93,6 +93,15 @@ export function Facts({ facts, narrow }: { facts: [string, ReactNode][]; narrow?
   );
 }
 
+/** The address of a route opens in a new tab, so this page stays. */
+export function RouteLink({ url }: { url: string }) {
+  return (
+    <a href={url} target="_blank" rel="noreferrer">
+      {url.replace("http://", "")}
+    </a>
+  );
+}
+
 /** A command that only a terminal can run. */
 export function Command({ text }: { text: string }) {
   return (

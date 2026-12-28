@@ -130,11 +130,12 @@ func (s agentService) accept(ctx context.Context, node store.Node, register *pb.
 	information := store.NodeInformation{
 		Addresses: register.GetAddresses(), AgentVersion: register.GetAgentVersion(),
 		OperatingSystem: register.GetOperatingSystem(), MemoryBytes: register.GetMemoryBytes(),
-		Architecture: register.GetArchitecture(), KeepsImages: register.GetKeepsImages(),
+		Architecture: register.GetArchitecture(), KeepsImages: register.GetKeepsImages(), RouterAddress: register.GetRouterAddress(),
 	}
 	err = s.store.Write(ctx, actorController, func(tx *store.Tx) error { return tx.SaveNodeInformation(node.ID, information) })
 	old := node.Information
-	if old.AgentVersion == "" || old.KeepsImages != information.KeepsImages || !slices.Equal(old.Addresses, information.Addresses) {
+	if old.AgentVersion == "" || old.KeepsImages != information.KeepsImages || old.RouterAddress != information.RouterAddress ||
+		!slices.Equal(old.Addresses, information.Addresses) {
 		s.fleet.allIntentsChanged()
 	}
 	return authority, err
@@ -225,6 +226,7 @@ func (s *agentSession) sendChallenge() error {
 func (s *agentSession) sendIntent(ctx context.Context) error {
 	var intent model.NodeIntent
 	var registry *pb.ImageRegistry
+	var routing *pb.Routing
 	agreed, observed := false, &pb.ObservedSet{}
 	err := s.store.Read(ctx, func(tx *store.Tx) error {
 		node, err := tx.Node(s.node.ID)
@@ -240,6 +242,9 @@ func (s *agentSession) sendIntent(ctx context.Context) error {
 			observed.Keys = append(observed.Keys, workload.Workload.Key)
 		}
 		if registry, err = s.imageRegistry(tx, s.node.ID); err != nil {
+			return err
+		}
+		if routing, err = routingFor(tx, s.node.ID); err != nil {
 			return err
 		}
 		intent, err = s.nodeIntent(tx, s.node.ID)
@@ -260,6 +265,9 @@ func (s *agentSession) sendIntent(ctx context.Context) error {
 	}
 	// The registry comes first, because the intent can need an image from it.
 	if err := s.stream.Send(&pb.SessionResponse{Message: &pb.SessionResponse_ImageRegistry{ImageRegistry: registry}}); err != nil {
+		return err
+	}
+	if err := s.stream.Send(&pb.SessionResponse{Message: &pb.SessionResponse_Routing{Routing: routing}}); err != nil {
 		return err
 	}
 	s.sent++

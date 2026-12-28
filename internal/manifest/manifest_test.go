@@ -67,7 +67,7 @@ func TestExampleOfTheSpec(t *testing.T) {
 }
 
 func TestExportGivesTheSameStack(t *testing.T) {
-	stacks, err := Parse(strings.NewReader(strings.Replace(readExample(t), "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: { freeze_after: 10m }\n", 1)))
+	stacks, err := Parse(strings.NewReader(strings.Replace(readExample(t), "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: { freeze_after: 10m }\n    route: { host: notes-db.local, port: 5432 }\n", 1)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,6 +81,9 @@ func TestExportGivesTheSameStack(t *testing.T) {
 	}
 	if idle := stacks[0].Workloads[0].Intent.FreezeAfter; time.Duration(idle) != 10*time.Minute {
 		t.Errorf("freeze after %v", time.Duration(idle))
+	}
+	if route := stacks[0].Workloads[0].Intent.Route; route == nil || *route != (model.Route{Host: "notes-db.local", Port: 5432}) {
+		t.Errorf("route %v", route)
 	}
 	if !reflect.DeepEqual(stacks, again) {
 		t.Errorf("the export changed the stack:\n%s", text)
@@ -117,6 +120,10 @@ func TestRejected(t *testing.T) {
 		{"idle with a port", "    on_unhealthy: restart", "    idle: { freeze_after: 10m }", "idle does not work with container.ports", onlyParser},
 		{"idle for a moment", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: { freeze_after: 1s }\n", "must be at least 10s", onlyParser},
 		{"idle without a time", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: {}\n", "must be at least 10s", false},
+		{"route without a dot", "    stop_timeout: 120s", "    route: { host: notes, port: 80 }", "route.host must be a name with a dot", false},
+		{"route with an address", "    stop_timeout: 120s", "    route: { host: 192.168.1.20, port: 80 }", "route.host must be a name with a dot", false},
+		{"route with two parts", "    stop_timeout: 120s", "    route: { host: a.notes.local, port: 80 }", "only one part before .local", onlyParser},
+		{"route without a port", "    stop_timeout: 120s", "    route: { host: notes.local }", "route.port is required", false},
 		{"wrong version", "firekeeper/v1", "firekeeper/v2", "apiVersion must be", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {

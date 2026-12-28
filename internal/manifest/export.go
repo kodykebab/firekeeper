@@ -45,6 +45,10 @@ func exportWorkload(entry Workload) workload {
 	if intent.FreezeAfter != 0 {
 		result.Idle = &idle{FreezeAfter: duration(intent.FreezeAfter)}
 	}
+	if intent.Route != nil {
+		exported := route(*intent.Route)
+		result.Route = &exported
+	}
 	if intent.SSH != nil {
 		result.SSH = &ssh{User: intent.SSH.User, Port: intent.SSH.Port}
 	}

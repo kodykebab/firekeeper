@@ -115,6 +115,13 @@ func (w workload) intent(d document) (model.Intent, error) {
 	if err := w.setIdle(&intent); err != nil {
 		return intent, err
 	}
+	if w.Route != nil {
+		route := model.Route(*w.Route)
+		if problem := route.Problem(); problem != "" {
+			return intent, errors.New(problem)
+		}
+		intent.Route = &route
+	}
 	return intent, w.setDependencies(&intent, d)
 }
 

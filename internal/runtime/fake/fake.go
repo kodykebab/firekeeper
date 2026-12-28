@@ -47,6 +47,17 @@ type instance struct {
 	pausedOutside bool
 	// contested marks a pause during a call of Firekeeper. After a lost reply, nobody can tell whose pause it is.
 	contested bool
+	// connections end with the process.
+	connections []net.Conn
+}
+
+// exit ends the process of the container.
+func (i *instance) exit() {
+	i.State, i.RawState = model.ObservedStopped, "exited"
+	for _, connection := range i.connections {
+		connection.Close()
+	}
+	i.connections = nil
 }
 
 // New returns an empty runtime.
@@ -142,7 +153,7 @@ func (c *Containers) Stop(ctx context.Context, id string) error {
 			return errors.New("the container does not run")
 		}
 		if !c.IgnoreStop[target.WorkloadID] {
-			target.State, target.RawState = model.ObservedStopped, "exited"
+			target.exit()
 		}
 		return nil
 	})
@@ -158,7 +169,8 @@ func (c *Containers) Kill(ctx context.Context, id string) error {
 		if !c.AllowKill[target.WorkloadID] {
 			c.violate("%s was killed without a request", id)
 		}
-		target.State, target.RawState, target.ExitCode = model.ObservedStopped, "exited", 137
+		target.exit()
+		target.ExitCode = 137
 		return nil
 	})
 }
@@ -234,6 +246,7 @@ func (c *Containers) Dial(ctx context.Context, id string, _ uint16) (net.Conn, e
 		return nil, errors.New("connection refused")
 	}
 	client, server := net.Pipe()
+	target.connections = append(target.connections, server)
 	go c.services[target.WorkloadID](server)
 	return client, nil
 }

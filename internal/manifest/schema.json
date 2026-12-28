@@ -66,6 +66,15 @@
           "required": ["freeze_after"],
           "properties": { "freeze_after": { "$ref": "#/$defs/duration" } }
         },
+        "route": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["host", "port"],
+          "properties": {
+            "host": { "type": "string", "maxLength": 253, "pattern": "^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]([a-z0-9-]*[a-z0-9])?$", "description": "The name for the browser, such as notes.local. No other workload of the cluster can use it." },
+            "port": { "$ref": "#/$defs/port", "description": "The port of the app inside the container or VM." }
+          }
+        },
         "state": { "enum": ["running", "stopped"] },
         "stop_timeout": { "$ref": "#/$defs/duration" }
       }

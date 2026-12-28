@@ -64,6 +64,7 @@ type Agent struct {
 	snapshots  snapshot.Directory
 	access     *access
 	images     *images
+	routes     *routes
 	// building holds a token while a build runs.
 	building chan struct{}
 	// moved gets a value when the controller has a new address.
@@ -154,6 +155,8 @@ type Options struct {
 	ImageDirectory string
 	// Registry is where the runtime of this host finds the images.
 	Registry runtime.Registry
+	// Router is where the router listens. It is empty on a node without the router.
+	Router string
 }
 
 // Run works until the context ends. Workloads keep running after it.
@@ -196,7 +199,12 @@ func Run(ctx context.Context, options Options) error {
 		controller, err := remote.Load(filepath.Join(options.Directory, controllerFile))
 		return controller.PublicKey, err
 	}
-	server, err := tunnel.NewServer(key, controllerKey, options.Log, agent.engine.Dial, agent.move, agent.images.forNode)
+	if agent.routes, err = newRoutes(options.Router, key, database, agent.engine, options.Log); err != nil {
+		return err
+	}
+	server, err := tunnel.NewServer(key, options.Log, tunnel.Handlers{
+		Controller: controllerKey, Dial: agent.engine.Dial, Moved: agent.move, Registry: agent.images.forNode, Route: agent.routes.accept,
+	})
 	if err != nil {
 		return err
 	}
@@ -217,6 +225,7 @@ func (a *Agent) run(ctx context.Context, watchHost func(context.Context, logind.
 	workers.Go(func() { a.connect(ctx) })
 	workers.Go(func() { a.observer.Run(ctx) })
 	workers.Go(func() { a.images.serve(ctx) })
+	workers.Go(func() { a.routes.serve(ctx) })
 	if watchHost != nil {
 		workers.Go(func() { watchHost(ctx, &power{Agent: a}) })
 	}
@@ -307,7 +316,7 @@ func (a *Agent) register(ctx context.Context) (*pb.Register, error) {
 	message := &pb.Register{
 		ProtocolVersion: protocolVersion, BootId: a.host.BootID, ProcessId: a.processID, Authority: wire.FromAuthority(authority),
 		AgentVersion: Version, MemoryBytes: a.host.MemoryBytes, Addresses: a.access.listen(ctx), OperatingSystem: a.host.OperatingSystem,
-		Architecture: goruntime.GOARCH, KeepsImages: a.images.open(),
+		Architecture: goruntime.GOARCH, KeepsImages: a.images.open(), RouterAddress: a.routes.address,
 	}
 	for _, encoded := range intents {
 		message.Workloads = append(message.Workloads, &pb.KnownWorkload{WorkloadId: encoded.WorkloadID, Generation: encoded.Generation, Hash: encoded.Hash})

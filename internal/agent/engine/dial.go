@@ -5,10 +5,18 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"sync"
 	"time"
 
+	"github.com/kodykebab/firekeeper/internal/agent/store"
 	"github.com/kodykebab/firekeeper/internal/model"
+)
+
+const (
+	startPoll = 100 * time.Millisecond
+	// startPeriod is how long after its start a workload may still open its port.
+	startPeriod = 30 * time.Second
 )
 
 // Dial connects to a TCP port of a workload and wakes it first when it is asleep. It never
@@ -31,6 +39,40 @@ func (e *Engine) Dial(ctx context.Context, workloadID string, port uint16) (net.
 		return &usedConnection{opened, done}, nil
 	}
 	return nil, errors.New("this node has no such workload")
+}
+
+// DialRoute connects to the port of the route. While the workload starts, it tries again until the context ends.
+func (e *Engine) DialRoute(ctx context.Context, workloadID string) (net.Conn, error) {
+	for {
+		workloads, err := e.store.Workloads(ctx)
+		if err != nil {
+			return nil, err
+		}
+		index := slices.IndexFunc(workloads, func(workload store.Workload) bool { return workload.Intent.WorkloadID == workloadID })
+		if index < 0 || workloads[index].Intent.Route == nil {
+			return nil, errors.New("this node has no such route")
+		}
+		intent := workloads[index].Intent
+		opened, err := e.Dial(ctx, workloadID, intent.Route.Port)
+		if err == nil || !e.starts(intent) {
+			return opened, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(startPoll):
+		}
+	}
+}
+
+// starts reports whether the workload can answer soon.
+func (e *Engine) starts(intent model.Intent) bool {
+	statuses, problem := e.Statuses()
+	status := statuses[intent.WorkloadID]
+	if intent.Desired != model.DesiredRunning || problem != model.ReasonNone || status.Blocked {
+		return false
+	}
+	return status.State != model.ObservedRunning || time.Since(status.Instance.StartedAt) < startPeriod
 }
 
 // dialServing connects to the container that serves now. A new version can take over during the call, so after a failure it

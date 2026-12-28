@@ -1,0 +1,158 @@
+package router
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/kodykebab/firekeeper/internal/model"
+)
+
+type fixture struct {
+	*testing.T
+	server *httptest.Server
+	router *Router
+	dials  int
+}
+
+// newFixture starts a router whose route notes.local leads to the app.
+func newFixture(t *testing.T, app http.HandlerFunc) *fixture {
+	backend := httptest.NewServer(app)
+	t.Cleanup(backend.Close)
+	f := &fixture{T: t}
+	f.router = New(func(ctx context.Context, target model.RouteTarget) (net.Conn, error) {
+		f.dials++
+		switch target.Host {
+		case "stopped.local":
+			return nil, errors.Join(ErrNotReady, errors.New("it is stopped"))
+		case "offline.local":
+			return nil, errors.New("no answer")
+		}
+		return new(net.Dialer).DialContext(ctx, "tcp", backend.Listener.Addr().String())
+	}, slog.New(slog.DiscardHandler))
+	f.router.SetTargets([]model.RouteTarget{{Host: "notes.local"}, {Host: "stopped.local"}, {Host: "offline.local"}})
+	f.server = httptest.NewServer(f.router)
+	t.Cleanup(f.server.Close)
+	return f
+}
+
+func (f *fixture) get(host string, header http.Header) (*http.Response, string) {
+	f.Helper()
+	request, err := http.NewRequestWithContext(f.Context(), http.MethodGet, f.server.URL+"/list?all=1", nil)
+	if err != nil {
+		f.Fatal(err)
+	}
+	request.Host = host
+	if header != nil {
+		request.Header = header
+	}
+	response, err := f.server.Client().Do(request)
+	if err != nil {
+		f.Fatal(err)
+	}
+	defer response.Body.Close()
+	content, err := io.ReadAll(response.Body)
+	if err != nil {
+		f.Fatal(err)
+	}
+	return response, string(content)
+}
+
+func TestRequest(t *testing.T) {
+	f := newFixture(t, func(writer http.ResponseWriter, request *http.Request) {
+		io.WriteString(writer, strings.Join([]string{request.Host, request.URL.String(), request.Header.Get("X-Forwarded-For"),
+			request.Header.Get("X-Forwarded-Host"), request.Header.Get("X-Forwarded-Proto")}, " "))
+	})
+	// A visitor must not choose the address that the app sees.
+	response, body := f.get("Notes.local:8080", http.Header{"X-Forwarded-For": {"10.9.9.9"}})
+	if want := "Notes.local:8080 /list?all=1 127.0.0.1 Notes.local:8080 http"; response.StatusCode != http.StatusOK || body != want {
+		t.Errorf("%d %q, want %q", response.StatusCode, body, want)
+	}
+	f.get("notes.local.", nil)
+	if f.dials != 1 {
+		t.Errorf("%d connections for two requests", f.dials)
+	}
+	f.router.SetTargets(nil)
+	if response, _ := f.get("notes.local", nil); response.StatusCode != http.StatusNotFound {
+		t.Errorf("a removed route answers %d", response.StatusCode)
+	}
+}
+
+func TestFailures(t *testing.T) {
+	f := newFixture(t, func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) })
+	for host, want := range map[string]struct {
+		status int
+		text   string
+	}{
+		"unknown.local": {http.StatusNotFound, "No app of this cluster"},
+		"stopped.local": {http.StatusServiceUnavailable, "is not ready"},
+		"offline.local": {http.StatusServiceUnavailable, "is not reachable"},
+		"notes.local":   {http.StatusBadGateway, "gave no answer"},
+	} {
+		response, body := f.get(host, nil)
+		if response.StatusCode != want.status || !strings.Contains(body, want.text) || response.Header.Get("Cache-Control") != "no-store" {
+			t.Errorf("%s: %d %s", host, response.StatusCode, body)
+		}
+	}
+}
+
+// TestUpgrade checks a connection that changes its protocol, as a WebSocket does.
+func TestUpgrade(t *testing.T) {
+	f := newFixture(t, func(writer http.ResponseWriter, request *http.Request) {
+		connection, buffer, err := http.NewResponseController(writer).Hijack()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer connection.Close()
+		io.WriteString(connection, "HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: "+request.Header.Get("Upgrade")+"\r\n\r\n")
+		line, _ := buffer.ReadString('\n')
+		io.WriteString(connection, strings.ToUpper(line))
+	})
+	connection, err := net.Dial("tcp", f.server.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer connection.Close()
+	connection.SetDeadline(time.Now().Add(5 * time.Second))
+	io.WriteString(connection, "GET / HTTP/1.1\r\nHost: notes.local\r\nConnection: Upgrade\r\nUpgrade: echo\r\n\r\n")
+	reader := bufio.NewReader(connection)
+	response, err := http.ReadResponse(reader, nil)
+	if err != nil || response.StatusCode != http.StatusSwitchingProtocols {
+		t.Fatalf("%v, %v", response, err)
+	}
+	io.WriteString(connection, "hello\n")
+	if line, err := reader.ReadString('\n'); line != "HELLO\n" {
+		t.Errorf("%q, %v", line, err)
+	}
+}
+
+// TestStream checks that a part of an answer arrives before the answer is complete.
+func TestStream(t *testing.T) {
+	release := make(chan struct{})
+	f := newFixture(t, func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Type", "text/event-stream")
+		io.WriteString(writer, "data: one\n\n")
+		http.NewResponseController(writer).Flush()
+		<-release
+	})
+	defer close(release)
+	request, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, f.server.URL, nil)
+	request.Host = "notes.local"
+	response, err := f.server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if line, err := bufio.NewReader(response.Body).ReadString('\n'); line != "data: one\n" {
+		t.Errorf("%q, %v", line, err)
+	}
+}

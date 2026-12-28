@@ -160,7 +160,7 @@ func (s stackService) view(ctx context.Context, tx *store.Tx, name string) (*pb.
 	if err != nil {
 		return nil, err
 	}
-	versions, err := secretVersions(tx)
+	facts, err := readClusterFacts(tx)
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +169,7 @@ func (s stackService) view(ctx context.Context, tx *store.Tx, name string) (*pb.
 		view.Volumes = append(view.Volumes, &pb.Volume{Name: volume.Name, Directory: volume.Directory, FilesystemUuid: volume.FilesystemUUID})
 	}
 	for _, workload := range workloads {
-		view.Workloads = append(view.Workloads, s.workloadView(node, workload, versions))
+		view.Workloads = append(view.Workloads, s.workloadView(node, workload, facts))
 	}
 	return view, nil
 }

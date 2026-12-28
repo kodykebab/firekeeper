@@ -36,6 +36,8 @@ type Configuration struct {
 	LANAddress string `yaml:"lan_address,omitempty"`
 	// Listen holds the private addresses for `fk ssh` and `fk forward`. The default is port 7444 of the LAN address.
 	Listen []string `yaml:"listen,omitempty"`
+	// Router is the private address for browsers, such as 192.168.1.20:80. Set it on one node of the cluster.
+	Router string `yaml:"router,omitempty"`
 }
 
 // LoadConfiguration reads the file and rejects unknown keys.
@@ -59,6 +61,11 @@ func LoadConfiguration(path string) (Configuration, error) {
 	}
 	if address, err := netip.ParseAddrPort(configuration.ImageAddress); err != nil || !address.Addr().IsLoopback() {
 		return Configuration{}, fmt.Errorf("%s: image_address must be a loopback address with a port", path)
+	}
+	if configuration.Router != "" {
+		if _, err := netip.ParseAddrPort(configuration.Router); err != nil {
+			return Configuration{}, fmt.Errorf("%s: router must be an address with a port, such as 192.168.1.20:80", path)
+		}
 	}
 	return configuration, nil
 }

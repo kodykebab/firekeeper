@@ -18,7 +18,7 @@ type Move struct {
 
 // Announce sends the message to an agent. The key of the controller proves it.
 func Announce(ctx context.Context, controller identity.Key, agent identity.PublicKey, addresses []string, move Move) error {
-	connection, err := connect(ctx, controller, agent, addresses, moveProtocol, move)
+	connection, err := connect(ctx, controller, agent, addresses, moveProtocol, move, openTimeout)
 	if err != nil {
 		return err
 	}
@@ -26,7 +26,7 @@ func Announce(ctx context.Context, controller identity.Key, agent identity.Publi
 }
 
 func (s *Server) acceptMove(ctx context.Context, connection *tls.Conn, peer identity.PublicKey) error {
-	controller, err := s.controller()
+	controller, err := s.Controller()
 	if err != nil {
 		return err
 	}
@@ -38,7 +38,7 @@ func (s *Server) acceptMove(ctx context.Context, connection *tls.Conn, peer iden
 		return err
 	}
 	var answer reply
-	if err := s.moved(ctx, move); err != nil {
+	if err := s.Moved(ctx, move); err != nil {
 		answer.Error = err.Error()
 	}
 	return send(connection, answer)

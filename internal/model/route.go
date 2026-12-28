@@ -1,0 +1,47 @@
+package model
+
+import (
+	"regexp"
+	"strings"
+)
+
+// Route gives a workload an address for the browser. The router sends the requests for the host to the port.
+type Route struct {
+	Host string `json:"host"`
+	Port uint16 `json:"port"`
+}
+
+var hostPattern = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$`)
+
+// Problem says why the route is not valid. It is empty for a valid one.
+func (r Route) Problem() string {
+	switch {
+	case len(r.Host) > 253 || !hostPattern.MatchString(r.Host):
+		return "route.host must be a name with a dot, in lowercase letters, such as notes.local"
+	case r.IsLocal() && strings.Count(r.Host, ".") != 1:
+		// Many Linux devices look up only such names with multicast DNS.
+		return "route.host can have only one part before .local"
+	case r.Port == 0:
+		return "route.port is required"
+	}
+	return ""
+}
+
+// IsLocal reports whether the router announces the name in the local network.
+func (r Route) IsLocal() bool { return strings.HasSuffix(r.Host, ".local") }
+
+// Routing is what a node knows about the router of the cluster.
+type Routing struct {
+	// RouterKey belongs to the node with the router. It may connect to each workload that has a route.
+	RouterKey []byte `json:"router_key,omitempty"`
+	// Targets has the routes of all nodes. Only the router gets them.
+	Targets []RouteTarget `json:"targets,omitempty"`
+}
+
+// RouteTarget says where the router finds a workload.
+type RouteTarget struct {
+	Host       string   `json:"host"`
+	WorkloadID string   `json:"workload_id"`
+	NodeKey    []byte   `json:"node_key"`
+	Addresses  []string `json:"addresses"`
+}

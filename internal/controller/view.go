@@ -16,18 +16,28 @@ func desiredState(desired model.DesiredState) pb.DesiredState {
 	return wire.Enum[pb.DesiredState](pb.DesiredState_value, "DESIRED_STATE_", desired)
 }
 
-// secretVersions returns the current version of each secret.
-func secretVersions(tx *store.Tx) (map[string]uint64, error) {
+// clusterFacts are the parts of the cluster that the view of a workload needs.
+type clusterFacts struct {
+	secretVersions map[string]uint64
+	router         *store.Node
+}
+
+func readClusterFacts(tx *store.Tx) (clusterFacts, error) {
 	secrets, err := tx.Secrets()
-	versions := map[string]uint64{}
-	for _, secret := range secrets {
-		versions[secret.Name] = secret.Version
+	if err != nil {
+		return clusterFacts{}, err
 	}
-	return versions, err
+	facts := clusterFacts{secretVersions: map[string]uint64{}}
+	for _, secret := range secrets {
+		facts.secretVersions[secret.Name] = secret.Version
+	}
+	nodes, err := tx.Nodes()
+	facts.router = routerNode(nodes)
+	return facts, err
 }
 
 // workloadView joins the saved intent with the last observation.
-func (c *Controller) workloadView(node store.Node, workload store.Workload, versions map[string]uint64) *pb.Workload {
+func (c *Controller) workloadView(node store.Node, workload store.Workload, facts clusterFacts) *pb.Workload {
 	intent := workload.Intent
 	view := &pb.Workload{
 		Id: intent.WorkloadID, Stack: intent.Stack, Name: intent.Name, Node: node.Name, Kind: pb.WorkloadKind_WORKLOAD_KIND_VM,
@@ -38,6 +48,9 @@ func (c *Controller) workloadView(node store.Node, workload store.Workload, vers
 	}
 	if intent.Container != nil {
 		view.Kind, view.Image, view.MemoryBytes = pb.WorkloadKind_WORKLOAD_KIND_CONTAINER, intent.Container.Image, intent.Container.MemoryBytes
+	}
+	if intent.Route != nil && facts.router != nil {
+		view.Url = routeURL(intent.Route.Host, facts.router.Information.RouterAddress)
 	}
 	if intent.FreezeAfter > 0 {
 		view.FreezeAfter = durationpb.New(time.Duration(intent.FreezeAfter))
@@ -53,7 +66,7 @@ func (c *Controller) workloadView(node store.Node, workload store.Workload, vers
 	}
 	if intent.Desired == model.DesiredRunning {
 		for name, version := range status.Instance.Secrets {
-			view.SecretChanged = view.SecretChanged || versions[name] > version
+			view.SecretChanged = view.SecretChanged || facts.secretVersions[name] > version
 		}
 	}
 	if volumes := status.Instance.ImageVolumes; len(volumes) > 0 {

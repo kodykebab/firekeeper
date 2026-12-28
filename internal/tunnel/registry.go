@@ -16,14 +16,14 @@ const registryProtocol = "firekeeper-registry/1"
 
 // OpenRegistry connects a node to the node that keeps the images. The connection carries HTTP.
 func OpenRegistry(ctx context.Context, key identity.Key, node identity.PublicKey, addresses []string) (net.Conn, error) {
-	return connect(ctx, key, node, addresses, registryProtocol, struct{}{})
+	return connect(ctx, key, node, addresses, registryProtocol, struct{}{}, openTimeout)
 }
 
 func (s *Server) serveRegistry(connection *tls.Conn, node identity.PublicKey) error {
 	if err := receive(connection, &struct{}{}); err != nil {
 		return err
 	}
-	handler, err := s.registry(node)
+	handler, err := s.Registry(node)
 	if err != nil {
 		return errors.Join(err, send(connection, reply{Error: err.Error()}))
 	}

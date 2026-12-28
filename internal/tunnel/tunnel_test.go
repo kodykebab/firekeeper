@@ -43,23 +43,28 @@ func newFixture(t *testing.T, service func(*net.TCPConn)) *fixture {
 		}
 	}()
 	var err error
-	f.server, err = NewServer(f.agent, func() (identity.PublicKey, error) { return f.controller.Public(), nil }, slog.New(slog.DiscardHandler), func(ctx context.Context, id string, port uint16) (net.Conn, error) {
+	f.server, err = NewServer(f.agent, slog.New(slog.DiscardHandler), Handlers{Controller: func() (identity.PublicKey, error) { return f.controller.Public(), nil }, Dial: func(ctx context.Context, id string, port uint16) (net.Conn, error) {
 		if id != "w1" || port != 80 {
 			return nil, errors.New("no such workload")
 		}
 		return new(net.Dialer).DialContext(ctx, "tcp", workload.Addr().String())
-	}, func(_ context.Context, move Move) error {
+	}, Moved: func(_ context.Context, move Move) error {
 		if move.Epoch < 2 {
 			return errors.New("an old controller")
 		}
 		f.moves <- move
 		return nil
-	}, func(node identity.PublicKey) (http.Handler, error) {
+	}, Registry: func(node identity.PublicKey) (http.Handler, error) {
 		if !node.Equal(f.device.Public()) {
 			return nil, errors.New("not a node")
 		}
 		return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) { io.Copy(writer, request.Body) }), nil
-	})
+	}, Route: func(ctx context.Context, router identity.PublicKey, id string) (net.Conn, error) {
+		if !router.Equal(f.device.Public()) || id != "w1" {
+			return nil, errors.New("no such route")
+		}
+		return new(net.Dialer).DialContext(ctx, "tcp", workload.Addr().String())
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +214,7 @@ func TestSilentConnections(t *testing.T) {
 func TestReplacedController(t *testing.T) {
 	f := newFixture(t, func(connection *net.TCPConn) { connection.Close() })
 	old, trusted := f.ticket("w1", 80), f.controller.Public()
-	f.server.controller = func() (identity.PublicKey, error) { return trusted, nil }
+	f.server.Controller = func() (identity.PublicKey, error) { return trusted, nil }
 	_, workload, err := f.server.connect(t.Context(), old, f.device.Public())
 	if err != nil {
 		t.Fatal(err)
@@ -263,6 +268,32 @@ func TestRegistry(t *testing.T) {
 		}
 	}
 	if _, err := OpenRegistry(t.Context(), f.controller, f.agent.Public(), []string{f.address}); !errors.Is(err, ErrRefused) {
+		t.Errorf("another key: %v", err)
+	}
+}
+
+// TestRoute checks that only the router gets a connection, and that the controller sees no session to close.
+func TestRoute(t *testing.T) {
+	f := newFixture(t, func(connection *net.TCPConn) { io.Copy(connection, connection); connection.Close() })
+	open := func(key identity.Key, id string) (net.Conn, error) {
+		return OpenRoute(t.Context(), key, f.agent.Public(), []string{f.address}, id)
+	}
+	connection, err := open(f.device, "w1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer connection.Close()
+	connection.SetDeadline(time.Now().Add(5 * time.Second))
+	io.WriteString(connection, "hello")
+	answer := make([]byte, 5)
+	if _, err := io.ReadFull(connection, answer); err != nil || string(answer) != "hello" {
+		t.Errorf("%q, %v", answer, err)
+	}
+	f.waitForSessions(0)
+	if _, err := open(f.device, "w2"); !errors.Is(err, ErrRefused) {
+		t.Errorf("another workload: %v", err)
+	}
+	if _, err := open(f.controller, "w1"); !errors.Is(err, ErrRefused) {
 		t.Errorf("another key: %v", err)
 	}
 }

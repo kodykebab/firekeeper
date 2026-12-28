@@ -51,7 +51,10 @@ func (c *Controller) changeWithContent(ctx context.Context, request changeReques
 				return err
 			}
 		}
-		return nil
+		if len(nodeIDs) > 0 {
+			nodeIDs, err = withRouter(tx, nodeIDs)
+		}
+		return err
 	})
 	if err != nil {
 		return err
