@@ -1,0 +1,17 @@
+title: Opengist
+description: Keeps pieces of code, like a private Gist.
+homepage: https://opengist.io
+version: "1.16.0"
+page: { workload: opengist, port: 6157 }
+stack:
+  volumes:
+    opengist-data: {}
+  workloads:
+    opengist:
+      container:
+        image: ghcr.io/thomiceli/opengist:1.16.0@sha256:a6f90c5ce5f62b484e40646c84518fcb45b16da86e653913f7faef0f7f9509f0
+        memory: 256Mi
+        mounts:
+          - { volume: opengist-data, path: /opengist }
+      health: { http: { port: 6157, path: /healthcheck } }
+      idle: { freeze_after: 15m }

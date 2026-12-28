@@ -1,0 +1,256 @@
+package controller
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"time"
+
+	"github.com/kodykebab/firekeeper/internal/controller/store"
+	"github.com/kodykebab/firekeeper/internal/model"
+)
+
+const (
+	updateInterval = 2 * time.Second
+	// updateTimeout includes the pull of the image and the changes of the app to its data.
+	updateTimeout = 30 * time.Minute
+	// steadyTime is how long a workload without a health check must run.
+	steadyTime = 20 * time.Second
+	// patience is how long the new version can be unhealthy, because it often changes its data first.
+	patience = 5 * time.Minute
+)
+
+// runUpdates moves each open update on. Every step is in the database, so a restart of the controller continues it.
+func (c *Controller) runUpdates(ctx context.Context) {
+	for {
+		if err := c.advanceUpdates(ctx); err != nil && ctx.Err() == nil {
+			c.log.Error("cannot continue the updates of apps", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(updateInterval):
+		}
+	}
+}
+
+func (c *Controller) advanceUpdates(ctx context.Context) error {
+	var open []store.Update
+	err := c.store.Read(ctx, func(tx *store.Tx) error {
+		updates, err := tx.Updates()
+		open = slices.DeleteFunc(updates, store.Update.Finished)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	var problems []error
+	for _, update := range open {
+		before := update.Step
+		// One transaction for each update, so a problem of one does not stop the others.
+		err := c.store.Write(ctx, actorController, func(tx *store.Tx) error { return c.advance(tx, &update) })
+		if err == nil && update.Step != before {
+			c.fleet.allIntentsChanged()
+			c.fleet.ring()
+		}
+		problems = append(problems, err)
+	}
+	return errors.Join(problems...)
+}
+
+func (c *Controller) advance(tx *store.Tx, update *store.Update) error {
+	stack, err := tx.Stack(update.Stack)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil // the update went away with its stack
+	}
+	if err != nil {
+		return err
+	}
+	node, err := tx.Node(stack.NodeID)
+	if err != nil {
+		return err
+	}
+	if c.checkHold(node) != nil {
+		return nil // it continues after the hold
+	}
+	switch update.Step {
+	case store.UpdateBackup:
+		return c.afterBackup(tx, update, node)
+	case store.UpdateStart:
+		return c.afterStart(tx, update, stack, node)
+	}
+	return afterReturn(tx, update, node)
+}
+
+func (c *Controller) afterBackup(tx *store.Tx, update *store.Update, node store.Node) error {
+	done, problem, err := requestResult(tx, update.RequestID)
+	if err != nil || !done {
+		return err
+	}
+	if problem != "" {
+		return finishUpdate(tx, update, node.Name, "the backup failed, so nothing changed: "+problem)
+	}
+	if update.BackupID, err = newestBackup(tx, update.Stack); err != nil {
+		return err
+	}
+	if update.BackupID == "" {
+		return finishUpdate(tx, update, node.Name, "the backup is not in the list, so nothing changed")
+	}
+	return c.startNewVersion(tx, update, node)
+}
+
+// startNewVersion sets the new images, unless somebody changed the old ones in the meantime.
+func (c *Controller) startNewVersion(tx *store.Tx, update *store.Update, node store.Node) error {
+	intents, err := intentsOf(tx, update.Stack)
+	if err != nil {
+		return err
+	}
+	for name, workload := range update.Workloads {
+		if intent, found := intents[name]; !found || intent.Container == nil || intent.Container.Image != workload.Old || intent.Desired == model.DesiredRemoved {
+			return finishUpdate(tx, update, node.Name, "somebody changed "+name+" at the same time, so nothing changed")
+		}
+	}
+	for name, workload := range update.Workloads {
+		if _, err := (deployService{c}).setImage(tx, node, intents[name], intents[name].Generation, workload.New, "update"); err != nil {
+			return err
+		}
+		workload.Generation = intents[name].Generation + 1
+		update.Workloads[name] = workload
+	}
+	update.Step, update.RequestID = store.UpdateStart, ""
+	return tx.SaveUpdate(*update)
+}
+
+// afterStart waits until each new container is healthy.
+func (c *Controller) afterStart(tx *store.Tx, update *store.Update, stack store.Stack, node store.Node) error {
+	workloads, err := tx.Workloads(update.Stack)
+	if err != nil {
+		return err
+	}
+	ready, problem := true, ""
+	for name, updated := range update.Workloads {
+		index := slices.IndexFunc(workloads, func(workload store.Workload) bool { return workload.Intent.Name == name })
+		if index < 0 || workloads[index].Intent.Generation != updated.Generation {
+			return finishUpdate(tx, update, node.Name, "somebody changed "+name+" during the update. Check that the app works")
+		}
+		steady, failure := newVersionState(workloads[index])
+		ready = ready && steady
+		if failure != "" {
+			problem = name + ": " + failure
+		}
+	}
+	if !ready && problem == "" && time.Since(update.ChangedAt) > updateTimeout {
+		problem = "the new version was not healthy after " + updateTimeout.String()
+	}
+	switch {
+	case problem != "":
+		return c.returnToOldVersion(tx, update, stack, node, problem)
+	case ready:
+		return finishUpdate(tx, update, node.Name, "")
+	}
+	return nil
+}
+
+// newVersionState reports whether the container of the new image works, or why it cannot.
+func newVersionState(workload store.Workload) (steady bool, failure string) {
+	intent, status := workload.Intent, workload.Status
+	switch {
+	case intent.Desired != model.DesiredRunning:
+		return true, ""
+	case status.ObservedGeneration != intent.Generation:
+		return false, ""
+	case status.Blocked:
+		return false, string(status.Reason) + " " + status.Detail
+	case !status.Converged:
+		return false, ""
+	case status.Health == model.HealthUnhealthy && time.Since(status.Instance.StartedAt) > patience:
+		return false, "the new version is still not healthy after " + patience.String()
+	case intent.Health != nil:
+		return status.Health == model.HealthHealthy, ""
+	}
+	return time.Since(status.Instance.StartedAt) > steadyTime, ""
+}
+
+func (c *Controller) returnToOldVersion(tx *store.Tx, update *store.Update, stack store.Stack, node store.Node, problem string) error {
+	intents, err := intentsOf(tx, update.Stack)
+	if err != nil {
+		return err
+	}
+	for name, workload := range update.Workloads {
+		if _, err := (deployService{c}).setImage(tx, node, intents[name], workload.Generation, workload.Old, "return to the old version"); err != nil {
+			return err
+		}
+	}
+	update.Step, update.Error = store.UpdateReturn, problem
+	if update.BackupID != "" {
+		wanted, err := restoreRequest(tx, stack, update.BackupID)
+		if err != nil {
+			return finishUpdate(tx, update, node.Name, problem+". The old version is back, but its data is not: "+err.Error())
+		}
+		wanted.Stack, wanted.NodeID = stack.Name, node.ID
+		if update.RequestID, err = addBackupRequest(tx, wanted, node.Name); err != nil {
+			return err
+		}
+	}
+	return tx.SaveUpdate(*update)
+}
+
+func afterReturn(tx *store.Tx, update *store.Update, node store.Node) error {
+	if update.RequestID == "" {
+		return finishUpdate(tx, update, node.Name, update.Error+". The old version is back. There is no backup of its data")
+	}
+	done, problem, err := requestResult(tx, update.RequestID)
+	if err != nil || !done {
+		return err
+	}
+	if problem != "" {
+		return finishUpdate(tx, update, node.Name, update.Error+". The old version is back, but its data is not: "+problem)
+	}
+	return finishUpdate(tx, update, node.Name, update.Error+". The old version and its data are back")
+}
+
+func finishUpdate(tx *store.Tx, update *store.Update, node, problem string) error {
+	event := store.Event{Kind: "app.updated", Node: node, Stack: update.Stack, Message: update.App + " has the version " + update.To}
+	update.Step, update.Error, update.RequestID = store.UpdateSuccess, problem, ""
+	if problem != "" {
+		update.Step = store.UpdateFailure
+		event = store.Event{Kind: "app.update-failed", Node: node, Stack: update.Stack, Severity: store.SeverityError,
+			Message: "the update of " + update.App + " to " + update.To + " failed. " + problem}
+	}
+	return errors.Join(tx.SaveUpdate(*update), tx.AddEvent(event))
+}
+
+// requestResult returns the end of a backup or a restore.
+func requestResult(tx *store.Tx, id string) (done bool, problem string, err error) {
+	requests, err := tx.BackupRequests()
+	if err != nil {
+		return false, "", err
+	}
+	index := slices.IndexFunc(requests, func(request store.BackupRequest) bool { return request.ID == id })
+	if index < 0 {
+		return true, "its result is not known, because another request for the stack followed", nil
+	}
+	return !requests[index].FinishedAt.IsZero(), requests[index].Error, nil
+}
+
+func newestBackup(tx *store.Tx, stack string) (string, error) {
+	repositories, err := tx.BackupRepositories()
+	var newest model.Backup
+	for _, repository := range repositories {
+		for _, backup := range repository.Status.Backups {
+			if repository.Stack == stack && backup.At.After(newest.At) {
+				newest = backup
+			}
+		}
+	}
+	return newest.ID, err
+}
+
+func intentsOf(tx *store.Tx, stack string) (map[string]model.Intent, error) {
+	workloads, err := tx.Workloads(stack)
+	intents := map[string]model.Intent{}
+	for _, workload := range workloads {
+		intents[workload.Intent.Name] = workload.Intent
+	}
+	return intents, err
+}

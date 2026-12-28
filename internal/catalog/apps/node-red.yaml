@@ -1,0 +1,18 @@
+title: Node-RED
+description: Connects devices and services with a drawing.
+homepage: https://nodered.org
+version: "5.0.12"
+page: { workload: node-red, port: 1880 }
+notes: Node-RED has no password at first, and its flows run all the time. Do not make it public.
+stack:
+  volumes:
+    node-red-data: {}
+  workloads:
+    node-red:
+      container:
+        image: docker.io/nodered/node-red:5.0.12@sha256:00fffe22270e5d7428240f1ba249dcb5ef7559e2744ffe0878d6d5eb94d032c8
+        memory: 512Mi
+        user: "0"
+        mounts:
+          - { volume: node-red-data, path: /data }
+      health: { http: { port: 1880, path: / } }

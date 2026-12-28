@@ -1,0 +1,210 @@
+import { Button, Modal, Select, SelectItem, TextInput } from "@carbon/react";
+import { useRef, useState } from "react";
+import { Link } from "react-router";
+
+import { type App, type AppUpdate, type CatalogServiceDraftResponse, UpdateState } from "../gen/firekeeper/v1/catalog_pb";
+import { backups, catalog, change, deadline, ifAllowed, nodes, secrets, stacks } from "../api";
+import { Loaded, Notice, useLive } from "../live";
+import { Confirm, Facts, Rows, Screen, Section, useAction } from "../parts";
+import { State, type Tone } from "../status";
+import { bytes, word } from "../words";
+
+const load = async () => {
+  const [list, updateList, nodeList, targetList] = await Promise.all([
+    catalog.list({}, deadline()),
+    catalog.listUpdates({}, deadline()),
+    nodes.list({}, deadline()),
+    ifAllowed(backups.listBackupTargets({}, deadline())),
+  ]);
+  return { apps: list.apps, updates: updateList.updates, places: { nodes: nodeList.nodes.map(({ name }) => name), targets: (targetList?.targets ?? []).map(({ name }) => name) } };
+};
+
+interface Places {
+  nodes: string[];
+  targets: string[];
+}
+
+export function AppsScreen() {
+  const live = useLive(load);
+  return (
+    <Screen title="Apps" live={live}>
+      <p>Firekeeper installs these apps with their storage and passwords. An app gets no access to your local network.</p>
+      <Loaded live={live}>
+        {({ apps, updates, places }) => (
+          <>
+            {updates.length > 0 && <Updates updates={updates} refresh={live.refresh} />}
+            <Rows
+              label="Apps"
+              rows={apps}
+              id={(app) => app.name}
+              empty="The catalog is empty."
+              columns={[
+                { title: "Name", cell: (app) => <a href={app.homepage} target="_blank" rel="noreferrer">{app.title}</a> },
+                { title: "What it does", cell: (app) => app.description },
+                { title: "Version", cell: (app) => app.version },
+                { title: "Memory", cell: (app) => bytes(app.memoryBytes) },
+                { title: "Install", cell: (app) => <Install app={app} places={places} /> },
+              ]}
+            />
+          </>
+        )}
+      </Loaded>
+    </Screen>
+  );
+}
+
+function Updates({ updates, refresh }: { updates: AppUpdate[]; refresh: () => void }) {
+  return (
+    <Section title="Updates">
+      {updates.filter(({ error }) => error).map((update) => <Notice key={update.stack} kind="error" title={`The update of ${update.title} in ${update.stack} failed`} text={update.error} />)}
+      <Rows
+        label="Updates"
+        rows={updates}
+        id={(update) => `${update.stack}/${update.app}`}
+        empty=""
+        columns={[
+          { title: "App", cell: (update) => update.title },
+          { title: "Stack", cell: (update) => <Link to={`/stacks/${update.stack}`}>{update.stack}</Link> },
+          { title: "Version", cell: (update) => `${update.from} to ${update.to}` },
+          { title: "State", cell: (update) => <State tone={updateTones[update.state]} text={word(UpdateState, update.state)} /> },
+          { title: "Update", cell: (update) => <Update update={update} refresh={refresh} /> },
+        ]}
+      />
+    </Section>
+  );
+}
+
+const updateTones: Record<UpdateState, Tone> = {
+  [UpdateState.UNSPECIFIED]: "unknown",
+  [UpdateState.AVAILABLE]: "quiet",
+  [UpdateState.BACKING_UP]: "active",
+  [UpdateState.STARTING]: "active",
+  [UpdateState.RETURNING]: "active",
+  [UpdateState.SUCCEEDED]: "good",
+  [UpdateState.FAILED]: "bad",
+};
+
+function Update({ update, refresh }: { update: AppUpdate; refresh: () => void }) {
+  if (update.state !== UpdateState.AVAILABLE && update.state !== UpdateState.FAILED) return null;
+  const start = () => change((id) => catalog.startUpdate({ change: id, stack: update.stack, app: update.app, to: update.to, withoutBackup: update.withoutBackup }, deadline()));
+  return (
+    <Confirm label="Update" title={`Update ${update.title} in ${update.stack}`} confirm="Update" danger={update.withoutBackup} action={start} done={refresh}>
+      {update.withoutBackup ? (
+        <p>This stack has no backups. If the new version fails, the old version comes back, but changes to its data stay.</p>
+      ) : (
+        <p>Firekeeper backs up the stack first. If the new version does not become healthy, the old version and its data come back.</p>
+      )}
+      {update.major && (
+        <p>
+          {update.to} is a new major version, so the app can work differently. <a href={update.homepage} target="_blank" rel="noreferrer">Read what changed</a> first.
+        </p>
+      )}
+    </Confirm>
+  );
+}
+
+/** The new passwords exist only here, so the dialog closes only when the user says so. */
+interface Installed {
+  stack: string;
+  notes: string;
+  warnings: string[];
+  passwords: [string, string][];
+}
+
+function Install({ app, places }: { app: App; places: Places }) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const [stack, setStack] = useState(app.name);
+  const [node, setNode] = useState(places.nodes[0] ?? "");
+  const [host, setHost] = useState("");
+  const [target, setTarget] = useState("");
+  const [installed, setInstalled] = useState<Installed>();
+  const { run, running, status } = useAction(() => {});
+  const close = () => {
+    setOpen(false);
+    setInstalled(undefined);
+    button.current?.focus();
+  };
+  const install = () =>
+    run("Install", async () => {
+      const draft = await catalog.draft({ app: app.name, stack, node, host, backupTarget: target }, deadline());
+      setInstalled({ stack, notes: draft.notes, ...(await apply(draft)) });
+    });
+  const field = `${app.name}-`;
+  return (
+    <>
+      <Button ref={button} kind="ghost" size="md" aria-label={`Install ${app.title}`} disabled={places.nodes.length === 0} onClick={() => setOpen(true)}>
+        Install
+      </Button>
+      {open && (
+        <Modal
+          open
+          modalHeading={installed ? `${app.title} starts` : `Install ${app.title}`}
+          primaryButtonText={installed ? "Done" : "Install"}
+          secondaryButtonText={installed ? undefined : "Cancel"}
+          primaryButtonDisabled={running || !stack || (app.needsHost && !host)}
+          preventCloseOnClickOutside
+          onRequestClose={close}
+          onRequestSubmit={installed ? close : install}
+        >
+          <div className="stack">
+            {installed ? (
+              <Result installed={installed} />
+            ) : (
+              <>
+                <TextInput id={`${field}stack`} labelText="Stack" helperText="A new name, or a stack that gets this app too." value={stack} onChange={(event) => setStack(event.target.value)} data-modal-primary-focus />
+                <Select id={`${field}node`} labelText="Node" value={node} onChange={(event) => setNode(event.target.value)}>
+                  {places.nodes.map((name) => <SelectItem key={name} value={name} text={name} />)}
+                </Select>
+                {app.hasPage && (
+                  <TextInput id={`${field}host`} labelText={app.needsHost ? "Address" : "Address (optional)"} placeholder={`${app.name}.local`} helperText="The name for the browser. The router must run on one node." value={host} onChange={(event) => setHost(event.target.value)} />
+                )}
+                <Select id={`${field}target`} labelText="Backup every night" value={target} onChange={(event) => setTarget(event.target.value)}>
+                  <SelectItem value="" text={places.targets.length > 0 ? "As the stack has it now" : "No backup target yet"} />
+                  {places.targets.map((name) => <SelectItem key={name} value={name} text={`To ${name}`} />)}
+                </Select>
+              </>
+            )}
+            {status}
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function Result({ installed }: { installed: Installed }) {
+  return (
+    <>
+      {installed.notes && <p>{installed.notes}</p>}
+      {installed.warnings.map((warning) => <Notice key={warning} kind="warning" title="Warning" text={warning} />)}
+      {installed.passwords.length > 0 && (
+        <>
+          <p>Keep these passwords now. Firekeeper does not show them again.</p>
+          <Facts facts={installed.passwords.map(([name, value]) => [name, <code key={name}>{value}</code>])} />
+        </>
+      )}
+      <Link to={`/stacks/${installed.stack}`}>Show the stack {installed.stack}</Link>
+    </>
+  );
+}
+
+/** Saves the new secrets before the stack that needs them. */
+async function apply(draft: CatalogServiceDraftResponse): Promise<Pick<Installed, "warnings" | "passwords">> {
+  const passwords = draft.missingSecrets.map((name): [string, string] => [name, newPassword()]);
+  for (const [name, value] of passwords) await change((id) => secrets.set({ change: id, name, value: new TextEncoder().encode(value) }, deadline()));
+  try {
+    const plan = (await stacks.plan({ manifest: draft.manifest }, deadline())).stacks[0];
+    await change((id) => stacks.apply({ change: id, manifest: draft.manifest, revisions: { [plan.stack]: plan.revision } }, deadline()));
+    return { warnings: plan.warnings, passwords };
+  } catch (failure) {
+    // The controller keeps a secret that a stack uses, such as after a lost reply.
+    for (const [name] of passwords) await change((id) => secrets.remove({ change: id, name }, deadline())).catch(() => {});
+    throw failure;
+  }
+}
+
+function newPassword(): string {
+  const letters = "abcdefghijkmnpqrstuvwxyz23456789";
+  return Array.from(crypto.getRandomValues(new Uint8Array(26)), (value) => letters[value % letters.length]).join("");
+}

@@ -214,4 +214,10 @@ ALTER TABLE nodes ADD COLUMN sleep TEXT NOT NULL DEFAULT '{}';
 ALTER TABLE nodes ADD COLUMN wake_test TEXT NOT NULL DEFAULT '{}';
 `, `
 ALTER TABLE volumes ADD COLUMN managed INTEGER NOT NULL DEFAULT 0;
+`, `
+-- the last update of an app in each stack
+CREATE TABLE updates (
+	stack TEXT PRIMARY KEY REFERENCES stacks ON DELETE CASCADE,
+	content TEXT NOT NULL
+) STRICT;
 `}

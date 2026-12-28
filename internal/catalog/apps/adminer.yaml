@@ -1,0 +1,14 @@
+title: Adminer
+description: Shows and changes the tables of a database.
+homepage: https://www.adminer.org
+version: "6.3.4"
+page: { workload: adminer, port: 8080 }
+notes: Install it into the stack of the database, and enter the name of its workload as the server.
+stack:
+  workloads:
+    adminer:
+      container:
+        image: docker.io/library/adminer:6.3.4@sha256:fddec136d213b480afcd54831b7c52bf7a6eeb95540dc6f7690a5ac381367d4a
+        memory: 128Mi
+      health: { http: { port: 8080, path: / } }
+      idle: { freeze_after: 15m }

@@ -1,0 +1,22 @@
+title: Grafana
+description: Charts of your measurements.
+homepage: https://grafana.com/oss/grafana/
+version: "13.4.1"
+page: { workload: grafana, port: 3000 }
+notes: Sign in as admin.
+stack:
+  volumes:
+    grafana-data: {}
+  workloads:
+    grafana:
+      container:
+        image: docker.io/grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+        memory: 512Mi
+        user: "0"
+        env:
+          GF_SECURITY_ADMIN_PASSWORD: { secret: grafana-admin-password }
+          GF_ANALYTICS_REPORTING_ENABLED: "false"
+        mounts:
+          - { volume: grafana-data, path: /var/lib/grafana }
+      health: { http: { port: 3000, path: /api/health } }
+      idle: { freeze_after: 15m }

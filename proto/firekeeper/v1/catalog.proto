@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package firekeeper.v1;
+
+import "firekeeper/v1/common.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1";
+
+service CatalogService {
+  rpc List(CatalogServiceListRequest) returns (CatalogServiceListResponse);
+  // Draft writes a manifest and changes nothing. Plan and Apply then treat it as any other one.
+  rpc Draft(CatalogServiceDraftRequest) returns (CatalogServiceDraftResponse);
+  // ListUpdates returns the apps with a newer version, and the last update of each stack.
+  rpc ListUpdates(ListUpdatesRequest) returns (ListUpdatesResponse);
+  // StartUpdate backs up the stack and starts the new version. When that fails, the old version and its data come back.
+  rpc StartUpdate(StartUpdateRequest) returns (StartUpdateResponse);
+}
+
+message App {
+  string name = 1;
+  string title = 2;
+  string description = 3;
+  string homepage = 4;
+  string version = 5;
+  // What the user must know after the installation.
+  string notes = 6;
+  // The app has a web page, so it can have an address.
+  bool has_page = 7;
+  // The app does not work without an address.
+  bool needs_host = 8;
+  // The sum of the memory limits.
+  int64 memory_bytes = 9;
+}
+
+message CatalogServiceListRequest {}
+
+message CatalogServiceListResponse {
+  repeated App apps = 1;
+}
+
+message CatalogServiceDraftRequest {
+  string app = 1;
+  // An existing stack gets the workloads of the app too. Empty means the name of the app.
+  string stack = 2;
+  // Empty means the node of the existing stack.
+  string node = 3;
+  // The address for the browser. Empty means none.
+  string host = 4;
+  // Backs up the stack to this target. Empty keeps the backups of an existing stack, or none.
+  string backup_target = 5;
+}
+
+message CatalogServiceDraftResponse {
+  string manifest = 1;
+  // The names of the secrets that the app needs and that do not exist yet. The client makes random values.
+  repeated string missing_secrets = 2;
+  string notes = 3;
+}
+
+enum UpdateState {
+  UPDATE_STATE_UNSPECIFIED = 0;
+  UPDATE_STATE_AVAILABLE = 1;
+  UPDATE_STATE_BACKING_UP = 2;
+  UPDATE_STATE_STARTING = 3;
+  // The new version failed, and the old one comes back.
+  UPDATE_STATE_RETURNING = 4;
+  UPDATE_STATE_SUCCEEDED = 5;
+  UPDATE_STATE_FAILED = 6;
+}
+
+message AppUpdate {
+  string stack = 1;
+  string app = 2;
+  string title = 3;
+  string from = 4;
+  string to = 5;
+  // The app can work differently after the update.
+  bool major = 6;
+  // Where to read what changed.
+  string homepage = 7;
+  // The stack has volumes and no backups, so the old data cannot come back.
+  bool without_backup = 8;
+  UpdateState state = 9;
+  // Why the last update failed.
+  string error = 10;
+  google.protobuf.Timestamp changed_at = 11;
+}
+
+message ListUpdatesRequest {}
+
+message ListUpdatesResponse {
+  repeated AppUpdate updates = 1;
+}
+
+message StartUpdateRequest {
+  Change change = 1;
+  string stack = 2;
+  string app = 3;
+  // The version that the user saw.
+  string to = 4;
+  // The user accepts that the old data cannot come back.
+  bool without_backup = 5;
+}
+
+message StartUpdateResponse {}

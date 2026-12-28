@@ -1,0 +1,21 @@
+title: linkding
+description: Keeps your bookmarks.
+homepage: https://linkding.link
+version: "1.47.0"
+page: { workload: linkding, port: 9090 }
+notes: Sign in as admin.
+stack:
+  volumes:
+    linkding-data: {}
+  workloads:
+    linkding:
+      container:
+        image: docker.io/sissbruecker/linkding:1.47.0-alpine@sha256:04e67acd04f1f1b3edd1bdd36fcf0dd5efaf8cdd99444e14be92c608575fa87a
+        memory: 512Mi
+        env:
+          LD_SUPERUSER_NAME: admin
+          LD_SUPERUSER_PASSWORD: { secret: linkding-admin-password }
+        mounts:
+          - { volume: linkding-data, path: /etc/linkding/data }
+      health: { http: { port: 9090, path: /health } }
+      idle: { freeze_after: 15m }

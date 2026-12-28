@@ -77,7 +77,7 @@ func TestEveryProcedureNeedsARight(t *testing.T) {
 		"IdentityService/WhoAmI": true, "NodeService/Get": true, "NodeService/List": true, "StackService/Plan": true, "StackService/Get": true,
 		"StackService/List": true, "StackService/Export": true, "WorkloadService/Get": true, "WorkloadService/List": true, "JobService/Get": true,
 		"JobService/List": true, "JobService/GetRequest": true, "EventService/List": true, "DiscoveryService/List": true, "MetricsService/Query": true, "MetricsService/ListIdle": true, "DeployService/List": true,
-		"BackupService/ListBackups": true,
+		"BackupService/ListBackups": true, "CatalogService/List": true, "CatalogService/ListUpdates": true,
 	}
 	forOperator := map[string]bool{
 		"WorkloadService/Start": true, "WorkloadService/Stop": true, "WorkloadService/Restart": true, "WorkloadService/Retry": true,

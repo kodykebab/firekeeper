@@ -1,0 +1,18 @@
+title: Memos
+description: Short notes, like a private timeline.
+homepage: https://usememos.com
+version: "26.11.3"
+page: { workload: memos, port: 5230 }
+stack:
+  volumes:
+    memos-data: {}
+  workloads:
+    memos:
+      container:
+        image: docker.io/neosmemo/memos:26.11.3@sha256:544d36b5f2a0747addb16e320bd601fddf626e29d71ddcbd371c3443c2636274
+        memory: 256Mi
+        user: "0"
+        mounts:
+          - { volume: memos-data, path: /var/opt/memos }
+      health: { http: { port: 5230, path: /healthz } }
+      idle: { freeze_after: 15m }

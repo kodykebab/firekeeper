@@ -1,0 +1,17 @@
+title: changedetection.io
+description: Tells you when a web page changes.
+homepage: https://changedetection.io
+version: "0.71.5"
+page: { workload: changedetection, port: 5000 }
+notes: It looks at the pages all the time, so it never sleeps.
+stack:
+  volumes:
+    changedetection-data: {}
+  workloads:
+    changedetection:
+      container:
+        image: docker.io/dgtlmoon/changedetection.io:0.71.5@sha256:ec6510a6f983c9e472f88ab063c2b74b50d498b39ca57d0a1dd9c6051222b9be
+        memory: 512Mi
+        mounts:
+          - { volume: changedetection-data, path: /datastore }
+      health: { http: { port: 5000, path: / } }

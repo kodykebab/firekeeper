@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { CatalogService } from "../src/gen/firekeeper/v1/catalog_pb";
 import { ChannelService } from "../src/gen/firekeeper/v1/channel_pb";
 import { Connectivity } from "../src/gen/firekeeper/v1/common_pb";
 import { DiscoveryService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
@@ -387,4 +388,71 @@ test("a refused terminal says why", async ({ page }) => {
   await page.goto("/workloads/w-web");
   await page.getByRole("button", { name: "Open terminal" }).click();
   await expect(page.getByRole("alert")).toContainText("the shell is off in this cluster");
+});
+
+test("an installed app shows its password once", async ({ page }) => {
+  const controller = clusterIn("fresh");
+  const saved: string[] = [];
+  let applied = "";
+  controller
+    .on(SecretService.method.set, ({ name, value }) => {
+      saved.push(`${name}=${new TextDecoder().decode(value)}`);
+      return { version: 1n };
+    })
+    .on(StackService.method.apply, ({ manifest }) => {
+      applied = manifest;
+      return { jobIds: ["j-3"] };
+    });
+  await controller.attach(page);
+  await page.goto("/apps");
+  await page.getByRole("button", { name: "Install PostgreSQL" }).click();
+  await page.getByLabel("Stack", { exact: true }).fill("shop");
+  await expect(page.getByLabel("Address")).toHaveCount(0);
+  await page.getByRole("dialog").getByRole("button", { name: "Install", exact: true }).click();
+  await expect(page.getByText("shop-postgres-password")).toBeVisible();
+  const [name, password] = saved[0].split("=");
+  expect(name).toBe("shop-postgres-password");
+  expect(password).toMatch(/^[a-z2-9]{26}$/);
+  await expect(page.getByText(password)).toBeVisible();
+  expect(applied).toBe("name: shop");
+  await expectUsable(page);
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByText(password)).toHaveCount(0);
+});
+
+test("a refused app leaves no secret", async ({ page }) => {
+  const controller = clusterIn("fresh");
+  const removed: string[] = [];
+  controller
+    .on(SecretService.method.set, () => ({ version: 1n }))
+    .on(SecretService.method.remove, ({ name }) => {
+      removed.push(name);
+      return {};
+    })
+    .on(StackService.method.plan, () => new Refusal("invalid_argument", "the node arch cannot create the volume"));
+  await controller.attach(page);
+  await page.goto("/apps");
+  await page.getByRole("button", { name: "Install PostgreSQL" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Install", exact: true }).click();
+  await expect(page.getByText("cannot create the volume")).toBeVisible();
+  expect(removed).toEqual(["postgres-postgres-password"]);
+});
+
+test("an update says what happens to the data and what changed", async ({ page }) => {
+  const controller = clusterIn("fresh");
+  let started = "";
+  controller.on(CatalogService.method.startUpdate, ({ stack, app, to, withoutBackup }) => {
+    started = `${stack} ${app} ${to} ${withoutBackup}`;
+    return {};
+  });
+  await controller.attach(page);
+  await page.goto("/apps");
+  await page.getByRole("button", { name: "Update" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("the old version and its data come back")).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Read what changed" })).toHaveAttribute("href", "https://usememos.com");
+  await expectUsable(page);
+  await dialog.getByRole("button", { name: "Update", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(started).toBe("notes memos 26.11.3 false");
 });

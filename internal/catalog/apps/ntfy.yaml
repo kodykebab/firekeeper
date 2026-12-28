@@ -1,0 +1,20 @@
+title: ntfy
+description: Sends messages to your phone. Firekeeper can use it too.
+homepage: https://ntfy.sh
+version: "2.40.0"
+page: { workload: ntfy, port: 80 }
+notes: Phones keep a connection open, so ntfy never sleeps. Anybody who reaches the page can read and write each topic.
+stack:
+  volumes:
+    ntfy-data: {}
+  workloads:
+    ntfy:
+      container:
+        image: docker.io/binwiederhier/ntfy:v2.40.0@sha256:d8d5029228fea8cbb61feb0b1e1cc83d4efbf883912adf2c89faeb76cc8ea757
+        memory: 128Mi
+        args: [serve]
+        env:
+          NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
+        mounts:
+          - { volume: ntfy-data, path: /var/lib/ntfy }
+      health: { http: { port: 80, path: /v1/health } }

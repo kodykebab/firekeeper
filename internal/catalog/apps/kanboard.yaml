@@ -1,0 +1,18 @@
+title: Kanboard
+description: A board for projects.
+homepage: https://kanboard.org
+version: "1.2.60"
+page: { workload: kanboard, port: 80 }
+notes: Sign in as admin with the password admin, and change it at once.
+stack:
+  volumes:
+    kanboard-data: {}
+  workloads:
+    kanboard:
+      container:
+        image: docker.io/kanboard/kanboard:v1.2.60@sha256:b6f8947d588fdb71e2bd7bca22cd9f07ca8b04366265fa20b81ca41b2cd628ce
+        memory: 256Mi
+        mounts:
+          - { volume: kanboard-data, path: /var/www/app/data }
+      health: { http: { port: 80, path: /healthcheck.php } }
+      idle: { freeze_after: 15m }

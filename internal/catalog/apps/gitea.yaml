@@ -1,0 +1,22 @@
+title: Gitea
+description: Keeps Git repositories, with issues and reviews.
+homepage: https://about.gitea.com
+version: "28.5.0"
+page: { workload: gitea, port: 3000 }
+notes: "The first account is the admin. Set GITEA__service__DISABLE_REGISTRATION to \"true\" in the manifest after that. Git works over HTTP."
+stack:
+  volumes:
+    gitea-data: {}
+  workloads:
+    gitea:
+      container:
+        image: docker.io/gitea/gitea:28.5.0@sha256:619803f3608fee9d3689e7747343f09ca341230a0c32122740802609b097fa3d
+        memory: 512Mi
+        env:
+          GITEA__security__INSTALL_LOCK: "true"
+          GITEA__server__ROOT_URL: http://${host}/
+          GITEA__server__DISABLE_SSH: "true"
+          GITEA__service__DISABLE_REGISTRATION: "false"
+        mounts:
+          - { volume: gitea-data, path: /data }
+      health: { http: { port: 3000, path: /api/healthz } }

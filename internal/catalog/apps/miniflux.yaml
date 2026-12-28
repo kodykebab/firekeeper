@@ -1,0 +1,34 @@
+title: Miniflux
+description: A small reader for news feeds.
+homepage: https://miniflux.app
+version: "2.3.7"
+page: { workload: miniflux, port: 8080 }
+notes: Sign in as admin. Miniflux looks for new articles all the time, so it never sleeps.
+stack:
+  volumes:
+    miniflux-db-data: {}
+  workloads:
+    miniflux:
+      container:
+        image: docker.io/miniflux/miniflux:2.3.7@sha256:7dee4a95e5b8a954f95568d5ac9dac4571e7ff41a4432cbe9d59d5f8e4b0a58a
+        memory: 128Mi
+        env:
+          DATABASE_URL: host=miniflux-db user=miniflux dbname=miniflux sslmode=disable
+          PGPASSWORD: { secret: miniflux-db-password }
+          RUN_MIGRATIONS: "1"
+          CREATE_ADMIN: "1"
+          ADMIN_USERNAME: admin
+          ADMIN_PASSWORD: { secret: miniflux-admin-password }
+      depends_on: { miniflux-db: healthy }
+      health: { http: { port: 8080, path: /healthcheck } }
+    miniflux-db:
+      container:
+        image: docker.io/library/postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+        memory: 256Mi
+        env:
+          POSTGRES_USER: miniflux
+          POSTGRES_PASSWORD: { secret: miniflux-db-password }
+        mounts:
+          - { volume: miniflux-db-data, path: /var/lib/postgresql }
+      health: { tcp: 5432 }
+      backup: { dump: [pg_dump, --username=miniflux, --format=custom, miniflux] }

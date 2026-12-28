@@ -41,8 +41,10 @@ func webSource(t *testing.T, text, command string) string {
 const serveWeb = `["httpd", "-f", "-p", "80", "-h", "/www"]`
 
 // get asks the app through a tunnel, as a device does.
-func (h *host) get(ctx context.Context, id string) (string, error) {
-	ticket, err := h.admin.ticket(ctx, id, 80)
+func (h *host) get(ctx context.Context, id string) (string, error) { return h.getAt(ctx, id, 80) }
+
+func (h *host) getAt(ctx context.Context, id string, port uint32) (string, error) {
+	ticket, err := h.admin.ticket(ctx, id, port)
 	if err != nil {
 		return "", err
 	}

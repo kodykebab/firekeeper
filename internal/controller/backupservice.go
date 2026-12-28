@@ -135,24 +135,29 @@ func (s backupService) StartBackup(ctx context.Context, request *connect.Request
 func (s backupService) RestoreBackup(ctx context.Context, request *connect.Request[pb.RestoreBackupRequest]) (*connect.Response[pb.RestoreBackupResponse], error) {
 	response := &pb.RestoreBackupResponse{}
 	err := s.ask(ctx, request.Msg, response, request.Msg.GetStack(), store.RoleAdmin, func(tx *store.Tx, stack store.Stack) (wanted store.BackupRequest, err error) {
-		backup, target, err := findBackup(tx, stack.Name, request.Msg.GetBackupId())
-		if err != nil {
-			return wanted, err
-		}
-		wanted.Action, wanted.BackupID, wanted.Target = model.BackupRestore, backup.ID, target
-		for _, name := range backup.Volumes {
-			index := slices.IndexFunc(stack.Volumes, func(volume model.Volume) bool { return volume.Name == name })
-			if index < 0 {
-				return wanted, invalid("the backup has the volume %s, and the stack does not. Restore it into a directory instead", name)
-			}
-			wanted.Volumes = append(wanted.Volumes, stack.Volumes[index])
-		}
-		if len(wanted.Volumes) == 0 {
-			return wanted, invalid("the backup has no volume. Restore it into a directory to get its dumps")
-		}
-		return wanted, nil
+		return restoreRequest(tx, stack, request.Msg.GetBackupId())
 	}, &response.RequestId)
 	return connect.NewResponse(response), err
+}
+
+// restoreRequest puts a backup back into the volumes of its stack.
+func restoreRequest(tx *store.Tx, stack store.Stack, backupID string) (wanted store.BackupRequest, err error) {
+	backup, target, err := findBackup(tx, stack.Name, backupID)
+	if err != nil {
+		return wanted, err
+	}
+	wanted.Action, wanted.BackupID, wanted.Target = model.BackupRestore, backup.ID, target
+	for _, name := range backup.Volumes {
+		index := slices.IndexFunc(stack.Volumes, func(volume model.Volume) bool { return volume.Name == name })
+		if index < 0 {
+			return wanted, invalid("the backup has the volume %s, and the stack does not. Restore it into a directory instead", name)
+		}
+		wanted.Volumes = append(wanted.Volumes, stack.Volumes[index])
+	}
+	if len(wanted.Volumes) == 0 {
+		return wanted, invalid("the backup has no volume. Restore it into a directory to get its dumps")
+	}
+	return wanted, nil
 }
 
 func (s backupService) DiscardReplaced(ctx context.Context, request *connect.Request[pb.DiscardReplacedRequest]) (*connect.Response[pb.DiscardReplacedResponse], error) {

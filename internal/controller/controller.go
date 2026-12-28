@@ -144,6 +144,7 @@ func (c *Controller) Run(ctx context.Context) error {
 	workers.Go(func() { c.sendMessages(ctx) })
 	workers.Go(func() { c.wakeHosts(ctx) })
 	workers.Go(func() { c.runWakeTests(ctx) })
+	workers.Go(func() { c.runUpdates(ctx) })
 	// Nothing writes into the directory after Run returns.
 	defer workers.Wait()
 	defer cancel()
@@ -167,6 +168,7 @@ func (c *Controller) api() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle(pbconnect.NewAgentServiceHandler(agentService{Controller: c}, options...))
 	mux.Handle(pbconnect.NewStackServiceHandler(stackService{c}, options...))
+	mux.Handle(pbconnect.NewCatalogServiceHandler(catalogService{c}, options...))
 	mux.Handle(pbconnect.NewWorkloadServiceHandler(workloadService{Controller: c}, options...))
 	mux.Handle(pbconnect.NewDeployServiceHandler(deployService{c}, options...))
 	mux.Handle(pbconnect.NewJobServiceHandler(jobService{c}, options...))

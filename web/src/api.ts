@@ -2,6 +2,7 @@ import { Code, ConnectError, createClient, type Interceptor } from "@connectrpc/
 import { createConnectTransport } from "@connectrpc/connect-web";
 
 import { BackupService } from "./gen/firekeeper/v1/backup_pb";
+import { CatalogService } from "./gen/firekeeper/v1/catalog_pb";
 import type { Change } from "./gen/firekeeper/v1/common_pb";
 import { DeployService } from "./gen/firekeeper/v1/deploy_pb";
 import { AccessService, IdentityService, SecretService } from "./gen/firekeeper/v1/identity_pb";
@@ -24,6 +25,7 @@ const authorize: Interceptor = (next) => (request) => {
 const transport = createConnectTransport({ baseUrl: location.origin, useBinaryFormat: true, interceptors: [authorize] });
 
 export const stacks = createClient(StackService, transport);
+export const catalog = createClient(CatalogService, transport);
 export const workloads = createClient(WorkloadService, transport);
 export const deploys = createClient(DeployService, transport);
 export const nodes = createClient(NodeService, transport);

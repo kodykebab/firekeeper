@@ -30,7 +30,7 @@ func adoptCommand() *cobra.Command {
 		}),
 	}
 	command.Flags().StringVar(&stack, "stack", "", "name of a new or an existing stack (default: the compose project or the name of the container)")
-	command.Flags().BoolVar(&draft, "manifest", false, "print the manifest for `fk apply` and change nothing")
+	command.Flags().BoolVar(&draft, "manifest", false, "print the manifest and change nothing")
 	command.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask")
 	waiting.register(command)
 	return command

@@ -1,0 +1,106 @@
+package catalog
+
+import (
+	"cmp"
+	"regexp"
+	"slices"
+	"strconv"
+
+	"github.com/distribution/reference"
+
+	"github.com/kodykebab/firekeeper/internal/model"
+)
+
+var numbers = regexp.MustCompile(`\d+`)
+
+// Update is a newer version of an app that a stack has.
+type Update struct {
+	App App
+	// From is the present version.
+	From string
+	// Images holds the new image of each workload that changes.
+	Images map[string]string
+	// Major means that the first number of the version changes, so the app can work differently.
+	Major bool
+}
+
+// UpdateFor returns the update of the app in a stack, or false. It knows an app by the names and the images of its workloads.
+func (a App) UpdateFor(intents []model.Intent) (Update, bool) {
+	stack, err := a.Draft("any", "any", "any.local")
+	if a.Page == nil {
+		stack, err = a.Draft("any", "any", "")
+	}
+	if err != nil {
+		return Update{}, false
+	}
+	update := Update{App: a, Images: map[string]string{}}
+	for _, workload := range stack.Workloads {
+		wanted := workload.Intent
+		index := slices.IndexFunc(intents, func(intent model.Intent) bool { return intent.Name == wanted.Name })
+		if index < 0 || intents[index].Container == nil || intents[index].Container.Existing != nil || intents[index].Container.Build != nil {
+			return Update{}, false
+		}
+		present := intents[index].Container.Image
+		older, major, same := compare(present, wanted.Container.Image)
+		if !same {
+			return Update{}, false
+		}
+		_, hasDump := stack.Backup.Dumps[wanted.Name]
+		if !older || hasDump && major {
+			continue // a database cannot always read the files of an earlier major version
+		}
+		update.Images[wanted.Name] = wanted.Container.Image
+		if a.Page == nil || wanted.Name == a.Page.Workload {
+			update.From, update.Major = version(present), major
+		}
+	}
+	if update.From == "" {
+		update.From = a.Version // only a database of the app changes
+	}
+	return update, len(update.Images) > 0
+}
+
+// compare reports whether the present image is older than the wanted one. Two repositories are not the same app.
+func compare(present, wanted string) (older, major, same bool) {
+	one, oneErr := reference.ParseNormalizedNamed(present)
+	two, twoErr := reference.ParseNormalizedNamed(wanted)
+	if oneErr != nil || twoErr != nil || one.Name() != two.Name() {
+		return false, false, false
+	}
+	from, to := parts(version(present)), parts(version(wanted))
+	if len(from) == 0 {
+		return false, false, true // a tag such as latest has no order
+	}
+	return slices.Compare(from, to) < 0, from[0] != to[0], true
+}
+
+// version returns the tag of an image, or "".
+func version(image string) string {
+	named, err := reference.ParseNormalizedNamed(image)
+	if tagged, ok := named.(reference.Tagged); err == nil && ok {
+		return tagged.Tag()
+	}
+	return ""
+}
+
+func parts(version string) []int {
+	var result []int
+	for _, text := range numbers.FindAllString(version, -1) {
+		number, _ := strconv.Atoi(text)
+		result = append(result, number)
+	}
+	return slices.Clip(result)
+}
+
+// Updates returns the updates for all apps of a stack, sorted by name.
+func Updates(intents []model.Intent) ([]Update, error) {
+	apps, err := Apps()
+	var updates []Update
+	for _, app := range apps {
+		if update, found := app.UpdateFor(intents); found {
+			updates = append(updates, update)
+		}
+	}
+	slices.SortFunc(updates, func(a, b Update) int { return cmp.Compare(a.App.Name, b.App.Name) })
+	return updates, err
+}

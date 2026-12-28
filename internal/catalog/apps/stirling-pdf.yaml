@@ -1,0 +1,20 @@
+title: Stirling PDF
+description: Merges, splits and converts PDF files.
+homepage: https://stirlingpdf.com
+version: "3.6.3"
+page: { workload: stirling-pdf, port: 8080 }
+notes: The first start can take some minutes.
+stack:
+  volumes:
+    stirling-pdf-data: {}
+  workloads:
+    stirling-pdf:
+      container:
+        image: docker.io/stirlingtools/stirling-pdf:3.6.3@sha256:140fb187a1a4d6b3fc2d10713c24c52eced6f0898743ce277a77d14ca57d8667
+        memory: 2Gi
+        env:
+          SECURITY_ENABLELOGIN: "false"
+        mounts:
+          - { volume: stirling-pdf-data, path: /configs }
+      health: { http: { port: 8080, path: /api/v1/info/status } }
+      idle: { freeze_after: 15m }

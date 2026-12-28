@@ -1,0 +1,19 @@
+title: Redis (Valkey)
+description: A fast store for keys and values. Valkey is the free version of Redis.
+homepage: https://valkey.io
+version: "9.2.2"
+notes: Another workload of the same stack connects to the host redis on port 6379 with this password.
+stack:
+  volumes:
+    redis-data: {}
+  workloads:
+    redis:
+      container:
+        image: docker.io/valkey/valkey:9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
+        memory: 256Mi
+        command: [sh, -c, 'exec docker-entrypoint.sh valkey-server --appendonly yes --requirepass "$REDIS_PASSWORD"']
+        env:
+          REDIS_PASSWORD: { secret: redis-password }
+        mounts:
+          - { volume: redis-data, path: /data }
+      health: { tcp: 6379 }

@@ -1,0 +1,145 @@
+package controller
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"slices"
+
+	"connectrpc.com/connect"
+
+	"github.com/kodykebab/firekeeper/internal/catalog"
+	"github.com/kodykebab/firekeeper/internal/controller/store"
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	"github.com/kodykebab/firekeeper/internal/manifest"
+	"github.com/kodykebab/firekeeper/internal/model"
+)
+
+type catalogService struct{ *Controller }
+
+func (catalogService) List(context.Context, *connect.Request[pb.CatalogServiceListRequest]) (*connect.Response[pb.CatalogServiceListResponse], error) {
+	apps, err := catalog.Apps()
+	if err != nil {
+		return nil, err
+	}
+	response := &pb.CatalogServiceListResponse{}
+	for _, app := range apps {
+		stack, err := app.Draft(app.Name, app.Name, "")
+		message := &pb.App{
+			Name: app.Name, Title: app.Title, Description: app.Description, Homepage: app.Homepage, Version: app.Version, Notes: app.Notes,
+			HasPage: app.Page != nil, NeedsHost: errors.Is(err, catalog.ErrNoHost),
+		}
+		if message.NeedsHost {
+			stack, err = app.Draft(app.Name, app.Name, app.Name+".local")
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, workload := range stack.Workloads {
+			message.MemoryBytes += workload.Intent.Container.MemoryBytes
+		}
+		response.Apps = append(response.Apps, message)
+	}
+	return connect.NewResponse(response), nil
+}
+
+// Draft adds the app to a new or an existing stack.
+func (s catalogService) Draft(ctx context.Context, request *connect.Request[pb.CatalogServiceDraftRequest]) (*connect.Response[pb.CatalogServiceDraftResponse], error) {
+	wanted := request.Msg
+	apps, err := catalog.Apps()
+	if err != nil {
+		return nil, err
+	}
+	index := slices.IndexFunc(apps, func(app catalog.App) bool { return app.Name == wanted.GetApp() })
+	if index < 0 {
+		return nil, invalid("the catalog has no app %q", wanted.GetApp())
+	}
+	app := apps[index]
+	name := wanted.GetStack()
+	if name == "" {
+		name = app.Name
+	}
+	response := &pb.CatalogServiceDraftResponse{Notes: app.Notes}
+	err = s.store.Read(ctx, func(tx *store.Tx) error {
+		stack, node, workloads, err := s.appHome(ctx, tx, name, wanted.GetNode())
+		if err != nil {
+			return err
+		}
+		draft, err := app.Draft(name, node.Name, wanted.GetHost())
+		if err != nil {
+			return invalid("%s: %v", app.Title, err)
+		}
+		if response.MissingSecrets, err = missingSecrets(tx, draft); err != nil {
+			return err
+		}
+		stack.Backup = withDumps(stack.Backup, *draft.Backup, wanted.GetBackupTarget())
+		stack.Volumes = append(stack.Volumes, draft.Volumes...)
+		for _, workload := range draft.Workloads {
+			if slices.ContainsFunc(workloads, func(other store.Workload) bool { return other.Intent.Name == workload.Intent.Name }) {
+				return invalid("the stack %s already has the workload %s. Choose another name for the stack", name, workload.Intent.Name)
+			}
+			workloads = append(workloads, store.Workload{Intent: workload.Intent})
+		}
+		response.Manifest, err = exportStack(stack, node, workloads)
+		return err
+	})
+	return connect.NewResponse(response), err
+}
+
+// appHome returns the stack that gets the app, which can be new.
+func (s catalogService) appHome(ctx context.Context, tx *store.Tx, name, nodeName string) (stack store.Stack, node store.Node, workloads []store.Workload, err error) {
+	stack, node, workloads, err = s.stack(ctx, tx, name, store.RoleAdmin)
+	if err == nil {
+		if nodeName != "" && nodeName != node.Name {
+			err = invalid("the stack %s runs on %s. Choose another name for the stack", name, node.Name)
+		}
+		return stack, node, workloads, err
+	}
+	if !errors.Is(err, store.ErrNotFound) {
+		return stack, node, nil, err
+	}
+	if nodeName == "" {
+		return stack, node, nil, invalid("the stack %s does not exist, so name the node that runs it", name)
+	}
+	if node, err = tx.Node(nodeName); errors.Is(err, store.ErrNotFound) {
+		return stack, node, nil, invalid("the node %q does not exist", nodeName)
+	}
+	if err != nil {
+		return stack, node, nil, err
+	}
+	return store.Stack{Name: name, NodeID: node.ID}, node, nil, callerOf(ctx).require(store.RoleAdmin, node.ID, name)
+}
+
+// withDumps adds the dumps of an app to the backups of a stack. A stack without backups needs a target for them.
+func withDumps(saved *model.BackupPolicy, app model.BackupPolicy, target string) *model.BackupPolicy {
+	if saved == nil && target == "" {
+		return nil
+	}
+	merged := app
+	if saved != nil {
+		merged = *saved
+		merged.Dumps = map[string][]string{}
+		maps.Copy(merged.Dumps, saved.Dumps)
+		maps.Copy(merged.Dumps, app.Dumps)
+	}
+	if target != "" {
+		merged.Target = target
+	}
+	return &merged
+}
+
+func missingSecrets(tx *store.Tx, stack manifest.Stack) (missing []string, err error) {
+	secrets, err := tx.Secrets()
+	if err != nil {
+		return nil, err
+	}
+	for _, workload := range stack.Workloads {
+		for _, name := range workload.Intent.SecretNames() {
+			exists := slices.ContainsFunc(secrets, func(secret store.Secret) bool { return secret.Name == name })
+			if !exists && !slices.Contains(missing, name) {
+				missing = append(missing, name)
+			}
+		}
+	}
+	return missing, nil
+}

@@ -18,7 +18,7 @@ import { JobState } from "./gen/firekeeper/v1/workload_pb";
 import { useNow } from "./live";
 import { ageAt, localTime, word } from "./words";
 
-type Tone = "good" | "warning" | "bad" | "active" | "quiet" | "asleep" | "unknown" | "info";
+export type Tone = "good" | "warning" | "bad" | "active" | "quiet" | "asleep" | "unknown" | "info";
 
 // Each tone has its own shape, so the color is never the only sign.
 const icons: Record<Tone, ComponentType<{ size?: number; className?: string }>> = {

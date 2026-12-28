@@ -2,6 +2,7 @@ import { create, type DescMethodUnary, fromBinary, type MessageInitShape, type M
 import { durationFromMs, timestampFromMs } from "@bufbuild/protobuf/wkt";
 import type { Page } from "@playwright/test";
 
+import { CatalogService, UpdateState } from "../src/gen/firekeeper/v1/catalog_pb";
 import { Connectivity, DesiredState, ObservedState, Role, Summary, WorkloadKind } from "../src/gen/firekeeper/v1/common_pb";
 import { DeployService } from "../src/gen/firekeeper/v1/deploy_pb";
 import { AccessService, IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
@@ -13,7 +14,7 @@ import { CloudflareService } from "../src/gen/firekeeper/v1/cloudflare_pb";
 import { TailnetService, TailnetState } from "../src/gen/firekeeper/v1/tailnet_pb";
 import { EventService, JobService, JobState, WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
 
-const services = [StackService, WorkloadService, DeployService, NodeService, DiscoveryService, MetricsService, JobService, EventService, IdentityService, SecretService, AccessService, TailnetService, CloudflareService, ChannelService, BackupService];
+const services = [StackService, WorkloadService, DeployService, NodeService, DiscoveryService, MetricsService, JobService, EventService, IdentityService, SecretService, AccessService, TailnetService, CloudflareService, ChannelService, BackupService, CatalogService];
 
 export type Condition = "fresh" | "stale" | "blocked" | "empty";
 
@@ -173,6 +174,25 @@ export function clusterIn(condition: Condition): FakeController {
       ],
     }))
     .on(StackService.method.apply, () => ({ jobIds: ["j-3"], offlineNodes: stale ? ["arch"] : [] }))
+    .on(CatalogService.method.list, () => ({
+      apps: empty
+        ? []
+        : [
+            { name: "memos", title: "Memos", description: "Short notes, like a private timeline.", homepage: "https://usememos.com", version: "26.11.3", hasPage: true, memoryBytes: 256n << 20n },
+            { name: "postgres", title: "PostgreSQL", description: "A relational database.", homepage: "https://www.postgresql.org", version: "18.7", memoryBytes: 512n << 20n },
+          ],
+    }))
+    .on(CatalogService.method.listUpdates, () => ({
+      updates: empty || stale
+        ? []
+        : [
+            blocked
+              ? { stack: "notes", app: "memos", title: "Memos", from: "26.9.0", to: "26.11.3", state: UpdateState.FAILED, homepage: "https://usememos.com", error: "memos: CRASH_LOOP the workload started five times in ten minutes. The old version and its data are back" }
+              : { stack: "notes", app: "memos", title: "Memos", from: "25.2.0", to: "26.11.3", state: UpdateState.AVAILABLE, major: true, homepage: "https://usememos.com" },
+          ],
+    }))
+    .on(CatalogService.method.startUpdate, () => ({}))
+    .on(CatalogService.method.draft, ({ app, stack }) => ({ manifest: `name: ${stack}`, missingSecrets: app === "postgres" ? [`${stack}-postgres-password`] : [], notes: "Another workload of the same stack connects to the host postgres." }))
     .on(WorkloadService.method.list, () => ({ workloads }))
     .on(WorkloadService.method.get, ({ id }) => {
       const workload = workloads.find((workload) => workload.id === id);

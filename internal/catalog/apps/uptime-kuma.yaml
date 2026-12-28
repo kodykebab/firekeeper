@@ -1,0 +1,17 @@
+title: Uptime Kuma
+description: Checks your websites and services and shows their state.
+homepage: https://github.com/louislam/uptime-kuma
+version: "2.5.13"
+page: { workload: uptime-kuma, port: 3001 }
+notes: 'Uptime Kuma checks other services all the time, so it never sleeps. It needs `lan: true` in its manifest to check devices in your local network.'
+stack:
+  volumes:
+    uptime-kuma-data: {}
+  workloads:
+    uptime-kuma:
+      container:
+        image: docker.io/louislam/uptime-kuma:2.5.13@sha256:d4cc60d8f4f2b103425ae4206ddbb2f2cc8f01b3280c7b9f9b4f1a5dc9eb279e
+        memory: 512Mi
+        mounts:
+          - { volume: uptime-kuma-data, path: /app/data }
+      health: { http: { port: 3001, path: / } }

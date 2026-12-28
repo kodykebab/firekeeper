@@ -1,0 +1,18 @@
+title: Vaultwarden
+description: A password manager for the Bitwarden apps.
+homepage: https://github.com/dani-garcia/vaultwarden
+version: "1.38.0"
+page: { workload: vaultwarden, port: 80 }
+notes: "The browser allows an account only over HTTPS. Make the app public, or use a device in your tailnet. Set SIGNUPS_ALLOWED to \"false\" in the manifest after you created your account."
+stack:
+  volumes:
+    vaultwarden-data: {}
+  workloads:
+    vaultwarden:
+      container:
+        image: docker.io/vaultwarden/server:1.38.0-alpine@sha256:2a74f1a9c84a5c51a516e506628b0ceadc4b86d59612857a724f4a0f91aa9707
+        memory: 256Mi
+        mounts:
+          - { volume: vaultwarden-data, path: /data }
+      health: { http: { port: 80, path: /alive } }
+      idle: { freeze_after: 15m }

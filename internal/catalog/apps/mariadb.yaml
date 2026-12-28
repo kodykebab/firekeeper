@@ -1,0 +1,22 @@
+title: MariaDB
+description: A relational database that most MySQL programs can use.
+homepage: https://mariadb.org
+version: "12.3.4"
+notes: Another workload of the same stack connects to the host mariadb on port 3306, with the user app and the database app.
+stack:
+  volumes:
+    mariadb-data: {}
+  workloads:
+    mariadb:
+      container:
+        image: docker.io/library/mariadb:12.3.4@sha256:b34e1f2b9d369e43e98f3345357ad009bbbe05ccba97c83f1ee616b6f614d021
+        memory: 512Mi
+        env:
+          MARIADB_DATABASE: app
+          MARIADB_USER: app
+          MARIADB_PASSWORD: { secret: mariadb-password }
+          MARIADB_RANDOM_ROOT_PASSWORD: "1"
+        mounts:
+          - { volume: mariadb-data, path: /var/lib/mysql }
+      health: { tcp: 3306 }
+      backup: { dump: [sh, -c, 'MYSQL_PWD="$MARIADB_PASSWORD" exec mariadb-dump --user=app --single-transaction app'] }

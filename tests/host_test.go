@@ -57,8 +57,8 @@ func newHostIn(c *cluster, runtimeSocket, libvirtSocket string) *host {
 	c.Helper()
 	h := &host{cluster: c, directory: filepath.Join(c.TempDir(), "agent"), name: strings.ToLower(c.Name()), imageAddress: freeAddress(c.T)}
 	h.enroll("arch", h.directory)
-	configuration := fmt.Appendf(nil, "directory: %s\nruntime: %s\nlibvirt: %q\nlisten: [\"127.0.0.1:0\"]\nimages: %s\nimage_address: %s\n",
-		h.directory, runtimeSocket, libvirtSocket, h.TempDir(), h.imageAddress)
+	configuration := fmt.Appendf(nil, "directory: %s\nruntime: %s\nlibvirt: %q\nlisten: [\"127.0.0.1:0\"]\nimages: %s\nimage_address: %s\nvolumes: %s\n",
+		h.directory, runtimeSocket, libvirtSocket, h.TempDir(), h.imageAddress, h.directoryFor("volumes"))
 	if err := os.WriteFile(h.directory+".yaml", configuration, 0o600); err != nil {
 		h.Fatal(err)
 	}
@@ -107,7 +107,10 @@ func (h *host) clean() {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	for _, instance := range h.instances() {
-		if instance.State == model.ObservedRunning {
+		if instance.State == model.ObservedPaused {
+			h.runtime.Thaw(ctx, instance.RuntimeID)
+		}
+		if instance.State == model.ObservedRunning || instance.State == model.ObservedPaused {
 			h.runtime.Kill(ctx, instance.RuntimeID)
 		}
 	}

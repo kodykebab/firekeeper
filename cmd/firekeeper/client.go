@@ -42,6 +42,7 @@ type client struct {
 	key        identity.Key
 	connection *http.Client
 	stacks     pbconnect.StackServiceClient
+	catalog    pbconnect.CatalogServiceClient
 	workloads  pbconnect.WorkloadServiceClient
 	deploys    pbconnect.DeployServiceClient
 	jobs       pbconnect.JobServiceClient
@@ -129,6 +130,7 @@ func newClient() (*client, error) {
 	return &client{
 		home: path, key: key, connection: connection,
 		stacks:     pbconnect.NewStackServiceClient(connection, remote.URL),
+		catalog:    pbconnect.NewCatalogServiceClient(connection, remote.URL),
 		workloads:  pbconnect.NewWorkloadServiceClient(connection, remote.URL),
 		deploys:    pbconnect.NewDeployServiceClient(connection, remote.URL),
 		jobs:       pbconnect.NewJobServiceClient(connection, remote.URL),

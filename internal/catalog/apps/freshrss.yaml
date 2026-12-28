@@ -1,0 +1,19 @@
+title: FreshRSS
+description: A reader for news feeds with many extensions.
+homepage: https://freshrss.org
+version: "1.31.1"
+page: { workload: freshrss, port: 80 }
+notes: FreshRSS looks for new articles twice an hour, so it never sleeps.
+stack:
+  volumes:
+    freshrss-data: {}
+  workloads:
+    freshrss:
+      container:
+        image: docker.io/freshrss/freshrss:1.31.1@sha256:53369190b19f3df7a1eff4fbc950b32fb4adf38562869161ce4d6311c9d00c43
+        memory: 256Mi
+        env:
+          CRON_MIN: "3,33"
+        mounts:
+          - { volume: freshrss-data, path: /var/www/FreshRSS/data }
+      health: { http: { port: 80, path: /i/ } }

@@ -17,6 +17,7 @@ The controller and an agent can share one host.
 ## Guides
 
 - [Quick start](docs/guide/quick-start.md)
+- [Install apps and databases](docs/guide/apps.md)
 - [Deploy an app](docs/guide/deploy.md)
 - [Manage containers that you already have](docs/guide/adopt.md)
 - [Open an app in the browser](docs/guide/routes.md)
