@@ -85,6 +85,7 @@ func (s nodeService) Remove(ctx context.Context, request *connect.Request[pb.Nod
 	})
 	if err == nil {
 		s.fleet.disconnect(node.ID)
+		s.fleet.allIntentsChanged() // the node must no longer get images
 	}
 	return connect.NewResponse(response), err
 }

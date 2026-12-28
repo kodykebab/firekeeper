@@ -18,6 +18,7 @@ import (
 	"github.com/kodykebab/firekeeper/internal/agent/volume"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/runtime"
 	"github.com/kodykebab/firekeeper/internal/runtime/container"
 )
 
@@ -29,8 +30,10 @@ type host struct {
 	*cluster
 	directory string
 	name      string // of the stack; the tests share one runtime
-	runtime   *container.Driver
-	process   *exec.Cmd
+	// imageAddress is different for each host, because the tests share one loopback interface.
+	imageAddress string
+	runtime      *container.Driver
+	process      *exec.Cmd
 }
 
 func newHost(t *testing.T) *host {
@@ -52,9 +55,10 @@ func runtimeSocket(t *testing.T) string {
 // newHostIn adds a host to the cluster. Its agent uses these two sockets.
 func newHostIn(c *cluster, runtimeSocket, libvirtSocket string) *host {
 	c.Helper()
-	h := &host{cluster: c, directory: filepath.Join(c.TempDir(), "agent"), name: strings.ToLower(c.Name())}
+	h := &host{cluster: c, directory: filepath.Join(c.TempDir(), "agent"), name: strings.ToLower(c.Name()), imageAddress: freeAddress(c.T)}
 	h.enroll("arch", h.directory)
-	configuration := fmt.Appendf(nil, "directory: %s\nruntime: %s\nlibvirt: %q\nlisten: [\"127.0.0.1:0\"]\n", h.directory, runtimeSocket, libvirtSocket)
+	configuration := fmt.Appendf(nil, "directory: %s\nruntime: %s\nlibvirt: %q\nlisten: [\"127.0.0.1:0\"]\nimages: %s\nimage_address: %s\n",
+		h.directory, runtimeSocket, libvirtSocket, h.TempDir(), h.imageAddress)
 	if err := os.WriteFile(h.directory+".yaml", configuration, 0o600); err != nil {
 		h.Fatal(err)
 	}
@@ -73,7 +77,9 @@ func newHostIn(c *cluster, runtimeSocket, libvirtSocket string) *host {
 // driver controls the containers of one authority without the agent.
 func (h *host) driver(authority string) *container.Driver {
 	h.Helper()
-	driver, err := container.New(container.Options{Socket: os.Getenv("FIREKEEPER_TEST_RUNTIME"), Authority: authority})
+	driver, err := container.New(container.Options{
+		Socket: os.Getenv("FIREKEEPER_TEST_RUNTIME"), Authority: authority, Registry: runtime.Registry{Address: h.imageAddress},
+	})
 	if err != nil {
 		h.Fatal(err)
 	}

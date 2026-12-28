@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -53,6 +54,11 @@ func newFixture(t *testing.T, service func(*net.TCPConn)) *fixture {
 		}
 		f.moves <- move
 		return nil
+	}, func(node identity.PublicKey) (http.Handler, error) {
+		if !node.Equal(f.device.Public()) {
+			return nil, errors.New("not a node")
+		}
+		return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) { io.Copy(writer, request.Body) }), nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -235,5 +241,28 @@ func TestMove(t *testing.T) {
 	}
 	if move := <-f.moves; move.Epoch != 2 || move.Addresses[0] != "192.0.2.1:7443" {
 		t.Errorf("%+v", move)
+	}
+}
+
+// TestRegistry sends two requests through one connection, and one with a key that is not allowed.
+func TestRegistry(t *testing.T) {
+	f := newFixture(t, func(*net.TCPConn) {})
+	client := http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return OpenRegistry(ctx, f.device, f.agent.Public(), []string{f.address})
+	}}}
+	defer client.CloseIdleConnections()
+	for _, text := range []string{"first", strings.Repeat("a layer", 100_000)} {
+		response, err := client.Post("http://images/v2/", "", strings.NewReader(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		content, err := io.ReadAll(response.Body)
+		response.Body.Close()
+		if string(content) != text || err != nil {
+			t.Errorf("%d bytes came back, %v", len(content), err)
+		}
+	}
+	if _, err := OpenRegistry(t.Context(), f.controller, f.agent.Public(), []string{f.address}); !errors.Is(err, ErrRefused) {
+		t.Errorf("another key: %v", err)
 	}
 }

@@ -72,6 +72,7 @@ const (
 	ReasonStopping           Reason = "STOPPING"
 	ReasonSwitching          Reason = "SWITCHING"
 	ReasonVersionFailed      Reason = "VERSION_FAILED"
+	ReasonNotDeployed        Reason = "NOT_DEPLOYED"
 	ReasonPaused             Reason = "PAUSED"
 	ReasonDuplicate          Reason = "DUPLICATE"
 	ReasonNewerGeneration    Reason = "NEWER_GENERATION"

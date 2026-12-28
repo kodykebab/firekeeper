@@ -103,6 +103,8 @@ var advice = map[model.Reason]string{
 	model.ReasonDomainUnsafe:     "Change the VM as the detail says, then run `fk retry`.",
 	model.ReasonDomainCrashed:    "Check the VM on its host. Shut it off there, then run `fk retry`.",
 	model.ReasonUnexpectedState:  "Check the workload on its host.",
+	model.ReasonVersionFailed:    "Read the logs, then deploy or apply a corrected version. `fk rollback` goes back to the image before.",
+	model.ReasonNotDeployed:      "Run `fk deploy` with the source of the app.",
 	model.ReasonRecoveryHold:     "Run `fk node recover` for the node.",
 }
 

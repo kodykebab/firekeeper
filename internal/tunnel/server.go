@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"net/http"
 	"sync"
 	"time"
 
@@ -34,7 +35,9 @@ type Server struct {
 	dial func(ctx context.Context, workloadID string, port uint16) (net.Conn, error)
 	// moved takes the new addresses of the controller.
 	moved func(context.Context, Move) error
-	slots chan struct{}
+	// registry returns the images for another node, or why it may not have them.
+	registry func(node identity.PublicKey) (http.Handler, error)
+	slots    chan struct{}
 
 	mutex sync.Mutex
 	open  map[string]openTunnel
@@ -48,14 +51,15 @@ type openTunnel struct {
 // NewServer returns a server that trusts one controller.
 func NewServer(key identity.Key, controller func() (identity.PublicKey, error), log *slog.Logger,
 	dial func(context.Context, string, uint16) (net.Conn, error), moved func(context.Context, Move) error,
+	registry func(identity.PublicKey) (http.Handler, error),
 ) (*Server, error) {
 	security, err := key.ServerTLS()
 	if err != nil {
 		return nil, err
 	}
-	security.NextProtos = []string{protocol, moveProtocol}
+	security.NextProtos = []string{protocol, moveProtocol, registryProtocol}
 	return &Server{
-		controller: controller, security: security, log: log, dial: dial, moved: moved,
+		controller: controller, security: security, log: log, dial: dial, moved: moved, registry: registry,
 		slots: make(chan struct{}, maximumTunnels), open: map[string]openTunnel{},
 	}, nil
 }
@@ -119,7 +123,7 @@ func (s *Server) handle(ctx context.Context, socket net.Conn) {
 		return
 	}
 	if workload == nil {
-		return // the controller moved
+		return // the controller moved, or a node ended its use of the registry
 	}
 	socket.SetDeadline(time.Time{})
 	ctx, cancel := context.WithCancel(ctx)
@@ -152,8 +156,11 @@ func (s *Server) accept(ctx context.Context, connection *tls.Conn) (Session, net
 	if err != nil {
 		return Session{}, nil, err
 	}
-	if connection.ConnectionState().NegotiatedProtocol == moveProtocol {
+	switch connection.ConnectionState().NegotiatedProtocol {
+	case moveProtocol:
 		return Session{}, nil, s.acceptMove(ctx, connection, device)
+	case registryProtocol:
+		return Session{}, nil, s.serveRegistry(connection, device)
 	}
 	var signed identity.SignedTicket
 	if err := receive(connection, &signed); err != nil {

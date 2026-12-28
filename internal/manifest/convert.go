@@ -1,10 +1,12 @@
 package manifest
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -139,18 +141,17 @@ func (w workload) setKind(intent *model.Intent, d document) error {
 }
 
 func (c container) model(d document) (*model.Container, error) {
-	image, err := reference.ParseNormalizedNamed(c.Image)
+	image, build, err := c.source()
 	switch {
 	case err != nil:
-		return nil, fmt.Errorf("container.image: %w", err)
+		return nil, err
 	case c.Memory == 0:
 		return nil, errors.New("container.memory is required")
 	case c.CPUs < 0:
 		return nil, errors.New("container.cpus must not be negative")
 	}
 	result := &model.Container{
-		// The full name makes every runtime use the same registry.
-		Image: reference.TagNameOnly(image).String(), Command: c.Command, Arguments: c.Arguments,
+		Image: image, Build: build, Command: c.Command, Arguments: c.Arguments,
 		User: c.User, MemoryBytes: int64(c.Memory), CPUs: c.CPUs, Init: c.Init,
 	}
 	for name, value := range c.Env {
@@ -188,6 +189,26 @@ func (c container) model(d document) (*model.Container, error) {
 		result.Ports = append(result.Ports, converted)
 	}
 	return result, nil
+}
+
+// source returns either the full name of an image or a build.
+func (c container) source() (image string, built *model.Build, err error) {
+	switch {
+	case (c.Image == "") == (c.Build == nil):
+		return "", nil, errors.New("container: set either image or build")
+	case c.Build != nil:
+		dockerfile := cmp.Or(c.Build.Dockerfile, "Dockerfile")
+		if !filepath.IsLocal(dockerfile) || path.Clean(dockerfile) != dockerfile {
+			return "", nil, errors.New("container.build.dockerfile must be a clean path inside the source")
+		}
+		return "", &model.Build{Dockerfile: dockerfile}, nil
+	}
+	named, err := reference.ParseNormalizedNamed(c.Image)
+	if err != nil {
+		return "", nil, fmt.Errorf("container.image: %w", err)
+	}
+	// The full name makes every runtime use the same registry.
+	return reference.TagNameOnly(named).String(), nil, nil
 }
 
 func (p port) model() (model.Port, error) {

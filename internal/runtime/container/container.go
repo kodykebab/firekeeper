@@ -40,6 +40,7 @@ type Driver struct {
 	secretDirectory string
 	// lanAddress returns the address for the ports with `bind: lan`.
 	lanAddress func() (string, error)
+	registry   runtime.Registry
 }
 
 // Options describe the runtime and the host.
@@ -48,15 +49,16 @@ type Options struct {
 	Authority       string
 	SecretDirectory string
 	LANAddress      func() (string, error)
+	Registry        runtime.Registry
 }
 
 // New returns a driver. It does not connect yet.
 func New(options Options) (*Driver, error) {
-	connection, err := client.New(client.WithHost(options.Socket))
+	connection, err := client.New(client.WithHost(options.Socket), client.WithHTTPRequestHook(allowLoopbackRegistry))
 	if err != nil {
 		return nil, err
 	}
-	return &Driver{client: connection, authority: options.Authority, secretDirectory: options.SecretDirectory, lanAddress: options.LANAddress}, nil
+	return &Driver{client: connection, authority: options.Authority, secretDirectory: options.SecretDirectory, lanAddress: options.LANAddress, registry: options.Registry}, nil
 }
 
 // Close closes the idle connections.
@@ -145,6 +147,12 @@ func observed(state string) model.ObservedState {
 
 // Pull implements runtime.Containers.
 func (d *Driver) Pull(ctx context.Context, image string) (string, error) {
+	if path, built := model.BuiltImagePath(image); built {
+		image = d.registry.Address + "/" + path
+	}
+	if d.isBuilt(image) {
+		return image, d.pullBuilt(ctx, image)
+	}
 	response, err := d.client.ImagePull(ctx, image, client.ImagePullOptions{})
 	if err != nil {
 		return "", refused(err)
@@ -230,6 +238,12 @@ func (d *Driver) Delete(ctx context.Context, id string) error {
 	}
 	if _, err := d.client.ContainerRemove(ctx, id, client.ContainerRemoveOptions{}); err != nil {
 		return refused(err)
+	}
+	if image := details.Container.Config.Labels[labelImage]; d.isBuilt(image) {
+		// The registry still has the image. A tag means that its layers wait for the next build.
+		if built, err := d.client.ImageInspect(ctx, image); err == nil && !slices.ContainsFunc(built.RepoTags, d.isBuilt) {
+			d.removeBuilt(ctx, image)
+		}
 	}
 	return os.RemoveAll(filepath.Join(d.secretDirectory, strings.TrimPrefix(details.Container.Name, "/")))
 }

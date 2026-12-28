@@ -35,6 +35,8 @@ type fleet struct {
 	nodes map[string]*liveNode
 	// logs holds the open log streams by their random ID.
 	logs map[string]*logStream
+	// running holds the builds by their random ID.
+	running map[string]*build
 	// bell closes when anything changes. A new channel then takes its place.
 	bell chan struct{}
 }
@@ -82,7 +84,7 @@ type challenge struct {
 }
 
 func newFleet() *fleet {
-	return &fleet{nodes: map[string]*liveNode{}, logs: map[string]*logStream{}, bell: make(chan struct{})}
+	return &fleet{nodes: map[string]*liveNode{}, logs: map[string]*logStream{}, running: map[string]*build{}, bell: make(chan struct{})}
 }
 
 // changed returns a channel that closes at the next change.
@@ -262,6 +264,20 @@ func (f *fleet) intentChanged(nodeID string) {
 		}
 	}
 	f.ringLocked()
+}
+
+// allIntentsChanged tells every session to send its intent, because the nodes must learn about one of them.
+func (f *fleet) allIntentsChanged() {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	for _, node := range f.nodes {
+		if node.session != nil {
+			select {
+			case node.session.intentChanged <- struct{}{}:
+			default:
+			}
+		}
+	}
 }
 
 // disconnect ends the session of a node that lost its rights.

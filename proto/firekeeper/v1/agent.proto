@@ -15,6 +15,8 @@ service AgentService {
   rpc Session(stream SessionRequest) returns (stream SessionResponse);
   // Carries the data of a stream that the controller opened through the session.
   rpc SendStream(stream SendStreamRequest) returns (SendStreamResponse);
+  // Carries one build that the controller opened through the session.
+  rpc Build(stream BuildRequest) returns (stream BuildResponse);
   // Returns the encrypted snapshot that the controller offered in the session.
   rpc FetchSnapshot(FetchSnapshotRequest) returns (stream FetchSnapshotResponse);
 }
@@ -57,6 +59,8 @@ message SessionResponse {
     CloseStream close_stream = 5;
     SetMaintenance set_maintenance = 6;
     KeepAwake keep_awake = 7;
+    ImageRegistry image_registry = 8;
+    OpenBuild open_build = 9;
     SendSavedIntents send_saved_intents = 20;
     SnapshotAvailable snapshot_available = 21;
     CloseTunnel close_tunnel = 30;
@@ -74,6 +78,10 @@ message Register {
   int64 memory_bytes = 7;
   repeated string addresses = 8;
   string operating_system = 9;
+  // The processor, such as "arm64". An image runs only on the processor that built it.
+  string architecture = 10;
+  // This node keeps the images of deployed apps.
+  bool keeps_images = 11;
 }
 
 message KnownWorkload {
@@ -203,6 +211,42 @@ message KeepAwake {
   string lease_id = 2;
   // Zero ends the lease.
   google.protobuf.Duration duration = 3;
+}
+
+// ImageRegistry says where the images of deployed apps are. Without a key, no node keeps them.
+message ImageRegistry {
+  bytes node_key = 1;
+  repeated string addresses = 2;
+  // Only the node that keeps the images gets the fields below.
+  repeated bytes allowed_node_keys = 3;
+  // The digests that must stay.
+  repeated string needed_images = 4;
+  // The controller knows the images of every node, so the others can go.
+  bool complete = 5;
+}
+
+// OpenBuild asks the agent to call Build.
+message OpenBuild {
+  string build_id = 1;
+  string workload_id = 2;
+  // The path of the Dockerfile inside the archive.
+  string dockerfile = 3;
+}
+
+message BuildRequest {
+  // Set in the first message.
+  string build_id = 1;
+  bytes log = 2;
+  // Set in the last message, which has one of them.
+  string image = 3;
+  string error = 4;
+}
+
+message BuildResponse {
+  // The next part of the tar archive.
+  bytes archive = 1;
+  // Set after the last part.
+  bool complete = 2;
 }
 
 message CloseStream {

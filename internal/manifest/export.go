@@ -67,6 +67,9 @@ func exportContainer(source model.Container) *container {
 		Image: source.Image, Command: source.Command, Arguments: source.Arguments, User: source.User,
 		Memory: size(source.MemoryBytes), CPUs: source.CPUs, Init: source.Init,
 	}
+	if source.Build != nil {
+		result.Image, result.Build = "", &build{Dockerfile: source.Build.Dockerfile}
+	}
 	for name, entry := range source.Environment {
 		if result.Env == nil {
 			result.Env = map[string]value{}

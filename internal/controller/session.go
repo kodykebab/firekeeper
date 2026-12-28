@@ -127,12 +127,16 @@ func (s agentService) accept(ctx context.Context, node store.Node, register *pb.
 	if refusal != nil {
 		return authority, connect.NewError(connect.CodeFailedPrecondition, refusal)
 	}
-	err = s.store.Write(ctx, actorController, func(tx *store.Tx) error {
-		return tx.SaveNodeInformation(node.ID, store.NodeInformation{
-			Addresses: register.GetAddresses(), AgentVersion: register.GetAgentVersion(),
-			OperatingSystem: register.GetOperatingSystem(), MemoryBytes: register.GetMemoryBytes(),
-		})
-	})
+	information := store.NodeInformation{
+		Addresses: register.GetAddresses(), AgentVersion: register.GetAgentVersion(),
+		OperatingSystem: register.GetOperatingSystem(), MemoryBytes: register.GetMemoryBytes(),
+		Architecture: register.GetArchitecture(), KeepsImages: register.GetKeepsImages(),
+	}
+	err = s.store.Write(ctx, actorController, func(tx *store.Tx) error { return tx.SaveNodeInformation(node.ID, information) })
+	old := node.Information
+	if old.AgentVersion == "" || old.KeepsImages != information.KeepsImages || !slices.Equal(old.Addresses, information.Addresses) {
+		s.fleet.allIntentsChanged()
+	}
 	return authority, err
 }
 
@@ -220,6 +224,7 @@ func (s *agentSession) sendChallenge() error {
 
 func (s *agentSession) sendIntent(ctx context.Context) error {
 	var intent model.NodeIntent
+	var registry *pb.ImageRegistry
 	agreed, observed := false, &pb.ObservedSet{}
 	err := s.store.Read(ctx, func(tx *store.Tx) error {
 		node, err := tx.Node(s.node.ID)
@@ -233,6 +238,9 @@ func (s *agentSession) sendIntent(ctx context.Context) error {
 		}
 		for _, workload := range known {
 			observed.Keys = append(observed.Keys, workload.Workload.Key)
+		}
+		if registry, err = s.imageRegistry(tx, s.node.ID); err != nil {
+			return err
 		}
 		intent, err = s.nodeIntent(tx, s.node.ID)
 		return err
@@ -248,6 +256,10 @@ func (s *agentSession) sendIntent(ctx context.Context) error {
 		return nil
 	}
 	if intent.Authority, err = s.store.Authority(ctx); err != nil {
+		return err
+	}
+	// The registry comes first, because the intent can need an image from it.
+	if err := s.stream.Send(&pb.SessionResponse{Message: &pb.SessionResponse_ImageRegistry{ImageRegistry: registry}}); err != nil {
 		return err
 	}
 	s.sent++

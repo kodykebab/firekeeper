@@ -41,6 +41,7 @@ var rules = map[string]rule{
 	pbconnect.AgentServiceSessionProcedure:       {open: true},
 	pbconnect.AgentServiceSendStreamProcedure:    {open: true},
 	pbconnect.AgentServiceFetchSnapshotProcedure: {open: true},
+	pbconnect.AgentServiceBuildProcedure:         {open: true},
 
 	pbconnect.IdentityServiceEnrollDeviceProcedure: {open: true},
 	pbconnect.IdentityServiceWhoAmIProcedure:       {role: store.RoleViewer, scoped: true},
@@ -80,6 +81,10 @@ var rules = map[string]rule{
 	pbconnect.WorkloadServiceResolveProcedure:   {role: store.RoleAdmin, scoped: true},
 
 	pbconnect.WorkloadServiceStreamLogsProcedure: {role: store.RoleOperator, scoped: true},
+
+	pbconnect.DeployServiceDeployProcedure:   {role: store.RoleAdmin, scoped: true},
+	pbconnect.DeployServiceRollbackProcedure: {role: store.RoleOperator, scoped: true},
+	pbconnect.DeployServiceListProcedure:     {role: store.RoleViewer, scoped: true},
 
 	pbconnect.AccessServiceCreateTicketProcedure: {role: store.RoleOperator, scoped: true},
 	pbconnect.DiscoveryServiceListProcedure:      {role: store.RoleViewer, scoped: true},

@@ -40,8 +40,27 @@ type Containers interface {
 	Dial(ctx context.Context, id string, port uint16) (net.Conn, error)
 	// Logs writes the last lines of the output. With follow it continues until the container or the context ends.
 	Logs(ctx context.Context, id string, follow bool, tail int, stdout, stderr io.Writer) error
+	// Build makes an image from a tar archive, saves it in the registry and returns its digest.
+	Build(ctx context.Context, request BuildRequest) (digest string, err error)
 	// Watch calls changed after each runtime event, until the stream breaks.
 	Watch(ctx context.Context, changed func()) error
+}
+
+// Registry is the loopback address where the runtime finds the images that Firekeeper built.
+type Registry struct {
+	Address  string
+	Password string
+}
+
+// BuildRequest is one build of an app.
+type BuildRequest struct {
+	WorkloadID string
+	// ID is unique for each build.
+	ID          string
+	Archive     io.Reader
+	Dockerfile  string
+	MemoryBytes int64
+	Log         io.Writer
 }
 
 // VMs controls existing libvirt domains.

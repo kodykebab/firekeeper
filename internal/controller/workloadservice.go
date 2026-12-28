@@ -242,8 +242,8 @@ func (s workloadService) changeWorkloads(ctx context.Context, request changeRequ
 }
 
 // changeWorkload returns the new job, or "" when nothing changes.
-func (s workloadService) changeWorkload(tx *store.Tx, node store.Node, intent model.Intent, expected uint64, change workloadChange) (string, error) {
-	if err := s.checkHold(node); err != nil {
+func (c *Controller) changeWorkload(tx *store.Tx, node store.Node, intent model.Intent, expected uint64, change workloadChange) (string, error) {
+	if err := c.checkHold(node); err != nil {
 		return "", err
 	}
 	if intent.Generation != expected {

@@ -54,6 +54,11 @@ CREATE TABLE leases (
 	id TEXT NOT NULL,
 	ends_at INTEGER NOT NULL
 ) STRICT;
+`, `
+CREATE TABLE image_registry (
+	one INTEGER PRIMARY KEY CHECK (one = 1),
+	content TEXT NOT NULL
+) STRICT;
 `}
 
 // ErrConflict means that the controller and the agent disagree about history.
@@ -211,6 +216,30 @@ func (s *Store) SetLease(ctx context.Context, workloadID, id string, until time.
 	_, err := s.database.ExecContext(ctx, `INSERT INTO leases VALUES (?, ?, ?)
 		ON CONFLICT (workload_id) DO UPDATE SET id = excluded.id, ends_at = excluded.ends_at`, workloadID, id, until.Unix())
 	return err
+}
+
+// SaveImageRegistry replaces where the images are, so a pull also works without the controller.
+func (s *Store) SaveImageRegistry(ctx context.Context, registry model.ImageRegistry) error {
+	content, err := json.Marshal(registry)
+	if err != nil {
+		return err
+	}
+	_, err = s.database.ExecContext(ctx, `INSERT INTO image_registry VALUES (1, ?)
+		ON CONFLICT (one) DO UPDATE SET content = excluded.content`, string(content))
+	return err
+}
+
+// ImageRegistry returns where the images are. It is empty when no node keeps them.
+func (s *Store) ImageRegistry(ctx context.Context) (registry model.ImageRegistry, err error) {
+	var content string
+	err = s.database.QueryRowContext(ctx, "SELECT content FROM image_registry").Scan(&content)
+	if errors.Is(err, sql.ErrNoRows) {
+		return registry, nil
+	}
+	if err != nil {
+		return registry, err
+	}
+	return registry, json.Unmarshal([]byte(content), &registry)
 }
 
 // Secrets returns the saved secrets by name.

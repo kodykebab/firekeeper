@@ -1,0 +1,181 @@
+package controller
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"io"
+	"sync"
+	"time"
+
+	"connectrpc.com/connect"
+
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	"github.com/kodykebab/firekeeper/internal/model"
+)
+
+const buildOpenTimeout = 15 * time.Second
+
+// build passes the source of one app to a node, and the log and the result back.
+type build struct {
+	id, nodeID, workloadID string
+
+	archive chan []byte           // closes after the last part
+	output  chan *pb.BuildRequest // closes when the agent sends nothing more
+	failed  chan error            // holds the first problem with the source or the start
+	taken   chan struct{}         // closes when the agent opens its stream
+	ended   chan struct{}         // closes when the caller is gone or has the result
+}
+
+func (b *build) fail(err error) {
+	select {
+	case b.failed <- err:
+	default:
+	}
+}
+
+// receiveArchive reads the source from the caller. It ends with the stream.
+func (b *build) receiveArchive(stream *deployStream) {
+	size := 0
+	for {
+		message, err := stream.Receive()
+		if errors.Is(err, io.EOF) {
+			close(b.archive)
+			return
+		}
+		if err != nil {
+			b.fail(err)
+			return
+		}
+		if size += len(message.GetArchive()); size > maximumArchive {
+			b.fail(invalid("the source is larger than %d MiB. Add a .dockerignore file", maximumArchive>>20))
+			return
+		}
+		select {
+		case b.archive <- message.GetArchive():
+		case <-b.ended:
+			return
+		}
+	}
+}
+
+// openBuild asks an agent to build. A workload has one build at a time, and so has a node.
+func (f *fleet) openBuild(nodeID, workloadID, dockerfile string) (*build, error) {
+	open := &build{
+		id: rand.Text(), nodeID: nodeID, workloadID: workloadID, archive: make(chan []byte), output: make(chan *pb.BuildRequest),
+		failed: make(chan error, 1), taken: make(chan struct{}), ended: make(chan struct{}),
+	}
+	f.mutex.Lock()
+	for _, other := range f.running {
+		if other.workloadID == workloadID || other.nodeID == nodeID {
+			f.mutex.Unlock()
+			return nil, errors.New("another build runs for this workload or on this node. Try again when it is complete")
+		}
+	}
+	f.running[open.id] = open
+	f.mutex.Unlock()
+	err := f.send(nodeID, &pb.SessionResponse{Message: &pb.SessionResponse_OpenBuild{OpenBuild: &pb.OpenBuild{
+		BuildId: open.id, WorkloadId: workloadID, Dockerfile: dockerfile,
+	}}})
+	if err != nil {
+		f.closeBuild(open)
+		return nil, err
+	}
+	time.AfterFunc(buildOpenTimeout, func() {
+		select {
+		case <-open.taken:
+		default:
+			open.fail(connect.NewError(connect.CodeUnavailable, errors.New("the node did not start the build")))
+		}
+	})
+	return open, nil
+}
+
+func (f *fleet) closeBuild(ended *build) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	delete(f.running, ended.id)
+	close(ended.ended)
+}
+
+// takeBuild returns a build once, and only to the node that it was opened for.
+func (f *fleet) takeBuild(id, nodeID string) *build {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	open := f.running[id]
+	if open == nil || open.nodeID != nodeID {
+		return nil
+	}
+	select {
+	case <-open.taken:
+		return nil
+	default:
+		close(open.taken)
+		return open
+	}
+}
+
+func (f *fleet) builds(nodeID string) bool {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	for _, open := range f.running {
+		if open.nodeID == nodeID {
+			return true
+		}
+	}
+	return false
+}
+
+// Build connects the agent with the caller of Deploy.
+func (s agentService) Build(ctx context.Context, stream *connect.BidiStream[pb.BuildRequest, pb.BuildResponse]) error {
+	node, err := s.approvedNode(ctx)
+	if err != nil {
+		return err
+	}
+	first, err := stream.Receive()
+	if err != nil {
+		return err
+	}
+	open := s.fleet.takeBuild(first.GetBuildId(), node.ID)
+	if open == nil {
+		return connect.NewError(connect.CodeNotFound, errors.New("nobody waits for this build"))
+	}
+	defer close(open.output)
+	var sender sync.WaitGroup
+	defer sender.Wait()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	sender.Go(func() { sendArchive(ctx, stream, open) })
+	for {
+		message, err := stream.Receive()
+		if err != nil {
+			return err
+		}
+		if message.GetImage() != "" && message.GetImage() != model.BuiltImage(open.workloadID, model.ImageDigest(message.GetImage())) {
+			return connect.NewError(connect.CodeInvalidArgument, errors.New("the image belongs to another workload"))
+		}
+		select {
+		case open.output <- message:
+		case <-open.ended:
+			return connect.NewError(connect.CodeCanceled, errors.New("the caller is gone"))
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		if message.GetImage() != "" || message.GetError() != "" {
+			return nil
+		}
+	}
+}
+
+func sendArchive(ctx context.Context, stream *connect.BidiStream[pb.BuildRequest, pb.BuildResponse], open *build) {
+	for {
+		select {
+		case part, more := <-open.archive:
+			if err := stream.Send(&pb.BuildResponse{Archive: part, Complete: !more}); err != nil || !more {
+				return
+			}
+		case <-ctx.Done():
+			return
+		}
+	}
+}

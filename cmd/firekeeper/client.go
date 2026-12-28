@@ -42,6 +42,7 @@ type client struct {
 	connection *http.Client
 	stacks     pbconnect.StackServiceClient
 	workloads  pbconnect.WorkloadServiceClient
+	deploys    pbconnect.DeployServiceClient
 	jobs       pbconnect.JobServiceClient
 	events     pbconnect.EventServiceClient
 	nodes      pbconnect.NodeServiceClient
@@ -123,6 +124,7 @@ func newClient() (*client, error) {
 		home: path, key: key, connection: connection,
 		stacks:     pbconnect.NewStackServiceClient(connection, remote.URL),
 		workloads:  pbconnect.NewWorkloadServiceClient(connection, remote.URL),
+		deploys:    pbconnect.NewDeployServiceClient(connection, remote.URL),
 		jobs:       pbconnect.NewJobServiceClient(connection, remote.URL),
 		events:     pbconnect.NewEventServiceClient(connection, remote.URL),
 		nodes:      pbconnect.NewNodeServiceClient(connection, remote.URL),

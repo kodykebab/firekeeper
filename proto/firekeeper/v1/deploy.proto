@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+package firekeeper.v1;
+
+option go_package = "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1";
+
+import "firekeeper/v1/common.proto";
+import "firekeeper/v1/workload.proto";
+import "google/protobuf/timestamp.proto";
+
+// DeployService builds apps from their source and selects the version that runs.
+service DeployService {
+  // Builds an image on a node and gives the workload a new generation with it. A stream that ends
+  // early changes nothing.
+  rpc Deploy(stream DeployRequest) returns (stream DeployResponse);
+  // Goes back to an image that was deployed before.
+  rpc Rollback(RollbackRequest) returns (RollbackResponse);
+  rpc List(DeployServiceListRequest) returns (DeployServiceListResponse);
+}
+
+message DeployRequest {
+  // The first message has only this field.
+  DeployStart start = 1;
+  // The next part of a tar archive, after the first response.
+  bytes archive = 2;
+}
+
+message DeployStart {
+  Change change = 1;
+  string workload_id = 2;
+  // The name of the node that builds. Empty selects one.
+  string build_node = 3;
+}
+
+message DeployResponse {
+  // Only in the first message: the build starts, and the archive can follow.
+  DeployAccepted accepted = 1;
+  bytes log = 2;
+  // Only in the last message.
+  DeployResult result = 3;
+}
+
+message DeployAccepted {
+  string node = 1;
+  string dockerfile = 2;
+  int64 maximum_archive_bytes = 3;
+}
+
+message DeployResult {
+  string image = 1;
+  // Empty when the workload already has this image.
+  repeated string job_ids = 2;
+}
+
+message RollbackRequest {
+  Change change = 1;
+  Target target = 2;
+  // Empty selects the image before the current one.
+  string image = 3;
+}
+
+message RollbackResponse {
+  repeated string job_ids = 1;
+  string image = 2;
+}
+
+message DeployServiceListRequest {
+  string workload_id = 1;
+}
+
+message DeployServiceListResponse {
+  // The newest first.
+  repeated Deploy deploys = 1;
+}
+
+message Deploy {
+  string image = 1;
+  google.protobuf.Timestamp at = 2;
+  // The device that deployed it.
+  string actor = 3;
+  // The image that the workload should run now.
+  bool current = 4;
+}

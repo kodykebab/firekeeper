@@ -126,4 +126,13 @@ CREATE TABLE observed (
 	description TEXT NOT NULL,
 	seen_at INTEGER NOT NULL
 ) STRICT;
+`, `
+CREATE TABLE deploys (
+	sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+	workload_id TEXT NOT NULL REFERENCES workloads ON DELETE CASCADE,
+	image TEXT NOT NULL,
+	actor TEXT NOT NULL,
+	created_at INTEGER NOT NULL,
+	UNIQUE (workload_id, image)
+) STRICT;
 `}

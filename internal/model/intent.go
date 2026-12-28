@@ -68,7 +68,9 @@ type Intent struct {
 
 // Container is the configuration of a container workload.
 type Container struct {
+	// Image is empty for a build that nobody deployed yet.
 	Image       string           `json:"image"`
+	Build       *Build           `json:"build,omitempty"`
 	Pull        uint64           `json:"pull,omitempty"` // goes up when the user asks to resolve the tag again
 	Command     []string         `json:"command,omitempty"`
 	Arguments   []string         `json:"arguments,omitempty"`
@@ -79,6 +81,11 @@ type Container struct {
 	Environment map[string]Value `json:"environment,omitempty"`
 	Mounts      []Mount          `json:"mounts,omitempty"`
 	Ports       []Port           `json:"ports,omitempty"`
+}
+
+// Build says how to make the image from the source of an app.
+type Build struct {
+	Dockerfile string `json:"dockerfile"`
 }
 
 // Value is a plain text value or a reference to a secret.

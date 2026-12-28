@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"sync"
 	"time"
 
@@ -62,6 +63,9 @@ type Agent struct {
 	directory  string
 	snapshots  snapshot.Directory
 	access     *access
+	images     *images
+	// building holds a token while a build runs.
+	building chan struct{}
 	// moved gets a value when the controller has a new address.
 	moved    chan struct{}
 	sleeping chan announcement
@@ -146,6 +150,10 @@ type Options struct {
 	// WatchHost calls the handler before the host sleeps or stops. It ends with the context.
 	// Without it, only the age of a scan protects the workloads after a sleep.
 	WatchHost func(context.Context, logind.Handler)
+	// ImageDirectory is empty on a node that does not keep the images of deployed apps.
+	ImageDirectory string
+	// Registry is where the runtime of this host finds the images.
+	Registry runtime.Registry
 }
 
 // Run works until the context ends. Workloads keep running after it.
@@ -175,7 +183,7 @@ func Run(ctx context.Context, options Options) error {
 	agent := &Agent{
 		store: database, containers: containers, key: key, log: options.Log, host: options.Host,
 		processID: uuid.NewString(), published: make(chan struct{}, 1), sleeping: make(chan announcement), moved: make(chan struct{}, 1),
-		directory: options.Directory, snapshots: snapshotDirectory(options.Directory),
+		directory: options.Directory, snapshots: snapshotDirectory(options.Directory), images: newImages(options, key, database), building: make(chan struct{}, 1),
 	}
 	agent.engine = engine.New(engine.Options{
 		Store: database, Containers: containers, VMs: options.VMs, Log: options.Log, CheckVolume: options.CheckVolume, Changed: agent.publish,
@@ -188,7 +196,7 @@ func Run(ctx context.Context, options Options) error {
 		controller, err := remote.Load(filepath.Join(options.Directory, controllerFile))
 		return controller.PublicKey, err
 	}
-	server, err := tunnel.NewServer(key, controllerKey, options.Log, agent.engine.Dial, agent.move)
+	server, err := tunnel.NewServer(key, controllerKey, options.Log, agent.engine.Dial, agent.move, agent.images.forNode)
 	if err != nil {
 		return err
 	}
@@ -208,6 +216,7 @@ func (a *Agent) run(ctx context.Context, watchHost func(context.Context, logind.
 	var workers sync.WaitGroup
 	workers.Go(func() { a.connect(ctx) })
 	workers.Go(func() { a.observer.Run(ctx) })
+	workers.Go(func() { a.images.serve(ctx) })
 	if watchHost != nil {
 		workers.Go(func() { watchHost(ctx, &power{Agent: a}) })
 	}
@@ -298,6 +307,7 @@ func (a *Agent) register(ctx context.Context) (*pb.Register, error) {
 	message := &pb.Register{
 		ProtocolVersion: protocolVersion, BootId: a.host.BootID, ProcessId: a.processID, Authority: wire.FromAuthority(authority),
 		AgentVersion: Version, MemoryBytes: a.host.MemoryBytes, Addresses: a.access.listen(ctx), OperatingSystem: a.host.OperatingSystem,
+		Architecture: goruntime.GOARCH, KeepsImages: a.images.open(),
 	}
 	for _, encoded := range intents {
 		message.Workloads = append(message.Workloads, &pb.KnownWorkload{WorkloadId: encoded.WorkloadID, Generation: encoded.Generation, Hash: encoded.Hash})

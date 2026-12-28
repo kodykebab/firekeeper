@@ -123,7 +123,9 @@ func planWorkload(existing map[string]model.Intent, wanted manifest.Workload, pu
 	if intent.Container != nil {
 		configuration := *intent.Container
 		configuration.Pull = old.Container.Pull
-		if pull {
+		if configuration.Build != nil {
+			configuration.Image = old.Container.Image // only a deploy changes it
+		} else if pull {
 			configuration.Pull++
 		}
 		intent.Container = &configuration

@@ -202,6 +202,7 @@ func (c *cluster) startAgent(directory string, containers runtime.Containers, ad
 		NewContainers: func(string) (runtime.Containers, error) { return containers, nil }, VMs: c.vms,
 		CheckVolume: func(model.Volume) string { return "" },
 		Listen:      func() ([]string, error) { return []string{"127.0.0.1:0"}, nil },
+		Registry:    runtime.Registry{Address: freeAddress(c.T), Password: "test"},
 	}
 	for _, change := range adjust {
 		change(&options)

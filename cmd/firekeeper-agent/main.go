@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"flag"
 	"fmt"
@@ -127,6 +128,7 @@ func run(ctx context.Context, configuration agent.Configuration) error {
 	if configuration.Libvirt != "" {
 		vms, domains = libvirt.New(configuration.Libvirt), observe.NewLibvirt(configuration.Libvirt)
 	}
+	registry := runtime.Registry{Address: configuration.ImageAddress, Password: rand.Text()}
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	var observed []*observe.Runtime
 	for _, socket := range configuration.Sockets() {
@@ -143,10 +145,11 @@ func run(ctx context.Context, configuration agent.Configuration) error {
 			logind.Watch(ctx, func() (*dbus.Conn, error) { return dbus.ConnectSystemBus() }, handler, log)
 		},
 		CheckVolume: volume.Problem, VMs: vms, Listen: configuration.ListenAddresses,
+		ImageDirectory: configuration.Images, Registry: registry,
 		NewContainers: func(authority string) (runtime.Containers, error) {
 			return container.New(container.Options{
 				Socket: configuration.Runtime, Authority: authority,
-				SecretDirectory: configuration.Directory + "/secret-files", LANAddress: configuration.Address,
+				SecretDirectory: configuration.Directory + "/secret-files", LANAddress: configuration.Address, Registry: registry,
 			})
 		},
 	})

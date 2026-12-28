@@ -13,12 +13,15 @@ import (
 
 // NodeInformation is what an agent says about its host.
 type NodeInformation struct {
-	Addresses       []string  `json:"addresses,omitempty"`
-	AgentVersion    string    `json:"agent_version,omitempty"`
-	OperatingSystem string    `json:"operating_system,omitempty"`
-	MemoryBytes     int64     `json:"memory_bytes,omitempty"`
-	AnnouncedSleep  time.Time `json:"announced_sleep,omitzero"`
-	LastSeen        time.Time `json:"last_seen,omitzero"`
+	Addresses       []string `json:"addresses,omitempty"`
+	AgentVersion    string   `json:"agent_version,omitempty"`
+	OperatingSystem string   `json:"operating_system,omitempty"`
+	MemoryBytes     int64    `json:"memory_bytes,omitempty"`
+	Architecture    string   `json:"architecture,omitempty"`
+	// KeepsImages means that the node offers a directory for the images of deployed apps.
+	KeepsImages    bool      `json:"keeps_images,omitempty"`
+	AnnouncedSleep time.Time `json:"announced_sleep,omitzero"`
+	LastSeen       time.Time `json:"last_seen,omitzero"`
 }
 
 // Node is a host that runs one agent.

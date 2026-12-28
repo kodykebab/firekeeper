@@ -4,6 +4,7 @@ package fake
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -204,8 +205,28 @@ func (c *Containers) Delete(ctx context.Context, id string) error {
 	})
 }
 
+// Build implements runtime.Containers. The image depends only on the archive. An archive that starts with "broken" fails.
+func (c *Containers) Build(ctx context.Context, request runtime.BuildRequest) (string, error) {
+	content, err := io.ReadAll(request.Archive)
+	if err != nil {
+		return "", err
+	}
+	fmt.Fprintf(request.Log, "building %s for %s\n", request.Dockerfile, request.WorkloadID)
+	var digest string
+	err = c.call(ctx, "build", "", func() error {
+		if strings.HasPrefix(string(content), "broken") {
+			return errors.New("the build failed")
+		}
+		digest = fmt.Sprintf("sha256:%x", sha256.Sum256(content))
+		return nil
+	})
+	return digest, err
+}
+
 // Dial implements runtime.Containers. The service of the workload answers.
 func (c *Containers) Dial(ctx context.Context, id string, _ uint16) (net.Conn, error) {
+	// A container can stop between the choice of the caller and the connection.
+	time.Sleep(5 * time.Millisecond)
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 	target := c.instances[id]
@@ -225,8 +246,6 @@ func (c *Containers) Logs(ctx context.Context, id string, follow bool, tail int,
 		}
 	}
 	if _, err := fmt.Fprintln(stderr, "a warning"); err != nil {
-	// A container can stop between the choice of the caller and the connection.
-	time.Sleep(5 * time.Millisecond)
 		return err
 	}
 	if follow {

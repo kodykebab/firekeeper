@@ -3,6 +3,7 @@ package agent
 import (
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	goruntime "runtime"
 	"slices"
@@ -16,6 +17,8 @@ import (
 
 const accessPort = "7444"
 
+const imageAddress = "127.0.0.1:7445"
+
 // Configuration is the content of agent.yaml.
 type Configuration struct {
 	Directory string `yaml:"directory"`
@@ -25,6 +28,10 @@ type Configuration struct {
 	Libvirt string `yaml:"libvirt,omitempty"`
 	// Observe holds more sockets whose containers Firekeeper shows. It never changes them.
 	Observe []string `yaml:"observe,omitempty"`
+	// Images is the directory for the images of deployed apps. Set it on one node of the cluster.
+	Images string `yaml:"images,omitempty"`
+	// ImageAddress is the loopback address where the runtime of this host finds these images.
+	ImageAddress string `yaml:"image_address,omitempty"`
 	// LANAddress is the address for ports with `bind: lan`. The default is the address of the main route.
 	LANAddress string `yaml:"lan_address,omitempty"`
 	// Listen holds the private addresses for `fk ssh` and `fk forward`. The default is port 7444 of the LAN address.
@@ -46,6 +53,12 @@ func LoadConfiguration(path string) (Configuration, error) {
 	}
 	if configuration.Directory == "" || configuration.Runtime == "" {
 		return Configuration{}, fmt.Errorf("%s: directory and runtime are required", path)
+	}
+	if configuration.ImageAddress == "" {
+		configuration.ImageAddress = imageAddress
+	}
+	if address, err := netip.ParseAddrPort(configuration.ImageAddress); err != nil || !address.Addr().IsLoopback() {
+		return Configuration{}, fmt.Errorf("%s: image_address must be a loopback address with a port", path)
 	}
 	return configuration, nil
 }

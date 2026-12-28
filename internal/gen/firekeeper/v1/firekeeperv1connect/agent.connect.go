@@ -39,6 +39,8 @@ const (
 	AgentServiceSessionProcedure = "/firekeeper.v1.AgentService/Session"
 	// AgentServiceSendStreamProcedure is the fully-qualified name of the AgentService's SendStream RPC.
 	AgentServiceSendStreamProcedure = "/firekeeper.v1.AgentService/SendStream"
+	// AgentServiceBuildProcedure is the fully-qualified name of the AgentService's Build RPC.
+	AgentServiceBuildProcedure = "/firekeeper.v1.AgentService/Build"
 	// AgentServiceFetchSnapshotProcedure is the fully-qualified name of the AgentService's
 	// FetchSnapshot RPC.
 	AgentServiceFetchSnapshotProcedure = "/firekeeper.v1.AgentService/FetchSnapshot"
@@ -50,6 +52,8 @@ type AgentServiceClient interface {
 	Session(context.Context) *connect.BidiStreamForClient[v1.SessionRequest, v1.SessionResponse]
 	// Carries the data of a stream that the controller opened through the session.
 	SendStream(context.Context) *connect.ClientStreamForClient[v1.SendStreamRequest, v1.SendStreamResponse]
+	// Carries one build that the controller opened through the session.
+	Build(context.Context) *connect.BidiStreamForClient[v1.BuildRequest, v1.BuildResponse]
 	// Returns the encrypted snapshot that the controller offered in the session.
 	FetchSnapshot(context.Context, *connect.Request[v1.FetchSnapshotRequest]) (*connect.ServerStreamForClient[v1.FetchSnapshotResponse], error)
 }
@@ -83,6 +87,12 @@ func NewAgentServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(agentServiceMethods.ByName("SendStream")),
 			connect.WithClientOptions(opts...),
 		),
+		build: connect.NewClient[v1.BuildRequest, v1.BuildResponse](
+			httpClient,
+			baseURL+AgentServiceBuildProcedure,
+			connect.WithSchema(agentServiceMethods.ByName("Build")),
+			connect.WithClientOptions(opts...),
+		),
 		fetchSnapshot: connect.NewClient[v1.FetchSnapshotRequest, v1.FetchSnapshotResponse](
 			httpClient,
 			baseURL+AgentServiceFetchSnapshotProcedure,
@@ -97,6 +107,7 @@ type agentServiceClient struct {
 	enroll        *connect.Client[v1.EnrollRequest, v1.EnrollResponse]
 	session       *connect.Client[v1.SessionRequest, v1.SessionResponse]
 	sendStream    *connect.Client[v1.SendStreamRequest, v1.SendStreamResponse]
+	build         *connect.Client[v1.BuildRequest, v1.BuildResponse]
 	fetchSnapshot *connect.Client[v1.FetchSnapshotRequest, v1.FetchSnapshotResponse]
 }
 
@@ -115,6 +126,11 @@ func (c *agentServiceClient) SendStream(ctx context.Context) *connect.ClientStre
 	return c.sendStream.CallClientStream(ctx)
 }
 
+// Build calls firekeeper.v1.AgentService.Build.
+func (c *agentServiceClient) Build(ctx context.Context) *connect.BidiStreamForClient[v1.BuildRequest, v1.BuildResponse] {
+	return c.build.CallBidiStream(ctx)
+}
+
 // FetchSnapshot calls firekeeper.v1.AgentService.FetchSnapshot.
 func (c *agentServiceClient) FetchSnapshot(ctx context.Context, req *connect.Request[v1.FetchSnapshotRequest]) (*connect.ServerStreamForClient[v1.FetchSnapshotResponse], error) {
 	return c.fetchSnapshot.CallServerStream(ctx, req)
@@ -126,6 +142,8 @@ type AgentServiceHandler interface {
 	Session(context.Context, *connect.BidiStream[v1.SessionRequest, v1.SessionResponse]) error
 	// Carries the data of a stream that the controller opened through the session.
 	SendStream(context.Context, *connect.ClientStream[v1.SendStreamRequest]) (*connect.Response[v1.SendStreamResponse], error)
+	// Carries one build that the controller opened through the session.
+	Build(context.Context, *connect.BidiStream[v1.BuildRequest, v1.BuildResponse]) error
 	// Returns the encrypted snapshot that the controller offered in the session.
 	FetchSnapshot(context.Context, *connect.Request[v1.FetchSnapshotRequest], *connect.ServerStream[v1.FetchSnapshotResponse]) error
 }
@@ -155,6 +173,12 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(agentServiceMethods.ByName("SendStream")),
 		connect.WithHandlerOptions(opts...),
 	)
+	agentServiceBuildHandler := connect.NewBidiStreamHandler(
+		AgentServiceBuildProcedure,
+		svc.Build,
+		connect.WithSchema(agentServiceMethods.ByName("Build")),
+		connect.WithHandlerOptions(opts...),
+	)
 	agentServiceFetchSnapshotHandler := connect.NewServerStreamHandler(
 		AgentServiceFetchSnapshotProcedure,
 		svc.FetchSnapshot,
@@ -169,6 +193,8 @@ func NewAgentServiceHandler(svc AgentServiceHandler, opts ...connect.HandlerOpti
 			agentServiceSessionHandler.ServeHTTP(w, r)
 		case AgentServiceSendStreamProcedure:
 			agentServiceSendStreamHandler.ServeHTTP(w, r)
+		case AgentServiceBuildProcedure:
+			agentServiceBuildHandler.ServeHTTP(w, r)
 		case AgentServiceFetchSnapshotProcedure:
 			agentServiceFetchSnapshotHandler.ServeHTTP(w, r)
 		default:
@@ -190,6 +216,10 @@ func (UnimplementedAgentServiceHandler) Session(context.Context, *connect.BidiSt
 
 func (UnimplementedAgentServiceHandler) SendStream(context.Context, *connect.ClientStream[v1.SendStreamRequest]) (*connect.Response[v1.SendStreamResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.AgentService.SendStream is not implemented"))
+}
+
+func (UnimplementedAgentServiceHandler) Build(context.Context, *connect.BidiStream[v1.BuildRequest, v1.BuildResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.AgentService.Build is not implemented"))
 }
 
 func (UnimplementedAgentServiceHandler) FetchSnapshot(context.Context, *connect.Request[v1.FetchSnapshotRequest], *connect.ServerStream[v1.FetchSnapshotResponse]) error {

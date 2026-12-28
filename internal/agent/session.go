@@ -136,6 +136,10 @@ func (s *session) handle(ctx context.Context, message *pb.SessionResponse) error
 			s.log.Error("the lease was not saved", "error", err)
 		}
 		s.engine.Wake()
+	case *pb.SessionResponse_ImageRegistry:
+		return s.saveImageRegistry(ctx, content.ImageRegistry)
+	case *pb.SessionResponse_OpenBuild:
+		go s.build(ctx, content.OpenBuild)
 	case *pb.SessionResponse_CloseTunnel:
 		s.access.Close(content.CloseTunnel.GetTunnelId())
 	case *pb.SessionResponse_ObservedSet:

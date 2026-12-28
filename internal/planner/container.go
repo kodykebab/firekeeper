@@ -79,6 +79,9 @@ func (in Input) runContainer(current *model.Instance, older []model.Instance) De
 
 // replace stops the old container only when the new one can be created at once.
 func (in Input) replace(older []model.Instance) Decision {
+	if in.Intent.Container.Image == "" {
+		return block(model.ReasonNotDeployed, "nobody deployed this app yet")
+	}
 	creation := in.start(ActionCreate, "")
 	if creation.Action != ActionCreate {
 		return creation

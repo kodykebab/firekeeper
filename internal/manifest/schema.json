@@ -73,9 +73,16 @@
     "container": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["image", "memory"],
+      "required": ["memory"],
+      "oneOf": [{ "required": ["image"] }, { "required": ["build"] }],
       "properties": {
         "image": { "type": "string", "minLength": 1 },
+        "build": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "fk deploy builds the image from the source of the app.",
+          "properties": { "dockerfile": { "type": "string", "minLength": 1, "default": "Dockerfile" } }
+        },
         "command": { "type": "array", "items": { "type": "string" } },
         "args": { "type": "array", "items": { "type": "string" } },
         "user": { "type": "string" },

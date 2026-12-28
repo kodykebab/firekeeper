@@ -1,0 +1,177 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+	"github.com/spf13/cobra"
+
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+)
+
+// archivePart stays far below the largest message.
+const archivePart = 256 << 10
+
+func deployCommand() *cobra.Command {
+	var node string
+	var timeout time.Duration
+	command := &cobra.Command{
+		Use: "deploy STACK/WORKLOAD [DIRECTORY]", Short: "Build an app from its source and run it", Args: arguments(1, 2),
+		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
+			directory := "."
+			if len(given) == 2 {
+				directory = given[1]
+			}
+			if information, err := os.Stat(directory); err != nil || !information.IsDir() {
+				return usageError("%s is not a directory", directory)
+			}
+			workload, err := c.findOne(command.Context(), given[0])
+			if err != nil {
+				return err
+			}
+			result, err := c.deploy(command.Context(), workload.GetId(), node, directory)
+			if err != nil {
+				return err
+			}
+			if len(result.GetJobIds()) == 0 {
+				fmt.Println("The workload already has this image.")
+				return nil
+			}
+			return c.finish(command.Context(), result.GetJobIds(), waitOptions{wait: true, timeout: timeout})
+		}),
+	}
+	command.Flags().StringVar(&node, "on", "", "node that builds. The default is the one with the most free memory")
+	command.Flags().DurationVar(&timeout, "timeout", 5*time.Minute, "longest wait for the new version")
+	return command
+}
+
+// deploy sends the source and prints the log. Until the result arrives, the workload does not change.
+func (c *client) deploy(ctx context.Context, workloadID, node, directory string) (*pb.DeployResult, error) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	stream := c.deploys.Deploy(ctx)
+	defer stream.CloseResponse()
+	start := &pb.DeployStart{Change: &pb.Change{RequestId: uuid.NewString()}, WorkloadId: workloadID, BuildNode: node}
+	// The reply explains a failed send.
+	stream.Send(&pb.DeployRequest{Start: start})
+	first, err := stream.Receive()
+	if err != nil {
+		return nil, err
+	}
+	fmt.Println("Building on", first.GetAccepted().GetNode())
+	go func() {
+		if err := sendSource(stream, directory, first.GetAccepted().GetDockerfile()); err != nil {
+			cancel(err)
+		}
+	}()
+	for {
+		response, err := stream.Receive()
+		if cause := context.Cause(ctx); err != nil && cause != nil {
+			return nil, cause
+		}
+		if err != nil {
+			return nil, err
+		}
+		if response.GetResult() != nil {
+			return response.GetResult(), nil
+		}
+		if _, err := os.Stdout.Write(response.GetLog()); err != nil {
+			return nil, err
+		}
+	}
+}
+
+type deployStream = connect.BidiStreamForClient[pb.DeployRequest, pb.DeployResponse]
+
+// sendSource returns only the errors of this computer. The other side reports its own.
+func sendSource(stream *deployStream, directory, dockerfile string) error {
+	if _, err := os.Stat(filepath.Join(directory, filepath.FromSlash(dockerfile))); err != nil {
+		return usageError("%w", err)
+	}
+	sender := &sourceSender{stream: stream}
+	parts := bufio.NewWriterSize(sender, archivePart)
+	err := packSource(parts, directory, dockerfile)
+	if err == nil {
+		err = parts.Flush()
+	}
+	if sender.failed {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("cannot read the source: %w", err)
+	}
+	stream.CloseRequest()
+	return nil
+}
+
+type sourceSender struct {
+	stream *deployStream
+	failed bool
+}
+
+func (s *sourceSender) Write(data []byte) (int, error) {
+	for start := 0; start < len(data); start += archivePart {
+		if err := s.stream.Send(&pb.DeployRequest{Archive: data[start:min(start+archivePart, len(data))]}); err != nil {
+			s.failed = true
+			return start, io.ErrClosedPipe
+		}
+	}
+	return len(data), nil
+}
+
+func rollbackCommand() *cobra.Command {
+	var image string
+	var waiting waitOptions
+	command := &cobra.Command{
+		Use: "rollback STACK/WORKLOAD", Short: "Go back to the image that was deployed before", Args: arguments(1, 1),
+		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
+			workload, err := c.findOne(command.Context(), given[0])
+			if err != nil {
+				return err
+			}
+			response, err := change(command.Context(), c, c.deploys.Rollback, &pb.RollbackRequest{Target: targets([]*pb.Workload{workload})[0], Image: image})
+			if err != nil {
+				return err
+			}
+			fmt.Println("Image:", response.GetImage())
+			return c.finish(command.Context(), response.GetJobIds(), waiting)
+		}),
+	}
+	command.Flags().StringVar(&image, "to", "", "image from `fk deploys`. The default is the one before the current one")
+	waiting.register(command)
+	return command
+}
+
+func deploysCommand() *cobra.Command {
+	return &cobra.Command{
+		Use: "deploys STACK/WORKLOAD", Short: "List the images for a rollback", Args: arguments(1, 1),
+		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
+			workload, err := c.findOne(command.Context(), given[0])
+			if err != nil {
+				return err
+			}
+			response, err := read(command.Context(), c.deploys.List, &pb.DeployServiceListRequest{WorkloadId: workload.GetId()})
+			if err != nil {
+				return err
+			}
+			return show(command, response, func() {
+				rows := [][]string{{"DEPLOYED", "BY", "CURRENT", "IMAGE"}}
+				for _, deploy := range response.GetDeploys() {
+					current := "-"
+					if deploy.GetCurrent() {
+						current = "yes"
+					}
+					rows = append(rows, []string{localTime(deploy.GetAt()), deploy.GetActor(), current, deploy.GetImage()})
+				}
+				table(rows...)
+			})
+		}),
+	}
+}

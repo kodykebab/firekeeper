@@ -120,6 +120,7 @@ func (c *Controller) handler() http.Handler {
 	mux.Handle(pbconnect.NewAgentServiceHandler(agentService{Controller: c}, options...))
 	mux.Handle(pbconnect.NewStackServiceHandler(stackService{c}, options...))
 	mux.Handle(pbconnect.NewWorkloadServiceHandler(workloadService{Controller: c}, options...))
+	mux.Handle(pbconnect.NewDeployServiceHandler(deployService{c}, options...))
 	mux.Handle(pbconnect.NewJobServiceHandler(jobService{c}, options...))
 	mux.Handle(pbconnect.NewEventServiceHandler(eventService{c}, options...))
 	mux.Handle(pbconnect.NewNodeServiceHandler(nodeService{Controller: c}, options...))

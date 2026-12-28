@@ -42,7 +42,8 @@ type idle struct {
 }
 
 type container struct {
-	Image     string           `yaml:"image"`
+	Image     string           `yaml:"image,omitempty"`
+	Build     *build           `yaml:"build,omitempty"`
 	Command   []string         `yaml:"command,omitempty"`
 	Arguments []string         `yaml:"args,omitempty"`
 	User      string           `yaml:"user,omitempty"`
@@ -52,6 +53,10 @@ type container struct {
 	Env       map[string]value `yaml:"env,omitempty"`
 	Mounts    []mount          `yaml:"mounts,omitempty"`
 	Ports     []port           `yaml:"ports,omitempty"`
+}
+
+type build struct {
+	Dockerfile string `yaml:"dockerfile,omitempty"`
 }
 
 type mount struct {
