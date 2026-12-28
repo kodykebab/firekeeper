@@ -241,15 +241,15 @@ func TestLostRightsEndTunnels(t *testing.T) {
 	c.echo(kept, id)
 }
 
-// commandLine is a built `fk` on the device of an operator.
+// commandLine is a built `fk` on a device of its own.
 type commandLine struct {
 	*cluster
-	program, home string
+	program, home, deviceID string
 }
 
 func (c *cluster) commandLine(role pb.Role) commandLine {
 	c.Helper()
-	result := commandLine{c, filepath.Join(c.TempDir(), "it's 100% fk"), c.TempDir()}
+	result := commandLine{cluster: c, program: filepath.Join(c.TempDir(), "it's 100% fk"), home: c.TempDir()}
 	if output, err := exec.Command("go", "build", "-o", result.program, "../cmd/firekeeper").CombinedOutput(); err != nil {
 		c.Fatalf("%v: %s", err, output)
 	}
@@ -257,7 +257,7 @@ func (c *cluster) commandLine(role pb.Role) commandLine {
 	if err != nil {
 		c.Fatal(err)
 	}
-	if _, err := enroll(c, key, c.invite(role, true)); err != nil {
+	if result.deviceID, err = enroll(c, key, c.invite(role, true)); err != nil {
 		c.Fatal(err)
 	}
 	if err := (remote.Controller{Addresses: c.configuration.Listen, PublicKey: c.controllerKey}).Save(filepath.Join(result.home, "controller.json")); err != nil {

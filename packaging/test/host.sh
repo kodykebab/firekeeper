@@ -139,6 +139,29 @@ reroute() {
 	echo "ok: a new name keeps the containers"
 }
 
+# deploy creates an app in the stack from its source, without a manifest.
+deploy() {
+	sudo install -d -o firekeeper -g firekeeper -m 700 /srv/data/images
+	echo "images: /srv/data/images" | sudo tee -a /etc/firekeeper/agent.yaml >/dev/null
+	sudo systemctl restart firekeeper-agent
+	mkdir app
+	cat >app/Dockerfile <<-'EOF'
+		FROM docker.io/library/busybox:1.37
+		COPY page /www/index.html
+		CMD ["sh", "-c", "httpd -p 8000 -h /www; trap 'exit 0' TERM; while :; do sleep 1; done"]
+	EOF
+	echo one >app/page
+	before=$(podman ps -q --no-trunc | sort)
+	wait_for "the creation of an app" "fk deploy demo/app app --memory 32Mi --port 8000 --host app.local"
+	wait_for "the first version" "curl -sf -H 'Host: app.local' $(address) | grep one"
+	echo two >app/page
+	fk deploy demo/app app
+	wait_for "the second version" "curl -sf -H 'Host: app.local' $(address) | grep two"
+	[ "$(podman ps -q --no-trunc -f name=demo.web -f name=demo.writer -f name=demo.sleeper | sort)" = "$before" ] || { echo "FAILED: a new app replaced a container" >&2; exit 1; }
+	fk export demo | grep -q /srv/data/notes || { echo "FAILED: the stack lost its volume" >&2; exit 1; }
+	echo "ok: a new app changes nothing else in its stack"
+}
+
 # tunnel runs a program with the name cloudflared, which tries what a stranger in the Cloudflare account could try.
 tunnel() {
 	sudo tee /usr/local/bin/cloudflared >/dev/null <<-EOF

@@ -18,9 +18,28 @@ images: /srv/firekeeper-images
 
 The other nodes need no setting. They get the images from this node on TCP port 7444, so they must reach that port.
 
-## 2. Describe the app
+## 2. Create and deploy the app
 
-Use `build` instead of `image` in the [manifest](manifest.md#containers):
+Run this in the directory of the app. `--memory` creates the app, and the build follows:
+
+```sh
+fk deploy shop/web --node homelab --memory 256Mi --port 8080 --host shop.local
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--memory` | The hard memory limit. Without this flag, `fk deploy` creates nothing. |
+| `--node` | The node that runs the app. An existing stack has one already. |
+| `--port` | The port of the app. The new version counts as healthy when this port answers. |
+| `--host` | An [address for the browser](routes.md). It needs `--port`. |
+
+Only an admin can create an app. When the first build fails, the app stays with the reason `NOT_DEPLOYED`. Repair the source and run the same command again.
+
+`fk export shop` prints the manifest of the new app. Use it to change the settings later.
+
+### Start from a manifest
+
+A manifest can set more than the flags. Use `build` instead of `image` in the [manifest](manifest.md#containers):
 
 ```yaml
 apiVersion: firekeeper/v1
@@ -41,7 +60,7 @@ fk apply -f shop.yaml
 
 The workload now waits with the reason `NOT_DEPLOYED`.
 
-## 3. Deploy
+## 3. Deploy a new version
 
 Run this in the directory of the app:
 

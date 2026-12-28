@@ -307,3 +307,120 @@ func writeSource(t *testing.T, directory, content string) {
 		t.Fatal(err)
 	}
 }
+
+func TestDeployNewApp(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	containers, _ := c.addNode("arch", keepsImages(t.TempDir()))
+	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+	line, source := c.commandLine(pb.Role_ROLE_ADMIN), t.TempDir()
+	run := func(want string, arguments ...string) {
+		t.Helper()
+		output, err := line.command(append([]string{"deploy"}, arguments...)...).CombinedOutput()
+		if (err == nil) != (want == "is complete") || !strings.Contains(string(output), want) {
+			t.Errorf("deploy %q: %v, %s", arguments, err, output)
+		}
+	}
+	run("no such file", "shop/web", source, "--node", "arch", "--memory", "64Mi")
+	writeSource(t, source, "one")
+	run("also needs --memory", "shop/web", source, "--node", "arch")
+	run("STACK/WORKLOAD", "shop", source, "--node", "arch", "--memory", "64Mi")
+	run("with --node", "shop/web", source, "--memory", "64Mi")
+	run("is not a size", "shop/web", source, "--node", "arch", "--memory", "64")
+	if stacks, err := c.admin.stacks().List(t.Context(), connect.NewRequest(&pb.StackServiceListRequest{})); err != nil || len(stacks.Msg.GetStacks()) != 0 {
+		t.Fatalf("a refused command left %v, %v", stacks, err)
+	}
+
+	// A failed build leaves the new app without a version. The same command works after a repair.
+	create := []string{"shop/web", source, "--node", "arch", "--memory", "64Mi"}
+	containers.SetPlan(func(name string) fake.Outcome {
+		if name == "build" {
+			return fake.Outcome{Refuse: true}
+		}
+		return fake.Outcome{}
+	})
+	run("planned failure", create...)
+	c.waitForSummary("shop", pb.Summary_SUMMARY_BLOCKED)
+	containers.SetPlan(nil)
+	run("is complete", create...)
+	run("exists with other settings (container.memory_bytes)", "shop/web", source, "--memory", "65Mi")
+	if generation := c.workload("shop").GetGeneration(); generation != 2 {
+		t.Errorf("one creation and one deploy made generation %d", generation)
+	}
+	if violations := containers.Violations(); len(violations) > 0 {
+		t.Errorf("broken rules: %q", violations)
+	}
+}
+
+// TestDeployNewAppOnOwnNode covers an admin of one node, who may not learn which stacks exist.
+func TestDeployNewAppOnOwnNode(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	c.addNode("arch", keepsImages(t.TempDir()))
+	c.addNode("pi")
+	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+	c.waitForNode("pi", pb.Connectivity_CONNECTIVITY_ONLINE)
+	if _, err := c.apply(c.admin, manifestOf("notes", "pi", "web:1")); err != nil {
+		t.Fatal(err)
+	}
+	line, source := c.commandLine(pb.Role_ROLE_VIEWER), t.TempDir()
+	writeSource(t, source, "one")
+	identities := c.admin.identities()
+	if _, err := identities.Grant(t.Context(), connect.NewRequest(&pb.GrantRequest{Change: change(), DeviceId: line.deviceID, Grant: &pb.GrantEntry{Role: pb.Role_ROLE_ADMIN, Node: "arch"}})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := identities.RevokeGrant(t.Context(), connect.NewRequest(&pb.RevokeGrantRequest{Change: change(), DeviceId: line.deviceID, Grant: &pb.GrantEntry{Role: pb.Role_ROLE_VIEWER}})); err != nil {
+		t.Fatal(err)
+	}
+	if output, err := line.command("deploy", "shop/web", source, "--node", "arch", "--memory", "64Mi").CombinedOutput(); err != nil {
+		t.Errorf("the own node: %v, %s", err, output)
+	}
+	for _, arguments := range [][]string{{"blog/web", source, "--node", "pi", "--memory", "64Mi"}, {"notes/app", source, "--node", "pi", "--memory", "64Mi"}} {
+		if output, err := line.command(append([]string{"deploy"}, arguments...)...).CombinedOutput(); err == nil || !strings.Contains(string(output), "does not have the right") {
+			t.Errorf("deploy %q: %v, %s", arguments, err, output)
+		}
+	}
+}
+
+// TestDeployNewAppInStack checks that a new app changes nothing else of its stack.
+func TestDeployNewAppInStack(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	c.addNode("arch", keepsImages(t.TempDir()))
+	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+	database := strings.Replace(manifestOf("shop", "arch", "db:1"), "workloads:",
+		"volumes:\n  data: { directory: /srv/data, filesystem: 0b0e6a4c-7f3e-4c53-9d0a-0a1b2c3d4e5f }\nworkloads:", 1)
+	if _, err := c.apply(c.admin, database); err != nil {
+		t.Fatal(err)
+	}
+	before := c.workload("shop")
+	source := t.TempDir()
+	writeSource(t, source, "one")
+	arguments := []string{"deploy", "shop/app", source, "--memory", "64Mi", "--port", "8080", "--host", "shop.local"}
+
+	operator := c.commandLine(pb.Role_ROLE_OPERATOR)
+	if output, err := operator.command(arguments...).CombinedOutput(); err == nil || !strings.Contains(string(output), "does not have the right") {
+		t.Errorf("an operator: %v, %s", err, output)
+	}
+	admin := c.commandLine(pb.Role_ROLE_ADMIN)
+	// The app has no server here, so its health check never passes. Only the saved stack matters.
+	output, _ := admin.command(append(arguments, "--timeout", "1s")...).CombinedOutput()
+	exported, err := c.admin.stacks().Export(t.Context(), connect.NewRequest(&pb.ExportRequest{Name: "shop"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"/srv/data", "db:1", "app:", "memory: 64Mi", "tcp: 8080", "host: shop.local"} {
+		if !strings.Contains(exported.Msg.GetManifest(), want) {
+			t.Errorf("no %q in the stack: %s\n%s", want, exported.Msg.GetManifest(), output)
+		}
+	}
+	stack, err := c.admin.stacks().Get(t.Context(), connect.NewRequest(&pb.StackServiceGetRequest{Name: "shop"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, workload := range stack.Msg.GetStack().GetWorkloads() {
+		if workload.GetId() == before.GetId() && workload.GetGeneration() != before.GetGeneration() {
+			t.Errorf("the database has generation %d", workload.GetGeneration())
+		}
+	}
+}

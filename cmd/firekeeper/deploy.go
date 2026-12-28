@@ -21,9 +21,11 @@ const archivePart = 256 << 10
 
 func deployCommand() *cobra.Command {
 	var node string
+	var app newApp
 	var timeout time.Duration
 	command := &cobra.Command{
-		Use: "deploy STACK/WORKLOAD [DIRECTORY]", Short: "Build an app from its source and run it", Args: arguments(1, 2),
+		Use: "deploy STACK/WORKLOAD [DIRECTORY]", Short: "Build an app from its source and run it",
+		Example: "  fk deploy shop/web\n  fk deploy shop/web --node homelab --memory 256Mi --port 8080 --host shop.local", Args: arguments(1, 2),
 		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
 			directory := "."
 			if len(given) == 2 {
@@ -31,6 +33,14 @@ func deployCommand() *cobra.Command {
 			}
 			if information, err := os.Stat(directory); err != nil || !information.IsDir() {
 				return usageError("%s is not a directory", directory)
+			}
+			if app != (newApp{}) {
+				if err := app.check(given[0], directory); err != nil {
+					return err
+				}
+				if err := app.create(command.Context(), c, given[0]); err != nil {
+					return err
+				}
 			}
 			workload, err := c.findOne(command.Context(), given[0])
 			if err != nil {
@@ -48,6 +58,7 @@ func deployCommand() *cobra.Command {
 		}),
 	}
 	command.Flags().StringVar(&node, "on", "", "node that builds. The default is the one with the most free memory")
+	app.register(command)
 	command.Flags().DurationVar(&timeout, "timeout", 5*time.Minute, "longest wait for the new version")
 	return command
 }

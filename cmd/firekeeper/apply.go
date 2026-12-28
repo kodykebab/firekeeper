@@ -122,18 +122,27 @@ func (c *client) apply(ctx context.Context, text string, pull, yes bool, waiting
 			return err
 		}
 	}
+	jobs, err := c.save(ctx, plan, text, pull)
+	if err != nil {
+		return err
+	}
+	return c.finish(ctx, jobs, waiting)
+}
+
+// save applies a manifest when nothing changed since its plan. It returns the jobs.
+func (c *client) save(ctx context.Context, plan *pb.PlanResponse, text string, pull bool) ([]string, error) {
 	request := &pb.ApplyRequest{Manifest: text, Pull: pull, Revisions: map[string]uint64{}}
 	for _, stack := range plan.GetStacks() {
 		request.Revisions[stack.GetStack()] = stack.GetRevision()
 	}
 	response, err := change(ctx, c, c.stacks.Apply, request)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, node := range response.GetOfflineNodes() {
 		fmt.Printf("%s is offline. The change waits until it connects.\n", node)
 	}
-	return c.finish(ctx, response.GetJobIds(), waiting)
+	return response.GetJobIds(), nil
 }
 
 // finish prints the jobs, and waits for them when the user asked for it.
