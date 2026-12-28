@@ -306,6 +306,8 @@ export const DeployService: GenService<{
     output: typeof RollbackResponseSchema;
   },
   /**
+   * Lists nothing for a workload that is not built.
+   *
    * @generated from rpc firekeeper.v1.DeployService.List
    */
   list: {

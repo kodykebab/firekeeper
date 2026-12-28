@@ -141,6 +141,11 @@ func TestDeployRefusals(t *testing.T) {
 	notes := c.workload("notes").GetId()
 	_, _, err = c.deploy(t.Context(), c.admin, notes, "", "source")
 	wantCode(t, "a workload without build", err, connect.CodeInvalidArgument)
+	// The web UI asks for the deploys of every workload.
+	list, err := c.admin.deploys().List(t.Context(), connect.NewRequest(&pb.DeployServiceListRequest{WorkloadId: notes}))
+	if err != nil || len(list.Msg.GetDeploys()) != 0 {
+		t.Errorf("a workload without build has the deploys %v, %v", list, err)
+	}
 	stopAgent()
 	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_STALE)
 	_, _, err = c.deploy(t.Context(), c.admin, id, "", "source")

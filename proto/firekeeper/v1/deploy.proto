@@ -15,6 +15,7 @@ service DeployService {
   rpc Deploy(stream DeployRequest) returns (stream DeployResponse);
   // Goes back to an image that was deployed before.
   rpc Rollback(RollbackRequest) returns (RollbackResponse);
+  // Lists nothing for a workload that is not built.
   rpc List(DeployServiceListRequest) returns (DeployServiceListResponse);
 }
 

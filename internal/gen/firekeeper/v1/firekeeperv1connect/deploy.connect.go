@@ -48,6 +48,7 @@ type DeployServiceClient interface {
 	Deploy(context.Context) *connect.BidiStreamForClient[v1.DeployRequest, v1.DeployResponse]
 	// Goes back to an image that was deployed before.
 	Rollback(context.Context, *connect.Request[v1.RollbackRequest]) (*connect.Response[v1.RollbackResponse], error)
+	// Lists nothing for a workload that is not built.
 	List(context.Context, *connect.Request[v1.DeployServiceListRequest]) (*connect.Response[v1.DeployServiceListResponse], error)
 }
 
@@ -112,6 +113,7 @@ type DeployServiceHandler interface {
 	Deploy(context.Context, *connect.BidiStream[v1.DeployRequest, v1.DeployResponse]) error
 	// Goes back to an image that was deployed before.
 	Rollback(context.Context, *connect.Request[v1.RollbackRequest]) (*connect.Response[v1.RollbackResponse], error)
+	// Lists nothing for a workload that is not built.
 	List(context.Context, *connect.Request[v1.DeployServiceListRequest]) (*connect.Response[v1.DeployServiceListResponse], error)
 }
 
