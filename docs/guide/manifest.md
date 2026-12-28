@@ -13,6 +13,7 @@ The [JSON Schema](../../internal/manifest/schema.json) covers the same format. A
 | `name` | Yes | 1 to 32 lowercase letters, digits or hyphens |
 | `node` | Yes | The node that runs the stack. It cannot change later. |
 | `volumes` | No | Directories on the node, by name |
+| `backup` | No | [A copy of the volumes](#backups) every night |
 | `workloads` | Yes | Containers and VMs, by name |
 
 Workloads that you remove from the manifest continue to run, and the stack keeps their volumes. Only `fk rm` removes them.
@@ -27,6 +28,20 @@ Workloads that you remove from the manifest continue to run, and the stack keeps
 `firekeeper-agent volume create DIRECTORY` creates the directory on the node and prints both values. A workload does not start when the filesystem is absent. This protects your data when a disk is not mounted.
 
 A volume needs a disk filesystem with a UUID. NFS, tmpfs and ZFS do not work in v0.1.
+
+## Backups
+
+`backup` of the stack copies its volumes to a [target](backup.md). A change of it restarts nothing.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `target` | Required | The name of a target from `fk backup target list` |
+| `at` | `"03:00"` | The local time of the node, in quotes |
+| `keep` | `{ daily: 7, weekly: 4, monthly: 6 }` | How many backups stay. All backups of the last 24 hours stay too. |
+| `exclude` | None | Volumes to leave out, such as `[media]` |
+| `freeze_limit` | `10m` | The backup fails when the app would be frozen for longer. |
+
+A backup that the node missed while it was off starts after its boot. A failed one starts again after an hour.
 
 ## Workloads
 
@@ -43,6 +58,7 @@ A workload has either `container` or `vm`.
 | `stop_timeout` | `30s`, or `120s` for a VM | How long a graceful stop may take. A VM gets the shutdown request every 10 seconds until then. Firekeeper never forces the stop after it. |
 | `idle` | None | [Sleep when nobody uses the workload](#idle-workloads) |
 | `route` | None | `{ host: notes.local, port: 8080 }` gives the workload an [address for the browser](routes.md). `public_port` or `public_host` [opens it to the internet](routes.md#open-an-app-to-the-internet). |
+| `backup` | None | `{ dump: [pg_dump, -U, postgres, app] }` saves the output of a command in each [backup](backup.md#databases). |
 | `ssh` | None | `{ user: dev, port: 22 }` allows `fk ssh`. The default port is 22. |
 
 A dependency only controls the order of the start. When it fails later, the workloads that need it continue.

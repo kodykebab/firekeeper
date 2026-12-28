@@ -3,7 +3,7 @@
 Your workloads continue to run while the controller is lost. You need two things to bring the controller back:
 
 - the recovery key that `fk init` showed
-- one node, because each node keeps encrypted snapshots of the controller
+- one node or one [backup target](backup.md#after-the-loss-of-everything), because each of them keeps encrypted snapshots of the controller
 
 A snapshot is at most one day old. After a change, the controller makes a new one within about ten minutes. Changes after the last snapshot are lost. Metrics are not in the snapshot.
 
@@ -15,7 +15,7 @@ If you use [remote access](remote-access.md), delete the old machine `firekeeper
 
 ## 2. Get a snapshot
 
-Run this on any node:
+Run this on any node. Without a node, take the file from a [backup target](backup.md#after-the-loss-of-everything).
 
 ```sh
 sudo firekeeper-agent snapshot export controller.age

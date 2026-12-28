@@ -66,6 +66,15 @@ The owner of the directory does not match the user in the container. With rootle
 cd / && sudo -u firekeeper podman unshare chown -R 999:999 /srv/data/notes
 ```
 
+## A backup fails
+
+`fk backup show STACK` names the reason. Firekeeper tries again after an hour, and at once after you change the manifest or the target.
+
+- **"the target cannot be used":** the disk is not mounted, the server does not answer, or it refuses the key. For a directory, both nodes must be on and reach each other on TCP port 7444.
+- **The dump failed:** the text after it comes from the command. Try the command with [`fk shell`](shell.md).
+- **The freeze took longer than `freeze_limit`:** move large files that change often into a volume of their own and [exclude it](manifest.md#backups), or raise the limit.
+- **The stack still holds the data that a restore replaced:** this needs disk space, but it is not an error. `fk backup discard STACK` deletes it.
+
 ## `fk ssh`, `fk forward` or `fk shell` fails
 
 - Your computer must reach the node on TCP port 7444.

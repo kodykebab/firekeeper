@@ -31,6 +31,15 @@ An admin of the cluster decides which images run and which directories they get.
 
 Each node keeps the last five snapshots of the controller. They contain every secret and the key of the controller. They are encrypted, and only the recovery key or the controller key opens them. A person with the recovery key and one snapshot can take over the cluster.
 
+## Backups
+
+- The node of a stack encrypts its [backups](backup.md). The node, server or service that keeps them cannot read them, but it can delete them.
+- Each stack has its own key. A node gets only the keys of its own stacks, and the keys of a restore into one of its directories.
+- The nodes with the stacks get the access to an S3 or SFTP target. A person who controls such a node can delete all backups there, also those of other stacks. Use a bucket and a user that hold nothing else.
+- A target also holds a snapshot of the controller, and only the recovery key or the controller key opens it.
+- A short-lived container reads the files of the volumes for a backup. It mounts them read-only. Its rights go only as far as reading each file and setting owners and modes.
+- An admin of a node can restore a backup into any empty directory of this node.
+
 ## Network
 
 - The controller listens on port 7443, and the agent listens on port 7444. Both refuse a public address.

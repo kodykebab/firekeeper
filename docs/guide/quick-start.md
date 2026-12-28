@@ -79,6 +79,7 @@ curl http://localhost:8080
 | `fk logs -f hello/web` | The output of the container |
 | `fk top` | CPU, memory, network and disk use |
 | `fk idle` | The sleep of the workloads with [`idle`](manifest.md#idle-workloads) |
+| `fk backup` | The last backup of each stack |
 | `fk ui` | The web UI in your browser |
 | `fk discover` | Containers and VMs that Firekeeper does not manage |
 
@@ -104,3 +105,5 @@ sudo chown firekeeper: /srv/data/notes
 ```
 
 With rootless Podman, root in the container is the user `firekeeper` on the host. An image that runs as another user needs a different owner. The [manifest reference](manifest.md#volumes) explains the fields.
+
+Then [turn on backups](backup.md) for the stack.
