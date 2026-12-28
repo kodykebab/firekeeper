@@ -64,6 +64,19 @@ CREATE TABLE routing (
 	one INTEGER PRIMARY KEY CHECK (one = 1),
 	content TEXT NOT NULL
 ) STRICT;
+`, `
+CREATE TABLE backup_plan (
+	one INTEGER PRIMARY KEY CHECK (one = 1),
+	content TEXT NOT NULL
+) STRICT;
+CREATE TABLE backup_statuses (
+	path TEXT PRIMARY KEY,
+	content TEXT NOT NULL
+) STRICT;
+CREATE TABLE backup_requests (
+	id TEXT PRIMARY KEY,
+	content TEXT NOT NULL
+) STRICT;
 `}
 
 // ErrConflict means that the controller and the agent disagree about history.

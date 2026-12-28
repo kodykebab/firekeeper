@@ -45,6 +45,8 @@ type session struct {
 	// fetching holds one token while a snapshot download runs.
 	fetching chan struct{}
 	sent     sentObservation
+	// sentBackups is the last state of the backups that the controller got.
+	sentBackups []byte
 	// addresses are the ones that the controller knows.
 	addresses, publicAddresses []string
 }
@@ -100,7 +102,7 @@ func (s *session) run(ctx context.Context) error {
 		case <-reportDue:
 			reportDue = nil
 			if err = s.report(ctx); err == nil {
-				err = s.sendObservation()
+				err = errors.Join(s.sendObservation(), s.sendBackups(ctx))
 			}
 		case announced := <-s.sleeping:
 			err = s.sleep(ctx, announced)
@@ -153,6 +155,8 @@ func (s *session) handle(ctx context.Context, message *pb.SessionResponse) error
 		return s.saveImageRegistry(ctx, content.ImageRegistry)
 	case *pb.SessionResponse_Routing:
 		return s.routes.save(ctx, content.Routing)
+	case *pb.SessionResponse_BackupPlan:
+		return s.backups.save(ctx, content.BackupPlan)
 	case *pb.SessionResponse_ControllerAddresses:
 		return remote.SaveTailnet(filepath.Join(s.directory, controllerFile), content.ControllerAddresses.GetTailnet())
 	case *pb.SessionResponse_OpenBuild:

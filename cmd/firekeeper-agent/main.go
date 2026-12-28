@@ -153,7 +153,7 @@ func run(ctx context.Context, configuration agent.Configuration) error {
 		WatchHost: func(ctx context.Context, handler logind.Handler) {
 			logind.Watch(ctx, func() (*dbus.Conn, error) { return dbus.ConnectSystemBus() }, handler, log)
 		},
-		CheckVolume: volume.Problem, VMs: vms, Listen: configuration.ListenAddresses,
+		CheckVolume: volume.Problem, Filesystem: volume.Filesystem, VMs: vms, Listen: configuration.ListenAddresses,
 		ImageDirectory: configuration.Images, Registry: registry, Router: configuration.Router,
 		PublicListeners: agent.PublicListeners, PublicAddresses: configuration.PublicAddresses,
 		PublicSocket: model.PublicSocket,

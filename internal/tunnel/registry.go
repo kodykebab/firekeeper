@@ -23,7 +23,12 @@ func (s *Server) serveRegistry(connection *tls.Conn, node identity.PublicKey) er
 	if err := receive(connection, &struct{}{}); err != nil {
 		return err
 	}
-	handler, err := s.Registry(node)
+	return serveHTTP(connection, func() (http.Handler, error) { return s.Registry(node) })
+}
+
+// serveHTTP answers the requests of one connection, or tells the other side why it may not send any.
+func serveHTTP(connection *tls.Conn, open func() (http.Handler, error)) error {
+	handler, err := open()
 	if err != nil {
 		return errors.Join(err, send(connection, reply{Error: err.Error()}))
 	}

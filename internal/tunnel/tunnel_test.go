@@ -59,6 +59,11 @@ func newFixture(t *testing.T, service func(*net.TCPConn)) *fixture {
 			return nil, errors.New("not a node")
 		}
 		return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) { io.Copy(writer, request.Body) }), nil
+	}, Backup: func(node identity.PublicKey, repository string) (http.Handler, error) {
+		if !node.Equal(f.device.Public()) || repository != "notes-1" {
+			return nil, errors.New("no such repository")
+		}
+		return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) { io.Copy(writer, request.Body) }), nil
 	}, Route: func(ctx context.Context, router identity.PublicKey, id string) (net.Conn, error) {
 		if !router.Equal(f.device.Public()) || id != "w1" {
 			return nil, errors.New("no such route")
@@ -266,6 +271,30 @@ func TestRegistry(t *testing.T) {
 		}
 	}
 	if _, err := OpenRegistry(t.Context(), f.controller, Node{Key: f.agent.Public(), Addresses: []string{f.address}}); !errors.Is(err, ErrRefused) {
+		t.Errorf("another key: %v", err)
+	}
+}
+
+func TestBackup(t *testing.T) {
+	f := newFixture(t, func(*net.TCPConn) {})
+	open := func(key identity.Key, repository string) (net.Conn, error) {
+		return OpenBackup(t.Context(), key, Node{Key: f.agent.Public(), Addresses: []string{f.address}}, repository)
+	}
+	client := http.Client{Transport: &http.Transport{DialContext: func(context.Context, string, string) (net.Conn, error) { return open(f.device, "notes-1") }}}
+	defer client.CloseIdleConnections()
+	text := strings.Repeat("a blob", 100_000)
+	response, err := client.Post("http://backups/", "", strings.NewReader(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if content, err := io.ReadAll(response.Body); string(content) != text || err != nil {
+		t.Errorf("%d bytes came back, %v", len(content), err)
+	}
+	if _, err := open(f.device, "notes-2"); !errors.Is(err, ErrRefused) {
+		t.Errorf("another repository: %v", err)
+	}
+	if _, err := open(f.controller, "notes-1"); !errors.Is(err, ErrRefused) {
 		t.Errorf("another key: %v", err)
 	}
 }

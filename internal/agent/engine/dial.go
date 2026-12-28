@@ -17,6 +17,8 @@ const (
 	startPoll = 100 * time.Millisecond
 	// startPeriod is how long after its start a workload may still open its port.
 	startPeriod = 30 * time.Second
+	// healthyTimeout covers a database that repairs itself after a power loss.
+	healthyTimeout = 5 * time.Minute
 )
 
 // Dial connects to a TCP port of a workload and wakes it first when it is asleep. While the workload starts, it tries
@@ -54,6 +56,26 @@ func (e *Engine) Awake(ctx context.Context, workloadID string) (containerID stri
 		return err
 	})
 	return containerID, done, err
+}
+
+// AwaitHealthy waits until the health check of an awake workload succeeds. Without a check there is nothing to wait for.
+func (e *Engine) AwaitHealthy(ctx context.Context, workloadID string) error {
+	ctx, cancel := context.WithTimeout(ctx, healthyTimeout)
+	defer cancel()
+	for {
+		intent, err := e.intent(ctx, workloadID)
+		if err != nil {
+			return err
+		}
+		if statuses, _ := e.Statuses(); intent.Health == nil || statuses[workloadID].Health == model.HealthHealthy {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("the workload is not healthy after %s", healthyTimeout)
+		case <-time.After(startPoll):
+		}
+	}
 }
 
 func (e *Engine) dial(ctx context.Context, workloadID string, portOf func(model.Intent) (uint16, error)) (net.Conn, error) {

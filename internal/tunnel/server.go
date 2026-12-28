@@ -30,6 +30,8 @@ type Handlers struct {
 	Moved func(context.Context, Move) error
 	// Registry returns the images for another node, or why it may not have them.
 	Registry func(node identity.PublicKey) (http.Handler, error)
+	// Backup returns a backup repository for another node, or why it may not have it.
+	Backup func(node identity.PublicKey, repository string) (http.Handler, error)
 	// Route connects the router to the port of a route, or says why it may not.
 	Route func(ctx context.Context, router identity.PublicKey, workloadID string) (net.Conn, error)
 	// Awake wakes a managed container and keeps it awake until done runs.
@@ -70,7 +72,7 @@ func NewServer(key identity.Key, log *slog.Logger, handlers Handlers) (*Server, 
 	if err != nil {
 		return nil, err
 	}
-	security.NextProtos = []string{protocol, moveProtocol, registryProtocol, routeProtocol, shellProtocol}
+	security.NextProtos = []string{protocol, moveProtocol, registryProtocol, backupProtocol, routeProtocol, shellProtocol}
 	return &Server{
 		Handlers: handlers, security: security, log: log,
 		slots: make(chan struct{}, maximumTunnels), open: map[string]openTunnel{}, used: map[string]time.Time{},
@@ -155,7 +157,7 @@ func (s *Server) handle(ctx context.Context, socket net.Conn) {
 		return
 	}
 	if workload == nil {
-		return // the controller moved, a node ended its use of the registry, or a shell ended
+		return // the controller moved, a node ended its use of the images or the backups, or a shell ended
 	}
 	if session.ID == "" {
 		// The router has no ticket that the controller can take back.
@@ -194,6 +196,8 @@ func (s *Server) accept(server context.Context, connection *tls.Conn) (Session, 
 		return Session{}, nil, s.acceptMove(ctx, connection, device)
 	case registryProtocol:
 		return Session{}, nil, s.serveRegistry(connection, device)
+	case backupProtocol:
+		return Session{}, nil, s.serveBackup(connection, device)
 	case shellProtocol:
 		return Session{}, nil, s.serveShell(server, connection, device)
 	case routeProtocol:

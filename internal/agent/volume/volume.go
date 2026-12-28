@@ -53,6 +53,11 @@ func Create(directory string) (string, error) {
 	if err := os.MkdirAll(directory, 0o755); err != nil {
 		return "", err
 	}
+	return Filesystem(directory)
+}
+
+// Filesystem returns the UUID of the filesystem of a directory.
+func Filesystem(directory string) (string, error) {
 	found, err := mountOf(directory)
 	if err != nil {
 		return "", err

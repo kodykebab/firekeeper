@@ -45,6 +45,7 @@ message SessionRequest {
     Report report = 3;
     SleepAnnounced sleep_announced = 4;
     SavedIntents saved_intents = 20;
+    BackupReport backup_report = 5;
     Inventory inventory = 10;
     Metrics metrics = 11;
   }
@@ -63,6 +64,7 @@ message SessionResponse {
     OpenBuild open_build = 9;
     Routing routing = 11;
     ControllerAddresses controller_addresses = 12;
+    BackupPlan backup_plan = 13;
     SendSavedIntents send_saved_intents = 20;
     SnapshotAvailable snapshot_available = 21;
     CloseTunnel close_tunnel = 30;
@@ -160,6 +162,18 @@ message Tunnel {
   bytes device_key = 2;
   string workload_id = 3;
   bool shell = 4;
+}
+
+// BackupPlan replaces everything that the node does for backups.
+message BackupPlan {
+  // JSON. It holds the keys of the repositories.
+  bytes content = 1 [debug_redact = true];
+}
+
+// BackupReport is the complete state of the backups of the node.
+message BackupReport {
+  // JSON.
+  bytes content = 1;
 }
 
 message CloseTunnel {

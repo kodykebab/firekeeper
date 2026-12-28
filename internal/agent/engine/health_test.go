@@ -110,6 +110,27 @@ func TestDependencyWaitsForHealth(t *testing.T) {
 	})
 }
 
+func TestAwaitHealthy(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := newNode(t)
+		defer n.stop()
+		n.want("db", checked(model.HealthTCP, false))
+		n.want("web", keep)
+		time.Sleep(time.Second)
+		if err := n.engine.AwaitHealthy(t.Context(), "web"); err != nil {
+			t.Errorf("without a check: %v", err)
+		}
+		if err := n.engine.AwaitHealthy(t.Context(), "db"); err == nil {
+			t.Error("a database that never answers is ready")
+		}
+		start := time.Now()
+		time.AfterFunc(20*time.Second, func() { n.runtime.Serve("db", func(connection net.Conn) { connection.Close() }) })
+		if err := n.engine.AwaitHealthy(t.Context(), "db"); err != nil || time.Since(start) < 20*time.Second {
+			t.Errorf("%v after %s", err, time.Since(start))
+		}
+	})
+}
+
 func TestPrunedImageComesBack(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		n := newNode(t)

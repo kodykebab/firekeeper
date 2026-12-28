@@ -65,6 +65,7 @@ type Agent struct {
 	access     *access
 	images     *images
 	routes     *routes
+	backups    *backups
 	// building holds a token while a build runs.
 	building chan struct{}
 	// moved gets a value when the controller has a new address.
@@ -143,6 +144,8 @@ type Options struct {
 	// VMs is nil on a host without libvirt.
 	VMs         runtime.VMs
 	CheckVolume func(model.Volume) string
+	// Filesystem returns the UUID of the filesystem of a directory.
+	Filesystem func(directory string) (string, error)
 	// Listen returns the addresses for tunnels.
 	Listen func(context.Context) ([]string, error)
 	// Observed holds the runtimes with containers to discover.
@@ -208,8 +211,15 @@ func Run(ctx context.Context, options Options) error {
 	if agent.routes, err = newRoutes(options, key, database, agent.engine); err != nil {
 		return err
 	}
+	agent.backups = &backups{
+		store: database, engine: agent.engine, containers: containers, key: key, directory: options.Directory, snapshots: agent.snapshots,
+		log: options.Log, checkVolume: options.CheckVolume, filesystem: options.Filesystem, changed: agent.publish, due: make(chan struct{}, 1),
+	}
+	if err := agent.backups.resume(ctx); err != nil {
+		return err
+	}
 	server, err := tunnel.NewServer(key, options.Log, tunnel.Handlers{
-		Controller: controllerKey, Dial: agent.engine.Dial, Moved: agent.move, Registry: agent.images.forNode, Route: agent.routes.accept, Awake: agent.engine.Awake, Exec: containers.Exec,
+		Controller: controllerKey, Dial: agent.engine.Dial, Moved: agent.move, Registry: agent.images.forNode, Backup: agent.backups.forNode, Route: agent.routes.accept, Awake: agent.engine.Awake, Exec: containers.Exec,
 	})
 	if err != nil {
 		return err
@@ -235,6 +245,7 @@ func (a *Agent) run(ctx context.Context, watchHost func(context.Context, logind.
 	workers.Go(func() { a.observer.Run(ctx) })
 	workers.Go(func() { a.images.serve(ctx) })
 	workers.Go(func() { a.routes.serve(ctx) })
+	workers.Go(func() { a.backups.run(ctx) })
 	if watchHost != nil {
 		workers.Go(func() { watchHost(ctx, &power{Agent: a}) })
 	}
