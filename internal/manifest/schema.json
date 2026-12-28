@@ -94,7 +94,9 @@
           "required": ["host", "port"],
           "properties": {
             "host": { "type": "string", "maxLength": 253, "pattern": "^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]([a-z0-9-]*[a-z0-9])?$", "description": "The name for the browser, such as notes.local. No other workload of the cluster can use it." },
-            "port": { "$ref": "#/$defs/port", "description": "The port of the app inside the container or VM." }
+            "port": { "$ref": "#/$defs/port", "description": "The port of the app inside the container or VM." },
+            "public_port": { "enum": [443, 8443, 10000], "description": "Makes the app public through Tailscale Funnel." },
+            "public_host": { "type": "string", "maxLength": 253, "description": "Makes the app public under this name through Cloudflare Tunnel." }
           }
         },
         "state": { "enum": ["running", "stopped"] },
@@ -112,9 +114,18 @@
     "container": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["memory"],
-      "oneOf": [{ "required": ["image"] }, { "required": ["build"] }],
+      "oneOf": [{ "required": ["image", "memory"] }, { "required": ["build", "memory"] }, { "required": ["existing"] }],
       "properties": {
+        "existing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "restart"],
+          "description": "A container that another tool created. It keeps its own settings, so only lan can stand beside it.",
+          "properties": {
+            "id": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "The full ID of the container." },
+            "restart": { "type": "string", "pattern": "^(no|always|unless-stopped|on-failure(:[1-9][0-9]{0,8})?)$", "description": "The restart policy before the takeover. It comes back when the workload leaves Firekeeper." }
+          }
+        },
         "image": { "type": "string", "minLength": 1 },
         "build": {
           "type": "object",
