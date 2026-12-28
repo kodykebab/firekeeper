@@ -52,6 +52,8 @@ fk forward shop/web 8080
 
 `fk deploy` sends the directory to a node, shows the log of the build, and waits until the new version runs. A failed build changes nothing. When the new version does not start, the old one [continues to run](manifest.md#updates).
 
+An app without volumes and `ports` runs twice for a short time, the old version and the new one. `fk deploy` warns when the node has no memory for both, and continues.
+
 A later `fk apply` keeps the deployed image. A changed file in the directory needs a new `fk deploy`.
 
 ## Roll back

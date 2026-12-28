@@ -45,6 +45,7 @@ message DeployAccepted {
   string node = 1;
   string dockerfile = 2;
   int64 maximum_archive_bytes = 3;
+  repeated string warnings = 4;
 }
 
 message DeployResult {

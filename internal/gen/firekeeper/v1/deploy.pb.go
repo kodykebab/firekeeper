@@ -204,6 +204,7 @@ type DeployAccepted struct {
 	Node                string                 `protobuf:"bytes,1,opt,name=node,proto3" json:"node,omitempty"`
 	Dockerfile          string                 `protobuf:"bytes,2,opt,name=dockerfile,proto3" json:"dockerfile,omitempty"`
 	MaximumArchiveBytes int64                  `protobuf:"varint,3,opt,name=maximum_archive_bytes,json=maximumArchiveBytes,proto3" json:"maximum_archive_bytes,omitempty"`
+	Warnings            []string               `protobuf:"bytes,4,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -257,6 +258,13 @@ func (x *DeployAccepted) GetMaximumArchiveBytes() int64 {
 		return x.MaximumArchiveBytes
 	}
 	return 0
+}
+
+func (x *DeployAccepted) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
+	}
+	return nil
 }
 
 type DeployResult struct {
@@ -601,13 +609,14 @@ const file_firekeeper_v1_deploy_proto_rawDesc = "" +
 	"\x0eDeployResponse\x129\n" +
 	"\baccepted\x18\x01 \x01(\v2\x1d.firekeeper.v1.DeployAcceptedR\baccepted\x12\x10\n" +
 	"\x03log\x18\x02 \x01(\fR\x03log\x123\n" +
-	"\x06result\x18\x03 \x01(\v2\x1b.firekeeper.v1.DeployResultR\x06result\"x\n" +
+	"\x06result\x18\x03 \x01(\v2\x1b.firekeeper.v1.DeployResultR\x06result\"\x94\x01\n" +
 	"\x0eDeployAccepted\x12\x12\n" +
 	"\x04node\x18\x01 \x01(\tR\x04node\x12\x1e\n" +
 	"\n" +
 	"dockerfile\x18\x02 \x01(\tR\n" +
 	"dockerfile\x122\n" +
-	"\x15maximum_archive_bytes\x18\x03 \x01(\x03R\x13maximumArchiveBytes\"=\n" +
+	"\x15maximum_archive_bytes\x18\x03 \x01(\x03R\x13maximumArchiveBytes\x12\x1a\n" +
+	"\bwarnings\x18\x04 \x03(\tR\bwarnings\"=\n" +
 	"\fDeployResult\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12\x17\n" +
 	"\ajob_ids\x18\x02 \x03(\tR\x06jobIds\"\x85\x01\n" +

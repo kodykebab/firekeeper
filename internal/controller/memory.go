@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/kodykebab/firekeeper/internal/controller/metricstore"
@@ -15,42 +16,76 @@ const (
 	peakTime            = 7 * 24 * time.Hour
 )
 
+// memoryNeed is the memory that everything on a node can use.
+type memoryNeed struct {
+	total, containers, domains, observed, reserve int64
+	// unknown names the VMs that domains leaves out.
+	unknown []string
+}
+
+func (n memoryNeed) freeBytes() int64 {
+	return n.total - n.containers - n.domains - n.observed - n.reserve
+}
+
 // checkMemory compares the limits of everything on the node with its memory.
 func (c *Controller) checkMemory(ctx context.Context, tx *store.Tx, p *stackPlan) error {
-	total := p.node.Information.MemoryBytes
-	if total == 0 {
+	if p.node.Information.MemoryBytes == 0 {
 		p.warnings = append(p.warnings, "the memory of the node is not known yet, so nothing checked the limits")
 		return nil
 	}
-	saved, err := tx.NodeWorkloads(p.node.ID)
+	need, err := c.memoryNeed(ctx, tx, p)
 	if err != nil {
 		return err
+	}
+	for _, name := range need.unknown {
+		p.warnings = append(p.warnings, "the memory of the VM "+name+" is not known yet, so the check left it out")
+	}
+	if need.freeBytes() < 0 {
+		return invalid("the node %s has %d MiB of memory. Its containers need %d MiB, its VMs %d MiB and its observed workloads %d MiB, and %d MiB stay reserved for the host",
+			p.node.Name, need.total>>20, need.containers>>20, need.domains>>20, need.observed>>20, need.reserve>>20)
+	}
+	return nil
+}
+
+// memoryNeed adds the limits on the node after the plan.
+func (c *Controller) memoryNeed(ctx context.Context, tx *store.Tx, p *stackPlan) (need memoryNeed, err error) {
+	saved, err := tx.NodeWorkloads(p.node.ID)
+	if err != nil {
+		return need, err
 	}
 	vms := map[string]int64{}
 	for _, workload := range saved {
 		vms[workload.Intent.WorkloadID] = workload.Status.Instance.MemoryBytes
 	}
-	var containers, domains int64
 	for _, intent := range p.together(saved) {
 		if !intent.IsVM() {
-			containers += intent.Container.MemoryBytes
+			need.containers += intent.Container.MemoryBytes
 			continue
 		}
 		if vms[intent.WorkloadID] == 0 {
-			p.warnings = append(p.warnings, "the memory of the VM "+intent.Stack+"/"+intent.Name+" is not known yet, so the check left it out")
+			need.unknown = append(need.unknown, intent.Stack+"/"+intent.Name)
 		}
-		domains += vms[intent.WorkloadID]
+		need.domains += vms[intent.WorkloadID]
 	}
-	observed, err := c.observedMemory(ctx, tx, p.node.ID)
-	if err != nil {
-		return err
+	need.total = p.node.Information.MemoryBytes
+	need.reserve = max(minimumReserveBytes, need.total/10)
+	need.observed, err = c.observedMemory(ctx, tx, p.node.ID)
+	return need, err
+}
+
+// switchWarning tells when the old and the new version of an app do not fit on the node together.
+func (c *Controller) switchWarning(ctx context.Context, tx *store.Tx, node store.Node, app model.Intent) (string, error) {
+	oneAtATime := app.Exclusive() || app.Container.Image == "" || app.Desired != model.DesiredRunning
+	if oneAtATime || node.Information.MemoryBytes == 0 {
+		return "", nil
 	}
-	reserve := max(minimumReserveBytes, total/10)
-	if containers+domains+observed+reserve > total {
-		return invalid("the node %s has %d MiB of memory. Its containers need %d MiB, its VMs %d MiB and its observed workloads %d MiB, and %d MiB stay reserved for the host",
-			p.node.Name, total>>20, containers>>20, domains>>20, observed>>20, reserve>>20)
+	need, err := c.memoryNeed(ctx, tx, &stackPlan{node: node})
+	free := max(0, need.freeBytes())
+	if err != nil || app.Container.MemoryBytes <= free {
+		return "", err
 	}
-	return nil
+	return fmt.Sprintf("the old and the new version run together during the switch. The new one can use %d MiB, but %s has only %d MiB left after all limits and the reserve. The host can run out of memory",
+		app.Container.MemoryBytes>>20, node.Name, free>>20), nil
 }
 
 // observedMemory adds the limits of the observed workloads. One without a limit counts with its

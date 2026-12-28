@@ -39,7 +39,7 @@ func (s deployService) Deploy(ctx context.Context, stream *deployStream) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, deployTimeout)
 	defer cancel()
-	intent, node, err := s.prepareDeploy(ctx, start)
+	intent, node, warnings, err := s.prepareDeploy(ctx, start)
 	if err != nil {
 		return err
 	}
@@ -49,7 +49,7 @@ func (s deployService) Deploy(ctx context.Context, stream *deployStream) error {
 	}
 	defer s.fleet.closeBuild(open)
 	err = stream.Send(&pb.DeployResponse{Accepted: &pb.DeployAccepted{
-		Node: node.Name, Dockerfile: intent.Container.Build.Dockerfile, MaximumArchiveBytes: maximumArchive,
+		Node: node.Name, Dockerfile: intent.Container.Build.Dockerfile, MaximumArchiveBytes: maximumArchive, Warnings: warnings,
 	}})
 	if err != nil {
 		return err
@@ -94,7 +94,7 @@ func (s deployService) followBuild(ctx context.Context, open *build, log func([]
 }
 
 // prepareDeploy checks the request and selects the node that builds.
-func (s deployService) prepareDeploy(ctx context.Context, start *pb.DeployStart) (intent model.Intent, builder store.Node, err error) {
+func (s deployService) prepareDeploy(ctx context.Context, start *pb.DeployStart) (intent model.Intent, builder store.Node, warnings []string, err error) {
 	var candidates []store.Node
 	err = s.store.Read(ctx, func(tx *store.Tx) error {
 		workload, node, err := s.deployable(ctx, tx, start.GetWorkloadId(), store.RoleAdmin)
@@ -123,13 +123,17 @@ func (s deployService) prepareDeploy(ctx context.Context, start *pb.DeployStart)
 		if len(candidates) == 0 {
 			return invalid("no node that is online can build for %s. It needs the processor %s", node.Name, node.Information.Architecture)
 		}
-		return nil
+		warning, err := s.switchWarning(ctx, tx, node, intent)
+		if warning != "" {
+			warnings = append(warnings, warning)
+		}
+		return err
 	})
 	if err != nil {
-		return intent, builder, err
+		return intent, builder, nil, err
 	}
 	builder, err = s.mostFreeMemory(ctx, candidates)
-	return intent, builder, err
+	return intent, builder, warnings, err
 }
 
 // deployable loads a workload that gets its image from a build.

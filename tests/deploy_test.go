@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -261,5 +263,47 @@ func TestImagesOfAnotherNode(t *testing.T) {
 	c.stop()
 	if status, text := call("GET", "/v2/app/manifests/v1", loopback.Password, ""); status != http.StatusOK || text != image {
 		t.Errorf("pull without the controller: %d %s", status, text)
+	}
+}
+
+// TestDeployWarnsAboutMemory covers a node that has room for one version of the app, but not for two.
+func TestDeployWarnsAboutMemory(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	c.addNode("arch", keepsImages(t.TempDir()), func(options *agent.Options) { options.Host.MemoryBytes = 2 << 30 })
+	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+	if _, err := c.apply(c.admin, strings.Replace(appManifest("arch"), "64Mi", "600Mi", 1)); err != nil {
+		t.Fatal(err)
+	}
+	line := c.commandLine(pb.Role_ROLE_ADMIN)
+	source := t.TempDir()
+	deploy := func(content string) string {
+		t.Helper()
+		writeSource(t, source, content)
+		output, err := line.command("deploy", "shop/web", source).CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v: %s", err, output)
+		}
+		return string(output)
+	}
+	if output := deploy("one"); strings.Contains(output, "warning") {
+		t.Errorf("the first version runs alone: %s", output)
+	}
+	if output := deploy("two"); !strings.Contains(output, "The new one can use 600 MiB, but arch has only 424 MiB left") {
+		t.Errorf("no warning: %s", output)
+	}
+	smaller := strings.Replace(appManifest("arch"), "64Mi", "500Mi", 1)
+	if _, err := c.apply(c.admin, smaller); err != nil {
+		t.Fatal(err)
+	}
+	if output := deploy("three"); strings.Contains(output, "warning") {
+		t.Errorf("both versions fit: %s", output)
+	}
+}
+
+func writeSource(t *testing.T, directory, content string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(directory, "Dockerfile"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }

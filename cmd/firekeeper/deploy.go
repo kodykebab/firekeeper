@@ -66,6 +66,9 @@ func (c *client) deploy(ctx context.Context, workloadID, node, directory string)
 		return nil, err
 	}
 	fmt.Println("Building on", first.GetAccepted().GetNode())
+	for _, warning := range first.GetAccepted().GetWarnings() {
+		fmt.Println("warning:", warning)
+	}
 	go func() {
 		if err := sendSource(stream, directory, first.GetAccepted().GetDockerfile()); err != nil {
 			cancel(err)
