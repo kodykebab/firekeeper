@@ -52,10 +52,12 @@ nfpms:
     package_name: firekeeper-agent
     ids: [agent]
     description: Runs containers and VMs of a Firekeeper cluster on this host.
-    dependencies: [systemd]
-    # Without polkit, logind does not let the agent delay a sleep.
-    recommends: [polkit]
-    overrides: { deb: { dependencies: [systemd], recommends: [polkitd] } }
+    dependencies: [systemd, iproute2]
+    # Without polkit, logind does not let the agent delay a sleep. Docker needs nftables for the isolation.
+    recommends: [polkit, nftables]
+    overrides:
+      deb: { dependencies: [systemd, iproute2], recommends: [polkitd, nftables] }
+      rpm: { dependencies: [systemd, iproute], recommends: [polkit, nftables] }
     contents:
       - { src: packaging/firekeeper-agent.service, dst: /usr/lib/systemd/system/firekeeper-agent.service }
       - { src: packaging/firekeeper-agent.sysusers, dst: /usr/lib/sysusers.d/firekeeper-agent.conf }

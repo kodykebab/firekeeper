@@ -52,7 +52,12 @@ setup_podman() {
 
 setup_docker() {
 	getent group docker >/dev/null || { echo "Install Docker first." >&2; exit 1; }
+	command -v nft >/dev/null || { echo "Install nftables first." >&2; exit 1; }
 	usermod --append --groups docker firekeeper
+	# The agent keeps apps away from the local network with firewall rules.
+	mkdir -p /etc/systemd/system/firekeeper-agent.service.d
+	printf '[Service]\nAmbientCapabilities=CAP_NET_ADMIN\n' >/etc/systemd/system/firekeeper-agent.service.d/docker.conf
+	systemctl daemon-reload
 	runtime=unix:///run/docker.sock
 }
 

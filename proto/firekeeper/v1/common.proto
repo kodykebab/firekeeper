@@ -134,6 +134,8 @@ message Workload {
   string url = 22;
   // The time in the freezer after which the container stops. Not set when it stays frozen.
   google.protobuf.Duration stop_after = 23;
+  // The container cannot connect to private addresses outside its stack.
+  bool isolated = 24;
 }
 
 // Change identifies one change request. A retry uses the same request ID.

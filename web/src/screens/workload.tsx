@@ -107,6 +107,7 @@ function Status({ workload, receivedAt, refresh }: { workload: Workload; receive
           ["Sleeps after", workload.freezeAfter ? `${short(durationMs(workload.freezeAfter))} without use` : ""],
           ["Stops after", workload.stopAfter ? `${short(durationMs(workload.stopAfter))} of sleep` : ""],
           ["Awake until", workload.fresh && status?.awakeUntil ? timestampDate(status.awakeUntil).toLocaleString() : ""],
+          ["Local network", workload.isolated ? "Blocked" : ""],
           ["Memory limit", workload.memoryBytes ? bytes(workload.memoryBytes) : ""],
           ["Image", workload.image && <code>{workload.image}</code>],
           ["Digest", status?.imageDigest && <code>{status.imageDigest}</code>],

@@ -62,6 +62,7 @@ A dependency only controls the order of the start. When it fails later, the work
 | `env` | None | Values, or secrets such as `{ secret: db-password }` |
 | `mounts` | None | See below |
 | `ports` | None | See below |
+| `lan` | `false` | `true` lets a container with `build` or `route` [connect to your local network](#network). Other containers always can. |
 
 A container has either `image` or `build`.
 
@@ -81,6 +82,24 @@ Firekeeper looks up an image tag once and keeps that exact image. `fk apply --pu
 Firekeeper creates a new container when the configuration changes, and after `fk restart`, `fk retry` or a stop and start. The new container starts without the data that the old one kept outside a volume.
 
 Some images declare a volume of their own for their data. Add a volume to the stack and mount it at that path. Until then, `fk status`, `fk show`, `fk diff` and the UI show a warning with the path. The old data stays on the host in a volume of the runtime, and Firekeeper never deletes it.
+
+## Network
+
+A container with `build` or `route` is isolated. It reaches the internet and the containers of its own stack. It does not reach the node, other devices in your local network, your VPN or other stacks. `fk show` and the web UI show the block. Set `lan: true` for an app that needs your local network, such as one that controls lights.
+
+When a stack has an isolated container, each container of the stack finds the others by the name of the workload:
+
+```yaml
+workloads:
+  db:
+    container: { image: postgres:17, memory: 512Mi }
+  web:
+    container: { image: ghcr.io/example/notes:1.4, memory: 256Mi, env: { DATABASE_HOST: db } }
+    route: { host: notes.local, port: 8080 }
+    depends_on: { db: started }
+```
+
+These connections need no `ports`. An isolated container has no IPv6. It can still ask the name servers of the node.
 
 ## VMs
 

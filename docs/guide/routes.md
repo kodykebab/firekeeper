@@ -51,6 +51,7 @@ When another device already uses the name, the router does not announce it and w
 ## Limits
 
 - The router speaks HTTP and no HTTPS. Some browser features, such as the camera, work only with HTTPS.
+- An app with a route cannot [connect to your local network](manifest.md#network), unless you allow it.
 - Firekeeper adds no login. Everybody in your home network can open the app, as with `bind: lan`.
 - An open page with a WebSocket keeps the app awake.
 - One app gets at most 64 connections at a time. More requests wait.

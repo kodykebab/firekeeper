@@ -144,6 +144,9 @@ func printWorkload(workload *pb.Workload) {
 	if workload.GetStopAfter() != nil {
 		add("Stops after", workload.GetStopAfter().AsDuration().String()+" of sleep")
 	}
+	if workload.GetIsolated() {
+		add("Local network", "blocked")
+	}
 	add("Address", workload.GetUrl())
 	add("Reason", reason(workload))
 	add("Next step", workload.GetAdvice())

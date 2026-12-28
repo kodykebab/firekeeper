@@ -84,6 +84,7 @@ type Container struct {
 	Environment map[string]Value `json:"environment,omitempty"`
 	Mounts      []Mount          `json:"mounts,omitempty"`
 	Ports       []Port           `json:"ports,omitempty"`
+	LAN         bool             `json:"lan,omitempty"` // allows connections to private addresses
 }
 
 // Build says how to make the image from the source of an app.
@@ -157,6 +158,11 @@ func (i Intent) IsVM() bool { return i.VM != nil }
 // would write to one volume or need the same port of the node.
 func (i Intent) Exclusive() bool {
 	return i.IsVM() || len(i.Volumes) > 0 || len(i.Container.Ports) > 0
+}
+
+// Isolated reports whether the container must not connect to private addresses outside its stack.
+func (i Intent) Isolated() bool {
+	return !i.IsVM() && !i.Container.LAN && (i.Container.Build != nil || i.Route != nil)
 }
 
 // SecretNames returns the names of the secrets that the workload needs.

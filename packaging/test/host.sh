@@ -108,6 +108,7 @@ check() {
 	wait_for "the idle workload sleeps" "fk status | grep 'demo/sleeper.* asleep'"
 	wait_for "the page of web" "curl -sf localhost:8080 | grep nginx"
 	wait_for "the route to web" "curl -sf -H 'Host: web.local' $(address) | grep nginx"
+	wait_for "the block of the local network for web" "podman exec \$(podman ps -qf name=demo.web) ip route | grep 'prohibit 192.168.0.0/16'"
 	wait_for "the writer writes to its volume" "a=\$(sudo wc -l </srv/data/notes/log); sleep 2; [ \$(sudo wc -l </srv/data/notes/log) -gt \$a ]"
 	wait_for "logs" "fk logs demo/writer | grep tick"
 	fk forward demo/web 9090:80 >/dev/null &

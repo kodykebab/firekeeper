@@ -67,7 +67,10 @@ func TestExampleOfTheSpec(t *testing.T) {
 }
 
 func TestExportGivesTheSameStack(t *testing.T) {
-	stacks, err := Parse(strings.NewReader(strings.Replace(readExample(t), "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: { freeze_after: 10m }\n    route: { host: notes-db.local, port: 5432 }\n", 1)))
+	stacks, err := Parse(strings.NewReader(strings.NewReplacer(
+		"      memory: 512Mi\n", "      memory: 512Mi\n      lan: true\n",
+		"    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: { freeze_after: 10m }\n    route: { host: notes-db.local, port: 5432 }\n",
+	).Replace(readExample(t))))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,6 +87,9 @@ func TestExportGivesTheSameStack(t *testing.T) {
 	}
 	if route := stacks[0].Workloads[0].Intent.Route; route == nil || *route != (model.Route{Host: "notes-db.local", Port: 5432}) {
 		t.Errorf("route %v", route)
+	}
+	if stacks[0].Workloads[0].Intent.Isolated() {
+		t.Error("lan: true does not count")
 	}
 	if !reflect.DeepEqual(stacks, again) {
 		t.Errorf("the export changed the stack:\n%s", text)

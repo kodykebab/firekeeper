@@ -41,7 +41,7 @@ func (c *Controller) workloadView(node store.Node, workload store.Workload, fact
 	intent := workload.Intent
 	view := &pb.Workload{
 		Id: intent.WorkloadID, Stack: intent.Stack, Name: intent.Name, Node: node.Name, Kind: pb.WorkloadKind_WORKLOAD_KIND_VM,
-		Desired: desiredState(intent.Desired), Generation: intent.Generation, HasSsh: intent.SSH != nil,
+		Desired: desiredState(intent.Desired), Generation: intent.Generation, HasSsh: intent.SSH != nil, Isolated: intent.Isolated(),
 	}
 	if intent.SSH != nil {
 		view.SshUser, view.SshPort = intent.SSH.User, uint32(intent.SSH.Port)

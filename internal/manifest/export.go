@@ -69,7 +69,7 @@ func exportWorkload(entry Workload) workload {
 func exportContainer(source model.Container) *container {
 	result := &container{
 		Image: source.Image, Command: source.Command, Arguments: source.Arguments, User: source.User,
-		Memory: size(source.MemoryBytes), CPUs: source.CPUs, Init: source.Init,
+		Memory: size(source.MemoryBytes), CPUs: source.CPUs, Init: source.Init, LAN: source.LAN,
 	}
 	if source.Build != nil {
 		result.Image, result.Build = "", &build{Dockerfile: source.Build.Dockerfile}

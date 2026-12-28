@@ -16,7 +16,7 @@ Use rootless Podman when you can.
 
 An admin of the cluster decides which images run and which directories they get. With Docker, an admin therefore has the same power as root on each node.
 
-`fk deploy` runs the commands of a Dockerfile in containers on the node that builds. They can reach your LAN and the internet. Deploy only source that you trust.
+`fk deploy` runs the commands of a Dockerfile in containers on the node that builds. They can reach your LAN and the internet, also when the app itself is isolated. Deploy only source that you trust.
 
 ## Who can read secrets
 
@@ -38,7 +38,10 @@ Each node keeps the last five snapshots of the controller. They contain every se
 - A port of a container is open only on the node, unless the manifest says `bind: lan`.
 - A [route](routes.md) opens one port of an app to everybody in your LAN, without a login and without encryption between the browser and the router. The router reaches other nodes with mutual TLS, and it can reach only the ports of routes.
 - The runtime of each node gets the images of `fk deploy` on port 7445 of the loopback address. The port needs a password that only the agent knows. It changes with each start of the agent.
-- Containers can reach your LAN and the internet. v0.1 does not isolate them.
+- A container with `build` or `route` cannot [connect to your local network](manifest.md#network), unless the manifest says `lan: true`. All other containers can.
+- The isolation covers private addresses. A device with a public address in your home network stays reachable, as any address on the internet.
+- An isolated app reaches the other containers of its stack. A container without `build` and `route`, such as a database, can reach your LAN. A person who controls the app and then the database gets that far.
+- With Docker, the isolation is a set of firewall rules. The agent loads them before each start of an isolated container and again every 30 seconds. With rootless Podman, the container has no route to these addresses. Start isolated containers only through Firekeeper: `podman start` on the host leaves the routes open.
 
 ## Lost devices
 

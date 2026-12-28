@@ -159,7 +159,7 @@ func (c container) model(d document) (*model.Container, error) {
 	}
 	result := &model.Container{
 		Image: image, Build: build, Command: c.Command, Arguments: c.Arguments,
-		User: c.User, MemoryBytes: int64(c.Memory), CPUs: c.CPUs, Init: c.Init,
+		User: c.User, MemoryBytes: int64(c.Memory), CPUs: c.CPUs, Init: c.Init, LAN: c.LAN,
 	}
 	for name, value := range c.Env {
 		if name == "" || strings.ContainsAny(name, "=\x00") {

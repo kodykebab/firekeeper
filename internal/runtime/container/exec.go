@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -100,15 +99,7 @@ type execState struct {
 // execState reads the state of a command. The client library cannot, because Podman returns the detach keys as text
 // where the library expects base64.
 func (d *Driver) execState(ctx context.Context, execID string) (state execState, err error) {
-	dial := d.client.Dialer()
-	connection := &http.Client{Transport: &http.Transport{
-		DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) { return dial(ctx) },
-	}}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://runtime/exec/"+execID+"/json", nil)
-	if err != nil {
-		return state, err
-	}
-	response, err := connection.Do(request)
+	response, err := d.request(ctx, http.MethodGet, "/exec/"+execID+"/json", nil)
 	if err != nil {
 		return state, err
 	}

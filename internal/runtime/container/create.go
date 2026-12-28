@@ -37,21 +37,32 @@ func (d *Driver) Create(ctx context.Context, request runtime.CreateRequest) (str
 		return "", fmt.Errorf("%w: %w", runtime.ErrRefused, err)
 	}
 	configuration := request.Intent.Container
+	labels := map[string]string{
+		labelAuthority: request.Authority, labelWorkload: request.Intent.WorkloadID,
+		labelGeneration: strconv.FormatUint(request.Intent.Generation, 10),
+		labelName:       request.Intent.Stack + "/" + request.Intent.Name,
+		// Podman reports the tag of the image instead of its digest.
+		labelImage: request.Image, labelSecrets: string(secrets),
+	}
+	// The default of rootless Podman is a network that the container cannot leave for the one of its stack.
+	networkName := "bridge"
+	d.networks.Lock()
+	defer d.networks.Unlock()
+	if request.Intent.Isolated() {
+		labels[labelIsolated], networkName = "true", isolatedNetwork(request.Intent.Stack)
+		if err := d.ensureNetwork(ctx, networkName, false); err != nil {
+			return "", fmt.Errorf("%w: %w", runtime.ErrRefused, err)
+		}
+	}
 	result, err := d.client.ContainerCreate(ctx, client.ContainerCreateOptions{
 		Name: name,
 		Config: &container.Config{
 			Image: request.Image, Entrypoint: configuration.Command, Cmd: configuration.Arguments, User: configuration.User,
 			Env: environment(request.Environment), ExposedPorts: exposed, Healthcheck: healthCheck(request.Intent.Health),
-			Labels: map[string]string{
-				labelAuthority: request.Authority, labelWorkload: request.Intent.WorkloadID,
-				labelGeneration: strconv.FormatUint(request.Intent.Generation, 10),
-				labelName:       request.Intent.Stack + "/" + request.Intent.Name,
-				// Podman reports the tag of the image instead of its digest.
-				labelImage: request.Image, labelSecrets: string(secrets),
-			},
+			Labels: labels,
 		},
 		HostConfig: &container.HostConfig{
-			Mounts: mounts, PortBindings: ports, Init: &configuration.Init,
+			Mounts: mounts, PortBindings: ports, Init: &configuration.Init, NetworkMode: container.NetworkMode(networkName),
 			RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyDisabled},
 			// The default of Docker has no size limit. The default of Podman can be the system journal, and
 			// a rootless Podman that may not read the journal returns an empty log without an error.

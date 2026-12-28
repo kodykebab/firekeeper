@@ -674,7 +674,9 @@ type Workload struct {
 	// The address for a browser. Empty without a route or without a router.
 	Url string `protobuf:"bytes,22,opt,name=url,proto3" json:"url,omitempty"`
 	// The time in the freezer after which the container stops. Not set when it stays frozen.
-	StopAfter     *durationpb.Duration `protobuf:"bytes,23,opt,name=stop_after,json=stopAfter,proto3" json:"stop_after,omitempty"`
+	StopAfter *durationpb.Duration `protobuf:"bytes,23,opt,name=stop_after,json=stopAfter,proto3" json:"stop_after,omitempty"`
+	// The container cannot connect to private addresses outside its stack.
+	Isolated      bool `protobuf:"varint,24,opt,name=isolated,proto3" json:"isolated,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -863,6 +865,13 @@ func (x *Workload) GetStopAfter() *durationpb.Duration {
 	return nil
 }
 
+func (x *Workload) GetIsolated() bool {
+	if x != nil {
+		return x.Isolated
+	}
+	return false
+}
+
 // Change identifies one change request. A retry uses the same request ID.
 type Change struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -996,7 +1005,7 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"awakeUntil\x1aA\n" +
 	"\x13SecretVersionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xf7\x05\n" +
+	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\x93\x06\n" +
 	"\bWorkload\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05stack\x18\x02 \x01(\tR\x05stack\x12\x12\n" +
@@ -1023,7 +1032,8 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\bssh_port\x18\x15 \x01(\rR\asshPort\x12\x10\n" +
 	"\x03url\x18\x16 \x01(\tR\x03url\x128\n" +
 	"\n" +
-	"stop_after\x18\x17 \x01(\v2\x19.google.protobuf.DurationR\tstopAfter\"'\n" +
+	"stop_after\x18\x17 \x01(\v2\x19.google.protobuf.DurationR\tstopAfter\x12\x1a\n" +
+	"\bisolated\x18\x18 \x01(\bR\bisolated\"'\n" +
 	"\x06Change\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\"4\n" +

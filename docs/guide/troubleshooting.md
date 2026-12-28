@@ -24,6 +24,12 @@ Start with `fk status`. It shows each problem with its reason. `fk show STACK/WO
 
 Firekeeper sends no forced stop by itself. When a new version fails, the old one stays only for a workload [without volumes and ports](manifest.md#updates). For the others, apply the old manifest or run `fk rollback` to go back.
 
+## An app does not start or cannot connect
+
+- **"this host cannot keep the container away from the local network":** the agent may not change the firewall, or `nft` is missing. Install `nftables`. On a Docker host, `/etc/systemd/system/firekeeper-agent.service.d/docker.conf` must contain `[Service]` and `AmbientCapabilities=CAP_NET_ADMIN`. Then run `sudo systemctl daemon-reload` and `sudo systemctl restart firekeeper-agent`.
+- **The app does not reach its database:** use the name of the workload as the host, and the port inside the container. An app with `build` or `route` does not reach the address of the node.
+- **The app does not reach a device at home:** set [`lan: true`](manifest.md#network).
+
 ## A node is not ready
 
 | Reason | What to do |

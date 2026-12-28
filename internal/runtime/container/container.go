@@ -4,13 +4,17 @@ package container
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/containerd/errdefs"
@@ -30,6 +34,7 @@ const (
 	labelName       = "io.firekeeper.name"
 	labelImage      = "io.firekeeper.image"
 	labelSecrets    = "io.firekeeper.secrets"
+	labelIsolated   = "io.firekeeper.isolated"
 )
 
 // Driver controls the containers of one authority on one runtime.
@@ -41,6 +46,8 @@ type Driver struct {
 	// lanAddress returns the address for the ports with `bind: lan`.
 	lanAddress func() (string, error)
 	registry   runtime.Registry
+	// networks keeps a network from being removed while a new container needs it.
+	networks sync.Mutex
 }
 
 // Options describe the runtime and the host.
@@ -188,7 +195,19 @@ func digest(image string, digests []string) (string, error) {
 
 // Start implements runtime.Containers.
 func (d *Driver) Start(ctx context.Context, id string) error {
-	_, err := d.client.ContainerStart(ctx, id, client.ContainerStartOptions{})
+	details, err := d.client.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
+	if err != nil {
+		return fmt.Errorf("%w: %w", runtime.ErrRefused, err)
+	}
+	if err := d.joinStack(ctx, details.Container); err != nil {
+		return fmt.Errorf("%w: %w", runtime.ErrRefused, err)
+	}
+	if details.Container.Config.Labels[labelIsolated] != "" {
+		if err := d.isolate(ctx, id); err != nil {
+			return fmt.Errorf("%w: %w", runtime.ErrRefused, err)
+		}
+	}
+	_, err = d.client.ContainerStart(ctx, id, client.ContainerStartOptions{})
 	return refused(err)
 }
 
@@ -226,12 +245,20 @@ func (d *Driver) Freeze(ctx context.Context, id string) error {
 
 // Thaw implements runtime.Containers.
 func (d *Driver) Thaw(ctx context.Context, id string) error {
-	_, err := d.client.ContainerUnpause(ctx, id, client.ContainerUnpauseOptions{})
-	return refused(err)
+	if _, err := d.client.ContainerUnpause(ctx, id, client.ContainerUnpauseOptions{}); err != nil {
+		return refused(err)
+	}
+	details, err := d.client.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
+	if err != nil {
+		return err
+	}
+	return d.joinStack(ctx, details.Container)
 }
 
 // Delete implements runtime.Containers. Anonymous volumes of the image stay, because they are data.
 func (d *Driver) Delete(ctx context.Context, id string) error {
+	d.networks.Lock()
+	defer d.networks.Unlock()
 	details, err := d.client.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
 	if err != nil {
 		return fmt.Errorf("%w: %w", runtime.ErrRefused, err)
@@ -245,18 +272,28 @@ func (d *Driver) Delete(ctx context.Context, id string) error {
 			d.removeBuilt(ctx, image)
 		}
 	}
-	return os.RemoveAll(filepath.Join(d.secretDirectory, strings.TrimPrefix(details.Container.Name, "/")))
+	stack, _, _ := strings.Cut(details.Container.Config.Labels[labelName], "/")
+	return errors.Join(
+		os.RemoveAll(filepath.Join(d.secretDirectory, strings.TrimPrefix(details.Container.Name, "/"))),
+		d.removeNetworks(ctx, stack),
+	)
 }
 
-// Watch implements runtime.Containers.
+// Watch implements runtime.Containers. It also keeps the firewall rules for the isolated containers.
 func (d *Driver) Watch(ctx context.Context, changed func()) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	events := d.client.Events(ctx, client.EventsListOptions{
 		Filters: client.Filters{}.Add("type", "container").Add("label", labelAuthority+"="+d.authority),
 	})
+	firewall := time.NewTicker(firewallInterval)
+	defer firewall.Stop()
 	for {
 		select {
+		case <-firewall.C:
+			if err := d.keepFirewall(ctx); err != nil {
+				return fmt.Errorf("keep the isolated containers away from the local network: %w", err)
+			}
 		case <-events.Messages:
 			changed()
 		case err := <-events.Err:
@@ -266,6 +303,20 @@ func (d *Driver) Watch(ctx context.Context, changed func()) error {
 			return err
 		}
 	}
+}
+
+// request sends a call that the client library does not have, or whose answer it cannot read.
+func (d *Driver) request(ctx context.Context, method, path string, header http.Header) (*http.Response, error) {
+	dial := d.client.Dialer()
+	connection := http.Client{Transport: &http.Transport{
+		DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) { return dial(ctx) },
+	}}
+	request, err := http.NewRequestWithContext(ctx, method, "http://runtime"+path, nil)
+	if err != nil {
+		return nil, err
+	}
+	request.Header = header
+	return connection.Do(request)
 }
 
 // refused marks the errors of a call that the runtime rejected before it did anything.

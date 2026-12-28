@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -190,15 +189,8 @@ func (d *Driver) pullBuilt(ctx context.Context, image string) error {
 	if err != nil {
 		return err
 	}
-	dial := d.client.Dialer()
-	podman := http.Client{Transport: &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) { return dial(ctx) }}}
 	query := url.Values{"reference": {image}, "tlsVerify": {"false"}, "quiet": {"true"}}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://podman/v4.0.0/libpod/images/pull?"+query.Encode(), nil)
-	if err != nil {
-		return err
-	}
-	request.Header.Set("X-Registry-Auth", login)
-	response, err := podman.Do(request)
+	response, err := d.request(ctx, http.MethodPost, "/v4.0.0/libpod/images/pull?"+query.Encode(), http.Header{"X-Registry-Auth": {login}})
 	if err != nil {
 		return err
 	}
