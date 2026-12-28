@@ -25,6 +25,8 @@ type recorder struct {
 	mutex      sync.Mutex
 	changed    chan struct{}
 	inProgress map[string]bool
+	// unseen holds the time of a lost reply, until a list after the call shows the state of the workload.
+	unseen     map[string]time.Time
 	violations []string
 	calls      []string
 	dropEvents bool
@@ -37,7 +39,7 @@ type recorder struct {
 var errLost = errors.New("connection lost")
 
 func newRecorder() recorder {
-	return recorder{changed: make(chan struct{}, 1), inProgress: map[string]bool{}, hooks: map[string]func(string){}}
+	return recorder{changed: make(chan struct{}, 1), inProgress: map[string]bool{}, unseen: map[string]time.Time{}, hooks: map[string]func(string){}}
 }
 
 // Watch implements the runtime interfaces.
@@ -70,6 +72,9 @@ func (r *recorder) call(ctx context.Context, name, workload string, effect func(
 	}
 	r.mutex.Lock()
 	err := effect()
+	if err == nil && outcome.LoseReply {
+		r.unseen[workload] = time.Now()
+	}
 	r.mutex.Unlock()
 	r.signal()
 	r.hook("after", name)
@@ -147,6 +152,15 @@ func (r *recorder) Calls() []string {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
 	return slices.Clone(r.calls)
+}
+
+// LoseReplies marks the calls in progress, because the agent dies before it can save their results.
+func (r *recorder) LoseReplies() {
+	r.mutex.Lock()
+	defer r.mutex.Unlock()
+	for workload := range r.inProgress {
+		r.unseen[workload] = time.Now()
+	}
 }
 
 // DropEvents starts or stops the loss of runtime events.

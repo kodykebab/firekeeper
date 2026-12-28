@@ -66,6 +66,7 @@ func (n *node) start() {
 
 // kill ends the agent without a chance to save anything more.
 func (n *node) kill() {
+	n.runtime.LoseReplies()
 	n.store.Close()
 	n.cancel()
 	<-n.done

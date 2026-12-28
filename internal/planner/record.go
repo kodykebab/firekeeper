@@ -70,7 +70,9 @@ func (r Record) froze(instance model.Instance) bool {
 // SeenAwake forgets a freeze that ended. A later pause of the same container has another cause.
 func (r Record) SeenAwake(instances []model.Instance) Record {
 	for _, instance := range instances {
-		if r.Operation == nil && instance.State == model.ObservedRunning && instance.RuntimeID == r.FrozenID {
+		// An open thaw has worked, also when its reply is lost.
+		known := r.Operation == nil || r.Operation.Action == ActionThaw
+		if known && instance.State == model.ObservedRunning && instance.RuntimeID == r.FrozenID {
 			r.FrozenID = ""
 		}
 	}

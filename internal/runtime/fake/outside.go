@@ -22,7 +22,8 @@ func (c *Containers) Crash(workload string) {
 func (c *Containers) Pause(workload string) {
 	c.change(workload, model.ObservedRunning, func(target *instance) {
 		target.State, target.RawState, target.pausedOutside = model.ObservedPaused, "paused", true
-		target.contested = c.inProgress[workload]
+		_, unseen := c.unseen[workload]
+		target.contested = c.inProgress[workload] || unseen
 	})
 }
 

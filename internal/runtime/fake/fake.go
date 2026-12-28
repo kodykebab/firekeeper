@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"slices"
 	"strconv"
@@ -76,6 +77,10 @@ func (c *Containers) List(ctx context.Context) ([]model.Instance, error) {
 	}
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
+	// The agent ignores what a list shows of a workload while a call for it runs.
+	maps.DeleteFunc(c.unseen, func(workload string, lost time.Time) bool {
+		return !c.inProgress[workload] && time.Now().After(lost)
+	})
 	var result []model.Instance
 	for _, instance := range c.instances {
 		result = append(result, instance.Instance)

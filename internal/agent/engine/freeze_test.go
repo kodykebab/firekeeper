@@ -224,6 +224,39 @@ func TestKillDuringFreezeAndThaw(t *testing.T) {
 	}
 }
 
+// TestPauseAfterUnsavedThaw covers an agent that dies during a thaw and then sees the container only once before
+// another tool pauses it.
+func TestPauseAfterUnsavedThaw(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := newNode(t)
+		defer func() { n.stop() }()
+		n.want("web", freezes)
+		time.Sleep(11 * time.Minute)
+		n.checkAsleep("web")
+
+		n.runtime.SetPlan(func(string) fake.Outcome { return fake.Outcome{Delay: time.Second} })
+		n.engine.use("web")
+		time.Sleep(500 * time.Millisecond)
+		n.kill()
+		lists := 0
+		n.runtime.SetPlan(func(call string) fake.Outcome {
+			if call == "list" {
+				lists++
+			}
+			return fake.Outcome{Refuse: lists > 1}
+		})
+		n.start()
+		time.Sleep(time.Second)
+		n.runtime.Pause("web")
+		n.runtime.SetPlan(nil)
+		time.Sleep(time.Minute)
+		if status := n.status("web"); status.Reason != model.ReasonPaused || !status.Blocked {
+			t.Errorf("%+v", status)
+		}
+		n.checkRules()
+	})
+}
+
 // TestFailedFreeze checks that a runtime without a freezer does not harm the workload.
 func TestFailedFreeze(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
