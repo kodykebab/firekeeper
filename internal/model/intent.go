@@ -85,6 +85,8 @@ type Container struct {
 	Mounts      []Mount          `json:"mounts,omitempty"`
 	Ports       []Port           `json:"ports,omitempty"`
 	LAN         bool             `json:"lan,omitempty"` // allows connections to private addresses
+	// Isolate blocks private addresses for a container without build or route, because an app of its stack is public.
+	Isolate bool `json:"isolate,omitempty"`
 }
 
 // Build says how to make the image from the source of an app.
@@ -162,7 +164,7 @@ func (i Intent) Exclusive() bool {
 
 // Isolated reports whether the container must not connect to private addresses outside its stack.
 func (i Intent) Isolated() bool {
-	return !i.IsVM() && !i.Container.LAN && (i.Container.Build != nil || i.Route != nil)
+	return !i.IsVM() && !i.Container.LAN && (i.Container.Build != nil || i.Route != nil || i.Container.Isolate)
 }
 
 // SecretNames returns the names of the secrets that the workload needs.

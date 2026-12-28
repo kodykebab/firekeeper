@@ -86,11 +86,15 @@ func (p *stackPlan) checkRoutes(tx *store.Tx) error {
 	}
 	owners, routed := map[string]string{}, ""
 	publicOwners, public := map[string]string{}, []model.Intent{}
+	var open []string // private workloads of this stack that reach the local network
 	for _, intent := range p.together(workloads) {
+		name := intent.Stack + "/" + intent.Name
+		if intent.Stack == p.name && !intent.Isolated() && (intent.Route == nil || !intent.Route.IsPublic()) {
+			open = append(open, name)
+		}
 		if intent.Route == nil {
 			continue
 		}
-		name := intent.Stack + "/" + intent.Name
 		if owner, used := owners[intent.Route.Host]; used {
 			return invalid("%s and %s both use the route host %s", owner, name, intent.Route.Host)
 		}
@@ -123,6 +127,9 @@ func (p *stackPlan) checkRoutes(tx *store.Tx) error {
 	}
 	for _, intent := range public {
 		p.warnings = append(p.warnings, publicWarning(intent, router, p.cloudflare))
+	}
+	if len(public) > 0 && len(open) > 0 {
+		p.warnings = append(p.warnings, strings.Join(open, " and ")+" can connect to your local network. A person who takes over the public app can get there through it")
 	}
 	return err
 }

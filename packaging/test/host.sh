@@ -87,7 +87,7 @@ stack() {
 			  web:
 			    container: { image: docker.io/library/nginx:1.29-alpine, memory: 64Mi, ports: [{ container: 80, host: 8080 }] }
 			    health: { http: { port: 80, path: / } }
-			    route: { host: web.local, port: 80 }
+			    route: { host: web.local, port: 80, public_host: web.example.com }
 			  writer:
 			    container:
 			      image: docker.io/library/busybox:1.37
@@ -113,7 +113,9 @@ check() {
 	wait_for "the idle workload sleeps" "fk status | grep 'demo/sleeper.* asleep'"
 	wait_for "the page of web" "curl -sf localhost:8080 | grep nginx"
 	wait_for "the route to web" "curl -sf -H 'Host: web.local' $(address) | grep nginx"
-	wait_for "the block of the local network for web" "podman exec \$(podman ps -qf name=demo.web) ip route | grep 'prohibit 192.168.0.0/16'"
+	for workload in web writer; do
+		wait_for "the block of the local network for $workload" "podman exec \$(podman ps -qf name=demo.$workload) ip route | grep 'prohibit 192.168.0.0/16'"
+	done
 	wait_for "the writer writes to its volume" "a=\$(sudo wc -l </srv/data/notes/log); sleep 2; [ \$(sudo wc -l </srv/data/notes/log) -gt \$a ]"
 	wait_for "logs" "fk logs demo/writer | grep tick"
 	fk forward demo/web 9090:80 >/dev/null &
@@ -136,6 +138,7 @@ tunnel() {
 		try() { curl -sk -o /dev/null -m 3 "\$@" && echo open || echo closed; }
 		echo "token \$(cat "\$last")"
 		echo "router \$(curl -s -m 3 --unix-socket /run/firekeeper-agent/public.sock http://web.local | grep -o 'Nothing here' | head -1)"
+		echo "public \$(curl -s -m 3 --unix-socket /run/firekeeper-agent/public.sock http://web.example.com | grep -o nginx | head -1)"
 		echo "loopback \$(try http://127.0.0.1:8080) home \$(try http://$(address)) internet \$(try https://1.1.1.1)"
 		echo "resolver \$(head -1 /etc/resolv.conf)"
 		echo "state \$(ls /var/lib/firekeeper-agent 2>/dev/null || echo closed)"
@@ -149,7 +152,8 @@ tunnel() {
 	save_token() { echo "$1" | sudo -u firekeeper sh -c "umask 077; cat >$token.new && mv $token.new $token"; }
 	save_token first
 	wait_for "the tunnel starts with the token" "journal | grep -x 'token first'"
-	wait_for "the tunnel reaches the router" "journal | grep -x 'router Nothing here'"
+	wait_for "the tunnel gets no private name" "journal | grep -x 'router Nothing here'"
+	wait_for "the tunnel reaches the public app" "journal | grep -x 'public nginx'"
 	wait_for "the tunnel cannot reach the home" "journal | grep -x 'loopback closed home closed internet open'"
 	wait_for "the tunnel uses public resolvers" "journal | grep -x 'resolver nameserver 1.1.1.1'"
 	wait_for "the tunnel cannot read the state of the agent" "journal | grep -x 'state closed'"

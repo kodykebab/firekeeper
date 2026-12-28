@@ -85,7 +85,7 @@ Some images declare a volume of their own for their data. Add a volume to the st
 
 ## Network
 
-A container with `build` or `route` is isolated. It reaches the internet and the containers of its own stack. It does not reach the node, other devices in your local network, your VPN or other stacks. `fk show` and the web UI show the block. Set `lan: true` for an app that needs your local network, such as one that controls lights.
+A container with `build` or `route` is isolated. It reaches the internet and the containers of its own stack. It does not reach the node, other devices in your local network, your VPN or other stacks. `fk show` and the web UI show the block. When one app of a stack is [public](routes.md#open-an-app-to-the-internet), every container of this stack is isolated, such as its database. Set `lan: true` for a container that needs your local network, such as one that controls lights.
 
 When a stack has an isolated container, each container of the stack finds the others by the name of the workload:
 

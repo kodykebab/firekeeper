@@ -13,6 +13,7 @@ func TestIsolated(t *testing.T) {
 		"route":              {Intent{Container: &Container{}, Route: route}, true},
 		"route with lan":     {Intent{Container: &Container{LAN: true}, Route: route}, false},
 		"build with lan":     {Intent{Container: &Container{Build: &Build{}, LAN: true}}, false},
+		"public stack":       {Intent{Container: &Container{Isolate: true}}, true},
 		"route to a machine": {Intent{VM: &VM{}, Route: route}, false},
 	} {
 		if got := test.intent.Isolated(); got != test.want {

@@ -44,15 +44,15 @@ Each node keeps the last five snapshots of the controller. They contain every se
 - A route with `public_port` opens this one app to [everybody on the internet](routes.md#open-an-app-to-the-internet). Only an admin of the stack can set it. Root must also open the port on the node with the router.
   - `tailscaled` of this node receives the requests and ends the encryption. Tailscale forwards the encrypted traffic. It cannot read it, but it gives out the names and so decides where they lead.
   - The agent takes these requests on ports 7446 to 7448 of the loopback address. The port alone chooses the app, so a stranger who writes the name of a private app gets the public one. The web UI and the API of Firekeeper are never public.
-  - Firekeeper does not stop attacks on the app itself or a flood of requests. An isolated app cannot reach your local network, but a VM or an app with `lan: true` can. The plan says so.
+  - Firekeeper does not stop attacks on the app itself or a flood of requests. An isolated app cannot reach your local network, but a VM or a container with `lan: true` can. The plan names each one in the stack of a public app.
 - A route with `public_host` does the same [through Cloudflare](routes.md#with-your-own-domain-through-cloudflare). Root must turn on the tunnel once on the node with the router. After that, an admin of one stack can use any free name in the domains of the API key.
   - Cloudflare ends the encryption, so it can read and change the traffic of these apps, also passwords.
   - The controller keeps the API key encrypted. The key can change the DNS records of its domains, so limit it to the domains for your apps. Only the node with the router gets the token of the tunnel, and this token can only run the tunnel.
   - `cloudflared` runs as its own system service with a user of its own. It reaches public addresses and one socket of the router, and no private address of the host or your local network. The router accepts only names from `public_host` there. So a person who takes over the Cloudflare account reaches your public apps, but no private app and no other device.
 - The runtime of each node gets the images of `fk deploy` on port 7445 of the loopback address. The port needs a password that only the agent knows. It changes with each start of the agent.
-- A container with `build` or `route` cannot [connect to your local network](manifest.md#network), unless the manifest says `lan: true`. All other containers can.
+- A container with `build` or `route`, and each container in the stack of a public app, cannot [connect to your local network](manifest.md#network), unless the manifest says `lan: true`. All other containers can.
 - The isolation covers private addresses. A device with a public address in your home network stays reachable, as any address on the internet.
-- An isolated app reaches the other containers of its stack. A container without `build` and `route`, such as a database, can reach your LAN. A person who controls the app and then the database gets that far.
+- An isolated app reaches the other containers of its stack. In the stack of a public app, these containers are isolated too. In a private stack, a container without `build` and `route`, such as a database, can reach your LAN. A person who controls the app and then the database gets that far.
 - With Docker, the isolation is a set of firewall rules. The agent loads them before each start of an isolated container and again every 30 seconds. With rootless Podman, the container has no route to these addresses. Start isolated containers only through Firekeeper: `podman start` on the host leaves the routes open.
 
 ## Lost devices

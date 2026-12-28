@@ -75,7 +75,11 @@ func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifes
 		existing[workload.Intent.Name] = workload.Intent
 		imageVolumes[workload.Intent.Name] = workload.Status.Instance.ImageVolumes
 	}
+	public := isPublic(wanted, workloads)
 	for _, workload := range wanted.Workloads {
+		if container := workload.Intent.Container; container != nil {
+			container.Isolate = public && !container.LAN && container.Build == nil && workload.Intent.Route == nil
+		}
 		change, err := planWorkload(existing, workload, pull)
 		if err != nil {
 			return stackPlan{}, err
@@ -97,6 +101,22 @@ func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifes
 		return stackPlan{}, err
 	}
 	return plan, c.checkMemory(ctx, tx, &plan)
+}
+
+// isPublic reports whether an app of the stack is open to the internet. A workload that the manifest leaves out continues,
+// so it counts too.
+func isPublic(wanted manifest.Stack, saved []store.Workload) bool {
+	listed := map[string]bool{}
+	for _, workload := range wanted.Workloads {
+		listed[workload.Intent.Name] = true
+		if route := workload.Intent.Route; route != nil && route.IsPublic() {
+			return true
+		}
+	}
+	return slices.ContainsFunc(saved, func(workload store.Workload) bool {
+		intent := workload.Intent
+		return !listed[intent.Name] && intent.Desired != model.DesiredRemoved && intent.Route != nil && intent.Route.IsPublic()
+	})
 }
 
 func (c plannedChange) replacesContainer() bool {
