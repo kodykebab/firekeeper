@@ -25,8 +25,7 @@ const (
 	helperImage = "localhost/firekeeper-helper:1"
 	// removeTimeout covers the end of a helper that waits for a slow disk.
 	removeTimeout = time.Minute
-	// maximumHelperError is the end of the output that explains a failure.
-	maximumHelperError = 4096
+	helperPoll    = 100 * time.Millisecond
 )
 
 // certificateFiles are the places where distributions keep the certificates that they trust.
@@ -35,9 +34,6 @@ var certificateFiles = []string{"/etc/ssl/certs/ca-certificates.crt", "/etc/pki/
 // RunHelper implements runtime.Containers. The name of the container is the same for each helper, so two never run at once.
 func (d *Driver) RunHelper(ctx context.Context, request runtime.HelperRequest) (err error) {
 	name := "fk-helper-" + d.authority
-	if err := d.removeHelper(ctx, name); err != nil {
-		return fmt.Errorf("end the previous helper: %w", err)
-	}
 	if err := d.ensureHelperImage(ctx); err != nil {
 		return fmt.Errorf("prepare the image of the helper: %w", err)
 	}
@@ -45,7 +41,7 @@ func (d *Driver) RunHelper(ctx context.Context, request runtime.HelperRequest) (
 	if err != nil {
 		return err
 	}
-	created, err := d.client.ContainerCreate(ctx, options)
+	created, err := d.createHelper(ctx, name, options)
 	if err != nil {
 		return err
 	}
@@ -59,7 +55,7 @@ func (d *Driver) RunHelper(ctx context.Context, request runtime.HelperRequest) (
 	if _, err := d.client.ContainerStart(ctx, created.ID, client.ContainerStartOptions{}); err != nil {
 		return err
 	}
-	var output tail
+	var output runtime.LastText
 	// The output ends with the helper.
 	_, err = stdcopy.StdCopy(&output, &output, attached.Reader)
 	if ctx.Err() != nil {
@@ -69,6 +65,27 @@ func (d *Driver) RunHelper(ctx context.Context, request runtime.HelperRequest) (
 		return errors.New(text)
 	}
 	return err
+}
+
+// createHelper ends the previous helper first. An agent that just died can have asked for one that appears only now.
+func (d *Driver) createHelper(ctx context.Context, name string, options client.ContainerCreateOptions) (client.ContainerCreateResult, error) {
+	deadline := time.Now().Add(removeTimeout)
+	for {
+		if err := d.removeHelper(ctx, name); err != nil {
+			return client.ContainerCreateResult{}, fmt.Errorf("end the previous helper: %w", err)
+		}
+		created, err := d.client.ContainerCreate(ctx, options)
+		// Podman does not always mark this error as a conflict.
+		taken := err != nil && (errdefs.IsConflict(err) || strings.Contains(err.Error(), "already in use"))
+		if !taken || time.Now().After(deadline) {
+			return created, err
+		}
+		select {
+		case <-ctx.Done():
+			return created, ctx.Err()
+		case <-time.After(helperPoll):
+		}
+	}
 }
 
 func (d *Driver) helperOptions(name string, request runtime.HelperRequest) (client.ContainerCreateOptions, error) {
@@ -135,18 +152,19 @@ func (d *Driver) ensureHelperImage(ctx context.Context) error {
 func (d *Driver) removeHelper(ctx context.Context, name string) error {
 	ctx, cancel := context.WithTimeout(ctx, removeTimeout)
 	defer cancel()
-	_, err := d.client.ContainerRemove(ctx, name, client.ContainerRemoveOptions{Force: true})
-	if errdefs.IsNotFound(err) {
-		return nil
+	for {
+		_, err := d.client.ContainerRemove(ctx, name, client.ContainerRemoveOptions{Force: true})
+		if errdefs.IsNotFound(err) {
+			return nil
+		}
+		// Another removal can already run. Its container is gone only when nobody finds it.
+		if err != nil && !errdefs.IsConflict(err) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return errors.Join(err, ctx.Err())
+		case <-time.After(helperPoll):
+		}
 	}
-	return err
-}
-
-// tail keeps the end of an output.
-type tail struct{ bytes.Buffer }
-
-func (t *tail) Write(content []byte) (int, error) {
-	t.Buffer.Write(content)
-	t.Next(t.Len() - maximumHelperError)
-	return len(content), nil
 }

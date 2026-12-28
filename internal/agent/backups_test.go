@@ -79,15 +79,6 @@ func TestPauseHasALimit(t *testing.T) {
 	}
 }
 
-func TestLastText(t *testing.T) {
-	var text lastText
-	for _, part := range []string{"wrong", strings.Repeat("a", 3000), "the end"} {
-		if written, err := text.Write([]byte(part)); written != len(part) || err != nil || text.Len() > 1024 || !strings.HasSuffix(text.String(), part[max(0, len(part)-1024):]) {
-			t.Errorf("%d bytes written, %v, %d kept", written, err, text.Len())
-		}
-	}
-}
-
 // TestPauseEndsDuringFreeze covers a freeze that ends only after the limit.
 func TestPauseEndsDuringFreeze(t *testing.T) {
 	_, cancel := context.WithCancelCause(t.Context())

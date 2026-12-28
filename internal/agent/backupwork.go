@@ -117,7 +117,7 @@ func (b *backups) dump(ctx context.Context, name, workloadID string, command []s
 	if err := b.engine.AwaitHealthy(ctx, workloadID); err != nil {
 		return fmt.Errorf("the dump of %s: %w", name, err)
 	}
-	var problem lastText
+	var problem runtime.LastText
 	exitCode, err := b.containers.Exec(ctx, container, runtime.ExecRequest{Command: command, Input: strings.NewReader(""), Output: output, ErrorOutput: &problem})
 	if err == nil && exitCode != 0 {
 		err = fmt.Errorf("the command ended with status %d: %s", exitCode, strings.TrimSpace(problem.String()))
@@ -126,15 +126,6 @@ func (b *backups) dump(ctx context.Context, name, workloadID string, command []s
 		return fmt.Errorf("the dump of %s: %w", name, err)
 	}
 	return nil
-}
-
-// lastText keeps the end of an output.
-type lastText struct{ bytes.Buffer }
-
-func (l *lastText) Write(content []byte) (int, error) {
-	l.Buffer.Write(content)
-	l.Next(max(0, l.Len()-1024))
-	return len(content), nil
 }
 
 // pause is the time in which a backup keeps containers frozen.

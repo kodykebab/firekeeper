@@ -96,13 +96,16 @@ func (h *Helper) extract(ctx context.Context, repository model.BackupRepository,
 		if err := enoughSpace(ctx, target, volumes, stack); err != nil {
 			return err
 		}
-		if err := extract(ctx, opened, stack, target, true); err != nil {
-			return err
-		}
-		if err := fs.IterateEntries(ctx, volumes, func(ctx context.Context, entry fs.Entry) error {
-			return extract(ctx, opened, entry, filepath.Join(target, entry.Name()), false)
-		}); err != nil {
-			return err
+		// Kopia writes a file next to each target, and there is no place next to the directory of the user.
+		for _, part := range []struct {
+			files fs.Directory
+			plain bool
+		}{{stack, true}, {volumes, false}} {
+			if err := fs.IterateEntries(ctx, part.files, func(ctx context.Context, entry fs.Entry) error {
+				return extract(ctx, opened, entry, filepath.Join(target, entry.Name()), part.plain)
+			}); err != nil {
+				return err
+			}
 		}
 		if err := moveManifest(filepath.Join(target, manifestName), job); err != nil {
 			return err
