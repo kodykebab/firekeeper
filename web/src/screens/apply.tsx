@@ -54,7 +54,7 @@ function PlanAndApply({ start }: { start: string }) {
   const [result, setResult] = useState<ApplyResponse>();
   const { run, running, status } = useAction(() => {});
   const current = plan?.text === text && plan.pull === pull ? plan : undefined;
-  const changes = current?.stacks.some((stack) => stack.workloads.some(changesSomething));
+  const changes = current?.stacks.some((stack) => stack.changesBackup || stack.workloads.some(changesSomething));
   const makePlan = () =>
     run("Plan", async () => {
       setResult(undefined);
@@ -96,6 +96,7 @@ function StackPlanView({ plan }: { plan: StackPlan }) {
       {plan.warnings.map((warning) => (
         <Notice key={warning} kind="warning" title="Warning" text={warning} />
       ))}
+      {plan.changesBackup && <p>The backups of the stack change. No container is replaced for that.</p>}
       <Rows
         label={`Plan of ${plan.stack}`}
         rows={plan.workloads}
@@ -117,12 +118,17 @@ function changeText(workload: PlannedWorkload): string {
   return word(PlannedChange, workload.change) + (workload.replacesContainer ? ", needs a new container" : "");
 }
 
+function jobsText(count: number): string {
+  if (count === 0) return "The change needs no job.";
+  return `${count} ${count === 1 ? "job follows" : "jobs follow"} the change.`;
+}
+
 function Applied({ result }: { result: ApplyResponse }) {
   return (
     <>
-      <Notice kind="success" title="Saved" text={`${result.jobIds.length} ${result.jobIds.length === 1 ? "job follows" : "jobs follow"} the change.`} />
+      <Notice kind="success" title="Saved" text={jobsText(result.jobIds.length)} />
       {result.offlineNodes.length > 0 && <Notice kind="info" title={`${result.offlineNodes.join(", ")} is offline`} text="The change waits until the node connects." />}
-      <Link to="/activity">Follow the jobs</Link>
+      {result.jobIds.length > 0 && <Link to="/activity">Follow the jobs</Link>}
     </>
   );
 }

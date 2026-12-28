@@ -11,6 +11,7 @@ import {
 } from "@carbon/icons-react";
 import type { ComponentType } from "react";
 
+import { BackupAction, type StackBackups } from "./gen/firekeeper/v1/backup_pb";
 import { Connectivity, ObservedState, Summary, type Workload } from "./gen/firekeeper/v1/common_pb";
 import type { Node } from "./gen/firekeeper/v1/node_pb";
 import { JobState } from "./gen/firekeeper/v1/workload_pb";
@@ -105,4 +106,13 @@ const jobTones: Record<JobState, Tone> = {
 
 export function JobStatus({ state, reason }: { state: JobState; reason: string }) {
   return <State tone={jobTones[state]} waits={state === JobState.WAITING} text={word(JobState, state)} detail={reason || undefined} />;
+}
+
+export function BackupState({ stack }: { stack: StackBackups }) {
+  if (stack.running) return <State tone="active" text={`${word(BackupAction, stack.running)} in progress`} />;
+  if (!stack.node) return <State tone="quiet" text="The stack is gone, its backups stay" />;
+  if (!stack.target) return <State tone="warning" text="Not protected" />;
+  if (stack.error) return <State tone="bad" text="Failed" />;
+  if (stack.backups.length === 0) return <State tone="active" text="Waits for the first backup" waits />;
+  return <State tone="good" text="Protected" />;
 }

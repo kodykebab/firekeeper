@@ -7,6 +7,7 @@ import { change, deadline, stacks, workloads } from "../api";
 import { Loaded, useLive } from "../live";
 import { Confirm, Facts, RouteLink, Rows, Screen, Section, useAction } from "../parts";
 import { WorkloadState } from "../status";
+import { backupsPath } from "./backups";
 import { targetOf, workloadPath } from "./workload";
 
 export function StackScreen() {
@@ -26,7 +27,7 @@ export function StackScreen() {
         {(stack) => (
           <>
             <WorkloadList list={stack.workloads} receivedAt={live.receivedAt} refresh={live.refresh} />
-            <Section title="Volumes">
+            <Section title="Volumes" action={<Link to={backupsPath(name)}>Backups</Link>}>
               <Rows
                 label="Volumes"
                 rows={stack.volumes}

@@ -2,16 +2,18 @@ import { Link } from "react-router";
 
 import { Connectivity, Summary, type Workload } from "../gen/firekeeper/v1/common_pb";
 import type { Node } from "../gen/firekeeper/v1/node_pb";
-import { deadline, nodes, stacks } from "../api";
+import type { StackBackups } from "../gen/firekeeper/v1/backup_pb";
+import { backups, deadline, nodes, stacks } from "../api";
 import { Loaded, Text, useLive } from "../live";
 import { Rows, Screen, Section } from "../parts";
-import { NodeState, State, WorkloadState } from "../status";
+import { BackupState, NodeState, State, WorkloadState } from "../status";
+import { backupsPath } from "./backups";
 import { StackHealth } from "./stacks";
 import { workloadPath } from "./workload";
 
 const load = async () => {
-  const [nodeList, stackList] = await Promise.all([nodes.list({}, deadline()), stacks.list({}, deadline())]);
-  return { nodes: nodeList.nodes, stacks: stackList.stacks };
+  const [nodeList, stackList, backupList] = await Promise.all([nodes.list({}, deadline()), stacks.list({}, deadline()), backups.listBackups({}, deadline())]);
+  return { nodes: nodeList.nodes, stacks: stackList.stacks, backups: backupList.stacks };
 };
 
 const troubled = [Summary.BLOCKED, Summary.UNHEALTHY];
@@ -32,7 +34,7 @@ export function OverviewScreen() {
           const workloads = data.stacks.flatMap((stack) => stack.workloads);
           return (
             <>
-              <Problems nodes={data.nodes} workloads={workloads} receivedAt={live.receivedAt} />
+              <Problems nodes={data.nodes} workloads={workloads} backups={data.backups} receivedAt={live.receivedAt} />
               <Section title="Nodes">
                 <Rows
                   label="Nodes"
@@ -67,12 +69,13 @@ export function OverviewScreen() {
   );
 }
 
-function Problems({ nodes, workloads, receivedAt }: { nodes: Node[]; workloads: Workload[]; receivedAt: number }) {
+function Problems({ nodes, workloads, backups, receivedAt }: { nodes: Node[]; workloads: Workload[]; backups: StackBackups[]; receivedAt: number }) {
+  const badBackups = backups.filter((stack) => stack.error);
   const badNodes = nodes.filter(nodeProblem);
   const badWorkloads = workloads.filter((workload) => troubled.includes(workload.summary) || workload.secretChanged || workload.warning);
   return (
     <Section title="Needs action">
-      {badNodes.length + badWorkloads.length === 0 ? (
+      {badNodes.length + badWorkloads.length + badBackups.length === 0 ? (
         <State tone="good" text="Nothing needs you" />
       ) : (
         <ul className="problems">
@@ -81,6 +84,15 @@ function Problems({ nodes, workloads, receivedAt }: { nodes: Node[]; workloads: 
               <Link to={`/nodes/${node.name}`}>{node.name}</Link>
               <NodeState node={node} receivedAt={receivedAt} />
               <p>{nodeProblem(node)}</p>
+            </li>
+          ))}
+          {badBackups.map((stack) => (
+            <li key={`backups-${stack.stack}`}>
+              <Link to={backupsPath(stack.stack)}>Backups of {stack.stack}</Link>
+              <BackupState stack={stack} />
+              <p>
+                <Text text={stack.error} />
+              </p>
             </li>
           ))}
           {badWorkloads.map((workload) => (

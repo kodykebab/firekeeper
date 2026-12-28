@@ -1,6 +1,7 @@
 import { Code, ConnectError, createClient, type Interceptor } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 
+import { BackupService } from "./gen/firekeeper/v1/backup_pb";
 import type { Change } from "./gen/firekeeper/v1/common_pb";
 import { DeployService } from "./gen/firekeeper/v1/deploy_pb";
 import { AccessService, IdentityService, SecretService } from "./gen/firekeeper/v1/identity_pb";
@@ -33,6 +34,7 @@ export const identities = createClient(IdentityService, transport);
 export const access = createClient(AccessService, transport);
 export const secrets = createClient(SecretService, transport);
 export const tailnet = createClient(TailnetService, transport);
+export const backups = createClient(BackupService, transport);
 export const cloudflare = createClient(CloudflareService, transport);
 
 /** Exchanges the code in the link of `fk ui` for the session of this browser. */

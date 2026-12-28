@@ -28,5 +28,6 @@ export function localTime(value: Timestamp | undefined): string {
 
 export function bytes(value: bigint | number): string {
   const mebibytes = Number(value) / 2 ** 20;
+  if (mebibytes > 0 && mebibytes < 1) return `${Math.ceil(mebibytes * 1024)} KiB`;
   return mebibytes >= 1024 ? `${(mebibytes / 1024).toFixed(1)} GiB` : `${Math.round(mebibytes)} MiB`;
 }

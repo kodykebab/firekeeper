@@ -7,7 +7,7 @@ import { expectUsable } from "./usable";
 const screens: { path: string; title: string; says: Record<Condition, string[]> }[] = [
   {
     path: "/", title: "Overview",
-    says: { fresh: ["Nothing needs you", "arch"], stale: ["Unreachable", "heard 47 min ago"], blocked: ["CRASH_LOOP", "Read the logs", "The image keeps data in /data", "Waits for approval"], empty: ["No nodes yet", "No stacks yet"] },
+    says: { fresh: ["Nothing needs you", "arch"], stale: ["Unreachable", "heard 47 min ago"], blocked: ["CRASH_LOOP", "Read the logs", "The image keeps data in /data", "Waits for approval", "Backups of notes"], empty: ["No nodes yet", "No stacks yet"] },
   },
   { path: "/nodes", title: "Nodes", says: { fresh: ["Online"], stale: ["Unreachable"], blocked: ["Online, not ready", "Waits for approval"], empty: ["No nodes yet"] } },
   {
@@ -25,6 +25,11 @@ const screens: { path: string; title: string; says: Record<Condition, string[]> 
     says: { fresh: ["9f2c41d07be3", "Current version", "Roll back", "fk deploy notes/shop"], stale: ["was running 47 min ago"], blocked: ["This app has no version yet", "NOT_DEPLOYED"], empty: ["w-shop does not exist"] },
   },
   { path: "/idle", title: "Idle", says: { fresh: ["notes/reports", "82% · 137.8 h", "38 ms", "2.1 s"], stale: ["Unknown", "82% · 137.8 h"], blocked: ["notes/reports", "82% · 137.8 h"], empty: ["No workload sleeps"] } },
+  { path: "/backups", title: "Backups", says: { fresh: ["Protected", "Not protected", "812 MiB", "/mnt/usb/backups on arch"], stale: ["Backup in progress"], blocked: ["Failed"], empty: ["No stack keeps data", "No target yet"] } },
+  {
+    path: "/backups/notes", title: "Backups of notes",
+    says: { fresh: ["Protected", "1,204", "Backup on arch, complete since"], stale: ["Backup on arch, not complete yet"], blocked: ["connection refused", "The volumes still hold the old data"], empty: ["The stack notes does not exist"] },
+  },
   { path: "/discovered", title: "Discovered", says: { fresh: ["immich", "Stop observing"], stale: ["was running 9 min ago"], blocked: ["Observe", "podman (alex) on arch did not answer"], empty: ["Nothing found"] } },
   { path: "/activity", title: "Activity", says: { fresh: ["restart requested"], stale: ["NODE_OFFLINE"], blocked: ["CRASH_LOOP"], empty: ["No jobs match", "No events match"] } },
   { path: "/settings", title: "Settings", says: { fresh: ["laptop (this device)", "Viewer on stack notes", "firekeeper.example.ts.net", "The tunnel is online", "In Cloudflare", "Shells are on", "fk upgrade --packages DIRECTORY"], stale: ["None", "The certificate failed", "Cloudflare does not answer"], blocked: ["Waits for approval", "Sign in to Tailscale", "The tunnel is offline", "A record with that host already exists"], empty: ["No secrets", "Shells are off", "fk tailnet connect", "in your own domain"] } },

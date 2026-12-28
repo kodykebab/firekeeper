@@ -10,17 +10,19 @@ import {
   SkipToContent,
   Theme,
 } from "@carbon/react";
-import { Activity, Asleep, Dashboard, Layers, Search, Settings, VirtualMachine } from "@carbon/icons-react";
+import { Activity, Asleep, Dashboard, DataBackup, Layers, Search, Settings, VirtualMachine } from "@carbon/icons-react";
 import { lazy, Suspense, useSyncExternalStore } from "react";
 import { Link, Route, Routes, useLocation } from "react-router";
 
 import { ActivityScreen } from "./screens/activity";
+import { BackupsScreen } from "./screens/backups";
 import { DiscoveredScreen } from "./screens/discovered";
 import { IdleScreen } from "./screens/idle";
 import { NodeScreen } from "./screens/node";
 import { NodesScreen } from "./screens/nodes";
 import { OverviewScreen } from "./screens/overview";
 import { SettingsScreen } from "./screens/settings";
+import { StackBackupsScreen } from "./screens/stackbackups";
 import { StackScreen } from "./screens/stack";
 import { StacksScreen } from "./screens/stacks";
 import { WorkloadScreen } from "./screens/workload";
@@ -36,6 +38,7 @@ const links = [
   { to: "/", title: "Overview", icon: Dashboard },
   { to: "/nodes", title: "Nodes", icon: VirtualMachine },
   { to: "/stacks", title: "Stacks", icon: Layers },
+  { to: "/backups", title: "Backups", icon: DataBackup },
   { to: "/idle", title: "Idle", icon: Asleep },
   { to: "/discovered", title: "Discovered", icon: Search },
   { to: "/activity", title: "Activity", icon: Activity },
@@ -75,6 +78,8 @@ export function App() {
               <Route path="stacks/:name" element={<StackScreen />} />
               <Route path="apply" element={<ApplyScreen />} />
               <Route path="workloads/:id" element={<WorkloadScreen />} />
+              <Route path="backups" element={<BackupsScreen />} />
+              <Route path="backups/:name" element={<StackBackupsScreen />} />
               <Route path="idle" element={<IdleScreen />} />
               <Route path="discovered" element={<DiscoveredScreen />} />
               <Route path="activity" element={<ActivityScreen />} />

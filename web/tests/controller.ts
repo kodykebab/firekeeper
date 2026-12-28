@@ -7,11 +7,12 @@ import { DeployService } from "../src/gen/firekeeper/v1/deploy_pb";
 import { AccessService, IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
 import { DiscoveryService, MetricsService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
 import { PlannedChange, StackService } from "../src/gen/firekeeper/v1/stack_pb";
+import { BackupAction, BackupService } from "../src/gen/firekeeper/v1/backup_pb";
 import { CloudflareService } from "../src/gen/firekeeper/v1/cloudflare_pb";
 import { TailnetService, TailnetState } from "../src/gen/firekeeper/v1/tailnet_pb";
 import { EventService, JobService, JobState, WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
 
-const services = [StackService, WorkloadService, DeployService, NodeService, DiscoveryService, MetricsService, JobService, EventService, IdentityService, SecretService, AccessService, TailnetService, CloudflareService];
+const services = [StackService, WorkloadService, DeployService, NodeService, DiscoveryService, MetricsService, JobService, EventService, IdentityService, SecretService, AccessService, TailnetService, CloudflareService, BackupService];
 
 export type Condition = "fresh" | "stale" | "blocked" | "empty";
 
@@ -129,6 +130,18 @@ export function clusterIn(condition: Condition): FakeController {
         { ...job, id: "j-2", state: stale ? JobState.WAITING : blocked ? JobState.BLOCKED : JobState.RUNNING, reason: blocked ? "CRASH_LOOP" : stale ? "NODE_OFFLINE" : "" },
         { ...job, id: "j-1", state: JobState.SUCCEEDED, finishedAt: ago(8 * minute) },
       ];
+  const copies = [3, 27, 51].map((age) => ({
+    id: `backup-${age}`, at: ago(age * 60 * minute), files: 1_204n, sizeBytes: 812n << 20n, volumes: ["notes-db"], dumps: ["db"], target: "usb",
+  }));
+  const request = { id: "r-1", action: BackupAction.BACKUP, node: "arch", actor: "laptop", createdAt: ago(40 * minute) };
+  const stackBackups = {
+    stack: "notes", node: "arch", target: "usb", at: "03:00", volumes: ["notes-db"], backups: copies, nextAt: timestampFromMs(Date.now() + 21 * 60 * minute),
+    request: { ...request, finishedAt: ago(39 * minute) },
+    ...(stale && { running: BackupAction.BACKUP, runningSince: ago(minute), request }),
+    ...(blocked && { error: "the dump of db: the command ended with status 1: connection refused", failedAt: ago(20 * minute), replacedAt: ago(90 * minute) }),
+  };
+  const photos = { stack: "photos", node: "arch", volumes: ["library"] };
+  const usb = { name: "usb", place: { case: "directory" as const, value: { node: "arch", directory: "/mnt/usb/backups", filesystemUuid: "3f1c0b52" } }, stacks: ["notes"], repositories: 1 };
   const missing = (name: string) => new Refusal("not_found", `${name} does not exist`, 404);
   return new FakeController()
     .on(NodeService.method.list, () => ({ nodes }))
@@ -202,6 +215,8 @@ export function clusterIn(condition: Condition): FakeController {
         empty: {},
       }[condition],
     }))
+    .on(BackupService.method.listBackups, () => ({ stacks: empty ? [] : [stackBackups, photos] }))
+    .on(BackupService.method.listBackupTargets, () => ({ targets: empty ? [] : [usb] }))
     .on(IdentityService.method.whoAmI, () => ({ device: { id: "d-laptop", name: "laptop" }, authorityId: "1f0c", controllerVersion: "0.1.0" }))
     .on(IdentityService.method.list, () => ({
       devices: [
