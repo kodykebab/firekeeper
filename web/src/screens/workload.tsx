@@ -3,13 +3,14 @@ import { durationFromMs, durationMs, timestampDate } from "@bufbuild/protobuf/wk
 import { Link, useParams } from "react-router";
 
 import { DesiredState, Health, ObservedState, Summary, type Workload, WorkloadKind } from "../gen/firekeeper/v1/common_pb";
-import { change, deadline, events, ifAllowed, workloads } from "../api";
+import { change, deadline, deploys, events, ifAllowed, workloads } from "../api";
 import { Loaded, Notice, useLive, useNow } from "../live";
 import { Metrics } from "../metrics";
 import { Command, Confirm, Facts, Screen, Section, useAction } from "../parts";
 import { WorkloadState } from "../status";
 import { bytes, short, word } from "../words";
 import { EventRows } from "./activity";
+import { Deploys } from "./deploys";
 import { Logs } from "./logs";
 
 export const workloadPath = (workload: Pick<Workload, "id">) => `/workloads/${workload.id}`;
@@ -21,7 +22,8 @@ export function WorkloadScreen() {
   const live = useLive(async () => {
     const { workload, configuration } = await workloads.get({ id }, deadline());
     const history = await ifAllowed(events.list({ stack: workload!.stack, workload: workload!.name, page: { limit: 20 } }, deadline()));
-    return { workload: workload!, configuration, events: history?.events };
+    const versions = await deploys.list({ workloadId: id }, deadline());
+    return { workload: workload!, configuration, events: history?.events, deploys: versions.deploys };
   }, id);
   const workload = live.data?.workload;
   return (
@@ -31,9 +33,12 @@ export function WorkloadScreen() {
           <>
             <Status workload={data.workload} receivedAt={live.receivedAt} refresh={live.refresh} />
             {data.workload.kind === WorkloadKind.CONTAINER && (
-              <Section title="Logs">
-                <Logs workloadId={id} />
-              </Section>
+              <>
+                <Deploys workload={data.workload} deploys={data.deploys} refresh={live.refresh} />
+                <Section title="Logs">
+                  <Logs workloadId={id} />
+                </Section>
+              </>
             )}
             <Metrics node={data.workload.node} workloadId={id} />
             <Section title="Events">

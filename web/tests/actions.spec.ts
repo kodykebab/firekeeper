@@ -49,6 +49,26 @@ test("a sleeping workload can stay awake for two hours", async ({ page }) => {
   await expect.poll(() => controller.sent("KeepAwake")).toMatchObject([{ workloadId: "w-reports", duration: { seconds: 7200n } }]);
 });
 
+test("a rollback names the version that the user chose", async ({ page }) => {
+  const controller = clusterIn("fresh");
+  await controller.attach(page);
+  await page.goto("/workloads/w-shop");
+  await page.getByRole("button", { name: "Roll back" }).click();
+  await expect(page.getByRole("heading", { name: "Roll notes/shop back to 51ab7e90c2d4?" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Roll back" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  const [request] = controller.sent("Rollback");
+  expect(request.target).toMatchObject({ workloadId: "w-shop", expectedGeneration: 3n });
+  expect(request.image).toContain("@sha256:51ab7e90c2d4");
+});
+
+test("a workload with a ready image shows no deploys", async ({ page }) => {
+  await clusterIn("fresh").attach(page);
+  await page.goto("/workloads/w-web");
+  await expect(page.getByRole("heading", { name: "Logs" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Deploys" })).toBeHidden();
+});
+
 test("a change without a reply is repeated under the same request ID", async ({ page }) => {
   const controller = clusterIn("fresh");
   let calls = 0;

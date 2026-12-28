@@ -3,12 +3,13 @@ import { durationFromMs, timestampFromMs } from "@bufbuild/protobuf/wkt";
 import type { Page } from "@playwright/test";
 
 import { Connectivity, DesiredState, ObservedState, Role, Summary, WorkloadKind } from "../src/gen/firekeeper/v1/common_pb";
+import { DeployService } from "../src/gen/firekeeper/v1/deploy_pb";
 import { IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
 import { DiscoveryService, MetricsService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
 import { PlannedChange, StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { EventService, JobService, JobState, WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
 
-const services = [StackService, WorkloadService, NodeService, DiscoveryService, MetricsService, JobService, EventService, IdentityService, SecretService];
+const services = [StackService, WorkloadService, DeployService, NodeService, DiscoveryService, MetricsService, JobService, EventService, IdentityService, SecretService];
 
 export type Condition = "fresh" | "stale" | "blocked" | "empty";
 
@@ -87,8 +88,17 @@ export function clusterIn(condition: Condition): FakeController {
     ...database, id: "w-reports", name: "reports", image: "ghcr.io/example/reports:2.0", summary: stale ? Summary.UNKNOWN : Summary.ASLEEP,
     status: { ...database.status, state: ObservedState.PAUSED }, freezeAfter: { seconds: 600n, nanos: 0 },
   };
+  const versions = [
+    { image: builtImage("9f2c41d07be3"), at: ago(20 * minute), actor: "laptop", current: true },
+    { image: builtImage("51ab7e90c2d4"), at: ago(3_000 * minute), actor: "laptop" },
+  ];
+  const shop = {
+    ...database, id: "w-shop", name: "shop", image: empty || blocked ? "" : versions[0].image, summary: stale ? Summary.UNKNOWN : blocked ? Summary.BLOCKED : Summary.RUNNING,
+    advice: blocked ? "Run `fk deploy` with the source of the app." : "",
+    status: blocked ? { state: ObservedState.MISSING, observedGeneration: 3n, blocked: true, reason: "NOT_DEPLOYED", detail: "nobody deployed this app yet" } : database.status,
+  };
   const devbox = { ...database, id: "w-devbox", name: "devbox", kind: WorkloadKind.VM, image: "", memoryBytes: 0n, hasSsh: true, sshUser: "dev", sshPort: 22 };
-  const workloads = empty ? [] : [database, web, reports, devbox];
+  const workloads = empty ? [] : [database, web, reports, shop, devbox];
   const stack = {
     name: "notes", node: "arch", revision: 3n, workloads,
     volumes: [{ name: "notes-db", directory: "/srv/firekeeper/notes-db", filesystemUuid: "3f1c0b52-6a1e-4a6e-9f0e-0d9c5f1b7a11" }],
@@ -145,6 +155,8 @@ export function clusterIn(condition: Condition): FakeController {
       const workload = workloads.find((workload) => workload.id === id);
       return workload ? { workload, configuration: "container:\n  image: ghcr.io/example/notes:1.4\n  memory: 256Mi\n" } : missing(id);
     })
+    .on(DeployService.method.list, ({ workloadId }) => ({ deploys: workloadId === "w-shop" && !blocked ? versions : [] }))
+    .on(DeployService.method.rollback, ({ image }) => ({ jobIds: ["j-5"], image }))
     .on(WorkloadService.method.keepAwake, () => ({}))
     .on(WorkloadService.method.restart, () => ({ jobIds: ["j-4"] }))
     .on(JobService.method.list, () => ({ jobs }))
@@ -172,6 +184,8 @@ export function clusterIn(condition: Condition): FakeController {
     }))
     .on(SecretService.method.list, () => ({ secrets: empty ? [] : [{ name: "notes-db-password", version: 2n, updatedAt: ago(9_000 * minute) }] }));
 }
+
+const builtImage = (start: string) => `firekeeper.internal/w-shop@sha256:${start.padEnd(64, "0")}`;
 
 /** One hour of samples with a time asleep in the middle. */
 function seriesOf(metric: string, workloadId: string) {

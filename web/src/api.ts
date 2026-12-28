@@ -2,6 +2,7 @@ import { Code, ConnectError, createClient, type Interceptor } from "@connectrpc/
 import { createConnectTransport } from "@connectrpc/connect-web";
 
 import type { Change } from "./gen/firekeeper/v1/common_pb";
+import { DeployService } from "./gen/firekeeper/v1/deploy_pb";
 import { IdentityService, SecretService } from "./gen/firekeeper/v1/identity_pb";
 import { DiscoveryService, MetricsService, NodeService } from "./gen/firekeeper/v1/node_pb";
 import { StackService } from "./gen/firekeeper/v1/stack_pb";
@@ -20,6 +21,7 @@ const transport = createConnectTransport({ baseUrl: location.origin, useBinaryFo
 
 export const stacks = createClient(StackService, transport);
 export const workloads = createClient(WorkloadService, transport);
+export const deploys = createClient(DeployService, transport);
 export const nodes = createClient(NodeService, transport);
 export const discovery = createClient(DiscoveryService, transport);
 export const metrics = createClient(MetricsService, transport);
