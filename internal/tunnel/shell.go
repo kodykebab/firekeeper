@@ -212,8 +212,9 @@ func readShell(from *frames, gone context.CancelFunc) (*io.PipeReader, <-chan ru
 	input, toInput := io.Pipe()
 	sizes := make(chan runtime.TerminalSize, 1)
 	go func() {
-		defer gone()
+		// The end of the input comes last, or a cut input looks complete to the command.
 		defer toInput.Close()
+		defer gone()
 		for {
 			kind, content, err := from.receive()
 			switch {

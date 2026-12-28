@@ -269,7 +269,11 @@ func (c *Containers) Exec(ctx context.Context, id string, request runtime.ExecRe
 		return 0, errors.New("the container does not run")
 	}
 	ended := make(chan error, 1)
-	switch strings.Join(request.Command, " ") {
+	command := strings.Join(request.Command, " ")
+	if request.Terminal && request.Command[0] == "sh" {
+		command = "cat" // the shell that a terminal starts
+	}
+	switch command {
 	case "exit 3":
 		fmt.Fprint(request.ErrorOutput, "wrong")
 		return 3, nil
@@ -287,11 +291,13 @@ func (c *Containers) Exec(ctx context.Context, id string, request runtime.ExecRe
 	}
 	select {
 	case err := <-ended:
-		return 0, err
+		if ctx.Err() == nil {
+			return 0, err
+		}
 	case <-ctx.Done():
-		c.hangups.Add(1)
-		return 0, ctx.Err()
 	}
+	c.hangups.Add(1)
+	return 0, ctx.Err()
 }
 
 // Hangups returns how many commands lost their user.
