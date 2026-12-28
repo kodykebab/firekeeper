@@ -16,6 +16,9 @@ func (w workload) setDependencies(intent *model.Intent, d document) error {
 		if !found {
 			return fmt.Errorf("depends_on: %q is not in this stack", name)
 		}
+		if target.Task != nil {
+			return fmt.Errorf("depends_on: %s is a task, so it does not run all the time", name)
+		}
 		condition := model.Condition(w.DependsOn[name])
 		switch condition {
 		case model.ConditionStarted:

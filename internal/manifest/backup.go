@@ -42,8 +42,8 @@ func (d document) backupPolicy() (*model.BackupPolicy, error) {
 		case workload.Backup == nil:
 		case d.Backup == nil:
 			return nil, fmt.Errorf("workloads.%s.backup: the stack needs `backup` with a target", name)
-		case workload.Container == nil:
-			return nil, fmt.Errorf("workloads.%s.backup: dump needs a container", name)
+		case workload.Container == nil || workload.Task != nil:
+			return nil, fmt.Errorf("workloads.%s.backup: dump needs a container that runs all the time", name)
 		case len(workload.Backup.Dump) == 0 || workload.Backup.Dump[0] == "":
 			return nil, fmt.Errorf("workloads.%s.backup: dump needs a command", name)
 		default:

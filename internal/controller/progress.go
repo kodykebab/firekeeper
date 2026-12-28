@@ -70,6 +70,9 @@ func (s *agentSession) observe(tx *store.Tx, workload store.Workload, status mod
 			return err
 		}
 	}
+	if err := addTaskEvents(tx, event, workload.Status.Task, status.Task); err != nil {
+		return err
+	}
 	if status.ObservedGeneration != intent.Generation {
 		return nil
 	}
@@ -84,6 +87,31 @@ func (s *agentSession) observe(tx *store.Tx, workload store.Workload, status mod
 		return err
 	}
 	return tx.DeleteWorkload(intent)
+}
+
+// addTaskEvents notes each run that ended and each time without a run. Before may be nil.
+func addTaskEvents(tx *store.Tx, event store.Event, before, now *model.TaskStatus) error {
+	if now == nil {
+		return nil
+	}
+	if before == nil {
+		before = &model.TaskStatus{}
+	}
+	if last := now.Last; !last.WantedAt.IsZero() && !last.FinishedAt.Equal(before.Last.FinishedAt) {
+		event.Kind, event.Severity, event.Message = "task.succeeded", store.SeverityInfo, "the run is complete"
+		if last.Problem != "" {
+			event.Kind, event.Severity, event.Message = "task.failed", store.SeverityError, "the run failed: "+last.Problem
+		}
+		if err := tx.AddEvent(event); err != nil {
+			return err
+		}
+	}
+	if now.MissedAt.IsZero() || now.MissedAt.Equal(before.MissedAt) || now.MissedAt.Equal(now.Last.WantedAt) {
+		return nil
+	}
+	event.Kind, event.Severity = "task.missed", store.SeverityWarning
+	event.Message = "a run did not happen, because the node was off or the run before was not over"
+	return tx.AddEvent(event)
 }
 
 func moveJob(tx *store.Tx, event store.Event, status model.WorkloadStatus) error {

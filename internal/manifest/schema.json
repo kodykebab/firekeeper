@@ -100,6 +100,14 @@
             "public_host": { "type": "string", "maxLength": 253, "description": "Makes the app public under this name through Cloudflare Tunnel." }
           }
         },
+        "task": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schedule": { "type": "string", "description": "A cron expression with five fields in the local time of the node. Without it, the task runs only on request." },
+            "timeout": { "$ref": "#/$defs/duration", "default": "1h", "description": "The agent stops a run that takes longer." }
+          }
+        },
         "state": { "enum": ["running", "stopped"] },
         "stop_timeout": { "$ref": "#/$defs/duration" },
         "backup": {

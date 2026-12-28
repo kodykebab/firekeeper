@@ -55,6 +55,8 @@ export const summaryTones: Record<Summary, Tone> = {
   [Summary.BLOCKED]: "bad",
   [Summary.UNKNOWN]: "unknown",
   [Summary.ASLEEP]: "asleep",
+  [Summary.READY]: "good",
+  [Summary.FAILED]: "bad",
 };
 
 /** An old observation is never shown as the current state. */
@@ -70,7 +72,11 @@ export function WorkloadState({ workload, receivedAt }: { workload: Workload; re
   } else if (workload.secretChanged) {
     detail = "restart needed, a secret changed";
   }
-  return <State tone={summaryTones[workload.summary]} waits={workload.summary === Summary.WAITING} text={word(Summary, workload.summary)} detail={detail} />;
+  const task = workload.status?.task;
+  if (workload.summary === Summary.FAILED) detail = task?.last?.problem;
+  if (workload.summary === Summary.READY && task?.nextAt) detail = `next run ${localTime(task.nextAt)}`;
+  const waits = workload.summary === Summary.WAITING || workload.summary === Summary.READY;
+  return <State tone={summaryTones[workload.summary]} waits={waits} text={word(Summary, workload.summary)} detail={detail} />;
 }
 
 const connectivityTones: Record<Connectivity, Tone> = {

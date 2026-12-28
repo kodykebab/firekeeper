@@ -55,7 +55,7 @@ func newRoot() *cobra.Command {
 	root.PersistentFlags().Bool("json", false, "print JSON")
 	root.AddCommand(
 		initCommand(), statusCommand(), diffCommand(), applyCommand(), exportCommand(), removeCommand(),
-		listCommand(), showCommand(), startCommand(), stopCommand(), restartCommand(), keepAwakeCommand(), retryCommand(), resolveCommand(),
+		listCommand(), showCommand(), startCommand(), stopCommand(), restartCommand(), runCommand(), keepAwakeCommand(), retryCommand(), resolveCommand(),
 		eventsCommand(), jobCommand(), nodeCommand(), controllerCommand(), uiCommand(), upgradeCommand(), tailnetCommand(), cloudflareCommand(), deviceCommand(), grantCommand(), revokeGrantCommand(), secretCommand(), volumeCommand(), backupCommand(), channelCommand(), logsCommand(),
 		deployCommand(), rollbackCommand(), deploysCommand(),
 		sshCommand(), shellCommand(), shellAccessCommand(), forwardCommand(), tunnelCommand(),

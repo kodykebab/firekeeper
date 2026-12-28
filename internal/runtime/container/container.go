@@ -113,10 +113,6 @@ func (d *Driver) List(ctx context.Context, existing []string) ([]model.Instance,
 func instance(details container.InspectResponse) model.Instance {
 	labels := details.Config.Labels
 	generation, _ := strconv.ParseUint(labels[labelGeneration], 10, 64)
-	startedAt, _ := time.Parse(time.RFC3339Nano, details.State.StartedAt)
-	if startedAt.Year() < 1971 {
-		startedAt = time.Time{}
-	}
 	var secrets map[string]uint64
 	if text := labels[labelSecrets]; text != "" {
 		json.Unmarshal([]byte(text), &secrets) // a damaged label only hides the versions
@@ -134,8 +130,17 @@ func instance(details container.InspectResponse) model.Instance {
 		Health:       health(details.State.Health), Secrets: secrets,
 		RuntimeID: details.ID, WorkloadID: labels[labelWorkload], Authority: labels[labelAuthority], Generation: generation,
 		State: observed(string(details.State.Status)), RawState: string(details.State.Status), Reason: details.State.Error,
-		ExitCode: details.State.ExitCode, ProcessID: details.State.Pid, StartedAt: startedAt, ImageDigest: labels[labelImage],
+		ExitCode: details.State.ExitCode, ProcessID: details.State.Pid, StartedAt: runTime(details.State.StartedAt), FinishedAt: runTime(details.State.FinishedAt), ImageDigest: labels[labelImage],
 	}
+}
+
+// runTime returns zero for something that did not happen yet.
+func runTime(text string) time.Time {
+	at, _ := time.Parse(time.RFC3339Nano, text)
+	if at.Year() < 1971 {
+		return time.Time{}
+	}
+	return at
 }
 
 func health(state *container.Health) model.Health {

@@ -9,7 +9,7 @@ import { Loaded, Notice, useLive, useNow } from "../live";
 import { Metrics } from "../metrics";
 import { Command, Confirm, Facts, RouteLink, Screen, Section, useAction } from "../parts";
 import { WorkloadState } from "../status";
-import { bytes, short, word } from "../words";
+import { bytes, localTime, short, word } from "../words";
 import { EventRows } from "./activity";
 import { Deploys } from "./deploys";
 import { Logs } from "./logs";
@@ -52,7 +52,11 @@ export function WorkloadScreen() {
               <p>These commands run in a terminal.</p>
               {data.workload.hasSsh && <Command text={`fk ssh ${data.workload.stack}/${data.workload.name}`} />}
               {data.workload.kind === WorkloadKind.CONTAINER && <Command text={`fk shell ${data.workload.stack}/${data.workload.name}`} />}
-              <Command text={`fk forward ${data.workload.stack}/${data.workload.name} 8080`} />
+              {data.workload.task ? (
+                <Command text={`fk run ${data.workload.stack}/${data.workload.name}`} />
+              ) : (
+                <Command text={`fk forward ${data.workload.stack}/${data.workload.name} 8080`} />
+              )}
             </Section>
             <Section title="Configuration">
               <pre className="output" tabIndex={0} aria-label="Configuration">
@@ -88,6 +92,8 @@ function Shell({ workloadId }: { workloadId: string }) {
 function Status({ workload, receivedAt, refresh }: { workload: Workload; receivedAt: number; refresh: () => void }) {
   const now = useNow();
   const { status } = workload;
+  const { task } = workload;
+  const last = status?.task?.last;
   const started = status?.startedAt && workload.fresh && status.state === ObservedState.RUNNING;
   return (
     <section className="section">
@@ -105,7 +111,12 @@ function Status({ workload, receivedAt, refresh }: { workload: Workload; receive
           ["Node", <Link to={`/nodes/${workload.node}`}>{workload.node}</Link>],
           ["Stack", <Link to={`/stacks/${workload.stack}`}>{workload.stack}</Link>],
           ["Wanted", word(DesiredState, workload.desired)],
-          ["Health", workload.fresh && status?.health ? word(Health, status.health) : "No result"],
+          ["Schedule", task && (task.schedule ? <code>{task.schedule}</code> : "Only on request")],
+          ["Next run", status?.task?.nextAt && localTime(status.task.nextAt)],
+          ["Last run", last && `${localTime(last.wantedAt)}, ${last.problem || "complete"}`],
+          ["Missed run", status?.task?.missedAt && localTime(status.task.missedAt)],
+          ["Stops a run after", task?.timeout && short(durationMs(task.timeout))],
+          ["Health", !task && workload.fresh && status?.health ? word(Health, status.health) : !task && "No result"],
           ["Running for", started ? short(now - timestampDate(status.startedAt!).getTime()) : ""],
           ["Generation", `${status?.observedGeneration ?? 0} of ${workload.generation}`],
           ["Sleeps after", workload.freezeAfter ? `${short(durationMs(workload.freezeAfter))} without use` : ""],
@@ -140,18 +151,24 @@ function Actions({ workload, refresh }: { workload: Workload; refresh: () => voi
           </Button>
         ) : (
           <>
-            <Confirm
-              label="Restart"
-              title={`Restart ${name}?`}
-              confirm="Restart"
-              kind={blocked ? "ghost" : "primary"}
-              action={() => change((id) => workloads.restart({ change: id, targets }, deadline()))}
-              done={refresh}
-            >
-              <p>The workload gets a stop request first and can finish its work.</p>
-            </Confirm>
+            {workload.task ? (
+              <Button size="md" disabled={running || workload.summary === Summary.RUNNING} onClick={() => run("Run", () => change((id) => workloads.run({ change: id, target: targets[0] }, deadline())))}>
+                Run now
+              </Button>
+            ) : (
+              <Confirm
+                label="Restart"
+                title={`Restart ${name}?`}
+                confirm="Restart"
+                kind={blocked ? "ghost" : "primary"}
+                action={() => change((id) => workloads.restart({ change: id, targets }, deadline()))}
+                done={refresh}
+              >
+                <p>The workload gets a stop request first and can finish its work.</p>
+              </Confirm>
+            )}
             <Confirm label="Stop" title={`Stop ${name}?`} confirm="Stop" action={() => change((id) => workloads.stop({ change: id, targets }, deadline()))} done={refresh}>
-              <p>It stays stopped until somebody starts it, also after a restart of the node.</p>
+              <p>{workload.task ? "It does not run until somebody starts it again. A run that happens now ends." : "It stays stopped until somebody starts it, also after a restart of the node."}</p>
             </Confirm>
           </>
         )}

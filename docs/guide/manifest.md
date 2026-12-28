@@ -63,6 +63,7 @@ A workload has either `container` or `vm`.
 | `state` | | `running` or `stopped`. Without it, a new workload starts, and an existing one keeps its state. |
 | `stop_timeout` | `30s`, or `120s` for a VM | How long a graceful stop may take. A VM gets the shutdown request every 10 seconds until then. Firekeeper never forces the stop after it. |
 | `idle` | None | [Sleep when nobody uses the workload](#idle-workloads) |
+| `task` | None | `{ schedule: "30 3 * * *", timeout: 1h }` [runs the container at set times](tasks.md) instead of all the time. |
 | `route` | None | `{ host: notes.local, port: 8080 }` gives the workload an [address for the browser](routes.md). `public_port` or `public_host` [opens it to the internet](routes.md#open-an-app-to-the-internet). |
 | `backup` | None | `{ dump: [pg_dump, -U, postgres, app] }` saves the output of a command in each [backup](backup.md#databases). |
 | `ssh` | None | `{ user: dev, port: 22 }` allows `fk ssh`. The default port is 22. |

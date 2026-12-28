@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file firekeeper/v1/common.proto.
  */
 export const file_firekeeper_v1_common: GenFile = /*@__PURE__*/
-  fileDesc("ChpmaXJla2VlcGVyL3YxL2NvbW1vbi5wcm90bxINZmlyZWtlZXBlci52MSKtBQoOV29ya2xvYWRTdGF0dXMSEwoLd29ya2xvYWRfaWQYASABKAkSGwoTYWNjZXB0ZWRfZ2VuZXJhdGlvbhgCIAEoBBIbChNvYnNlcnZlZF9nZW5lcmF0aW9uGAMgASgEEhEKCWNvbnZlcmdlZBgEIAEoCBIrCgVzdGF0ZRgFIAEoDjIcLmZpcmVrZWVwZXIudjEuT2JzZXJ2ZWRTdGF0ZRIRCglyYXdfc3RhdGUYBiABKAkSJQoGaGVhbHRoGAcgASgOMhUuZmlyZWtlZXBlci52MS5IZWFsdGgSDgoGYWN0aW9uGAggASgJEg8KB2Jsb2NrZWQYCSABKAgSDgoGcmVhc29uGAogASgJEg4KBmRldGFpbBgLIAEoCRIUCgxvcGVyYXRpb25faWQYDCABKAkSEgoKcnVudGltZV9pZBgNIAEoCRIbChNpbnN0YW5jZV9nZW5lcmF0aW9uGA4gASgEEhEKCWV4aXRfY29kZRgPIAEoBRIuCgpzdGFydGVkX2F0GBAgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxpbWFnZV9kaWdlc3QYESABKAkSSgoPc2VjcmV0X3ZlcnNpb25zGBIgAygLMjEuZmlyZWtlZXBlci52MS5Xb3JrbG9hZFN0YXR1cy5TZWNyZXRWZXJzaW9uc0VudHJ5EhQKDG1lbW9yeV9ieXRlcxgTIAEoAxIVCg1pbWFnZV92b2x1bWVzGBQgAygJEhAKCGxlYXNlX2lkGBUgASgJEi8KC2F3YWtlX3VudGlsGBYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBo1ChNTZWNyZXRWZXJzaW9uc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoBDoCOAEikwUKCFdvcmtsb2FkEgoKAmlkGAEgASgJEg0KBXN0YWNrGAIgASgJEgwKBG5hbWUYAyABKAkSDAoEbm9kZRgEIAEoCRIpCgRraW5kGAUgASgOMhsuZmlyZWtlZXBlci52MS5Xb3JrbG9hZEtpbmQSLAoHZGVzaXJlZBgGIAEoDjIbLmZpcmVrZWVwZXIudjEuRGVzaXJlZFN0YXRlEhIKCmdlbmVyYXRpb24YByABKAQSJwoHc3VtbWFyeRgIIAEoDjIWLmZpcmVrZWVwZXIudjEuU3VtbWFyeRIOCgZhZHZpY2UYCSABKAkSLQoGc3RhdHVzGAogASgLMh0uZmlyZWtlZXBlci52MS5Xb3JrbG9hZFN0YXR1cxINCgVmcmVzaBgLIAEoCBImCgNhZ2UYDCABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SDQoFaW1hZ2UYDSABKAkSFAoMbWVtb3J5X2J5dGVzGA4gASgDEg8KB2hhc19zc2gYDyABKAgSFgoOc2VjcmV0X2NoYW5nZWQYECABKAgSDwoHd2FybmluZxgRIAEoCRIvCgxmcmVlemVfYWZ0ZXIYEiABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SEAoIc3NoX3VzZXIYFCABKAkSEAoIc3NoX3BvcnQYFSABKA0SCwoDdXJsGBYgASgJEi0KCnN0b3BfYWZ0ZXIYFyABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SEAoIaXNvbGF0ZWQYGCABKAgSEgoKcHVibGljX3VybBgaIAEoCRIWCg5wdWJsaWNfcHJvYmxlbRgbIAEoCRIQCghleGlzdGluZxgcIAEoCEoECBkQGiIcCgZDaGFuZ2USEgoKcmVxdWVzdF9pZBgBIAEoCSIlCgRQYWdlEg0KBWxpbWl0GAEgASgFEg4KBmJlZm9yZRgCIAEoBCp+CgxEZXNpcmVkU3RhdGUSHQoZREVTSVJFRF9TVEFURV9VTlNQRUNJRklFRBAAEhkKFURFU0lSRURfU1RBVEVfUlVOTklORxABEhkKFURFU0lSRURfU1RBVEVfU1RPUFBFRBACEhkKFURFU0lSRURfU1RBVEVfUkVNT1ZFRBADKqkCCg1PYnNlcnZlZFN0YXRlEh4KGk9CU0VSVkVEX1NUQVRFX1VOU1BFQ0lGSUVEEAASGgoWT0JTRVJWRURfU1RBVEVfVU5LTk9XThABEhoKFk9CU0VSVkVEX1NUQVRFX01JU1NJTkcQAhIaChZPQlNFUlZFRF9TVEFURV9DUkVBVEVEEAMSGgoWT0JTRVJWRURfU1RBVEVfU1RPUFBFRBAEEhoKFk9CU0VSVkVEX1NUQVRFX1JVTk5JTkcQBRIZChVPQlNFUlZFRF9TVEFURV9QQVVTRUQQBhIbChdPQlNFUlZFRF9TVEFURV9TVE9QUElORxAHEhoKFk9CU0VSVkVEX1NUQVRFX0NSQVNIRUQQCBIYChRPQlNFUlZFRF9TVEFURV9PVEhFUhAJKkoKBkhlYWx0aBIWChJIRUFMVEhfVU5TUEVDSUZJRUQQABISCg5IRUFMVEhfSEVBTFRIWRABEhQKEEhFQUxUSF9VTkhFQUxUSFkQAirLAQoHU3VtbWFyeRIXChNTVU1NQVJZX1VOU1BFQ0lGSUVEEAASEwoPU1VNTUFSWV9SVU5OSU5HEAESEwoPU1VNTUFSWV9TVE9QUEVEEAISEwoPU1VNTUFSWV9XT1JLSU5HEAMSEwoPU1VNTUFSWV9XQUlUSU5HEAQSFQoRU1VNTUFSWV9VTkhFQUxUSFkQBRITCg9TVU1NQVJZX0JMT0NLRUQQBhITCg9TVU1NQVJZX1VOS05PV04QBxISCg5TVU1NQVJZX0FTTEVFUBAIKmAKDFdvcmtsb2FkS2luZBIdChlXT1JLTE9BRF9LSU5EX1VOU1BFQ0lGSUVEEAASGwoXV09SS0xPQURfS0lORF9DT05UQUlORVIQARIUChBXT1JLTE9BRF9LSU5EX1ZNEAIqzQEKDENvbm5lY3Rpdml0eRIcChhDT05ORUNUSVZJVFlfVU5TUEVDSUZJRUQQABIYChRDT05ORUNUSVZJVFlfVU5LTk9XThABEhsKF0NPTk5FQ1RJVklUWV9SRUNPVkVSSU5HEAISFwoTQ09OTkVDVElWSVRZX09OTElORRADEhYKEkNPTk5FQ1RJVklUWV9TVEFMRRAEEhwKGENPTk5FQ1RJVklUWV9VTlJFQUNIQUJMRRAFEhkKFUNPTk5FQ1RJVklUWV9TTEVFUElORxAGKlAKBFJvbGUSFAoQUk9MRV9VTlNQRUNJRklFRBAAEg8KC1JPTEVfVklFV0VSEAESEQoNUk9MRV9PUEVSQVRPUhACEg4KClJPTEVfQURNSU4QA0JJWkdnaXRodWIuY29tL2tvZHlrZWJhYi9maXJla2VlcGVyL2ludGVybmFsL2dlbi9maXJla2VlcGVyL3YxO2ZpcmVrZWVwZXJ2MWIGcHJvdG8z", [file_google_protobuf_duration, file_google_protobuf_timestamp]);
+  fileDesc("ChpmaXJla2VlcGVyL3YxL2NvbW1vbi5wcm90bxINZmlyZWtlZXBlci52MSLWBQoOV29ya2xvYWRTdGF0dXMSEwoLd29ya2xvYWRfaWQYASABKAkSGwoTYWNjZXB0ZWRfZ2VuZXJhdGlvbhgCIAEoBBIbChNvYnNlcnZlZF9nZW5lcmF0aW9uGAMgASgEEhEKCWNvbnZlcmdlZBgEIAEoCBIrCgVzdGF0ZRgFIAEoDjIcLmZpcmVrZWVwZXIudjEuT2JzZXJ2ZWRTdGF0ZRIRCglyYXdfc3RhdGUYBiABKAkSJQoGaGVhbHRoGAcgASgOMhUuZmlyZWtlZXBlci52MS5IZWFsdGgSDgoGYWN0aW9uGAggASgJEg8KB2Jsb2NrZWQYCSABKAgSDgoGcmVhc29uGAogASgJEg4KBmRldGFpbBgLIAEoCRIUCgxvcGVyYXRpb25faWQYDCABKAkSEgoKcnVudGltZV9pZBgNIAEoCRIbChNpbnN0YW5jZV9nZW5lcmF0aW9uGA4gASgEEhEKCWV4aXRfY29kZRgPIAEoBRIuCgpzdGFydGVkX2F0GBAgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxpbWFnZV9kaWdlc3QYESABKAkSSgoPc2VjcmV0X3ZlcnNpb25zGBIgAygLMjEuZmlyZWtlZXBlci52MS5Xb3JrbG9hZFN0YXR1cy5TZWNyZXRWZXJzaW9uc0VudHJ5EhQKDG1lbW9yeV9ieXRlcxgTIAEoAxIVCg1pbWFnZV92b2x1bWVzGBQgAygJEhAKCGxlYXNlX2lkGBUgASgJEi8KC2F3YWtlX3VudGlsGBYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBInCgR0YXNrGBcgASgLMhkuZmlyZWtlZXBlci52MS5UYXNrU3RhdHVzGjUKE1NlY3JldFZlcnNpb25zRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgEOgI4ASKOAQoKVGFza1N0YXR1cxIrCgduZXh0X2F0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBItCgltaXNzZWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiQKBGxhc3QYAyABKAsyFi5maXJla2VlcGVyLnYxLlRhc2tSdW4iqgEKB1Rhc2tSdW4SLQoJd2FudGVkX2F0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpzdGFydGVkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtmaW5pc2hlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHcHJvYmxlbRgEIAEoCSJECgRUYXNrEhAKCHNjaGVkdWxlGAEgASgJEioKB3RpbWVvdXQYAiABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24itgUKCFdvcmtsb2FkEgoKAmlkGAEgASgJEg0KBXN0YWNrGAIgASgJEgwKBG5hbWUYAyABKAkSDAoEbm9kZRgEIAEoCRIpCgRraW5kGAUgASgOMhsuZmlyZWtlZXBlci52MS5Xb3JrbG9hZEtpbmQSLAoHZGVzaXJlZBgGIAEoDjIbLmZpcmVrZWVwZXIudjEuRGVzaXJlZFN0YXRlEhIKCmdlbmVyYXRpb24YByABKAQSJwoHc3VtbWFyeRgIIAEoDjIWLmZpcmVrZWVwZXIudjEuU3VtbWFyeRIOCgZhZHZpY2UYCSABKAkSLQoGc3RhdHVzGAogASgLMh0uZmlyZWtlZXBlci52MS5Xb3JrbG9hZFN0YXR1cxINCgVmcmVzaBgLIAEoCBImCgNhZ2UYDCABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SDQoFaW1hZ2UYDSABKAkSFAoMbWVtb3J5X2J5dGVzGA4gASgDEg8KB2hhc19zc2gYDyABKAgSFgoOc2VjcmV0X2NoYW5nZWQYECABKAgSDwoHd2FybmluZxgRIAEoCRIvCgxmcmVlemVfYWZ0ZXIYEiABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SEAoIc3NoX3VzZXIYFCABKAkSEAoIc3NoX3BvcnQYFSABKA0SCwoDdXJsGBYgASgJEi0KCnN0b3BfYWZ0ZXIYFyABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SEAoIaXNvbGF0ZWQYGCABKAgSEgoKcHVibGljX3VybBgaIAEoCRIWCg5wdWJsaWNfcHJvYmxlbRgbIAEoCRIQCghleGlzdGluZxgcIAEoCBIhCgR0YXNrGB0gASgLMhMuZmlyZWtlZXBlci52MS5UYXNrSgQIGRAaIhwKBkNoYW5nZRISCgpyZXF1ZXN0X2lkGAEgASgJIiUKBFBhZ2USDQoFbGltaXQYASABKAUSDgoGYmVmb3JlGAIgASgEKn4KDERlc2lyZWRTdGF0ZRIdChlERVNJUkVEX1NUQVRFX1VOU1BFQ0lGSUVEEAASGQoVREVTSVJFRF9TVEFURV9SVU5OSU5HEAESGQoVREVTSVJFRF9TVEFURV9TVE9QUEVEEAISGQoVREVTSVJFRF9TVEFURV9SRU1PVkVEEAMqqQIKDU9ic2VydmVkU3RhdGUSHgoaT0JTRVJWRURfU1RBVEVfVU5TUEVDSUZJRUQQABIaChZPQlNFUlZFRF9TVEFURV9VTktOT1dOEAESGgoWT0JTRVJWRURfU1RBVEVfTUlTU0lORxACEhoKFk9CU0VSVkVEX1NUQVRFX0NSRUFURUQQAxIaChZPQlNFUlZFRF9TVEFURV9TVE9QUEVEEAQSGgoWT0JTRVJWRURfU1RBVEVfUlVOTklORxAFEhkKFU9CU0VSVkVEX1NUQVRFX1BBVVNFRBAGEhsKF09CU0VSVkVEX1NUQVRFX1NUT1BQSU5HEAcSGgoWT0JTRVJWRURfU1RBVEVfQ1JBU0hFRBAIEhgKFE9CU0VSVkVEX1NUQVRFX09USEVSEAkqSgoGSGVhbHRoEhYKEkhFQUxUSF9VTlNQRUNJRklFRBAAEhIKDkhFQUxUSF9IRUFMVEhZEAESFAoQSEVBTFRIX1VOSEVBTFRIWRACKvIBCgdTdW1tYXJ5EhcKE1NVTU1BUllfVU5TUEVDSUZJRUQQABITCg9TVU1NQVJZX1JVTk5JTkcQARITCg9TVU1NQVJZX1NUT1BQRUQQAhITCg9TVU1NQVJZX1dPUktJTkcQAxITCg9TVU1NQVJZX1dBSVRJTkcQBBIVChFTVU1NQVJZX1VOSEVBTFRIWRAFEhMKD1NVTU1BUllfQkxPQ0tFRBAGEhMKD1NVTU1BUllfVU5LTk9XThAHEhIKDlNVTU1BUllfQVNMRUVQEAgSEQoNU1VNTUFSWV9SRUFEWRAJEhIKDlNVTU1BUllfRkFJTEVEEAoqYAoMV29ya2xvYWRLaW5kEh0KGVdPUktMT0FEX0tJTkRfVU5TUEVDSUZJRUQQABIbChdXT1JLTE9BRF9LSU5EX0NPTlRBSU5FUhABEhQKEFdPUktMT0FEX0tJTkRfVk0QAirNAQoMQ29ubmVjdGl2aXR5EhwKGENPTk5FQ1RJVklUWV9VTlNQRUNJRklFRBAAEhgKFENPTk5FQ1RJVklUWV9VTktOT1dOEAESGwoXQ09OTkVDVElWSVRZX1JFQ09WRVJJTkcQAhIXChNDT05ORUNUSVZJVFlfT05MSU5FEAMSFgoSQ09OTkVDVElWSVRZX1NUQUxFEAQSHAoYQ09OTkVDVElWSVRZX1VOUkVBQ0hBQkxFEAUSGQoVQ09OTkVDVElWSVRZX1NMRUVQSU5HEAYqUAoEUm9sZRIUChBST0xFX1VOU1BFQ0lGSUVEEAASDwoLUk9MRV9WSUVXRVIQARIRCg1ST0xFX09QRVJBVE9SEAISDgoKUk9MRV9BRE1JThADQklaR2dpdGh1Yi5jb20va29keWtlYmFiL2ZpcmVrZWVwZXIvaW50ZXJuYWwvZ2VuL2ZpcmVrZWVwZXIvdjE7ZmlyZWtlZXBlcnYxYgZwcm90bzM", [file_google_protobuf_duration, file_google_protobuf_timestamp]);
 
 /**
  * WorkloadStatus is one observation of the agent.
@@ -141,6 +141,13 @@ export type WorkloadStatus = Message<"firekeeper.v1.WorkloadStatus"> & {
    * @generated from field: google.protobuf.Timestamp awake_until = 22;
    */
   awakeUntil?: Timestamp | undefined;
+
+  /**
+   * Set only for a task.
+   *
+   * @generated from field: firekeeper.v1.TaskStatus task = 23;
+   */
+  task?: TaskStatus | undefined;
 };
 
 /**
@@ -149,6 +156,103 @@ export type WorkloadStatus = Message<"firekeeper.v1.WorkloadStatus"> & {
  */
 export const WorkloadStatusSchema: GenMessage<WorkloadStatus> = /*@__PURE__*/
   messageDesc(file_firekeeper_v1_common, 0);
+
+/**
+ * @generated from message firekeeper.v1.TaskStatus
+ */
+export type TaskStatus = Message<"firekeeper.v1.TaskStatus"> & {
+  /**
+   * Not set without a schedule.
+   *
+   * @generated from field: google.protobuf.Timestamp next_at = 1;
+   */
+  nextAt?: Timestamp | undefined;
+
+  /**
+   * The last time of the schedule without a run.
+   *
+   * @generated from field: google.protobuf.Timestamp missed_at = 2;
+   */
+  missedAt?: Timestamp | undefined;
+
+  /**
+   * The last run that ended.
+   *
+   * @generated from field: firekeeper.v1.TaskRun last = 3;
+   */
+  last?: TaskRun | undefined;
+};
+
+/**
+ * Describes the message firekeeper.v1.TaskStatus.
+ * Use `create(TaskStatusSchema)` to create a new message.
+ */
+export const TaskStatusSchema: GenMessage<TaskStatus> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_common, 1);
+
+/**
+ * @generated from message firekeeper.v1.TaskRun
+ */
+export type TaskRun = Message<"firekeeper.v1.TaskRun"> & {
+  /**
+   * The time of the schedule or of the request.
+   *
+   * @generated from field: google.protobuf.Timestamp wanted_at = 1;
+   */
+  wantedAt?: Timestamp | undefined;
+
+  /**
+   * Not set for a run that did not start.
+   *
+   * @generated from field: google.protobuf.Timestamp started_at = 2;
+   */
+  startedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp finished_at = 3;
+   */
+  finishedAt?: Timestamp | undefined;
+
+  /**
+   * Why the run failed, or empty.
+   *
+   * @generated from field: string problem = 4;
+   */
+  problem: string;
+};
+
+/**
+ * Describes the message firekeeper.v1.TaskRun.
+ * Use `create(TaskRunSchema)` to create a new message.
+ */
+export const TaskRunSchema: GenMessage<TaskRun> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_common, 2);
+
+/**
+ * Task is a container that runs to its end.
+ *
+ * @generated from message firekeeper.v1.Task
+ */
+export type Task = Message<"firekeeper.v1.Task"> & {
+  /**
+   * A cron expression in the local time of the node. Empty means only on request.
+   *
+   * @generated from field: string schedule = 1;
+   */
+  schedule: string;
+
+  /**
+   * @generated from field: google.protobuf.Duration timeout = 2;
+   */
+  timeout?: Duration | undefined;
+};
+
+/**
+ * Describes the message firekeeper.v1.Task.
+ * Use `create(TaskSchema)` to create a new message.
+ */
+export const TaskSchema: GenMessage<Task> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_common, 3);
 
 /**
  * Workload is the current view of one workload. It holds no secret value.
@@ -309,6 +413,13 @@ export type Workload = Message<"firekeeper.v1.Workload"> & {
    * @generated from field: bool existing = 28;
    */
   existing: boolean;
+
+  /**
+   * Set only for a task.
+   *
+   * @generated from field: firekeeper.v1.Task task = 29;
+   */
+  task?: Task | undefined;
 };
 
 /**
@@ -316,7 +427,7 @@ export type Workload = Message<"firekeeper.v1.Workload"> & {
  * Use `create(WorkloadSchema)` to create a new message.
  */
 export const WorkloadSchema: GenMessage<Workload> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_common, 1);
+  messageDesc(file_firekeeper_v1_common, 4);
 
 /**
  * Change identifies one change request. A retry uses the same request ID.
@@ -335,7 +446,7 @@ export type Change = Message<"firekeeper.v1.Change"> & {
  * Use `create(ChangeSchema)` to create a new message.
  */
 export const ChangeSchema: GenMessage<Change> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_common, 2);
+  messageDesc(file_firekeeper_v1_common, 5);
 
 /**
  * @generated from message firekeeper.v1.Page
@@ -359,7 +470,7 @@ export type Page = Message<"firekeeper.v1.Page"> & {
  * Use `create(PageSchema)` to create a new message.
  */
 export const PageSchema: GenMessage<Page> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_common, 3);
+  messageDesc(file_firekeeper_v1_common, 6);
 
 /**
  * @generated from enum firekeeper.v1.DesiredState
@@ -533,6 +644,20 @@ export enum Summary {
    * @generated from enum value: SUMMARY_ASLEEP = 8;
    */
   ASLEEP = 8,
+
+  /**
+   * A task that waits for its next run.
+   *
+   * @generated from enum value: SUMMARY_READY = 9;
+   */
+  READY = 9,
+
+  /**
+   * The last run of a task failed.
+   *
+   * @generated from enum value: SUMMARY_FAILED = 10;
+   */
+  FAILED = 10,
 }
 
 /**

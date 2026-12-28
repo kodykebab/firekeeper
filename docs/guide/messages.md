@@ -56,6 +56,7 @@ The service gets a POST request:
 
 - A node does not answer, or it cannot manage its containers.
 - An app is blocked, unhealthy, or has no volume.
+- A run of a [task](tasks.md) failed.
 - A backup failed, or the newest one is older than two days.
 
 You get no message about a host that goes to sleep, or a node with `fk node hold`. `fk status` and `fk events` show the details.

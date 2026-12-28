@@ -46,6 +46,10 @@ enum Summary {
   SUMMARY_BLOCKED = 6;
   SUMMARY_UNKNOWN = 7;
   SUMMARY_ASLEEP = 8;
+  // A task that waits for its next run.
+  SUMMARY_READY = 9;
+  // The last run of a task failed.
+  SUMMARY_FAILED = 10;
 }
 
 enum WorkloadKind {
@@ -102,6 +106,34 @@ message WorkloadStatus {
   string lease_id = 21;
   // Not set without a lease.
   google.protobuf.Timestamp awake_until = 22;
+  // Set only for a task.
+  TaskStatus task = 23;
+}
+
+message TaskStatus {
+  // Not set without a schedule.
+  google.protobuf.Timestamp next_at = 1;
+  // The last time of the schedule without a run.
+  google.protobuf.Timestamp missed_at = 2;
+  // The last run that ended.
+  TaskRun last = 3;
+}
+
+message TaskRun {
+  // The time of the schedule or of the request.
+  google.protobuf.Timestamp wanted_at = 1;
+  // Not set for a run that did not start.
+  google.protobuf.Timestamp started_at = 2;
+  google.protobuf.Timestamp finished_at = 3;
+  // Why the run failed, or empty.
+  string problem = 4;
+}
+
+// Task is a container that runs to its end.
+message Task {
+  // A cron expression in the local time of the node. Empty means only on request.
+  string schedule = 1;
+  google.protobuf.Duration timeout = 2;
 }
 
 // Workload is the current view of one workload. It holds no secret value.
@@ -145,6 +177,8 @@ message Workload {
   string public_problem = 27;
   // Another tool created the container, and Firekeeper only starts and stops it.
   bool existing = 28;
+  // Set only for a task.
+  Task task = 29;
 }
 
 // Change identifies one change request. A retry uses the same request ID.

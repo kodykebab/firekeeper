@@ -47,6 +47,8 @@ const (
 	WorkloadServiceStopProcedure = "/firekeeper.v1.WorkloadService/Stop"
 	// WorkloadServiceRestartProcedure is the fully-qualified name of the WorkloadService's Restart RPC.
 	WorkloadServiceRestartProcedure = "/firekeeper.v1.WorkloadService/Restart"
+	// WorkloadServiceRunProcedure is the fully-qualified name of the WorkloadService's Run RPC.
+	WorkloadServiceRunProcedure = "/firekeeper.v1.WorkloadService/Run"
 	// WorkloadServiceRetryProcedure is the fully-qualified name of the WorkloadService's Retry RPC.
 	WorkloadServiceRetryProcedure = "/firekeeper.v1.WorkloadService/Retry"
 	// WorkloadServiceResolveProcedure is the fully-qualified name of the WorkloadService's Resolve RPC.
@@ -76,6 +78,8 @@ type WorkloadServiceClient interface {
 	Start(context.Context, *connect.Request[v1.StartRequest]) (*connect.Response[v1.StartResponse], error)
 	Stop(context.Context, *connect.Request[v1.StopRequest]) (*connect.Response[v1.StopResponse], error)
 	Restart(context.Context, *connect.Request[v1.RestartRequest]) (*connect.Response[v1.RestartResponse], error)
+	// Runs a task now.
+	Run(context.Context, *connect.Request[v1.RunRequest]) (*connect.Response[v1.RunResponse], error)
 	Retry(context.Context, *connect.Request[v1.RetryRequest]) (*connect.Response[v1.RetryResponse], error)
 	Resolve(context.Context, *connect.Request[v1.ResolveRequest]) (*connect.Response[v1.ResolveResponse], error)
 	// Keeps an idle workload awake. The agent saves this, so it also holds without the controller.
@@ -124,6 +128,12 @@ func NewWorkloadServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(workloadServiceMethods.ByName("Restart")),
 			connect.WithClientOptions(opts...),
 		),
+		run: connect.NewClient[v1.RunRequest, v1.RunResponse](
+			httpClient,
+			baseURL+WorkloadServiceRunProcedure,
+			connect.WithSchema(workloadServiceMethods.ByName("Run")),
+			connect.WithClientOptions(opts...),
+		),
 		retry: connect.NewClient[v1.RetryRequest, v1.RetryResponse](
 			httpClient,
 			baseURL+WorkloadServiceRetryProcedure,
@@ -158,6 +168,7 @@ type workloadServiceClient struct {
 	start      *connect.Client[v1.StartRequest, v1.StartResponse]
 	stop       *connect.Client[v1.StopRequest, v1.StopResponse]
 	restart    *connect.Client[v1.RestartRequest, v1.RestartResponse]
+	run        *connect.Client[v1.RunRequest, v1.RunResponse]
 	retry      *connect.Client[v1.RetryRequest, v1.RetryResponse]
 	resolve    *connect.Client[v1.ResolveRequest, v1.ResolveResponse]
 	keepAwake  *connect.Client[v1.KeepAwakeRequest, v1.KeepAwakeResponse]
@@ -189,6 +200,11 @@ func (c *workloadServiceClient) Restart(ctx context.Context, req *connect.Reques
 	return c.restart.CallUnary(ctx, req)
 }
 
+// Run calls firekeeper.v1.WorkloadService.Run.
+func (c *workloadServiceClient) Run(ctx context.Context, req *connect.Request[v1.RunRequest]) (*connect.Response[v1.RunResponse], error) {
+	return c.run.CallUnary(ctx, req)
+}
+
 // Retry calls firekeeper.v1.WorkloadService.Retry.
 func (c *workloadServiceClient) Retry(ctx context.Context, req *connect.Request[v1.RetryRequest]) (*connect.Response[v1.RetryResponse], error) {
 	return c.retry.CallUnary(ctx, req)
@@ -216,6 +232,8 @@ type WorkloadServiceHandler interface {
 	Start(context.Context, *connect.Request[v1.StartRequest]) (*connect.Response[v1.StartResponse], error)
 	Stop(context.Context, *connect.Request[v1.StopRequest]) (*connect.Response[v1.StopResponse], error)
 	Restart(context.Context, *connect.Request[v1.RestartRequest]) (*connect.Response[v1.RestartResponse], error)
+	// Runs a task now.
+	Run(context.Context, *connect.Request[v1.RunRequest]) (*connect.Response[v1.RunResponse], error)
 	Retry(context.Context, *connect.Request[v1.RetryRequest]) (*connect.Response[v1.RetryResponse], error)
 	Resolve(context.Context, *connect.Request[v1.ResolveRequest]) (*connect.Response[v1.ResolveResponse], error)
 	// Keeps an idle workload awake. The agent saves this, so it also holds without the controller.
@@ -260,6 +278,12 @@ func NewWorkloadServiceHandler(svc WorkloadServiceHandler, opts ...connect.Handl
 		connect.WithSchema(workloadServiceMethods.ByName("Restart")),
 		connect.WithHandlerOptions(opts...),
 	)
+	workloadServiceRunHandler := connect.NewUnaryHandler(
+		WorkloadServiceRunProcedure,
+		svc.Run,
+		connect.WithSchema(workloadServiceMethods.ByName("Run")),
+		connect.WithHandlerOptions(opts...),
+	)
 	workloadServiceRetryHandler := connect.NewUnaryHandler(
 		WorkloadServiceRetryProcedure,
 		svc.Retry,
@@ -296,6 +320,8 @@ func NewWorkloadServiceHandler(svc WorkloadServiceHandler, opts ...connect.Handl
 			workloadServiceStopHandler.ServeHTTP(w, r)
 		case WorkloadServiceRestartProcedure:
 			workloadServiceRestartHandler.ServeHTTP(w, r)
+		case WorkloadServiceRunProcedure:
+			workloadServiceRunHandler.ServeHTTP(w, r)
 		case WorkloadServiceRetryProcedure:
 			workloadServiceRetryHandler.ServeHTTP(w, r)
 		case WorkloadServiceResolveProcedure:
@@ -331,6 +357,10 @@ func (UnimplementedWorkloadServiceHandler) Stop(context.Context, *connect.Reques
 
 func (UnimplementedWorkloadServiceHandler) Restart(context.Context, *connect.Request[v1.RestartRequest]) (*connect.Response[v1.RestartResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.WorkloadService.Restart is not implemented"))
+}
+
+func (UnimplementedWorkloadServiceHandler) Run(context.Context, *connect.Request[v1.RunRequest]) (*connect.Response[v1.RunResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.WorkloadService.Run is not implemented"))
 }
 
 func (UnimplementedWorkloadServiceHandler) Retry(context.Context, *connect.Request[v1.RetryRequest]) (*connect.Response[v1.RetryResponse], error) {

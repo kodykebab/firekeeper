@@ -164,6 +164,8 @@ func startState(workload store.Workload) (steady bool, failure string) {
 		return false, string(status.Reason) + " " + status.Detail
 	case !status.Converged:
 		return false, ""
+	case intent.Task != nil:
+		return true, ""
 	case status.Health == model.HealthUnhealthy && time.Since(status.Instance.StartedAt) > patience:
 		return false, "it is still not healthy after " + patience.String()
 	case intent.Health != nil:

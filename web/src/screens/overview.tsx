@@ -16,7 +16,7 @@ const load = async () => {
   return { nodes: nodeList.nodes, stacks: stackList.stacks, backups: backupList.stacks };
 };
 
-const troubled = [Summary.BLOCKED, Summary.UNHEALTHY];
+const troubled = [Summary.BLOCKED, Summary.UNHEALTHY, Summary.FAILED];
 
 function nodeProblem(node: Node): string {
   if (!node.approved) return "Compare the fingerprint, then approve the node.";

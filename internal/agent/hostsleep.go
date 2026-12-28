@@ -19,8 +19,8 @@ const (
 	suspendTimeout     = 30 * time.Second
 	// testAlarm is later than the time that the controller gives a wake test, so a failed test does not leave the host off.
 	testAlarm = 3 * time.Minute
-	// backupLead keeps the host awake when a backup would wake it soon.
-	backupLead = 10 * time.Minute
+	// wakeLead keeps the host awake when a backup or a task would wake it soon.
+	wakeLead = 10 * time.Minute
 	// maximumScanAge is two missed scans.
 	maximumScanAge = 90 * time.Second
 	// hostWakeTimeout is how long a visitor waits for a host that sleeps.
@@ -128,7 +128,7 @@ func suspendFailed(err error) *pb.SessionRequest {
 	return &pb.SessionRequest{Message: &pb.SessionRequest_SuspendFailed{SuspendFailed: &pb.SuspendFailed{Error: err.Error()}}}
 }
 
-// sleepObstacles names what needs the host now. Without obstacles, wakeAt is the time of the next backup, or zero.
+// sleepObstacles names what needs the host now. Without obstacles, wakeAt is the time of the next backup or task, or zero.
 func (s *session) sleepObstacles(ctx context.Context) (obstacles []string, wakeAt time.Time, err error) {
 	if s.suspender == nil {
 		return []string{"this agent cannot suspend its host"}, wakeAt, nil
@@ -157,14 +157,29 @@ func (s *session) sleepObstacles(ctx context.Context) (obstacles []string, wakeA
 	if err != nil {
 		return nil, wakeAt, err
 	}
-	if waits || !next.IsZero() && time.Until(next) < backupLead {
+	statuses, _ := s.engine.Statuses()
+	for _, status := range statuses {
+		if status.Task == nil || status.Task.NextAt.IsZero() {
+			continue
+		}
+		if time.Until(status.Task.NextAt) < wakeLead {
+			obstacles = append(obstacles, "a task starts soon")
+		}
+		if wakeAt.IsZero() || status.Task.NextAt.Before(wakeAt) {
+			wakeAt = status.Task.NextAt
+		}
+	}
+	if waits || !next.IsZero() && time.Until(next) < wakeLead {
 		obstacles = append(obstacles, "a backup or a restore runs or starts soon")
 	}
 	people, err := s.suspender.Obstacles(ctx)
 	if err != nil {
 		return nil, wakeAt, err
 	}
-	return append(obstacles, people...), next, nil
+	if !next.IsZero() && (wakeAt.IsZero() || next.Before(wakeAt)) {
+		wakeAt = next
+	}
+	return append(obstacles, people...), wakeAt, nil
 }
 
 // busyWorkloads names the workloads of Firekeeper that are not asleep or stopped.

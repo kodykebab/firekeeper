@@ -71,7 +71,7 @@ func FromStatus(status model.WorkloadStatus) *pb.WorkloadStatus {
 		RuntimeId: status.Instance.RuntimeID, InstanceGeneration: status.Instance.Generation, ExitCode: int32(status.Instance.ExitCode),
 		StartedAt: FromTime(status.Instance.StartedAt), ImageDigest: status.Instance.ImageDigest,
 		SecretVersions: status.Instance.Secrets, MemoryBytes: status.Instance.MemoryBytes, ImageVolumes: status.Instance.ImageVolumes,
-		LeaseId: status.LeaseID, AwakeUntil: FromTime(status.AwakeUntil),
+		LeaseId: status.LeaseID, AwakeUntil: FromTime(status.AwakeUntil), Task: fromTask(status.Task),
 	}
 }
 
@@ -82,7 +82,7 @@ func ToStatus(message *pb.WorkloadStatus) model.WorkloadStatus {
 		Converged: message.GetConverged(), State: Name[model.ObservedState](message.GetState(), "OBSERVED_STATE_"),
 		Health: Name[model.Health](message.GetHealth(), "HEALTH_"),
 		Action: message.GetAction(), Blocked: message.GetBlocked(), Reason: model.Reason(message.GetReason()), Detail: message.GetDetail(),
-		Operation: message.GetOperationId(), LeaseID: message.GetLeaseId(), AwakeUntil: ToTime(message.GetAwakeUntil()),
+		Operation: message.GetOperationId(), LeaseID: message.GetLeaseId(), AwakeUntil: ToTime(message.GetAwakeUntil()), Task: toTask(message.GetTask()),
 		Instance: model.Instance{
 			RuntimeID: message.GetRuntimeId(), WorkloadID: message.GetWorkloadId(), Generation: message.GetInstanceGeneration(),
 			RawState: message.GetRawState(), ExitCode: int(message.GetExitCode()), StartedAt: ToTime(message.GetStartedAt()), ImageDigest: message.GetImageDigest(),
@@ -94,6 +94,27 @@ func ToStatus(message *pb.WorkloadStatus) model.WorkloadStatus {
 	}
 	status.Instance.State = status.State
 	return status
+}
+
+func fromTask(task *model.TaskStatus) *pb.TaskStatus {
+	if task == nil {
+		return nil
+	}
+	message := &pb.TaskStatus{NextAt: FromTime(task.NextAt), MissedAt: FromTime(task.MissedAt)}
+	if last := task.Last; !last.WantedAt.IsZero() {
+		message.Last = &pb.TaskRun{WantedAt: FromTime(last.WantedAt), StartedAt: FromTime(last.StartedAt), FinishedAt: FromTime(last.FinishedAt), Problem: last.Problem}
+	}
+	return message
+}
+
+func toTask(message *pb.TaskStatus) *model.TaskStatus {
+	if message == nil {
+		return nil
+	}
+	last := message.GetLast()
+	return &model.TaskStatus{NextAt: ToTime(message.GetNextAt()), MissedAt: ToTime(message.GetMissedAt()), Last: model.TaskRun{
+		WantedAt: ToTime(last.GetWantedAt()), StartedAt: ToTime(last.GetStartedAt()), FinishedAt: ToTime(last.GetFinishedAt()), Problem: last.GetProblem(),
+	}}
 }
 
 // FromBuildLimits returns the message for the limits of a build.

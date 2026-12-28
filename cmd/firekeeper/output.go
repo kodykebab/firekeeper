@@ -89,6 +89,9 @@ func reason(workload *pb.Workload) string {
 	if workload.GetSecretChanged() && status.GetReason() == "" {
 		return "a secret changed, restart needed"
 	}
+	if workload.GetSummary() == pb.Summary_SUMMARY_FAILED {
+		return status.GetTask().GetLast().GetProblem()
+	}
 	if !workload.GetFresh() || status.GetReason() == "" {
 		return ""
 	}

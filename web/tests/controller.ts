@@ -104,8 +104,16 @@ export function clusterIn(condition: Condition): FakeController {
     advice: blocked ? "Run `fk deploy` with the source of the app." : "",
     status: blocked ? { state: ObservedState.MISSING, observedGeneration: 3n, blocked: true, reason: "NOT_DEPLOYED", detail: "nobody deployed this app yet" } : database.status,
   };
+  const cleanup = {
+    ...database, id: "w-cleanup", name: "cleanup", image: "ghcr.io/example/notes:1.4", summary: stale ? Summary.UNKNOWN : blocked ? Summary.FAILED : Summary.READY,
+    task: { schedule: "30 3 * * *", timeout: durationFromMs(60 * minute) },
+    status: {
+      state: ObservedState.STOPPED, observedGeneration: 3n, converged: true,
+      task: { nextAt: ago(-9 * 60 * minute), missedAt: blocked ? ago(39 * 60 * minute) : undefined, last: { wantedAt: ago(15 * 60 * minute), startedAt: ago(15 * 60 * minute), finishedAt: ago(14 * 60 * minute), problem: blocked ? "it ran longer than 1h0m0s" : "" } },
+    },
+  };
   const devbox = { ...database, id: "w-devbox", name: "devbox", kind: WorkloadKind.VM, image: "", memoryBytes: 0n, hasSsh: true, sshUser: "dev", sshPort: 22 };
-  const workloads = empty ? [] : [database, web, reports, shop, devbox];
+  const workloads = empty ? [] : [database, web, reports, shop, cleanup, devbox];
   const stack = {
     name: "notes", node: "arch", revision: 3n, workloads,
     volumes: [{ name: "notes-db", directory: "/srv/firekeeper/notes-db", filesystemUuid: "3f1c0b52-6a1e-4a6e-9f0e-0d9c5f1b7a11" }],

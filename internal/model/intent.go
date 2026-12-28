@@ -63,8 +63,10 @@ type Intent struct {
 	// StopAfter is the time in the freezer after which the agent stops the container. Zero means never.
 	StopAfter Duration `json:"stop_after,omitempty"`
 	Route     *Route   `json:"route,omitempty"`
+	// Task is set for a container that ends by itself.
+	Task *Task `json:"task,omitempty"`
 
-	// Restart goes up with each requested restart.
+	// Restart goes up with each requested restart, and with each requested run of a task.
 	Restart uint64 `json:"restart,omitempty"`
 	// ForceStop lets the agent kill the workload. Only an admin request sets it.
 	ForceStop bool `json:"force_stop,omitempty"`
@@ -189,6 +191,14 @@ func (i Intent) Isolated() bool {
 	return !i.IsVM() && !i.TakesOver() && !i.Container.LAN && (i.Container.Build != nil || i.Route != nil || i.Container.Isolate)
 }
 
+// TaskProblem returns why the workload cannot be a task, or "".
+func (i Intent) TaskProblem() string {
+	if i.IsVM() || i.TakesOver() || len(i.Container.Ports) > 0 || i.Health != nil || i.FreezeAfter != 0 || i.Route != nil || i.SSH != nil {
+		return "a task is a container without ports, health, idle, route and ssh"
+	}
+	return i.Task.Problem()
+}
+
 // SecretNames returns the names of the secrets that the workload needs.
 func (i Intent) SecretNames() []string {
 	if i.Container == nil {
@@ -246,6 +256,11 @@ func (i Intent) Validate() error {
 	}
 	if i.StopAfter != 0 && (i.StopAfter < 0 || i.FreezeAfter == 0) {
 		return fmt.Errorf("workload %s: only a container that freezes can stop when it is idle", i.WorkloadID)
+	}
+	if i.Task != nil {
+		if problem := i.TaskProblem(); problem != "" {
+			return fmt.Errorf("workload %s: %s", i.WorkloadID, problem)
+		}
 	}
 	if i.Route != nil && i.Route.Problem() != "" {
 		return fmt.Errorf("workload %s: %s", i.WorkloadID, i.Route.Problem())

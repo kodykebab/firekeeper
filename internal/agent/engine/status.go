@@ -14,6 +14,7 @@ func status(input planner.Input, decision planner.Decision, at time.Time) model.
 		Action: string(decision.Action), Blocked: decision.Action == planner.ActionBlock,
 		Reason: decision.Reason, Detail: decision.Detail, SampledAt: at,
 	}
+	result.Task = input.TaskStatus()
 	if input.Record.Operation != nil {
 		result.Operation = input.Record.Operation.ID
 	}
@@ -37,7 +38,7 @@ func status(input planner.Input, decision planner.Decision, at time.Time) model.
 	}
 	// An exit that nobody requested is a crash, also with exit code 0.
 	exited := result.State == model.ObservedStopped && result.Instance.Generation == input.Intent.InstanceGeneration()
-	if exited && !input.Intent.IsVM() && input.Intent.Desired == model.DesiredRunning && !input.Asleep() && input.Record.StopSentTo != result.Instance.RuntimeID {
+	if exited && input.Intent.Task == nil && !input.Intent.IsVM() && input.Intent.Desired == model.DesiredRunning && !input.Asleep() && input.Record.StopSentTo != result.Instance.RuntimeID {
 		result.State = model.ObservedCrashed
 	}
 	return result

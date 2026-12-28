@@ -54,6 +54,9 @@ func exportWorkload(entry Workload) workload {
 		exported := route(*intent.Route)
 		result.Route = &exported
 	}
+	if intent.Task != nil {
+		result.Task = &task{Schedule: intent.Task.Schedule, Timeout: duration(intent.Task.Timeout)}
+	}
 	if intent.SSH != nil {
 		result.SSH = &ssh{User: intent.SSH.User, Port: intent.SSH.Port}
 	}

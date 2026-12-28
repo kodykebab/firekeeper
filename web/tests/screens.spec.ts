@@ -24,6 +24,7 @@ const screens: { path: string; title: string; says: Record<Condition, string[]> 
     path: "/workloads/w-shop", title: "notes/shop",
     says: { fresh: ["9f2c41d07be3", "Current version", "Roll back", "fk deploy notes/shop"], stale: ["was running 47 min ago"], blocked: ["This app has no version yet", "NOT_DEPLOYED"], empty: ["w-shop does not exist"] },
   },
+  { path: "/workloads/w-cleanup", title: "notes/cleanup", says: { fresh: ["Ready", "next run", "30 3 * * *"], stale: ["Unknown"], blocked: ["Failed", "it ran longer than 1h0m0s", "Missed run"], empty: ["w-cleanup does not exist"] } },
   { path: "/apps", title: "Apps", says: { fresh: ["Memos", "PostgreSQL", "512 MiB", "25.2.0 to 26.11.3"], stale: ["Memos"], blocked: ["The old version and its data are back"], empty: ["The catalog is empty"] } },
   { path: "/idle", title: "Idle", says: { fresh: ["notes/reports", "82% · 137.8 h", "38 ms", "2.1 s"], stale: ["Unknown", "82% · 137.8 h"], blocked: ["notes/reports", "82% · 137.8 h"], empty: ["No workload sleeps"] } },
   { path: "/backups", title: "Backups", says: { fresh: ["Protected", "Not protected", "812 MiB", "/mnt/usb/backups on arch"], stale: ["Backup in progress"], blocked: ["Failed"], empty: ["No stack keeps data", "No target yet"] } },

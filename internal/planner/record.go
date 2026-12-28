@@ -41,6 +41,7 @@ type Record struct {
 	// Rejection is set when the container of this generation failed next to an older one.
 	Rejection *Rejection `json:"rejection,omitempty"`
 	Operation *Operation `json:"operation,omitempty"`
+	Task      TaskRecord `json:"task,omitzero"`
 }
 
 // Rejection names the older container that stays, and why the new one failed.
@@ -51,7 +52,7 @@ type Rejection struct {
 
 // ForNewGeneration returns the record with new limits. An unresolved operation stays.
 func (r Record) ForNewGeneration() Record {
-	return Record{CompletedRestart: r.CompletedRestart, FrozenID: r.FrozenID, FrozenForBackup: r.FrozenForBackup, Operation: r.Operation}
+	return Record{CompletedRestart: r.CompletedRestart, FrozenID: r.FrozenID, FrozenForBackup: r.FrozenForBackup, Operation: r.Operation, Task: r.Task}
 }
 
 // Reject notes that the new container failed and that the target of the decision stays.
@@ -114,6 +115,9 @@ func (r Record) Begin(id string, decision Decision, now time.Time) Record {
 	switch decision.Action {
 	case ActionStart:
 		r.Starts = append(recentStarts(r.Starts, now), now)
+		if !r.Task.WantedAt.IsZero() {
+			r.Task.RunID = decision.Target
+		}
 	case ActionFreeze:
 		r.FrozenID, r.FrozenAt, r.FrozenForBackup, r.RestingID = decision.Target, now, decision.ForBackup, ""
 	case ActionThaw:
@@ -166,6 +170,7 @@ func (r Record) Fail(message string, resolved bool, now time.Time) Record {
 		if r.Operation.Action == ActionStart && len(r.Starts) > 0 {
 			// The workload did not run, so this is no crash.
 			r.Starts = slices.Clone(r.Starts[:len(r.Starts)-1])
+			r.Task.RunID = ""
 		}
 		if r.Operation.Action == ActionFreeze {
 			r.FrozenID, r.FrozenForBackup = "", false // another tool was faster

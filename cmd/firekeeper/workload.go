@@ -144,6 +144,9 @@ func printWorkload(workload *pb.Workload) {
 	if workload.GetStopAfter() != nil {
 		add("Stops after", workload.GetStopAfter().AsDuration().String()+" of sleep")
 	}
+	if workload.GetTask() != nil {
+		rows = append(rows, taskRows(workload)...)
+	}
 	if workload.GetIsolated() {
 		add("Local network", "blocked")
 	}
@@ -153,6 +156,29 @@ func printWorkload(workload *pb.Workload) {
 	add("Next step", workload.GetAdvice())
 	add("Warning", workload.GetWarning())
 	table(rows...)
+}
+
+func taskRows(workload *pb.Workload) [][]string {
+	schedule := workload.GetTask().GetSchedule()
+	if schedule == "" {
+		schedule = "only on request"
+	}
+	rows := [][]string{{"Schedule", schedule}, {"Timeout", workload.GetTask().GetTimeout().AsDuration().String()}}
+	status := workload.GetStatus().GetTask()
+	if status.GetNextAt() != nil {
+		rows = append(rows, []string{"Next run", localTime(status.GetNextAt())})
+	}
+	if last := status.GetLast(); last != nil {
+		result := "complete"
+		if last.GetProblem() != "" {
+			result = "FAILED: " + last.GetProblem()
+		}
+		rows = append(rows, []string{"Last run", localTime(last.GetWantedAt()) + ", " + result})
+	}
+	if status.GetMissedAt() != nil {
+		rows = append(rows, []string{"Missed run", localTime(status.GetMissedAt())})
+	}
+	return rows
 }
 
 func publicAddress(workload *pb.Workload) string {
@@ -244,6 +270,16 @@ func stopCommand() *cobra.Command {
 func restartCommand() *cobra.Command {
 	return changeCommand("restart", "Stop and start workloads", func(ctx context.Context, c *client, workloads []*pb.Workload) ([]string, error) {
 		response, err := change(ctx, c, c.workloads.Restart, &pb.RestartRequest{Targets: targets(workloads)})
+		return response.GetJobIds(), err
+	})
+}
+
+func runCommand() *cobra.Command {
+	return changeCommand("run", "Run a task now", func(ctx context.Context, c *client, workloads []*pb.Workload) ([]string, error) {
+		if len(workloads) != 1 {
+			return nil, usageError("the command needs one task. Use STACK/WORKLOAD")
+		}
+		response, err := change(ctx, c, c.workloads.Run, &pb.RunRequest{Target: targets(workloads)[0]})
 		return response.GetJobIds(), err
 	})
 }

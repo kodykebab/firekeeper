@@ -18,7 +18,10 @@ import (
 	"github.com/kodykebab/firekeeper/internal/model"
 )
 
-const minimumIdle = 10 * time.Second
+const (
+	minimumIdle        = 10 * time.Second
+	defaultTaskTimeout = time.Hour
+)
 
 var (
 	namePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$`)
@@ -131,6 +134,12 @@ func (w workload) intent(d document) (model.Intent, error) {
 			return intent, errors.New("a route to an existing container needs container.lan: true, because Firekeeper cannot keep this container away from your local network")
 		}
 		intent.Route = &route
+	}
+	if w.Task != nil {
+		intent.Task = &model.Task{Schedule: w.Task.Schedule, Timeout: model.Duration(cmp.Or(time.Duration(w.Task.Timeout), defaultTaskTimeout))}
+		if problem := intent.TaskProblem(); problem != "" {
+			return intent, errors.New("task: " + problem)
+		}
 	}
 	return intent, w.setDependencies(&intent, d)
 }

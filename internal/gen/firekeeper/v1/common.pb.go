@@ -209,20 +209,26 @@ const (
 	Summary_SUMMARY_BLOCKED     Summary = 6
 	Summary_SUMMARY_UNKNOWN     Summary = 7
 	Summary_SUMMARY_ASLEEP      Summary = 8
+	// A task that waits for its next run.
+	Summary_SUMMARY_READY Summary = 9
+	// The last run of a task failed.
+	Summary_SUMMARY_FAILED Summary = 10
 )
 
 // Enum value maps for Summary.
 var (
 	Summary_name = map[int32]string{
-		0: "SUMMARY_UNSPECIFIED",
-		1: "SUMMARY_RUNNING",
-		2: "SUMMARY_STOPPED",
-		3: "SUMMARY_WORKING",
-		4: "SUMMARY_WAITING",
-		5: "SUMMARY_UNHEALTHY",
-		6: "SUMMARY_BLOCKED",
-		7: "SUMMARY_UNKNOWN",
-		8: "SUMMARY_ASLEEP",
+		0:  "SUMMARY_UNSPECIFIED",
+		1:  "SUMMARY_RUNNING",
+		2:  "SUMMARY_STOPPED",
+		3:  "SUMMARY_WORKING",
+		4:  "SUMMARY_WAITING",
+		5:  "SUMMARY_UNHEALTHY",
+		6:  "SUMMARY_BLOCKED",
+		7:  "SUMMARY_UNKNOWN",
+		8:  "SUMMARY_ASLEEP",
+		9:  "SUMMARY_READY",
+		10: "SUMMARY_FAILED",
 	}
 	Summary_value = map[string]int32{
 		"SUMMARY_UNSPECIFIED": 0,
@@ -234,6 +240,8 @@ var (
 		"SUMMARY_BLOCKED":     6,
 		"SUMMARY_UNKNOWN":     7,
 		"SUMMARY_ASLEEP":      8,
+		"SUMMARY_READY":       9,
+		"SUMMARY_FAILED":      10,
 	}
 )
 
@@ -457,7 +465,9 @@ type WorkloadStatus struct {
 	// The last request to keep the workload awake.
 	LeaseId string `protobuf:"bytes,21,opt,name=lease_id,json=leaseId,proto3" json:"lease_id,omitempty"`
 	// Not set without a lease.
-	AwakeUntil    *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=awake_until,json=awakeUntil,proto3" json:"awake_until,omitempty"`
+	AwakeUntil *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=awake_until,json=awakeUntil,proto3" json:"awake_until,omitempty"`
+	// Set only for a task.
+	Task          *TaskStatus `protobuf:"bytes,23,opt,name=task,proto3" json:"task,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -646,6 +656,201 @@ func (x *WorkloadStatus) GetAwakeUntil() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *WorkloadStatus) GetTask() *TaskStatus {
+	if x != nil {
+		return x.Task
+	}
+	return nil
+}
+
+type TaskStatus struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Not set without a schedule.
+	NextAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=next_at,json=nextAt,proto3" json:"next_at,omitempty"`
+	// The last time of the schedule without a run.
+	MissedAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=missed_at,json=missedAt,proto3" json:"missed_at,omitempty"`
+	// The last run that ended.
+	Last          *TaskRun `protobuf:"bytes,3,opt,name=last,proto3" json:"last,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TaskStatus) Reset() {
+	*x = TaskStatus{}
+	mi := &file_firekeeper_v1_common_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TaskStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TaskStatus) ProtoMessage() {}
+
+func (x *TaskStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_common_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TaskStatus.ProtoReflect.Descriptor instead.
+func (*TaskStatus) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_common_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *TaskStatus) GetNextAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.NextAt
+	}
+	return nil
+}
+
+func (x *TaskStatus) GetMissedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.MissedAt
+	}
+	return nil
+}
+
+func (x *TaskStatus) GetLast() *TaskRun {
+	if x != nil {
+		return x.Last
+	}
+	return nil
+}
+
+type TaskRun struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The time of the schedule or of the request.
+	WantedAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=wanted_at,json=wantedAt,proto3" json:"wanted_at,omitempty"`
+	// Not set for a run that did not start.
+	StartedAt  *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	FinishedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	// Why the run failed, or empty.
+	Problem       string `protobuf:"bytes,4,opt,name=problem,proto3" json:"problem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TaskRun) Reset() {
+	*x = TaskRun{}
+	mi := &file_firekeeper_v1_common_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TaskRun) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TaskRun) ProtoMessage() {}
+
+func (x *TaskRun) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_common_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TaskRun.ProtoReflect.Descriptor instead.
+func (*TaskRun) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_common_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *TaskRun) GetWantedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.WantedAt
+	}
+	return nil
+}
+
+func (x *TaskRun) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+func (x *TaskRun) GetFinishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return nil
+}
+
+func (x *TaskRun) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+// Task is a container that runs to its end.
+type Task struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A cron expression in the local time of the node. Empty means only on request.
+	Schedule      string               `protobuf:"bytes,1,opt,name=schedule,proto3" json:"schedule,omitempty"`
+	Timeout       *durationpb.Duration `protobuf:"bytes,2,opt,name=timeout,proto3" json:"timeout,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Task) Reset() {
+	*x = Task{}
+	mi := &file_firekeeper_v1_common_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Task) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Task) ProtoMessage() {}
+
+func (x *Task) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_common_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Task.ProtoReflect.Descriptor instead.
+func (*Task) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_common_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *Task) GetSchedule() string {
+	if x != nil {
+		return x.Schedule
+	}
+	return ""
+}
+
+func (x *Task) GetTimeout() *durationpb.Duration {
+	if x != nil {
+		return x.Timeout
+	}
+	return nil
+}
+
 // Workload is the current view of one workload. It holds no secret value.
 type Workload struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
@@ -686,14 +891,16 @@ type Workload struct {
 	// Why a public workload has no address yet, or what to do about it.
 	PublicProblem string `protobuf:"bytes,27,opt,name=public_problem,json=publicProblem,proto3" json:"public_problem,omitempty"`
 	// Another tool created the container, and Firekeeper only starts and stops it.
-	Existing      bool `protobuf:"varint,28,opt,name=existing,proto3" json:"existing,omitempty"`
+	Existing bool `protobuf:"varint,28,opt,name=existing,proto3" json:"existing,omitempty"`
+	// Set only for a task.
+	Task          *Task `protobuf:"bytes,29,opt,name=task,proto3" json:"task,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Workload) Reset() {
 	*x = Workload{}
-	mi := &file_firekeeper_v1_common_proto_msgTypes[1]
+	mi := &file_firekeeper_v1_common_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -705,7 +912,7 @@ func (x *Workload) String() string {
 func (*Workload) ProtoMessage() {}
 
 func (x *Workload) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_common_proto_msgTypes[1]
+	mi := &file_firekeeper_v1_common_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -718,7 +925,7 @@ func (x *Workload) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Workload.ProtoReflect.Descriptor instead.
 func (*Workload) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_common_proto_rawDescGZIP(), []int{1}
+	return file_firekeeper_v1_common_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Workload) GetId() string {
@@ -903,6 +1110,13 @@ func (x *Workload) GetExisting() bool {
 	return false
 }
 
+func (x *Workload) GetTask() *Task {
+	if x != nil {
+		return x.Task
+	}
+	return nil
+}
+
 // Change identifies one change request. A retry uses the same request ID.
 type Change struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -913,7 +1127,7 @@ type Change struct {
 
 func (x *Change) Reset() {
 	*x = Change{}
-	mi := &file_firekeeper_v1_common_proto_msgTypes[2]
+	mi := &file_firekeeper_v1_common_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -925,7 +1139,7 @@ func (x *Change) String() string {
 func (*Change) ProtoMessage() {}
 
 func (x *Change) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_common_proto_msgTypes[2]
+	mi := &file_firekeeper_v1_common_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -938,7 +1152,7 @@ func (x *Change) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Change.ProtoReflect.Descriptor instead.
 func (*Change) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_common_proto_rawDescGZIP(), []int{2}
+	return file_firekeeper_v1_common_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Change) GetRequestId() string {
@@ -959,7 +1173,7 @@ type Page struct {
 
 func (x *Page) Reset() {
 	*x = Page{}
-	mi := &file_firekeeper_v1_common_proto_msgTypes[3]
+	mi := &file_firekeeper_v1_common_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -971,7 +1185,7 @@ func (x *Page) String() string {
 func (*Page) ProtoMessage() {}
 
 func (x *Page) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_common_proto_msgTypes[3]
+	mi := &file_firekeeper_v1_common_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -984,7 +1198,7 @@ func (x *Page) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Page.ProtoReflect.Descriptor instead.
 func (*Page) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_common_proto_rawDescGZIP(), []int{3}
+	return file_firekeeper_v1_common_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Page) GetLimit() int32 {
@@ -1005,7 +1219,7 @@ var File_firekeeper_v1_common_proto protoreflect.FileDescriptor
 
 const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\n" +
-	"\x1afirekeeper/v1/common.proto\x12\rfirekeeper.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc0\a\n" +
+	"\x1afirekeeper/v1/common.proto\x12\rfirekeeper.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xef\a\n" +
 	"\x0eWorkloadStatus\x12\x1f\n" +
 	"\vworkload_id\x18\x01 \x01(\tR\n" +
 	"workloadId\x12/\n" +
@@ -1033,10 +1247,26 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\rimage_volumes\x18\x14 \x03(\tR\fimageVolumes\x12\x19\n" +
 	"\blease_id\x18\x15 \x01(\tR\aleaseId\x12;\n" +
 	"\vawake_until\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"awakeUntil\x1aA\n" +
+	"awakeUntil\x12-\n" +
+	"\x04task\x18\x17 \x01(\v2\x19.firekeeper.v1.TaskStatusR\x04task\x1aA\n" +
 	"\x13SecretVersionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xfb\x06\n" +
+	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xa6\x01\n" +
+	"\n" +
+	"TaskStatus\x123\n" +
+	"\anext_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x06nextAt\x127\n" +
+	"\tmissed_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bmissedAt\x12*\n" +
+	"\x04last\x18\x03 \x01(\v2\x16.firekeeper.v1.TaskRunR\x04last\"\xd4\x01\n" +
+	"\aTaskRun\x127\n" +
+	"\twanted_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\bwantedAt\x129\n" +
+	"\n" +
+	"started_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12;\n" +
+	"\vfinished_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"finishedAt\x12\x18\n" +
+	"\aproblem\x18\x04 \x01(\tR\aproblem\"W\n" +
+	"\x04Task\x12\x1a\n" +
+	"\bschedule\x18\x01 \x01(\tR\bschedule\x123\n" +
+	"\atimeout\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\atimeout\"\xa4\a\n" +
 	"\bWorkload\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05stack\x18\x02 \x01(\tR\x05stack\x12\x12\n" +
@@ -1068,7 +1298,8 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\n" +
 	"public_url\x18\x1a \x01(\tR\tpublicUrl\x12%\n" +
 	"\x0epublic_problem\x18\x1b \x01(\tR\rpublicProblem\x12\x1a\n" +
-	"\bexisting\x18\x1c \x01(\bR\bexistingJ\x04\b\x19\x10\x1a\"'\n" +
+	"\bexisting\x18\x1c \x01(\bR\bexisting\x12'\n" +
+	"\x04task\x18\x1d \x01(\v2\x13.firekeeper.v1.TaskR\x04taskJ\x04\b\x19\x10\x1a\"'\n" +
 	"\x06Change\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\"4\n" +
@@ -1094,7 +1325,7 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\x06Health\x12\x16\n" +
 	"\x12HEALTH_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eHEALTH_HEALTHY\x10\x01\x12\x14\n" +
-	"\x10HEALTH_UNHEALTHY\x10\x02*\xcb\x01\n" +
+	"\x10HEALTH_UNHEALTHY\x10\x02*\xf2\x01\n" +
 	"\aSummary\x12\x17\n" +
 	"\x13SUMMARY_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fSUMMARY_RUNNING\x10\x01\x12\x13\n" +
@@ -1104,7 +1335,10 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\x11SUMMARY_UNHEALTHY\x10\x05\x12\x13\n" +
 	"\x0fSUMMARY_BLOCKED\x10\x06\x12\x13\n" +
 	"\x0fSUMMARY_UNKNOWN\x10\a\x12\x12\n" +
-	"\x0eSUMMARY_ASLEEP\x10\b*`\n" +
+	"\x0eSUMMARY_ASLEEP\x10\b\x12\x11\n" +
+	"\rSUMMARY_READY\x10\t\x12\x12\n" +
+	"\x0eSUMMARY_FAILED\x10\n" +
+	"*`\n" +
 	"\fWorkloadKind\x12\x1d\n" +
 	"\x19WORKLOAD_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17WORKLOAD_KIND_CONTAINER\x10\x01\x12\x14\n" +
@@ -1137,7 +1371,7 @@ func file_firekeeper_v1_common_proto_rawDescGZIP() []byte {
 }
 
 var file_firekeeper_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_firekeeper_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_firekeeper_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_firekeeper_v1_common_proto_goTypes = []any{
 	(DesiredState)(0),             // 0: firekeeper.v1.DesiredState
 	(ObservedState)(0),            // 1: firekeeper.v1.ObservedState
@@ -1147,31 +1381,43 @@ var file_firekeeper_v1_common_proto_goTypes = []any{
 	(Connectivity)(0),             // 5: firekeeper.v1.Connectivity
 	(Role)(0),                     // 6: firekeeper.v1.Role
 	(*WorkloadStatus)(nil),        // 7: firekeeper.v1.WorkloadStatus
-	(*Workload)(nil),              // 8: firekeeper.v1.Workload
-	(*Change)(nil),                // 9: firekeeper.v1.Change
-	(*Page)(nil),                  // 10: firekeeper.v1.Page
-	nil,                           // 11: firekeeper.v1.WorkloadStatus.SecretVersionsEntry
-	(*timestamppb.Timestamp)(nil), // 12: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),   // 13: google.protobuf.Duration
+	(*TaskStatus)(nil),            // 8: firekeeper.v1.TaskStatus
+	(*TaskRun)(nil),               // 9: firekeeper.v1.TaskRun
+	(*Task)(nil),                  // 10: firekeeper.v1.Task
+	(*Workload)(nil),              // 11: firekeeper.v1.Workload
+	(*Change)(nil),                // 12: firekeeper.v1.Change
+	(*Page)(nil),                  // 13: firekeeper.v1.Page
+	nil,                           // 14: firekeeper.v1.WorkloadStatus.SecretVersionsEntry
+	(*timestamppb.Timestamp)(nil), // 15: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),   // 16: google.protobuf.Duration
 }
 var file_firekeeper_v1_common_proto_depIdxs = []int32{
 	1,  // 0: firekeeper.v1.WorkloadStatus.state:type_name -> firekeeper.v1.ObservedState
 	2,  // 1: firekeeper.v1.WorkloadStatus.health:type_name -> firekeeper.v1.Health
-	12, // 2: firekeeper.v1.WorkloadStatus.started_at:type_name -> google.protobuf.Timestamp
-	11, // 3: firekeeper.v1.WorkloadStatus.secret_versions:type_name -> firekeeper.v1.WorkloadStatus.SecretVersionsEntry
-	12, // 4: firekeeper.v1.WorkloadStatus.awake_until:type_name -> google.protobuf.Timestamp
-	4,  // 5: firekeeper.v1.Workload.kind:type_name -> firekeeper.v1.WorkloadKind
-	0,  // 6: firekeeper.v1.Workload.desired:type_name -> firekeeper.v1.DesiredState
-	3,  // 7: firekeeper.v1.Workload.summary:type_name -> firekeeper.v1.Summary
-	7,  // 8: firekeeper.v1.Workload.status:type_name -> firekeeper.v1.WorkloadStatus
-	13, // 9: firekeeper.v1.Workload.age:type_name -> google.protobuf.Duration
-	13, // 10: firekeeper.v1.Workload.freeze_after:type_name -> google.protobuf.Duration
-	13, // 11: firekeeper.v1.Workload.stop_after:type_name -> google.protobuf.Duration
-	12, // [12:12] is the sub-list for method output_type
-	12, // [12:12] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	15, // 2: firekeeper.v1.WorkloadStatus.started_at:type_name -> google.protobuf.Timestamp
+	14, // 3: firekeeper.v1.WorkloadStatus.secret_versions:type_name -> firekeeper.v1.WorkloadStatus.SecretVersionsEntry
+	15, // 4: firekeeper.v1.WorkloadStatus.awake_until:type_name -> google.protobuf.Timestamp
+	8,  // 5: firekeeper.v1.WorkloadStatus.task:type_name -> firekeeper.v1.TaskStatus
+	15, // 6: firekeeper.v1.TaskStatus.next_at:type_name -> google.protobuf.Timestamp
+	15, // 7: firekeeper.v1.TaskStatus.missed_at:type_name -> google.protobuf.Timestamp
+	9,  // 8: firekeeper.v1.TaskStatus.last:type_name -> firekeeper.v1.TaskRun
+	15, // 9: firekeeper.v1.TaskRun.wanted_at:type_name -> google.protobuf.Timestamp
+	15, // 10: firekeeper.v1.TaskRun.started_at:type_name -> google.protobuf.Timestamp
+	15, // 11: firekeeper.v1.TaskRun.finished_at:type_name -> google.protobuf.Timestamp
+	16, // 12: firekeeper.v1.Task.timeout:type_name -> google.protobuf.Duration
+	4,  // 13: firekeeper.v1.Workload.kind:type_name -> firekeeper.v1.WorkloadKind
+	0,  // 14: firekeeper.v1.Workload.desired:type_name -> firekeeper.v1.DesiredState
+	3,  // 15: firekeeper.v1.Workload.summary:type_name -> firekeeper.v1.Summary
+	7,  // 16: firekeeper.v1.Workload.status:type_name -> firekeeper.v1.WorkloadStatus
+	16, // 17: firekeeper.v1.Workload.age:type_name -> google.protobuf.Duration
+	16, // 18: firekeeper.v1.Workload.freeze_after:type_name -> google.protobuf.Duration
+	16, // 19: firekeeper.v1.Workload.stop_after:type_name -> google.protobuf.Duration
+	10, // 20: firekeeper.v1.Workload.task:type_name -> firekeeper.v1.Task
+	21, // [21:21] is the sub-list for method output_type
+	21, // [21:21] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_common_proto_init() }
@@ -1185,7 +1431,7 @@ func file_firekeeper_v1_common_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_firekeeper_v1_common_proto_rawDesc), len(file_firekeeper_v1_common_proto_rawDesc)),
 			NumEnums:      7,
-			NumMessages:   5,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

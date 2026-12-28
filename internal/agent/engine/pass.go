@@ -58,9 +58,10 @@ func (e *Engine) pass(ctx context.Context) time.Duration {
 	return next
 }
 
-// saveSeen saves the first healthy result of a run, which allows a later restart, and the end of a sleep.
+// saveSeen saves the first healthy result of a run, which allows a later restart, the end of a sleep, and the
+// progress of a task.
 func (e *Engine) saveSeen(ctx context.Context, workload *store.Workload, record planner.Record) error {
-	if workload.Record.HealthyID == record.HealthyID && workload.Record.HealthyStart.Equal(record.HealthyStart) && workload.Record.FrozenID == record.FrozenID && workload.Record.RestingID == record.RestingID {
+	if workload.Record.HealthyID == record.HealthyID && workload.Record.HealthyStart.Equal(record.HealthyStart) && workload.Record.FrozenID == record.FrozenID && workload.Record.RestingID == record.RestingID && workload.Record.Task == record.Task {
 		return nil
 	}
 	workload.Record = record
@@ -137,7 +138,7 @@ func (e *Engine) inputs(ctx context.Context, workloads []store.Workload, holds m
 		input.StoppingSince = e.trackStopping(input)
 		if input.Fresh {
 			input.Health = e.health(ctx, input)
-			input.Record = input.Record.SeenHealthy(input.Health, input.Instances, intent.InstanceGeneration()).SeenAwake(input.Instances)
+			input.Record = input.Record.SeenHealthy(input.Health, input.Instances, intent.InstanceGeneration()).SeenAwake(input.Instances).SeenTask(intent, input.Instances, seen.at)
 		}
 		e.applyStill(&input)
 		input.InUse = e.used(intent.WorkloadID) || workload.AwakeUntil.After(seen.at)
@@ -194,7 +195,7 @@ func (e *Engine) trackStopping(input planner.Input) time.Time {
 }
 
 func peer(input planner.Input) planner.Peer {
-	result := planner.Peer{Intent: input.Intent, Health: input.Health, Stopped: input.Fresh, Asleep: input.Asleep(), InUse: input.InUse, RestDue: input.RestDue()}
+	result := planner.Peer{Intent: input.Intent, Health: input.Health, Stopped: input.Fresh, Asleep: input.Asleep() || input.RestsAsTask(), InUse: input.InUse, RestDue: input.RestDue()}
 	for _, instance := range input.Instances {
 		switch instance.State {
 		case model.ObservedRunning:
@@ -219,7 +220,7 @@ func untilNext(input planner.Input, decision planner.Decision) time.Duration {
 	case model.ReasonSwitching:
 		at = input.NextSwitch()
 	default:
-		if at = input.NextSleep(); at.IsZero() || decision.Action != planner.ActionNone {
+		if at = input.NextChange(); at.IsZero() || decision.Action != planner.ActionNone {
 			return sweepInterval
 		}
 	}

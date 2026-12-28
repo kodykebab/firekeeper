@@ -70,6 +70,7 @@ func TestExportGivesTheSameStack(t *testing.T) {
 	stacks, err := Parse(strings.NewReader(strings.NewReplacer(
 		"      memory: 512Mi\n", "      memory: 512Mi\n      lan: true\n",
 		"    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: { freeze_after: 10m }\n    route: { host: notes-db.local, port: 5432 }\n    backup: { dump: [pg_dump, app] }\n",
+		"workloads:\n", "workloads:\n  report:\n    container: { image: example/report, memory: 64Mi }\n    depends_on: { db: healthy }\n    task: { schedule: \"30 3 * * 1-5\", timeout: 10m }\n",
 		"node: arch\n", "node: arch\nbackup: { target: nas, at: \"04:30\", exclude: [notes-db], keep: { daily: 2, weekly: 0, monthly: 1 }, freeze_limit: 5m }\n",
 	).Replace(readExample(t))))
 	if err != nil {
@@ -142,6 +143,11 @@ func TestRejected(t *testing.T) {
 		{"backup without an unknown volume", "node: arch\n", "node: arch\nbackup: { target: nas, exclude: [other] }\n", "not a declared volume", onlyParser},
 		{"dump without a target", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    backup: { dump: [pg_dump] }\n", "the stack needs `backup` with a target", onlyParser},
 		{"empty dump", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    backup: { dump: [] }\n", "backup", false},
+		{"task that is a vm", "    stop_timeout: 120s", "    task: {}", "a task is a container", onlyParser},
+		{"task with a check", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    task: {}\n", "a task is a container without", onlyParser},
+		{"task with an interval", "    health: { tcp: 5432 }\n", "    task: { schedule: \"@every 5m\" }\n", "cron expression with five fields", onlyParser},
+		{"task on a day that never comes", "    health: { tcp: 5432 }\n", "    task: { schedule: \"0 3 30 2 *\" }\n", "a day that does not exist", onlyParser},
+		{"task as a dependency", "    health: { tcp: 5432 }\n", "    task: { schedule: \"@daily\" }\n", "db is a task", onlyParser},
 		{"wrong version", "firekeeper/v1", "firekeeper/v2", "apiVersion must be", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {

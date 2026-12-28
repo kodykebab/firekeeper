@@ -18,6 +18,14 @@ func (c *Containers) Crash(workload string) {
 	})
 }
 
+// End ends the running container of a workload, as its own process would.
+func (c *Containers) End(workload string, exitCode int) {
+	c.change(workload, model.ObservedRunning, func(target *instance) {
+		target.exit()
+		target.ExitCode = exitCode
+	})
+}
+
 // Pause pauses the running container of a workload, as another tool would.
 func (c *Containers) Pause(workload string) {
 	c.change(workload, model.ObservedRunning, func(target *instance) {

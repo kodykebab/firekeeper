@@ -58,7 +58,7 @@ type instance struct {
 
 // exit ends the process of the container.
 func (i *instance) exit() {
-	i.State, i.RawState = model.ObservedStopped, "exited"
+	i.State, i.RawState, i.FinishedAt = model.ObservedStopped, "exited", time.Now()
 	for _, connection := range i.connections {
 		connection.Close()
 	}

@@ -63,6 +63,9 @@ func (c *Controller) workloadView(node store.Node, workload store.Workload, fact
 	if intent.StopAfter > 0 {
 		view.StopAfter = durationpb.New(time.Duration(intent.StopAfter))
 	}
+	if intent.Task != nil {
+		view.Task = &pb.Task{Schedule: intent.Task.Schedule, Timeout: durationpb.New(time.Duration(intent.Task.Timeout))}
+	}
 	status, at := workload.Status, workload.ObservedAt
 	live, fresh, found := c.fleet.observed(node.ID, intent.WorkloadID)
 	if found {
@@ -75,7 +78,7 @@ func (c *Controller) workloadView(node store.Node, workload store.Workload, fact
 	if !at.IsZero() {
 		view.Status, view.Age = wire.FromStatus(status), durationpb.New(time.Since(at))
 	}
-	if intent.Desired == model.DesiredRunning {
+	if intent.Desired == model.DesiredRunning && intent.Task == nil {
 		for name, version := range status.Instance.Secrets {
 			view.SecretChanged = view.SecretChanged || facts.secretVersions[name] > version
 		}
@@ -102,6 +105,11 @@ func summary(intent model.Intent, status model.WorkloadStatus, fresh, online boo
 		return pb.Summary_SUMMARY_BLOCKED
 	case status.Converged && intent.Desired == model.DesiredStopped:
 		return pb.Summary_SUMMARY_STOPPED
+	case status.Converged && intent.Desired == model.DesiredRunning && status.Task != nil && status.State != model.ObservedRunning:
+		if status.Task.Last.Problem != "" {
+			return pb.Summary_SUMMARY_FAILED
+		}
+		return pb.Summary_SUMMARY_READY
 	case status.Converged && intent.Desired == model.DesiredRunning && status.State != model.ObservedRunning:
 		return pb.Summary_SUMMARY_ASLEEP
 	case status.Converged && intent.Desired == model.DesiredRunning && status.Health == model.HealthUnhealthy:

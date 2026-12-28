@@ -243,6 +243,15 @@ test("a new channel sends its URL and forgets it", async ({ page }) => {
   await expect(dialog.getByLabel("URL")).toHaveValue("");
 });
 
+test("a task runs now", async ({ page }) => {
+  const controller = clusterIn("fresh").on(WorkloadService.method.run, () => ({ jobIds: ["j-run"] }));
+  await controller.attach(page);
+  await page.goto("/workloads/w-cleanup");
+  await expect(page.getByRole("button", { name: "Restart" })).toBeHidden();
+  await page.getByRole("button", { name: "Run now" }).click();
+  await expect.poll(() => controller.sent("Run")).toMatchObject([{ target: { workloadId: "w-cleanup", expectedGeneration: 3n } }]);
+});
+
 test("a channel for email sends only the fields of email", async ({ page }) => {
   const controller = clusterIn("empty").on(ChannelService.method.setChannel, () => ({}));
   await controller.attach(page);

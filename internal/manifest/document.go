@@ -35,6 +35,7 @@ type workload struct {
 	DependsOn   map[string]string `yaml:"depends_on,omitempty"`
 	Idle        *idle             `yaml:"idle,omitempty"`
 	Route       *route            `yaml:"route,omitempty"`
+	Task        *task             `yaml:"task,omitempty"`
 	State       string            `yaml:"state,omitempty"`
 	StopTimeout duration          `yaml:"stop_timeout,omitempty"`
 	Backup      *workloadBackup   `yaml:"backup,omitempty"`
@@ -43,6 +44,11 @@ type workload struct {
 type idle struct {
 	FreezeAfter duration `yaml:"freeze_after"`
 	StopAfter   duration `yaml:"stop_after,omitempty"`
+}
+
+type task struct {
+	Schedule string   `yaml:"schedule,omitempty"`
+	Timeout  duration `yaml:"timeout,omitempty"`
 }
 
 type route struct {

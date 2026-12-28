@@ -244,5 +244,9 @@ func (u *upgrade) waitUntil(ctx context.Context, check func() error) error {
 }
 
 func works(workload *pb.Workload) bool {
-	return workload.GetFresh() && (workload.GetSummary() == pb.Summary_SUMMARY_RUNNING || workload.GetSummary() == pb.Summary_SUMMARY_ASLEEP)
+	switch workload.GetSummary() {
+	case pb.Summary_SUMMARY_RUNNING, pb.Summary_SUMMARY_ASLEEP, pb.Summary_SUMMARY_READY, pb.Summary_SUMMARY_FAILED:
+		return workload.GetFresh()
+	}
+	return false
 }

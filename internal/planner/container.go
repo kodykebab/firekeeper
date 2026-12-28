@@ -19,6 +19,8 @@ func decideContainer(in Input) Decision {
 		return in.keepStopped()
 	case in.Still:
 		return in.holdStill()
+	case in.Intent.Task != nil:
+		return in.decideTask()
 	case in.Intent.TakesOver():
 		return in.decideExisting()
 	}
@@ -143,11 +145,13 @@ func (in Input) freezeAt(current model.Instance) time.Time {
 	return last.Add(time.Duration(in.Intent.FreezeAfter))
 }
 
-// NextSleep returns when time alone freezes a running container or stops a frozen one, or zero.
-func (in Input) NextSleep() time.Time {
+// NextChange returns when time alone freezes a running container, stops a frozen one or starts a task, or zero.
+func (in Input) NextChange() time.Time {
 	current := in.current()
 	var at time.Time
 	switch {
+	case in.Intent.Task != nil:
+		at = in.nextTask()
 	case in.InUse || current == nil:
 	case in.Intent.FreezeAfter > 0 && current.State == model.ObservedRunning:
 		at = in.freezeAt(*current)

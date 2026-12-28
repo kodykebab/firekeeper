@@ -80,7 +80,7 @@ func TestEveryProcedureNeedsARight(t *testing.T) {
 		"BackupService/ListBackups": true, "CatalogService/List": true, "CatalogService/ListUpdates": true,
 	}
 	forOperator := map[string]bool{
-		"WorkloadService/Start": true, "WorkloadService/Stop": true, "WorkloadService/Restart": true, "WorkloadService/Retry": true,
+		"WorkloadService/Start": true, "WorkloadService/Stop": true, "WorkloadService/Restart": true, "WorkloadService/Run": true, "WorkloadService/Retry": true,
 		"WorkloadService/KeepAwake": true, "AccessService/CreateTicket": true, "DeployService/Rollback": true, "BackupService/StartBackup": true, "NodeService/WakeHost": true,
 	}
 	denied := func(status int, text string) bool {

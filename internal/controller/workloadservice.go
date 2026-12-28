@@ -133,6 +133,27 @@ func (s workloadService) Restart(ctx context.Context, request *connect.Request[p
 			if intent.Desired != model.DesiredRunning {
 				return false, invalid("%s/%s is stopped. Use start", intent.Stack, intent.Name)
 			}
+			if intent.Task != nil {
+				return false, nil // its next run gets a new container anyway
+			}
+			intent.Restart++
+			return true, nil
+		},
+	})
+	return connect.NewResponse(response), err
+}
+
+func (s workloadService) Run(ctx context.Context, request *connect.Request[pb.RunRequest]) (*connect.Response[pb.RunResponse], error) {
+	response := &pb.RunResponse{}
+	err := s.changeWorkloads(ctx, request.Msg, response, &response.JobIds, workloadChange{
+		kind: "run", role: store.RoleOperator, targets: []*pb.Target{request.Msg.GetTarget()},
+		edit: func(intent *model.Intent) (bool, error) {
+			switch {
+			case intent.Task == nil:
+				return false, invalid("%s/%s is no task", intent.Stack, intent.Name)
+			case intent.Desired != model.DesiredRunning:
+				return false, invalid("%s/%s is stopped. Use start", intent.Stack, intent.Name)
+			}
 			intent.Restart++
 			return true, nil
 		},

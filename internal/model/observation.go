@@ -34,17 +34,19 @@ const (
 
 // Instance is one container or one VM that the runtime reports for a workload.
 type Instance struct {
-	RuntimeID   string        `json:"runtime_id"`
-	WorkloadID  string        `json:"workload_id"`
-	Authority   string        `json:"authority,omitempty"`
-	Generation  uint64        `json:"generation"` // zero for a VM
-	State       ObservedState `json:"state"`
-	RawState    string        `json:"raw_state"`
-	Reason      string        `json:"reason,omitempty"`
-	ExitCode    int           `json:"exit_code,omitempty"`
-	ProcessID   int           `json:"process_id,omitempty"`
-	StartedAt   time.Time     `json:"started_at,omitzero"`
-	ImageDigest string        `json:"image_digest,omitempty"`
+	RuntimeID  string        `json:"runtime_id"`
+	WorkloadID string        `json:"workload_id"`
+	Authority  string        `json:"authority,omitempty"`
+	Generation uint64        `json:"generation"` // zero for a VM
+	State      ObservedState `json:"state"`
+	RawState   string        `json:"raw_state"`
+	Reason     string        `json:"reason,omitempty"`
+	ExitCode   int           `json:"exit_code,omitempty"`
+	ProcessID  int           `json:"process_id,omitempty"`
+	StartedAt  time.Time     `json:"started_at,omitzero"`
+	// FinishedAt belongs to the last run of a container.
+	FinishedAt  time.Time `json:"finished_at,omitzero"`
+	ImageDigest string    `json:"image_digest,omitempty"`
 	// MemoryBytes is the maximum memory of a VM or of an existing container. The intent holds the limit of any other one.
 	MemoryBytes int64 `json:"memory_bytes,omitempty"`
 	// ImageVolumes are the paths that the image keeps in volumes of its own, because no mount of the

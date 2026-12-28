@@ -473,3 +473,42 @@ func (h *host) emptyVolume(directory string) {
 		return err == nil && len(left) == 0
 	})
 }
+
+// TestHostTask runs a task with a dependency, fails a run and stops one that takes too long.
+func TestHostTask(t *testing.T) {
+	h := newHost(t)
+	h.applyWorkloads("", shell("db", "sleep 1000", ", init: true")+
+		shell("job", "test -e /tmp/seen && exit 9; touch /tmp/seen", "")+
+		"    depends_on: { db: started }\n    task: {}\n"+
+		shell("slow", "sleep 1000", ", init: true")+"    task: { timeout: 2s }\n")
+	task := func(name string) *pb.Workload {
+		for _, workload := range h.stack(h.name).GetWorkloads() {
+			if workload.GetName() == name {
+				return workload
+			}
+		}
+		return nil
+	}
+	run := func(name, problem string) {
+		t.Helper()
+		before := task(name).GetStatus().GetTask().GetLast().GetFinishedAt()
+		if _, err := h.admin.workloads().Run(t.Context(), connect.NewRequest(&pb.RunRequest{
+			Change: change(), Target: &pb.Target{WorkloadId: task(name).GetId(), ExpectedGeneration: task(name).GetGeneration()},
+		})); err != nil {
+			t.Fatal(err)
+		}
+		h.waitFor("the end of "+name, func() bool {
+			last := task(name).GetStatus().GetTask().GetLast()
+			return last != nil && last.GetFinishedAt().AsTime() != before.AsTime()
+		})
+		if last := task(name).GetStatus().GetTask().GetLast(); last.GetProblem() != problem {
+			t.Errorf("%s: want the problem %q in %v", name, problem, last)
+		}
+	}
+	h.waitFor("two tasks that wait", func() bool {
+		return task("job").GetSummary() == pb.Summary_SUMMARY_READY && task("slow").GetSummary() == pb.Summary_SUMMARY_READY
+	})
+	run("job", "")
+	run("job", "") // a new container has no file of the last run
+	run("slow", "it ran longer than 2s")
+}
