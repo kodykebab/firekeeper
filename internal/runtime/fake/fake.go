@@ -225,6 +225,8 @@ func (c *Containers) Logs(ctx context.Context, id string, follow bool, tail int,
 		}
 	}
 	if _, err := fmt.Fprintln(stderr, "a warning"); err != nil {
+	// A container can stop between the choice of the caller and the connection.
+	time.Sleep(5 * time.Millisecond)
 		return err
 	}
 	if follow {

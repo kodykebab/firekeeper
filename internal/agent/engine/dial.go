@@ -23,25 +23,46 @@ func (e *Engine) Dial(ctx context.Context, workloadID string, port uint16) (net.
 			continue
 		}
 		done := e.use(workloadID)
-		status, err := e.awake(ctx, workloadID)
-		if err == nil {
-			var opened net.Conn
-			if opened, err = e.dialer(workload.Intent)(ctx, status.Instance.RuntimeID, port); err == nil {
-				return &usedConnection{opened, done}, nil
-			}
+		opened, err := e.dialServing(ctx, workload.Intent, port)
+		if err != nil {
+			done()
+			return nil, err
 		}
-		done()
-		return nil, err
+		return &usedConnection{opened, done}, nil
 	}
 	return nil, errors.New("this node has no such workload")
 }
 
-// awake waits until a frozen workload runs.
-func (e *Engine) awake(ctx context.Context, workloadID string) (model.WorkloadStatus, error) {
+// dialServing connects to the container that serves now. A new version can take over during the call, so after a failure it
+// looks again and tries that one.
+func (e *Engine) dialServing(ctx context.Context, intent model.Intent, port uint16) (net.Conn, error) {
+	status, err := e.awake(ctx, intent.WorkloadID, time.Time{})
+	if err != nil {
+		return nil, err
+	}
+	dial := e.dialer(intent)
+	opened, failed := dial(ctx, status.Instance.RuntimeID, port)
+	if failed == nil {
+		return opened, nil
+	}
+	looking, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	now := time.Now()
+	e.Wake()
+	latest, err := e.awake(looking, intent.WorkloadID, now)
+	if err != nil || latest.Instance.RuntimeID == status.Instance.RuntimeID {
+		return nil, failed
+	}
+	return dial(ctx, latest.Instance.RuntimeID, port)
+}
+
+// awake waits until a frozen workload runs, as seen after the given time.
+func (e *Engine) awake(ctx context.Context, workloadID string, after time.Time) (model.WorkloadStatus, error) {
 	for {
 		statuses, _ := e.Statuses()
 		status := statuses[workloadID]
 		switch {
+		case status.SampledAt.Before(after):
 		case status.State == model.ObservedRunning:
 			return status, nil
 		case status.State != model.ObservedPaused || status.Blocked:

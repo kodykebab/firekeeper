@@ -159,29 +159,33 @@ func (h *host) only() *pb.Workload { return h.stack(h.name).GetWorkloads()[0] }
 // TestHostAgentCrash covers acceptance test A05 for containers.
 func TestHostAgentCrash(t *testing.T) {
 	h := newHost(t)
-	h.applyWorkloads("", shell("web", "trap 'exit 0' TERM; while :; do sleep 0.1; done", ""))
+	const script = "trap 'exit 0' TERM; while :; do sleep 0.1; done"
+	volumes, _ := h.volume()
+	h.applyWorkloads(volumes, shell("db", script, ", mounts: [{ volume: data, path: /data }]")+shell("web", script, ""))
 	h.waitForSummary(h.name, pb.Summary_SUMMARY_RUNNING)
-	most := make(chan int)
+	db, web := h.stack(h.name).GetWorkloads()[0].GetId(), h.stack(h.name).GetWorkloads()[1].GetId()
+	most := make(chan map[string]int)
 	watching, stopWatching := context.WithCancel(t.Context())
 	go func() {
-		highest := 0
+		highest := map[string]int{}
 		for watching.Err() == nil {
-			running := 0
-			instances, err := h.runtime.List(watching)
+			running := map[string]int{}
+			instances, _ := h.runtime.List(watching)
 			for _, instance := range instances {
 				if instance.State == model.ObservedRunning {
-					running++
+					running[instance.WorkloadID]++
+					running[fmt.Sprint(instance.WorkloadID, instance.Generation)]++
 				}
 			}
-			if err == nil {
-				highest = max(highest, running)
+			for key, count := range running {
+				highest[key] = max(highest[key], count)
 			}
 			time.Sleep(20 * time.Millisecond)
 		}
 		most <- highest
 	}()
 	for range 15 {
-		if _, err := h.admin.workloads().Restart(t.Context(), connect.NewRequest(&pb.RestartRequest{Change: change(), Targets: []*pb.Target{target(h.only())}})); err != nil {
+		if _, err := h.admin.workloads().Restart(t.Context(), connect.NewRequest(&pb.RestartRequest{Change: change(), Targets: []*pb.Target{target(h.stack(h.name).GetWorkloads()[0]), target(h.stack(h.name).GetWorkloads()[1])}})); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(rand.N(1200 * time.Millisecond))
@@ -189,12 +193,20 @@ func TestHostAgentCrash(t *testing.T) {
 		h.start()
 	}
 	h.waitFor("the last generation runs alone", func() bool {
-		workload, instances := h.only(), h.instances()
-		return workload.GetSummary() == pb.Summary_SUMMARY_RUNNING && workload.GetGeneration() == 16 && len(instances) == 1 && instances[0].Generation == 16
+		for _, workload := range h.stack(h.name).GetWorkloads() {
+			if workload.GetSummary() != pb.Summary_SUMMARY_RUNNING || workload.GetGeneration() != 16 {
+				return false
+			}
+		}
+		instances := h.instances()
+		return len(instances) == 2 && instances[0].Generation == 16 && instances[1].Generation == 16
 	})
 	stopWatching()
-	if highest := <-most; highest != 1 {
-		t.Errorf("%d containers of one workload ran at the same time", highest)
+	for key, count := range <-most {
+		// The old and the new version of a workload with no volume run together during the switch.
+		if allowed := map[string]int{web: 2}[key]; count > max(allowed, 1) {
+			t.Errorf("%d containers of %s ran at the same time (db is %s, web is %s)", count, key, db, web)
+		}
 	}
 }
 

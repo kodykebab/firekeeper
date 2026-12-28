@@ -3,6 +3,7 @@ package engine
 import (
 	"io"
 	"net"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -74,7 +75,7 @@ func (n *node) checkKept(old string) {
 	n.checkRules()
 }
 
-// TestSwitchWithoutGap opens a connection every 100 ms while a good version replaces the old one.
+// TestSwitchWithoutGap opens connections all the time while a good version replaces the old one.
 func TestSwitchWithoutGap(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		n := newNode(t)
@@ -83,10 +84,19 @@ func TestSwitchWithoutGap(t *testing.T) {
 		n.want("web", version("example/web:1"))
 		time.Sleep(5 * time.Second)
 		n.want("web", version("example/web:2"))
-		for range 100 {
-			n.answers("web")
-			time.Sleep(100 * time.Millisecond)
+		var connections sync.WaitGroup
+		for range 500 {
+			connections.Go(func() {
+				connection, err := n.engine.Dial(t.Context(), "web", 80)
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				connection.Close()
+			})
+			time.Sleep(time.Millisecond)
 		}
+		connections.Wait()
 		n.checkRunning("web")
 	})
 }
