@@ -20,14 +20,15 @@ func desiredState(desired model.DesiredState) pb.DesiredState {
 type clusterFacts struct {
 	secretVersions map[string]uint64
 	router         *store.Node
+	cloudflare     *pb.Cloudflare
 }
 
-func readClusterFacts(tx *store.Tx) (clusterFacts, error) {
+func (c *Controller) readClusterFacts(tx *store.Tx) (clusterFacts, error) {
 	secrets, err := tx.Secrets()
 	if err != nil {
 		return clusterFacts{}, err
 	}
-	facts := clusterFacts{secretVersions: map[string]uint64{}}
+	facts := clusterFacts{secretVersions: map[string]uint64{}, cloudflare: c.publicNames.status.Load()}
 	for _, secret := range secrets {
 		facts.secretVersions[secret.Name] = secret.Version
 	}
@@ -52,9 +53,8 @@ func (c *Controller) workloadView(node store.Node, workload store.Workload, fact
 	if intent.Route != nil && facts.router != nil {
 		view.Url = routeURL(intent.Route.Host, facts.router.Information.RouterAddress)
 	}
-	if intent.Route != nil && intent.Route.PublicPort != 0 {
-		view.PublicPort = uint32(intent.Route.PublicPort)
-		view.PublicUrl = publicURL(intent.Route.PublicPort, facts.router)
+	if intent.Route != nil && intent.Route.IsPublic() {
+		view.PublicUrl, view.PublicProblem = publicAddress(*intent.Route, facts.router, facts.cloudflare)
 	}
 	if intent.FreezeAfter > 0 {
 		view.FreezeAfter = durationpb.New(time.Duration(intent.FreezeAfter))

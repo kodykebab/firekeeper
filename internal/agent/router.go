@@ -3,10 +3,13 @@ package agent
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -30,7 +33,11 @@ type routes struct {
 	published func(context.Context) ([]string, error)
 	// lastPublished stays while tailscaled gives no answer.
 	lastPublished []string
-	router        *router.Router
+	// publicSocket is the option PublicSocket.
+	publicSocket string
+	// tokenFile holds the token for cloudflared, which runs as its own service.
+	tokenFile string
+	router    *router.Router
 	// names is nil on a node that announces no names.
 	names  *mdns.Responder
 	key    identity.Key
@@ -42,6 +49,7 @@ type routes struct {
 func newRoutes(options Options, key identity.Key, database *store.Store, engine *engine.Engine) (*routes, error) {
 	r := &routes{
 		address: options.Router, listeners: options.PublicListeners, published: options.PublicAddresses,
+		publicSocket: options.PublicSocket, tokenFile: filepath.Join(options.Directory, "tunnel-token"),
 		key: key, store: database, engine: engine, log: options.Log,
 	}
 	if r.address == "" {
@@ -73,10 +81,10 @@ func (r *routes) publicAddresses(ctx context.Context) []string {
 }
 
 func (r *routes) save(ctx context.Context, message *pb.Routing) error {
-	routing := model.Routing{RouterKey: message.GetRouterKey()}
+	routing := model.Routing{RouterKey: message.GetRouterKey(), TunnelToken: message.GetTunnelToken()}
 	for _, target := range message.GetTargets() {
 		routing.Targets = append(routing.Targets, model.RouteTarget{
-			Host: target.GetHost(), PublicPort: uint16(target.GetPublicPort()), WorkloadID: target.GetWorkloadId(), NodeKey: target.GetNodeKey(), Addresses: target.GetAddresses(),
+			Host: target.GetHost(), PublicPort: uint16(target.GetPublicPort()), PublicHost: target.GetPublicHost(), WorkloadID: target.GetWorkloadId(), NodeKey: target.GetNodeKey(), Addresses: target.GetAddresses(),
 		})
 	}
 	if err := r.store.SaveRouting(ctx, routing); err != nil {
@@ -87,6 +95,9 @@ func (r *routes) save(ctx context.Context, message *pb.Routing) error {
 }
 
 func (r *routes) use(routing model.Routing) {
+	if err := r.saveToken(routing.TunnelToken); err != nil {
+		r.log.Error("the token for cloudflared cannot be saved", "error", err)
+	}
 	if r.router == nil {
 		return
 	}
@@ -101,6 +112,23 @@ func (r *routes) use(routing model.Routing) {
 		}
 	}
 	r.names.SetNames(names)
+}
+
+// saveToken writes only a new token, because each change restarts cloudflared.
+func (r *routes) saveToken(token string) error {
+	if token == "" {
+		if err := os.Remove(r.tokenFile); !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	if saved, err := os.ReadFile(r.tokenFile); err == nil && string(saved) == token {
+		return nil
+	}
+	if err := os.WriteFile(r.tokenFile+".new", []byte(token), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(r.tokenFile+".new", r.tokenFile)
 }
 
 // serve runs the router with the saved routes, so it also works without the controller.
@@ -121,6 +149,9 @@ func (r *routes) serve(ctx context.Context) {
 	for port, address := range r.listeners {
 		workers.Go(func() { r.keepListening(ctx, address, r.router.Public(port)) })
 	}
+	if r.publicSocket != "" {
+		workers.Go(func() { r.keepListening(ctx, r.publicSocket, r.router.Cloudflare()) })
+	}
 	r.keepListening(ctx, r.address, r.router)
 }
 
@@ -139,7 +170,11 @@ func (r *routes) keepListening(ctx context.Context, address string, handler http
 }
 
 func (r *routes) listen(ctx context.Context, address string, handler http.Handler) error {
-	listener, err := transport.Listen(ctx, address)
+	open := transport.Listen
+	if filepath.IsAbs(address) {
+		open = listenSocket
+	}
+	listener, err := open(ctx, address)
 	if err != nil {
 		return err
 	}
@@ -149,6 +184,21 @@ func (r *routes) listen(ctx context.Context, address string, handler http.Handle
 	}
 	defer context.AfterFunc(ctx, func() { server.Close() })()
 	return server.Serve(listener)
+}
+
+// listenSocket opens a socket for the group of the agent. The service of cloudflared is in this group.
+func listenSocket(ctx context.Context, path string) (net.Listener, error) {
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err // a crash leaves the old socket
+	}
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "unix", path)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Chmod(path, 0o660); err != nil {
+		return nil, errors.Join(err, listener.Close())
+	}
+	return listener, nil
 }
 
 // dial connects the router to a workload of any node.

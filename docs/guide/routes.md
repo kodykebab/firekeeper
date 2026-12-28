@@ -50,7 +50,22 @@ When another device already uses the name, the router does not announce it and w
 
 ## Open an app to the internet
 
-An app is private until its route names a public port. Then everybody on the internet can open it with HTTPS, through Tailscale Funnel. You need no domain, and your home router needs no open port.
+An app is private until its route has a public address. Then everybody on the internet can open it with HTTPS. Your home router needs no open port. There are two ways:
+
+| | [Tailscale Funnel](#with-tailscale-funnel) | [Cloudflare Tunnel](#with-your-own-domain-through-cloudflare) |
+| --- | --- | --- |
+| Address | `https://nas.example.ts.net` | `https://notes.example.com` |
+| Public apps | Three | As many as you need |
+| Your domain | Not needed | Needed, with its DNS at Cloudflare |
+| Who can read the traffic | Only your node | Cloudflare too |
+
+Know this before you open an app:
+
+- **Firekeeper adds no login.** Use only an app with its own login, or one that everybody may see. Keep it up to date.
+- **Strangers find the address soon.** Public lists of certificates name it. Their visits also wake a sleeping app.
+- The app gets the address of the visitor in `X-Forwarded-For`, and `https` in `X-Forwarded-Proto`.
+
+### With Tailscale Funnel
 
 1. Install [Tailscale](https://tailscale.com/download) 1.52 or newer on the node with the router, and connect the node with `sudo tailscale up`.
 2. Add `public_port` to the route and run `fk apply`. The plan warns you that the app is public:
@@ -75,13 +90,40 @@ Funnel has three ports, so a cluster can have three public apps:
 | `8443` | `https://nas.example.ts.net:8443` |
 | `10000` | `https://nas.example.ts.net:10000` |
 
-Know this before you open an app:
-
-- **Firekeeper adds no login.** Use only an app with its own login, or one that everybody may see. Keep it up to date.
-- **Strangers find the address soon.** The certificate puts the name of the node and of your Tailscale network in a public list. Their visits also wake a sleeping app.
-- The app gets the address of the visitor in `X-Forwarded-For`, and `https` in `X-Forwarded-Proto`.
+The certificate puts the name of the node and of your Tailscale network in a public list.
 
 To make the app private again, remove `public_port` and run `fk apply`. The router then answers strangers with "Nothing here". To close the port too, run `sudo tailscale funnel --https=443 off` on the node.
+
+### With your own domain through Cloudflare
+
+You need a Cloudflare account, and a domain that uses its DNS. The free plan is enough.
+
+1. Create an [API token](https://dash.cloudflare.com/profile/api-tokens) in your Cloudflare profile. Give it the account permission Cloudflare Tunnel Edit and the zone permissions Zone Read and DNS Edit. Limit it to one account and to the domains for your apps.
+2. Connect the cluster. The command asks for the token. You can also do this in the web UI under Settings.
+
+   ```sh
+   fk cloudflare connect
+   ```
+
+3. Install [cloudflared](https://pkg.cloudflare.com) 2025.4.0 or newer on the node with the router. Then run this there once:
+
+   ```sh
+   sudo firekeeper-agent-setup cloudflare
+   ```
+
+4. Add `public_host` to the route and run `fk apply`. The plan warns you that the app is public:
+
+   ```yaml
+   route: { host: notes.local, port: 8080, public_host: notes.example.com }
+   ```
+
+Within a minute, `fk show STACK/WORKLOAD` and the web UI show the public address. `fk cloudflare status` shows all names.
+
+- Firekeeper creates one tunnel and one DNS record for each name. When a name already has a record, Firekeeper leaves it alone and shows the problem.
+- Use a name directly below your domain, such as `notes.example.com`. The free certificate does not cover `notes.home.example.com`.
+- Cloudflare limits the size of an upload, and its terms for the free plan do not allow an app that mainly sends video or other large files.
+
+To make the app private again, remove `public_host` and run `fk apply`. The router refuses strangers at once, and Firekeeper deletes the DNS record. `fk cloudflare disconnect` deletes the tunnel, all its records and the saved token. Delete the API token in your Cloudflare profile too.
 
 ## Limits
 

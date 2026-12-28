@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Role } from "../gen/firekeeper/v1/common_pb";
 import type { Device, GrantEntry, Secret } from "../gen/firekeeper/v1/identity_pb";
 import type { Node } from "../gen/firekeeper/v1/node_pb";
-import { change, deadline, identities, ifAllowed, nodes, secrets, tailnet } from "../api";
+import { change, cloudflare, deadline, identities, ifAllowed, nodes, secrets, tailnet } from "../api";
+import { CloudflareAccount } from "../cloudflare";
 import { InviteDevice, RoleSelect } from "../invite";
 import { Loaded, useLive } from "../live";
 import { Command, Confirm, Facts, Rows, Screen, Section } from "../parts";
@@ -14,14 +15,15 @@ import { RemoteAccess } from "../tailnet";
 import { localTime, word } from "../words";
 
 const load = async () => {
-  const [me, deviceList, secretList, connection, nodeList] = await Promise.all([
+  const [me, deviceList, secretList, connection, account, nodeList] = await Promise.all([
     identities.whoAmI({}, deadline()),
     ifAllowed(identities.list({}, deadline())),
     ifAllowed(secrets.list({}, deadline())),
     ifAllowed(tailnet.get({}, deadline())),
+    ifAllowed(cloudflare.get({}, deadline())),
     nodes.list({}, deadline()),
   ]);
-  return { me, devices: deviceList?.devices, secrets: secretList?.secrets, tailnet: connection?.tailnet, nodes: nodeList.nodes };
+  return { me, devices: deviceList?.devices, secrets: secretList?.secrets, tailnet: connection?.tailnet, cloudflare: account?.cloudflare, nodes: nodeList.nodes };
 };
 
 export function SettingsScreen() {
@@ -33,6 +35,7 @@ export function SettingsScreen() {
           <>
             {data.devices && <Devices devices={data.devices} mine={data.me.device?.id ?? ""} refresh={live.refresh} />}
             {data.tailnet && <RemoteAccess status={data.tailnet} refresh={live.refresh} />}
+            {data.cloudflare && <CloudflareAccount status={data.cloudflare} refresh={live.refresh} />}
             {data.secrets && <Secrets secrets={data.secrets} refresh={live.refresh} />}
             <Snapshots nodes={data.nodes} />
             <Section title="Versions">

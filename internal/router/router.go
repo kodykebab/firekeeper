@@ -43,10 +43,12 @@ type Router struct {
 	backends map[entry]*backend
 }
 
-// entry is what chooses the workload: the host name at home, and only the port in the internet.
+// entry is what chooses the workload. Exactly one field is set. At home it is the host name. In the internet it is the
+// port of Tailscale Funnel or the host name in Cloudflare.
 type entry struct {
 	host       string
 	publicPort uint16
+	publicHost string
 }
 
 type backend struct {
@@ -69,13 +71,16 @@ func (r *Router) SetTargets(targets []model.RouteTarget) {
 		if old := r.backends[entry]; old != nil && reflect.DeepEqual(old.target, target) {
 			backends[entry] = old
 		} else {
-			backends[entry] = r.newBackend(target, entry.publicPort != 0)
+			backends[entry] = r.newBackend(target, entry.host == "")
 		}
 	}
 	for _, target := range targets {
 		use(entry{host: target.Host}, target)
 		if target.PublicPort != 0 {
 			use(entry{publicPort: target.PublicPort}, target)
+		}
+		if target.PublicHost != "" {
+			use(entry{publicHost: target.PublicHost}, target)
 		}
 	}
 	for entry, old := range r.backends {
@@ -88,11 +93,7 @@ func (r *Router) SetTargets(targets []model.RouteTarget) {
 
 // ServeHTTP answers the browsers at home.
 func (r *Router) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
-	host := request.Host
-	if name, _, err := net.SplitHostPort(host); err == nil {
-		host = name
-	}
-	r.serve(writer, request, entry{host: strings.ToLower(strings.TrimSuffix(host, "."))}, r.requests)
+	r.serve(writer, request, entry{host: hostName(request)}, r.requests)
 }
 
 // Public returns the handler for a port in the internet. It ignores the host name, because a stranger could write the
@@ -101,6 +102,31 @@ func (r *Router) Public(port uint16) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		r.serve(writer, request, entry{publicPort: port}, r.publicRequests)
 	})
+}
+
+// Cloudflare returns the handler for the requests of cloudflared. It knows only public names, because a stranger who takes
+// over the Cloudflare account could write the name of a private workload there.
+func (r *Router) Cloudflare() http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		host := hostName(request)
+		if request.Header.Get("X-Forwarded-Proto") == "http" {
+			http.Redirect(writer, request, "https://"+host+request.URL.RequestURI(), http.StatusPermanentRedirect)
+			return
+		}
+		request = request.Clone(request.Context())
+		// Cloudflare keeps the addresses that a visitor wrote in X-Forwarded-For, but not in this header.
+		request.Header.Set("X-Forwarded-For", request.Header.Get("Cf-Connecting-Ip"))
+		request.Header.Set("X-Forwarded-Proto", "https")
+		r.serve(writer, request, entry{publicHost: host}, r.publicRequests)
+	})
+}
+
+func hostName(request *http.Request) string {
+	host := request.Host
+	if name, _, err := net.SplitHostPort(host); err == nil {
+		host = name
+	}
+	return strings.ToLower(strings.TrimSuffix(host, "."))
 }
 
 func (r *Router) serve(writer http.ResponseWriter, request *http.Request, entry entry, requests chan struct{}) {
@@ -145,7 +171,7 @@ func (r *Router) newBackend(target model.RouteTarget, public bool) *backend {
 			request.Out.Host = request.In.Host
 			request.SetXForwarded()
 			if public {
-				// Only tailscaled connects here. It replaced what the visitor wrote in these headers.
+				// Only tailscaled and cloudflared connect here. These headers have no text of the visitor.
 				for _, header := range []string{"X-Forwarded-For", "X-Forwarded-Proto"} {
 					request.Out.Header[header] = request.In.Header[header]
 				}

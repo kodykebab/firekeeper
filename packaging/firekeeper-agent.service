@@ -16,6 +16,9 @@ RestartSec=2
 # must see the real state of each volume.
 NoNewPrivileges=yes
 RestrictSUIDSGID=yes
+# cloudflared finds the router here.
+RuntimeDirectory=firekeeper-agent
+RuntimeDirectoryMode=0750
 UMask=0077
 
 [Install]

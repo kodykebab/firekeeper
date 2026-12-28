@@ -247,7 +247,7 @@ func (s *agentSession) sendIntent(ctx context.Context) error {
 		if registry, err = s.imageRegistry(tx, s.node.ID); err != nil {
 			return err
 		}
-		if routing, err = routingFor(tx, s.node.ID); err != nil {
+		if routing, err = s.routingFor(tx, s.node.ID); err != nil {
 			return err
 		}
 		intent, err = s.nodeIntent(tx, s.node.ID)

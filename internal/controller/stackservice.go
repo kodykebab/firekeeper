@@ -160,7 +160,7 @@ func (s stackService) view(ctx context.Context, tx *store.Tx, name string) (*pb.
 	if err != nil {
 		return nil, err
 	}
-	facts, err := readClusterFacts(tx)
+	facts, err := s.readClusterFacts(tx)
 	if err != nil {
 		return nil, err
 	}

@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package firekeeper.v1;
+
+option go_package = "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1";
+
+// Workloads with a public host get their address through a Cloudflare Tunnel in the account of the user.
+service CloudflareService {
+  rpc Get(CloudflareServiceGetRequest) returns (CloudflareServiceGetResponse);
+  // Creates the tunnel. A repeat replaces the API key.
+  rpc Connect(CloudflareServiceConnectRequest) returns (CloudflareServiceConnectResponse);
+  // Deletes the tunnel and its names. The controller continues after a failure.
+  rpc Disconnect(CloudflareServiceDisconnectRequest) returns (CloudflareServiceDisconnectResponse);
+}
+
+message Cloudflare {
+  bool connected = 1;
+  // The disconnect is not complete yet.
+  bool leaving = 2;
+  // The domains that the API key may change.
+  repeated string domains = 3;
+  // The node with the router has a connection to Cloudflare.
+  bool online = 4;
+  repeated PublicName names = 5;
+  // Why the last look at the account failed.
+  string problem = 6;
+}
+
+message PublicName {
+  string host = 1;
+  // Why the name does not lead to the tunnel. Empty for a name that works.
+  string problem = 2;
+}
+
+message CloudflareServiceGetRequest {}
+
+message CloudflareServiceGetResponse {
+  Cloudflare cloudflare = 1;
+}
+
+message CloudflareServiceConnectRequest {
+  string api_key = 1 [debug_redact = true];
+}
+
+message CloudflareServiceConnectResponse {
+  Cloudflare cloudflare = 1;
+}
+
+message CloudflareServiceDisconnectRequest {}
+
+message CloudflareServiceDisconnectResponse {}

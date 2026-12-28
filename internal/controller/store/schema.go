@@ -145,4 +145,13 @@ CREATE TABLE passkeys (
 `, `
 ALTER TABLE nodes ADD COLUMN machine TEXT NOT NULL DEFAULT '{}';
 ALTER TABLE nodes ADD COLUMN refused_machine TEXT NOT NULL DEFAULT '{}';
+`, `
+CREATE TABLE cloudflare (
+	one INTEGER PRIMARY KEY CHECK (one = 1),
+	account_id TEXT NOT NULL,
+	tunnel_id TEXT NOT NULL,
+	api_key BLOB NOT NULL,
+	tunnel_token BLOB NOT NULL,
+	leaving INTEGER NOT NULL
+) STRICT;
 `}

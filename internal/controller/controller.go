@@ -41,10 +41,11 @@ type Controller struct {
 	epoch         uint64
 	// tailnetAddresses is nil until the state of the tailnet is known.
 	tailnetAddresses atomic.Pointer[[]string]
+	publicNames      publicNames
 }
 
-// Open loads the state of an initialized controller.
-func Open(configuration Configuration, tailnet Tailnet, log *slog.Logger) (*Controller, error) {
+// Open loads the state of an initialized controller. cloudflareURL is the address of the API of Cloudflare.
+func Open(configuration Configuration, tailnet Tailnet, cloudflareURL string, log *slog.Logger) (*Controller, error) {
 	key, err := identity.LoadKey(filepath.Join(configuration.Directory, keyFile))
 	if err != nil {
 		return nil, err
@@ -72,6 +73,7 @@ func Open(configuration Configuration, tailnet Tailnet, log *slog.Logger) (*Cont
 	return &Controller{
 		configuration: configuration, store: database, key: key, secrets: secrets, log: log, fleet: newFleet(),
 		snapshots: snapshots, tailnet: tailnet, epoch: authority.Epoch, metrics: history,
+		publicNames: publicNames{url: cloudflareURL},
 	}, nil
 }
 
@@ -106,6 +108,7 @@ func (c *Controller) Run(ctx context.Context) error {
 		c.tailnet.Run(ctx, newBrowserServer(c, api, web.Files()), fromTailnet(withPeerKey(api)), security)
 	})
 	workers.Go(func() { c.watchTailnet(ctx) })
+	workers.Go(func() { c.keepPublicNames(ctx) })
 	// Nothing writes into the directory after Run returns.
 	defer workers.Wait()
 	defer cancel()
@@ -140,6 +143,7 @@ func (c *Controller) api() http.Handler {
 	mux.Handle(pbconnect.NewAccessServiceHandler(accessService{c}, options...))
 	mux.Handle(pbconnect.NewSecretServiceHandler(secretService{c}, options...))
 	mux.Handle(pbconnect.NewTailnetServiceHandler(tailnetService{c}, options...))
+	mux.Handle(pbconnect.NewCloudflareServiceHandler(cloudflareService{c}, options...))
 	return mux
 }
 

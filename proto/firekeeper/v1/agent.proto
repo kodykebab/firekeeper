@@ -252,6 +252,8 @@ message Routing {
   bytes router_key = 1;
   // Only the router gets them.
   repeated RouteTarget targets = 2;
+  // Opens the Cloudflare Tunnel. Empty without one. Only the router gets it.
+  string tunnel_token = 3 [debug_redact = true];
 }
 
 message RouteTarget {
@@ -261,6 +263,8 @@ message RouteTarget {
   repeated string addresses = 4;
   // Zero for a route that is not public.
   uint32 public_port = 5;
+  // Empty for a route without a name in Cloudflare.
+  string public_host = 6;
 }
 
 // OpenBuild asks the agent to call Build.

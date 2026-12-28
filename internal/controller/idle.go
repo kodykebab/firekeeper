@@ -29,7 +29,7 @@ func (s metricsService) ListIdle(ctx context.Context, request *connect.Request[p
 	response := &pb.ListIdleResponse{}
 	nodeIDs := map[string]string{} // by workload ID
 	err := s.store.Read(ctx, func(tx *store.Tx) error {
-		facts, err := readClusterFacts(tx)
+		facts, err := s.readClusterFacts(tx)
 		if err != nil {
 			return err
 		}

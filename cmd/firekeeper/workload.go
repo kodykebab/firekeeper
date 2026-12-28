@@ -156,8 +156,8 @@ func printWorkload(workload *pb.Workload) {
 }
 
 func publicAddress(workload *pb.Workload) string {
-	if workload.GetPublicPort() != 0 && workload.GetPublicUrl() == "" {
-		return fmt.Sprintf("not open. Run `sudo firekeeper-agent-setup public %d` on the node with the router", workload.GetPublicPort())
+	if workload.GetPublicProblem() != "" {
+		return "not open. " + workload.GetPublicProblem()
 	}
 	return workload.GetPublicUrl()
 }

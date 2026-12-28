@@ -7,12 +7,15 @@ usage() {
 Usage: firekeeper-agent-setup podman|docker [libvirt]
        firekeeper-agent-setup router ADDRESS[:PORT]
        firekeeper-agent-setup public 443|8443|10000
+       firekeeper-agent-setup cloudflare
 
   podman    run containers with rootless Podman of the user firekeeper (recommended)
   docker    run containers with the Docker of this host
   libvirt   also manage existing VMs
   router    answer browsers for the whole cluster, on port 80 of the private address of this host
   public    let the internet reach the workload with this public_port, through Tailscale Funnel
+  cloudflare
+            let the internet reach the workloads with a public_host, through your Cloudflare account
 
 Access to Docker or libvirt gives the user firekeeper the same power as root on this host.
 EOF
@@ -112,6 +115,14 @@ setup_public() {
 	tailscale funnel --bg --https="$1" "$listener"
 }
 
+setup_cloudflare() {
+	grep -qs '^router:' $configuration || { echo "This host does not run the router. Run this on the node with the router." >&2; exit 1; }
+	command -v cloudflared >/dev/null || { echo "Install cloudflared first: https://pkg.cloudflare.com" >&2; exit 1; }
+	cloudflared tunnel run --help 2>&1 | grep -q -e --token-file || { echo "This cloudflared is too old. Install version 2025.4.0 or later." >&2; exit 1; }
+	systemctl enable --now firekeeper-tunnel.path firekeeper-tunnel.service
+	echo "The tunnel starts as soon as the cluster is connected. To connect it, run: fk cloudflare connect"
+}
+
 [ $# -ge 1 ] && [ $# -le 2 ] || usage
 [ "$(id -u)" = 0 ] || { echo "Run this as root." >&2; exit 1; }
 if [ "$1" = router ]; then
@@ -122,6 +133,11 @@ fi
 if [ "$1" = public ]; then
 	[ $# = 2 ] || usage
 	setup_public "$2"
+	exit
+fi
+if [ "$1" = cloudflare ]; then
+	[ $# = 1 ] || usage
+	setup_cloudflare
 	exit
 fi
 [ "${2:-libvirt}" = libvirt ] || usage

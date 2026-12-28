@@ -33,6 +33,7 @@ type cluster struct {
 	*testing.T
 	configuration controller.Configuration
 	tailnet       *fakeTailnet
+	cloudflareURL string
 	controllerKey identity.PublicKey
 	recovery      *age.X25519Identity
 	stop          func()
@@ -120,7 +121,7 @@ func (c *cluster) device(key identity.Key) device {
 
 func (c *cluster) startController() {
 	c.Helper()
-	running, err := controller.Open(c.configuration, c.tailnet, c.logger("controller"))
+	running, err := controller.Open(c.configuration, c.tailnet, c.cloudflareURL, c.logger("controller"))
 	if err != nil {
 		c.Fatal(err)
 	}

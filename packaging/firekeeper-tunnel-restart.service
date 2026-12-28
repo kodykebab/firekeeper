@@ -1,0 +1,7 @@
+[Unit]
+Description=Give the Cloudflare Tunnel its new token
+
+[Service]
+Type=oneshot
+# Without a token, this only stops the tunnel.
+ExecStart=systemctl restart firekeeper-tunnel.service

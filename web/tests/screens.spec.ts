@@ -27,7 +27,7 @@ const screens: { path: string; title: string; says: Record<Condition, string[]> 
   { path: "/idle", title: "Idle", says: { fresh: ["notes/reports", "82% · 137.8 h", "38 ms", "2.1 s"], stale: ["Unknown", "82% · 137.8 h"], blocked: ["notes/reports", "82% · 137.8 h"], empty: ["No workload sleeps"] } },
   { path: "/discovered", title: "Discovered", says: { fresh: ["immich", "Stop observing"], stale: ["was running 9 min ago"], blocked: ["Observe", "podman (alex) on arch did not answer"], empty: ["Nothing found"] } },
   { path: "/activity", title: "Activity", says: { fresh: ["restart requested"], stale: ["NODE_OFFLINE"], blocked: ["CRASH_LOOP"], empty: ["No jobs match", "No events match"] } },
-  { path: "/settings", title: "Settings", says: { fresh: ["laptop (this device)", "Viewer on stack notes", "firekeeper.example.ts.net", "fk upgrade --packages DIRECTORY"], stale: ["None", "The certificate failed"], blocked: ["Waits for approval", "Sign in to Tailscale"], empty: ["No secrets", "fk tailnet connect"] } },
+  { path: "/settings", title: "Settings", says: { fresh: ["laptop (this device)", "Viewer on stack notes", "firekeeper.example.ts.net", "The tunnel is online", "In Cloudflare", "fk upgrade --packages DIRECTORY"], stale: ["None", "The certificate failed", "Cloudflare does not answer"], blocked: ["Waits for approval", "Sign in to Tailscale", "The tunnel is offline", "A record with that host already exists"], empty: ["No secrets", "fk tailnet connect", "in your own domain"] } },
 ];
 
 for (const { path, title, says } of screens) {

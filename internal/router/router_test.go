@@ -125,6 +125,39 @@ func TestPublic(t *testing.T) {
 	}
 }
 
+// TestCloudflare checks the same for the names in Cloudflare.
+func TestCloudflare(t *testing.T) {
+	f := newFixture(t, func(writer http.ResponseWriter, request *http.Request) {
+		io.WriteString(writer, strings.Join([]string{request.Host, strings.Join(request.Header["X-Forwarded-For"], "|"), request.Header.Get("X-Forwarded-Proto")}, " "))
+	})
+	f.server = httptest.NewServer(f.router.Cloudflare())
+	t.Cleanup(f.server.Close)
+	f.router.SetTargets([]model.RouteTarget{{Host: "notes.local", PublicHost: "notes.example.com"}, {Host: "photos.local"}})
+	response, body := f.get("Notes.example.com", http.Header{
+		"X-Forwarded-For": {"10.9.9.9, 203.0.113.9"}, "Cf-Connecting-Ip": {"203.0.113.9"}, "X-Forwarded-Proto": {"https"},
+	})
+	if want := "Notes.example.com 203.0.113.9 https"; response.StatusCode != http.StatusOK || body != want {
+		t.Errorf("%d %q, want %q", response.StatusCode, body, want)
+	}
+	for _, host := range []string{"notes.local", "photos.local", ""} {
+		if response, _ := f.get(host, nil); response.StatusCode != http.StatusNotFound {
+			t.Errorf("%q answers %d in the internet", host, response.StatusCode)
+		}
+	}
+	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	request, _ := http.NewRequest(http.MethodGet, f.server.URL+"/list?all=1", nil)
+	request.Host = "notes.example.com"
+	request.Header.Set("X-Forwarded-Proto", "http")
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if target := response.Header.Get("Location"); response.StatusCode != http.StatusPermanentRedirect || target != "https://notes.example.com/list?all=1" {
+		t.Errorf("a request without HTTPS gets %d %q", response.StatusCode, target)
+	}
+}
+
 func TestFailures(t *testing.T) {
 	f := newFixture(t, func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) })
 	for host, want := range map[string]struct {

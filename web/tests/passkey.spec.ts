@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { IdentityService } from "../src/gen/firekeeper/v1/identity_pb";
+import { CloudflareService } from "../src/gen/firekeeper/v1/cloudflare_pb";
 import { TailnetService, TailnetState } from "../src/gen/firekeeper/v1/tailnet_pb";
 import { clusterIn, Refusal } from "./controller";
 import { expectUsable } from "./usable";
@@ -127,4 +128,25 @@ test("the controller connects to Tailscale from the settings", async ({ page }) 
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Connect" }).click();
   await expect(page.getByRole("link", { name: "Sign in to Tailscale" })).toHaveAttribute("href", "https://login.tailscale.com/a/0123456789ab");
+});
+
+test("the cluster connects to Cloudflare from the settings", async ({ page }) => {
+  let apiKey = "";
+  const controller = clusterIn("fresh")
+    .on(CloudflareService.method.get, () => ({ cloudflare: apiKey ? { connected: true, domains: ["example.com"] } : {} }))
+    .on(CloudflareService.method.connect, (request) => {
+      apiKey = request.apiKey;
+      return {};
+    });
+  await controller.attach(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Connect account" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Connect" }).click();
+  await expect(dialog.getByText("Enter an API key.")).toBeVisible();
+  await dialog.getByLabel("API key").fill("example-key");
+  await expectUsable(page);
+  await dialog.getByRole("button", { name: "Connect" }).click();
+  await expect(page.getByText("sudo firekeeper-agent-setup cloudflare")).toBeVisible();
+  expect(apiKey).toBe("example-key");
 });

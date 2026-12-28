@@ -58,6 +58,10 @@ var rules = map[string]rule{
 	pbconnect.TailnetServiceConnectProcedure:    {role: store.RoleAdmin},
 	pbconnect.TailnetServiceDisconnectProcedure: {role: store.RoleAdmin},
 
+	pbconnect.CloudflareServiceGetProcedure:        {role: store.RoleAdmin},
+	pbconnect.CloudflareServiceConnectProcedure:    {role: store.RoleAdmin},
+	pbconnect.CloudflareServiceDisconnectProcedure: {role: store.RoleAdmin},
+
 	pbconnect.SecretServiceSetProcedure:    {role: store.RoleAdmin},
 	pbconnect.SecretServiceListProcedure:   {role: store.RoleAdmin},
 	pbconnect.SecretServiceRemoveProcedure: {role: store.RoleAdmin},

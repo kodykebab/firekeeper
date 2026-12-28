@@ -94,8 +94,8 @@ function Status({ workload, receivedAt, refresh }: { workload: Workload; receive
       <WorkloadState workload={workload} receivedAt={receivedAt} />
       {workload.advice && <Notice kind="warning" title={status?.detail || "Blocked"} text={workload.advice} />}
       {workload.warning && <Notice kind="warning" title="Data outside a volume" text={workload.warning} />}
-      {workload.publicPort > 0 && !workload.publicUrl && (
-        <Notice kind="info" title="Not open to the internet yet" text={`Run \`sudo firekeeper-agent-setup public ${workload.publicPort}\` on the node with the router.`} />
+      {workload.publicProblem && (
+        <Notice kind="info" title="Not open to the internet yet" text={workload.publicProblem} />
       )}
       <Actions workload={workload} refresh={refresh} />
       <Facts

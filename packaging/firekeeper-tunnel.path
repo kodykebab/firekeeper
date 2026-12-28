@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch the token of the Cloudflare Tunnel
+
+[Path]
+PathChanged=/var/lib/firekeeper-agent/tunnel-token
+Unit=firekeeper-tunnel-restart.service
+
+[Install]
+WantedBy=multi-user.target

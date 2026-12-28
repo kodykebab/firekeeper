@@ -1,10 +1,12 @@
 package controller
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
@@ -32,7 +34,7 @@ func withRouter(tx *store.Tx, nodeIDs []string) ([]string, error) {
 }
 
 // routingFor tells a node which router may connect to it, and the router where the workloads are.
-func routingFor(tx *store.Tx, nodeID string) (*pb.Routing, error) {
+func (c *Controller) routingFor(tx *store.Tx, nodeID string) (*pb.Routing, error) {
 	nodes, err := tx.Nodes()
 	if err != nil {
 		return nil, err
@@ -61,20 +63,29 @@ func routingFor(tx *store.Tx, nodeID string) (*pb.Routing, error) {
 		}
 		message.Targets = append(message.Targets, &pb.RouteTarget{
 			Host: intent.Route.Host, WorkloadId: intent.WorkloadID, NodeKey: nodes[index].Key, Addresses: nodes[index].Information.Addresses,
-			PublicPort: uint32(intent.Route.PublicPort),
+			PublicPort: uint32(intent.Route.PublicPort), PublicHost: intent.Route.PublicHost,
 		})
 	}
-	return message, nil
+	tunnel, err := tx.Cloudflare()
+	if errors.Is(err, store.ErrNotFound) || tunnel.Leaving {
+		return message, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	token, err := c.secrets.open(tunnelTokenName, tunnel.TunnelToken)
+	message.TunnelToken = string(token)
+	return message, err
 }
 
-// checkRoutes makes sure that each host and each public port leads to one workload of the cluster.
+// checkRoutes makes sure that each host, public port and public host leads to one workload of the cluster.
 func (p *stackPlan) checkRoutes(tx *store.Tx) error {
 	workloads, err := tx.Workloads("")
 	if err != nil {
 		return err
 	}
 	owners, routed := map[string]string{}, ""
-	publicOwners, public := map[uint16]string{}, []model.Intent{}
+	publicOwners, public := map[string]string{}, []model.Intent{}
 	for _, intent := range p.together(workloads) {
 		if intent.Route == nil {
 			continue
@@ -84,15 +95,19 @@ func (p *stackPlan) checkRoutes(tx *store.Tx) error {
 			return invalid("%s and %s both use the route host %s", owner, name, intent.Route.Host)
 		}
 		owners[intent.Route.Host] = name
-		if port := intent.Route.PublicPort; port != 0 {
-			if owner, used := publicOwners[port]; used {
-				return invalid("%s and %s both use the public port %d", owner, name, port)
+		if intent.Route.IsPublic() {
+			entry := "host " + intent.Route.PublicHost
+			if port := intent.Route.PublicPort; port != 0 {
+				entry = fmt.Sprintf("port %d", port)
 			}
-			publicOwners[port] = name
+			if owner, used := publicOwners[entry]; used {
+				return invalid("%s and %s both use the public %s", owner, name, entry)
+			}
+			publicOwners[entry] = name
 		}
 		if intent.Stack == p.name {
 			routed = name
-			if intent.Route.PublicPort != 0 {
+			if intent.Route.IsPublic() {
 				public = append(public, intent)
 			}
 		}
@@ -107,28 +122,69 @@ func (p *stackPlan) checkRoutes(tx *store.Tx) error {
 		return err
 	}
 	for _, intent := range public {
-		p.warnings = append(p.warnings, publicWarning(intent, router))
+		p.warnings = append(p.warnings, publicWarning(intent, router, p.cloudflare))
 	}
 	return err
 }
 
-func publicWarning(intent model.Intent, router *store.Node) string {
-	port := intent.Route.PublicPort
+func publicWarning(intent model.Intent, router *store.Node, cloudflare *pb.Cloudflare) string {
 	warning := fmt.Sprintf("%s/%s is public. Everybody on the internet can open it", intent.Stack, intent.Name)
 	if !intent.Isolated() {
 		warning += ", and it can connect to your local network"
 	}
-	if address := publicURL(port, router); address != "" {
-		return warning + ". Its address is " + address
+	host := intent.Route.PublicHost
+	if domain := domainOf(host, cloudflare.GetDomains()); domain != "" && strings.Count(host, ".") > strings.Count(domain, ".")+1 {
+		warning += ". The free certificate of Cloudflare covers only one level below " + domain + ", so browsers can refuse " + host
 	}
-	return fmt.Sprintf("%s, as soon as you run `sudo firekeeper-agent-setup public %d` on %s", warning, port, router.Name)
+	address, problem := publicAddress(*intent.Route, router, cloudflare)
+	if problem != "" {
+		return warning + ", as soon as its address works. " + problem
+	}
+	return warning + ". Its address is " + address
 }
 
-// publicURL is empty while the router does not publish the port.
-func publicURL(port uint16, router *store.Node) string {
+// publicAddress returns where the internet finds a public workload, or what is missing.
+func publicAddress(route model.Route, router *store.Node, cloudflare *pb.Cloudflare) (address, problem string) {
 	if router == nil {
-		return ""
+		return "", "No node runs the router. Set `router` in the agent.yaml of one node."
 	}
+	if route.PublicHost != "" {
+		if problem := hostProblem(route.PublicHost, router, cloudflare); problem != "" {
+			return "", problem
+		}
+		return "https://" + route.PublicHost, ""
+	}
+	if address := funnelURL(route.PublicPort, router); address != "" {
+		return address, ""
+	}
+	return "", fmt.Sprintf("Run `sudo firekeeper-agent-setup public %d` on %s.", route.PublicPort, router.Name)
+}
+
+func hostProblem(host string, router *store.Node, cloudflare *pb.Cloudflare) string {
+	if cloudflare == nil {
+		return "The controller has not reached Cloudflare yet."
+	}
+	if !cloudflare.GetConnected() || cloudflare.GetLeaving() {
+		return "Run `fk cloudflare connect`."
+	}
+	index := slices.IndexFunc(cloudflare.GetNames(), func(name *pb.PublicName) bool { return name.GetHost() == host })
+	switch {
+	case index >= 0 && cloudflare.GetNames()[index].GetProblem() != "":
+		return cloudflare.GetNames()[index].GetProblem()
+	case index < 0 && cloudflare.GetProblem() != "":
+		return cloudflare.GetProblem() + "."
+	case domainOf(host, cloudflare.GetDomains()) == "":
+		return "No domain of the API key contains " + host + "."
+	case index < 0:
+		return "Firekeeper creates the name in Cloudflare."
+	case !cloudflare.GetOnline():
+		return "Run `sudo firekeeper-agent-setup cloudflare` on " + router.Name + "."
+	}
+	return ""
+}
+
+// funnelURL is empty while the router does not publish the port.
+func funnelURL(port uint16, router *store.Node) string {
 	for _, address := range router.Information.PublicAddresses {
 		host, number, err := net.SplitHostPort(address)
 		if err != nil || number != strconv.Itoa(int(port)) {

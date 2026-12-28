@@ -1,0 +1,28 @@
+[Unit]
+Description=Cloudflare Tunnel for the public apps of Firekeeper
+Documentation=https://github.com/kodykebab/firekeeper
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/var/lib/firekeeper-agent/tunnel-token
+
+[Service]
+ExecStart=cloudflared tunnel --no-autoupdate --no-prechecks --metrics 127.0.0.1:0 run --token-file %d/token
+LoadCredential=token:/var/lib/firekeeper-agent/tunnel-token
+Restart=always
+RestartSec=10
+# The Cloudflare account can send this program to any address. So it reaches the internet and the socket of the router,
+# but nothing on this host or in the local network.
+DynamicUser=yes
+SupplementaryGroups=firekeeper
+IPAddressDeny=localhost link-local multicast 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 fc00::/7
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# The resolver of this host is often in the local network.
+BindReadOnlyPaths=/usr/share/firekeeper/public-resolvers.conf:/etc/resolv.conf
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -677,10 +677,10 @@ type Workload struct {
 	StopAfter *durationpb.Duration `protobuf:"bytes,23,opt,name=stop_after,json=stopAfter,proto3" json:"stop_after,omitempty"`
 	// The container cannot connect to private addresses outside its stack.
 	Isolated bool `protobuf:"varint,24,opt,name=isolated,proto3" json:"isolated,omitempty"`
-	// The port of the router node that opens the workload to the internet. Zero for a private workload.
-	PublicPort uint32 `protobuf:"varint,25,opt,name=public_port,json=publicPort,proto3" json:"public_port,omitempty"`
-	// The address in the internet. Empty while the router node does not publish the port.
-	PublicUrl     string `protobuf:"bytes,26,opt,name=public_url,json=publicUrl,proto3" json:"public_url,omitempty"`
+	// The address in the internet. Empty for a private workload.
+	PublicUrl string `protobuf:"bytes,26,opt,name=public_url,json=publicUrl,proto3" json:"public_url,omitempty"`
+	// Why a public workload has no address yet, or what to do about it.
+	PublicProblem string `protobuf:"bytes,27,opt,name=public_problem,json=publicProblem,proto3" json:"public_problem,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -876,16 +876,16 @@ func (x *Workload) GetIsolated() bool {
 	return false
 }
 
-func (x *Workload) GetPublicPort() uint32 {
-	if x != nil {
-		return x.PublicPort
-	}
-	return 0
-}
-
 func (x *Workload) GetPublicUrl() string {
 	if x != nil {
 		return x.PublicUrl
+	}
+	return ""
+}
+
+func (x *Workload) GetPublicProblem() string {
+	if x != nil {
+		return x.PublicProblem
 	}
 	return ""
 }
@@ -1023,7 +1023,7 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"awakeUntil\x1aA\n" +
 	"\x13SecretVersionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xd3\x06\n" +
+	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xdf\x06\n" +
 	"\bWorkload\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05stack\x18\x02 \x01(\tR\x05stack\x12\x12\n" +
@@ -1051,11 +1051,10 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\x03url\x18\x16 \x01(\tR\x03url\x128\n" +
 	"\n" +
 	"stop_after\x18\x17 \x01(\v2\x19.google.protobuf.DurationR\tstopAfter\x12\x1a\n" +
-	"\bisolated\x18\x18 \x01(\bR\bisolated\x12\x1f\n" +
-	"\vpublic_port\x18\x19 \x01(\rR\n" +
-	"publicPort\x12\x1d\n" +
+	"\bisolated\x18\x18 \x01(\bR\bisolated\x12\x1d\n" +
 	"\n" +
-	"public_url\x18\x1a \x01(\tR\tpublicUrl\"'\n" +
+	"public_url\x18\x1a \x01(\tR\tpublicUrl\x12%\n" +
+	"\x0epublic_problem\x18\x1b \x01(\tR\rpublicProblemJ\x04\b\x19\x10\x1a\"'\n" +
 	"\x06Change\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\"4\n" +

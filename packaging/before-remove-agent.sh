@@ -4,5 +4,5 @@ set -e
 # calls it only for a removal. The workloads and the state directories stay.
 case "${1:-}" in
 	upgrade | failed-upgrade | deconfigure | 1) ;;
-	*) [ ! -d /run/systemd/system ] || systemctl disable --now firekeeper-agent.service 2>/dev/null || true ;;
+	*) [ ! -d /run/systemd/system ] || systemctl disable --now firekeeper-tunnel.path firekeeper-tunnel.service firekeeper-agent.service 2>/dev/null || true ;;
 esac

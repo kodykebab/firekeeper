@@ -64,6 +64,10 @@ nfpms:
       - { src: packaging/firekeeper-agent.service, dst: /usr/lib/systemd/system/firekeeper-agent.service }
       - { src: packaging/firekeeper-agent.sysusers, dst: /usr/lib/sysusers.d/firekeeper-agent.conf }
       - { src: packaging/firekeeper-agent.tmpfiles, dst: /usr/lib/tmpfiles.d/firekeeper-agent.conf }
+      - { src: packaging/firekeeper-tunnel.service, dst: /usr/lib/systemd/system/firekeeper-tunnel.service }
+      - { src: packaging/firekeeper-tunnel.path, dst: /usr/lib/systemd/system/firekeeper-tunnel.path }
+      - { src: packaging/firekeeper-tunnel-restart.service, dst: /usr/lib/systemd/system/firekeeper-tunnel-restart.service }
+      - { src: packaging/public-resolvers.conf, dst: /usr/share/firekeeper/public-resolvers.conf }
       - { src: packaging/firekeeper-agent-setup, dst: /usr/bin/firekeeper-agent-setup, file_info: { mode: 0755 } }
     scripts: { postinstall: packaging/after-install.sh, preremove: packaging/before-remove-agent.sh }
     archlinux: { scripts: { postupgrade: packaging/after-install.sh } }

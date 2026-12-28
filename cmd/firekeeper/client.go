@@ -53,6 +53,7 @@ type client struct {
 	discovery  pbconnect.DiscoveryServiceClient
 	metrics    pbconnect.MetricsServiceClient
 	tailnet    pbconnect.TailnetServiceClient
+	cloudflare pbconnect.CloudflareServiceClient
 }
 
 // home returns the directory with the key and the controller of this device.
@@ -137,6 +138,7 @@ func newClient() (*client, error) {
 		discovery:  pbconnect.NewDiscoveryServiceClient(connection, remote.URL),
 		metrics:    pbconnect.NewMetricsServiceClient(connection, remote.URL),
 		tailnet:    pbconnect.NewTailnetServiceClient(connection, remote.URL),
+		cloudflare: pbconnect.NewCloudflareServiceClient(connection, remote.URL),
 	}, nil
 }
 

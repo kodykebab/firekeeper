@@ -161,6 +161,8 @@ type Options struct {
 	PublicListeners map[uint16]string
 	// PublicAddresses returns the addresses in the internet that lead to these listeners.
 	PublicAddresses func(context.Context) ([]string, error)
+	// PublicSocket is where cloudflared reaches the router. An empty path turns it off.
+	PublicSocket string
 }
 
 // Run works until the context ends. Workloads keep running after it.

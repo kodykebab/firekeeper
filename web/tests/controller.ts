@@ -7,10 +7,11 @@ import { DeployService } from "../src/gen/firekeeper/v1/deploy_pb";
 import { IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
 import { DiscoveryService, MetricsService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
 import { PlannedChange, StackService } from "../src/gen/firekeeper/v1/stack_pb";
+import { CloudflareService } from "../src/gen/firekeeper/v1/cloudflare_pb";
 import { TailnetService, TailnetState } from "../src/gen/firekeeper/v1/tailnet_pb";
 import { EventService, JobService, JobState, WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
 
-const services = [StackService, WorkloadService, DeployService, NodeService, DiscoveryService, MetricsService, JobService, EventService, IdentityService, SecretService, TailnetService];
+const services = [StackService, WorkloadService, DeployService, NodeService, DiscoveryService, MetricsService, JobService, EventService, IdentityService, SecretService, TailnetService, CloudflareService];
 
 export type Condition = "fresh" | "stale" | "blocked" | "empty";
 
@@ -79,7 +80,7 @@ export function clusterIn(condition: Condition): FakeController {
   };
   const web = {
     ...database, id: "w-web", name: "web", image: "ghcr.io/example/notes:1.4", memoryBytes: 256n << 20n, hasSsh: false, url: "http://notes.local", isolated: true,
-    publicPort: 443, publicUrl: blocked ? "" : "https://nas.example.ts.net",
+    publicUrl: blocked ? "" : "https://nas.example.ts.net", publicProblem: blocked ? "Run `sudo firekeeper-agent-setup public 443` on nas." : "",
     summary: stale ? Summary.UNKNOWN : blocked ? Summary.BLOCKED : Summary.RUNNING,
     advice: blocked ? "Read the logs, fix the cause, then run `fk retry`." : "",
     warning: blocked ? "The image keeps data in /data, and no volume of the stack is mounted there." : "",
@@ -190,6 +191,14 @@ export function clusterIn(condition: Condition): FakeController {
         stale: { state: TailnetState.NEEDS_CERTIFICATE, host: "firekeeper.example.ts.net", problem: "the certificate authority did not answer" },
         blocked: { state: TailnetState.NEEDS_LOGIN, loginUrl: "https://login.tailscale.com/a/0123456789ab" },
         empty: { state: TailnetState.OFF },
+      }[condition],
+    }))
+    .on(CloudflareService.method.get, () => ({
+      cloudflare: {
+        fresh: { connected: true, online: true, domains: ["example.com"], names: [{ host: "notes.example.com" }] },
+        stale: { connected: true, domains: ["example.com"], names: [{ host: "notes.example.com" }], problem: "Cloudflare does not answer" },
+        blocked: { connected: true, domains: ["example.com"], names: [{ host: "www.example.com", problem: "The name www.example.com is not in Cloudflare. A record with that host already exists." }] },
+        empty: {},
       }[condition],
     }))
     .on(IdentityService.method.whoAmI, () => ({ device: { id: "d-laptop", name: "laptop" }, authorityId: "1f0c", controllerVersion: "0.1.0" }))

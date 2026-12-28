@@ -127,6 +127,38 @@ stopped() {
 	wait_for "a clean stop of the frozen container" "sudo grep stopped /srv/data/notes/sleeper"
 }
 
+# tunnel runs a program with the name cloudflared, which tries what a stranger in the Cloudflare account could try.
+tunnel() {
+	sudo tee /usr/local/bin/cloudflared >/dev/null <<-EOF
+		#!/bin/sh
+		[ "\$2" != run ] || { echo "--token-file"; exit; }
+		for last; do :; done
+		try() { curl -sk -o /dev/null -m 3 "\$@" && echo open || echo closed; }
+		echo "token \$(cat "\$last")"
+		echo "router \$(curl -s -m 3 --unix-socket /run/firekeeper-agent/public.sock http://web.local | grep -o 'Nothing here' | head -1)"
+		echo "loopback \$(try http://127.0.0.1:8080) home \$(try http://$(address)) internet \$(try https://1.1.1.1)"
+		echo "resolver \$(head -1 /etc/resolv.conf)"
+		echo "state \$(ls /var/lib/firekeeper-agent 2>/dev/null || echo closed)"
+		exec sleep infinity
+	EOF
+	sudo chmod 755 /usr/local/bin/cloudflared
+	sudo firekeeper-agent-setup cloudflare
+	if systemctl is-active -q firekeeper-tunnel; then echo "FAILED: the tunnel runs without a token" >&2; exit 1; fi
+	token=/var/lib/firekeeper-agent/tunnel-token
+	journal() { sudo journalctl -u firekeeper-tunnel -o cat --no-pager; }
+	save_token() { echo "$1" | sudo -u firekeeper sh -c "umask 077; cat >$token.new && mv $token.new $token"; }
+	save_token first
+	wait_for "the tunnel starts with the token" "journal | grep -x 'token first'"
+	wait_for "the tunnel reaches the router" "journal | grep -x 'router Nothing here'"
+	wait_for "the tunnel cannot reach the home" "journal | grep -x 'loopback closed home closed internet open'"
+	wait_for "the tunnel uses public resolvers" "journal | grep -x 'resolver nameserver 1.1.1.1'"
+	wait_for "the tunnel cannot read the state of the agent" "journal | grep -x 'state closed'"
+	save_token second
+	wait_for "a new token restarts the tunnel" "journal | grep -x 'token second'"
+	sudo rm $token
+	wait_for "the tunnel stops without a token" "! systemctl is-active -q firekeeper-tunnel"
+}
+
 discover() {
 	podman run -d --name old -e PASS=canary docker.io/library/busybox:1.37 sleep 9999 >/dev/null
 	wait_for "the existing container is found" "fk discover | grep old"

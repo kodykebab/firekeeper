@@ -47,6 +47,7 @@ type route struct {
 	Host       string `yaml:"host"`
 	Port       uint16 `yaml:"port"`
 	PublicPort uint16 `yaml:"public_port,omitempty"`
+	PublicHost string `yaml:"public_host,omitempty"`
 }
 
 type container struct {

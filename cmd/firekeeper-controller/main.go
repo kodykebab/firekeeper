@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"syscall"
 
+	"github.com/kodykebab/firekeeper/internal/cloudflare"
 	"github.com/kodykebab/firekeeper/internal/controller"
 	"github.com/kodykebab/firekeeper/internal/controller/tailnet"
 	"github.com/kodykebab/firekeeper/internal/directory"
@@ -43,7 +44,7 @@ func run(ctx context.Context, path string, log *slog.Logger) error {
 		return err
 	}
 	defer lock.Close()
-	running, err := controller.Open(configuration, tailnet.New(filepath.Join(configuration.Directory, controller.TailnetDirectory), log), log)
+	running, err := controller.Open(configuration, tailnet.New(filepath.Join(configuration.Directory, controller.TailnetDirectory), log), cloudflare.URL, log)
 	if err != nil {
 		return err
 	}

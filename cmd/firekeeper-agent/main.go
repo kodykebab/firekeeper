@@ -19,6 +19,7 @@ import (
 	"github.com/kodykebab/firekeeper/internal/agent"
 	"github.com/kodykebab/firekeeper/internal/agent/volume"
 	"github.com/kodykebab/firekeeper/internal/logind"
+	"github.com/kodykebab/firekeeper/internal/model"
 	"github.com/kodykebab/firekeeper/internal/observe"
 	"github.com/kodykebab/firekeeper/internal/runtime"
 	"github.com/kodykebab/firekeeper/internal/runtime/container"
@@ -147,6 +148,7 @@ func run(ctx context.Context, configuration agent.Configuration) error {
 		CheckVolume: volume.Problem, VMs: vms, Listen: configuration.ListenAddresses,
 		ImageDirectory: configuration.Images, Registry: registry, Router: configuration.Router,
 		PublicListeners: agent.PublicListeners, PublicAddresses: configuration.PublicAddresses,
+		PublicSocket: model.PublicSocket,
 		NewContainers: func(authority string) (runtime.Containers, error) {
 			return container.New(container.Options{
 				Socket: configuration.Runtime, Authority: authority,

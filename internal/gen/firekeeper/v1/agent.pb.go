@@ -2106,7 +2106,9 @@ type Routing struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	RouterKey []byte                 `protobuf:"bytes,1,opt,name=router_key,json=routerKey,proto3" json:"router_key,omitempty"`
 	// Only the router gets them.
-	Targets       []*RouteTarget `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
+	Targets []*RouteTarget `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
+	// Opens the Cloudflare Tunnel. Empty without one. Only the router gets it.
+	TunnelToken   string `protobuf:"bytes,3,opt,name=tunnel_token,json=tunnelToken,proto3" json:"tunnel_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2155,6 +2157,13 @@ func (x *Routing) GetTargets() []*RouteTarget {
 	return nil
 }
 
+func (x *Routing) GetTunnelToken() string {
+	if x != nil {
+		return x.TunnelToken
+	}
+	return ""
+}
+
 type RouteTarget struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Host       string                 `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
@@ -2162,7 +2171,9 @@ type RouteTarget struct {
 	NodeKey    []byte                 `protobuf:"bytes,3,opt,name=node_key,json=nodeKey,proto3" json:"node_key,omitempty"`
 	Addresses  []string               `protobuf:"bytes,4,rep,name=addresses,proto3" json:"addresses,omitempty"`
 	// Zero for a route that is not public.
-	PublicPort    uint32 `protobuf:"varint,5,opt,name=public_port,json=publicPort,proto3" json:"public_port,omitempty"`
+	PublicPort uint32 `protobuf:"varint,5,opt,name=public_port,json=publicPort,proto3" json:"public_port,omitempty"`
+	// Empty for a route without a name in Cloudflare.
+	PublicHost    string `protobuf:"bytes,6,opt,name=public_host,json=publicHost,proto3" json:"public_host,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2230,6 +2241,13 @@ func (x *RouteTarget) GetPublicPort() uint32 {
 		return x.PublicPort
 	}
 	return 0
+}
+
+func (x *RouteTarget) GetPublicHost() string {
+	if x != nil {
+		return x.PublicHost
+	}
+	return ""
 }
 
 // OpenBuild asks the agent to call Build.
@@ -2977,11 +2995,12 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	"\taddresses\x18\x02 \x03(\tR\taddresses\x12*\n" +
 	"\x11allowed_node_keys\x18\x03 \x03(\fR\x0fallowedNodeKeys\x12#\n" +
 	"\rneeded_images\x18\x04 \x03(\tR\fneededImages\x12\x1a\n" +
-	"\bcomplete\x18\x05 \x01(\bR\bcomplete\"^\n" +
+	"\bcomplete\x18\x05 \x01(\bR\bcomplete\"\x86\x01\n" +
 	"\aRouting\x12\x1d\n" +
 	"\n" +
 	"router_key\x18\x01 \x01(\fR\trouterKey\x124\n" +
-	"\atargets\x18\x02 \x03(\v2\x1a.firekeeper.v1.RouteTargetR\atargets\"\x9c\x01\n" +
+	"\atargets\x18\x02 \x03(\v2\x1a.firekeeper.v1.RouteTargetR\atargets\x12&\n" +
+	"\ftunnel_token\x18\x03 \x01(\tB\x03\x80\x01\x01R\vtunnelToken\"\xbd\x01\n" +
 	"\vRouteTarget\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x1f\n" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +
@@ -2989,7 +3008,9 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	"\bnode_key\x18\x03 \x01(\fR\anodeKey\x12\x1c\n" +
 	"\taddresses\x18\x04 \x03(\tR\taddresses\x12\x1f\n" +
 	"\vpublic_port\x18\x05 \x01(\rR\n" +
-	"publicPort\"g\n" +
+	"publicPort\x12\x1f\n" +
+	"\vpublic_host\x18\x06 \x01(\tR\n" +
+	"publicHost\"g\n" +
 	"\tOpenBuild\x12\x19\n" +
 	"\bbuild_id\x18\x01 \x01(\tR\abuildId\x12\x1f\n" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +

@@ -24,6 +24,8 @@ type stackPlan struct {
 	changes  []plannedChange
 	changed  bool
 	warnings []string
+	// cloudflare is the last known state of the account.
+	cloudflare *pb.Cloudflare
 }
 
 type plannedChange struct {
@@ -54,7 +56,7 @@ func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifes
 	if !node.Approved {
 		return stackPlan{}, invalid("the node %s is not approved", node.Name)
 	}
-	plan := stackPlan{name: wanted.Name, node: node, volumes: wanted.Volumes}
+	plan := stackPlan{name: wanted.Name, node: node, volumes: wanted.Volumes, cloudflare: c.publicNames.status.Load()}
 	saved, err := tx.Stack(wanted.Name)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return stackPlan{}, err

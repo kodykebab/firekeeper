@@ -42,7 +42,7 @@ A workload has either `container` or `vm`.
 | `state` | | `running` or `stopped`. Without it, a new workload starts, and an existing one keeps its state. |
 | `stop_timeout` | `30s`, or `120s` for a VM | How long a graceful stop may take. A VM gets the shutdown request every 10 seconds until then. Firekeeper never forces the stop after it. |
 | `idle` | None | [Sleep when nobody uses the workload](#idle-workloads) |
-| `route` | None | `{ host: notes.local, port: 8080 }` gives the workload an [address for the browser](routes.md). `public_port` [opens it to the internet](routes.md#open-an-app-to-the-internet). |
+| `route` | None | `{ host: notes.local, port: 8080 }` gives the workload an [address for the browser](routes.md). `public_port` or `public_host` [opens it to the internet](routes.md#open-an-app-to-the-internet). |
 | `ssh` | None | `{ user: dev, port: 22 }` allows `fk ssh`. The default port is 22. |
 
 A dependency only controls the order of the start. When it fails later, the workloads that need it continue.

@@ -27,6 +27,7 @@ on_host install
 on_host disk
 on_host stack
 on_host check
+on_host tunnel
 on_host discover
 echo "restart of the host"
 docker exec $name systemctl poweroff || true

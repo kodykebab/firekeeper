@@ -86,6 +86,13 @@ cd / && sudo -u firekeeper podman unshare chown -R 999:999 /srv/data/notes
 3. "Nothing here" means that no route has this `public_port`. The other pages mean the same [as at home](routes.md#what-a-visitor-sees).
 4. When the browser does not find the name or reports the certificate, wait 10 minutes after the first setup.
 
+With a [name in your own domain](routes.md#with-your-own-domain-through-cloudflare), step 1 is the same. Then run `fk cloudflare status`:
+
+- **The tunnel is offline:** read `sudo journalctl -u firekeeper-tunnel -e` on the node with the router. A firewall must let `cloudflared` reach the internet on TCP and UDP port 7844.
+- **A record already exists:** the name leads somewhere else in your Cloudflare DNS. Delete that record or choose another name. Firekeeper tries again every 30 seconds.
+- **No domain contains the name:** the API key does not cover this domain. Create another key and run `fk cloudflare connect` again.
+- **Cloudflare refuses the API key:** it expired or lacks a permission. Public apps continue, but names do not change until you connect with another key.
+
 ## The web UI does not open on a phone
 
 Run `fk tailnet status`. It shows the address or the step that is missing.

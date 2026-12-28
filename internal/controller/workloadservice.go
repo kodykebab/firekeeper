@@ -43,7 +43,7 @@ func (s workloadService) Get(ctx context.Context, request *connect.Request[pb.Wo
 		if err != nil {
 			return err
 		}
-		facts, err := readClusterFacts(tx)
+		facts, err := s.readClusterFacts(tx)
 		if err != nil {
 			return err
 		}
@@ -64,7 +64,7 @@ func (s workloadService) List(ctx context.Context, request *connect.Request[pb.W
 		if err != nil {
 			return err
 		}
-		facts, err := readClusterFacts(tx)
+		facts, err := s.readClusterFacts(tx)
 		if err != nil {
 			return err
 		}
