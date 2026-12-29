@@ -70,6 +70,13 @@ type JobFilter struct {
 	Limit      int
 }
 
+// ChangedAt returns when the present generation of a workload was saved. It is zero when that was too long ago.
+func (t *Tx) ChangedAt(intent model.Intent) (time.Time, error) {
+	var created int64
+	err := t.tx.QueryRow("SELECT coalesce(min(created_at), 0) FROM jobs WHERE workload_id = ? AND generation = ?", intent.WorkloadID, intent.Generation).Scan(&created)
+	return timeOf(created), err
+}
+
 // Jobs returns the newest jobs first.
 func (t *Tx) Jobs(filter JobFilter) ([]Job, error) {
 	rows, err := t.tx.Query(selectJob+`

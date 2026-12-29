@@ -135,6 +135,7 @@ var rules = map[string]rule{
 	pbconnect.DiscoveryServiceDraftTakeoverProcedure: {role: store.RoleAdmin, scoped: true},
 	pbconnect.MetricsServiceQueryProcedure:           {role: store.RoleViewer, scoped: true},
 	pbconnect.MetricsServiceListIdleProcedure:        {role: store.RoleViewer, scoped: true},
+	pbconnect.MetricsServiceListInsightsProcedure:    {role: store.RoleViewer, scoped: true},
 
 	pbconnect.JobServiceGetProcedure:        {role: store.RoleViewer, scoped: true},
 	pbconnect.JobServiceListProcedure:       {role: store.RoleViewer},

@@ -88,6 +88,7 @@ curl http://localhost:8080
 | `fk logs -f hello/web` | The output of the container |
 | `fk top` | CPU, memory, network and disk use |
 | `fk idle` | The sleep of the workloads with [`idle`](manifest.md#idle-workloads) |
+| `fk insights` | [Suggestions](insights.md) for better limits, and a warning before a disk is full |
 | `fk backup` | The last backup of each stack |
 | `fk ui` | The web UI in your browser |
 | `fk discover` | Containers and VMs that Firekeeper does not manage. [Take over](adopt.md) your containers. |

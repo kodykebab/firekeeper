@@ -41,6 +41,8 @@ service MetricsService {
   rpc Query(QueryRequest) returns (QueryResponse);
   // Says how the workloads with `idle` slept.
   rpc ListIdle(ListIdleRequest) returns (ListIdleResponse);
+  // Suggests changes from the use of the last days, and makes none.
+  rpc ListInsights(ListInsightsRequest) returns (ListInsightsResponse);
 }
 
 message Node {
@@ -350,4 +352,33 @@ message IdleWorkload {
   // The time in which 50 and 95 percent of the wakes were over. Not set without a wake.
   google.protobuf.Duration wake_p50 = 5;
   google.protobuf.Duration wake_p95 = 6;
+}
+
+// The order is the order of the answer.
+enum InsightKind {
+  INSIGHT_KIND_UNSPECIFIED = 0;
+  INSIGHT_KIND_DISK_FULL = 1;
+  INSIGHT_KIND_MORE_MEMORY = 2;
+  INSIGHT_KIND_MORE_PROCESSOR = 3;
+  INSIGHT_KIND_LONGER_AWAKE = 4;
+  INSIGHT_KIND_LESS_MEMORY = 5;
+  INSIGHT_KIND_UNUSED = 6;
+}
+
+message Insight {
+  InsightKind kind = 1;
+  string node = 2;
+  // The next three are empty for a whole node.
+  string stack = 3;
+  string workload = 4;
+  string workload_id = 5;
+  string text = 6;
+  // What to set in the manifest, such as "container.memory: 256Mi". Can be empty.
+  string change = 7;
+}
+
+message ListInsightsRequest {}
+
+message ListInsightsResponse {
+  repeated Insight insights = 1;
 }

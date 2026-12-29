@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -218,4 +219,11 @@ func series(slots []slot, target, name string) Series {
 		result.Points[index] = point
 	}
 	return result
+}
+
+// Hours calls use with the averages of each hour since a time, the oldest first.
+func (s *Store) Hours(ctx context.Context, nodeID string, from time.Time, use func(start time.Time, frame metrics.Frame)) error {
+	return sqlite.Transaction(ctx, s.database, func(tx *sql.Tx) error {
+		return readAverages(tx, int(Hour/time.Second), nodeID, from.Unix(), math.MaxInt64, func(start int64, frame metrics.Frame) { use(time.Unix(start, 0), frame) })
+	})
 }

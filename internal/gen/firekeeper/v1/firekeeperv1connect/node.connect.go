@@ -79,6 +79,9 @@ const (
 	MetricsServiceQueryProcedure = "/firekeeper.v1.MetricsService/Query"
 	// MetricsServiceListIdleProcedure is the fully-qualified name of the MetricsService's ListIdle RPC.
 	MetricsServiceListIdleProcedure = "/firekeeper.v1.MetricsService/ListIdle"
+	// MetricsServiceListInsightsProcedure is the fully-qualified name of the MetricsService's
+	// ListInsights RPC.
+	MetricsServiceListInsightsProcedure = "/firekeeper.v1.MetricsService/ListInsights"
 )
 
 // NodeServiceClient is a client for the firekeeper.v1.NodeService service.
@@ -604,6 +607,8 @@ type MetricsServiceClient interface {
 	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
 	// Says how the workloads with `idle` slept.
 	ListIdle(context.Context, *connect.Request[v1.ListIdleRequest]) (*connect.Response[v1.ListIdleResponse], error)
+	// Suggests changes from the use of the last days, and makes none.
+	ListInsights(context.Context, *connect.Request[v1.ListInsightsRequest]) (*connect.Response[v1.ListInsightsResponse], error)
 }
 
 // NewMetricsServiceClient constructs a client for the firekeeper.v1.MetricsService service. By
@@ -629,13 +634,20 @@ func NewMetricsServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(metricsServiceMethods.ByName("ListIdle")),
 			connect.WithClientOptions(opts...),
 		),
+		listInsights: connect.NewClient[v1.ListInsightsRequest, v1.ListInsightsResponse](
+			httpClient,
+			baseURL+MetricsServiceListInsightsProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ListInsights")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // metricsServiceClient implements MetricsServiceClient.
 type metricsServiceClient struct {
-	query    *connect.Client[v1.QueryRequest, v1.QueryResponse]
-	listIdle *connect.Client[v1.ListIdleRequest, v1.ListIdleResponse]
+	query        *connect.Client[v1.QueryRequest, v1.QueryResponse]
+	listIdle     *connect.Client[v1.ListIdleRequest, v1.ListIdleResponse]
+	listInsights *connect.Client[v1.ListInsightsRequest, v1.ListInsightsResponse]
 }
 
 // Query calls firekeeper.v1.MetricsService.Query.
@@ -648,11 +660,18 @@ func (c *metricsServiceClient) ListIdle(ctx context.Context, req *connect.Reques
 	return c.listIdle.CallUnary(ctx, req)
 }
 
+// ListInsights calls firekeeper.v1.MetricsService.ListInsights.
+func (c *metricsServiceClient) ListInsights(ctx context.Context, req *connect.Request[v1.ListInsightsRequest]) (*connect.Response[v1.ListInsightsResponse], error) {
+	return c.listInsights.CallUnary(ctx, req)
+}
+
 // MetricsServiceHandler is an implementation of the firekeeper.v1.MetricsService service.
 type MetricsServiceHandler interface {
 	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
 	// Says how the workloads with `idle` slept.
 	ListIdle(context.Context, *connect.Request[v1.ListIdleRequest]) (*connect.Response[v1.ListIdleResponse], error)
+	// Suggests changes from the use of the last days, and makes none.
+	ListInsights(context.Context, *connect.Request[v1.ListInsightsRequest]) (*connect.Response[v1.ListInsightsResponse], error)
 }
 
 // NewMetricsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -674,12 +693,20 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 		connect.WithSchema(metricsServiceMethods.ByName("ListIdle")),
 		connect.WithHandlerOptions(opts...),
 	)
+	metricsServiceListInsightsHandler := connect.NewUnaryHandler(
+		MetricsServiceListInsightsProcedure,
+		svc.ListInsights,
+		connect.WithSchema(metricsServiceMethods.ByName("ListInsights")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/firekeeper.v1.MetricsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MetricsServiceQueryProcedure:
 			metricsServiceQueryHandler.ServeHTTP(w, r)
 		case MetricsServiceListIdleProcedure:
 			metricsServiceListIdleHandler.ServeHTTP(w, r)
+		case MetricsServiceListInsightsProcedure:
+			metricsServiceListInsightsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -695,4 +722,8 @@ func (UnimplementedMetricsServiceHandler) Query(context.Context, *connect.Reques
 
 func (UnimplementedMetricsServiceHandler) ListIdle(context.Context, *connect.Request[v1.ListIdleRequest]) (*connect.Response[v1.ListIdleResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.MetricsService.ListIdle is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) ListInsights(context.Context, *connect.Request[v1.ListInsightsRequest]) (*connect.Response[v1.ListInsightsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.MetricsService.ListInsights is not implemented"))
 }

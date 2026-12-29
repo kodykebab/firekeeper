@@ -1,19 +1,24 @@
 import { Link } from "react-router";
 
 import { Connectivity, Summary, type Workload } from "../gen/firekeeper/v1/common_pb";
-import type { Node } from "../gen/firekeeper/v1/node_pb";
+import type { Insight, Node } from "../gen/firekeeper/v1/node_pb";
 import type { StackBackups } from "../gen/firekeeper/v1/backup_pb";
-import { backups, deadline, nodes, stacks } from "../api";
+import { backups, deadline, metrics, nodes, stacks } from "../api";
 import { Loaded, Text, useLive } from "../live";
 import { Rows, Screen, Section } from "../parts";
-import { BackupState, NodeState, State, WorkloadState } from "../status";
+import { BackupState, failedCheck, NodeState, State, WorkloadState } from "../status";
 import { backupsPath } from "./backups";
 import { StackHealth } from "./stacks";
 import { workloadPath } from "./workload";
 
 const load = async () => {
-  const [nodeList, stackList, backupList] = await Promise.all([nodes.list({}, deadline()), stacks.list({}, deadline()), backups.listBackups({}, deadline())]);
-  return { nodes: nodeList.nodes, stacks: stackList.stacks, backups: backupList.stacks };
+  const [nodeList, stackList, backupList, insightList] = await Promise.all([
+    nodes.list({}, deadline()),
+    stacks.list({}, deadline()),
+    backups.listBackups({}, deadline()),
+    metrics.listInsights({}, deadline()),
+  ]);
+  return { nodes: nodeList.nodes, stacks: stackList.stacks, backups: backupList.stacks, insights: insightList.insights };
 };
 
 const troubled = [Summary.BLOCKED, Summary.UNHEALTHY, Summary.FAILED];
@@ -61,6 +66,7 @@ export function OverviewScreen() {
                   ]}
                 />
               </Section>
+              {data.insights.length > 0 && <Suggestions insights={data.insights} />}
             </>
           );
         }}
@@ -69,8 +75,30 @@ export function OverviewScreen() {
   );
 }
 
+function Suggestions({ insights }: { insights: Insight[] }) {
+  return (
+    <Section title="Suggestions">
+      <Rows
+        label="Suggestions"
+        rows={insights}
+        id={(insight) => `${insight.node}-${insight.workloadId}-${insight.kind}-${insight.text}`}
+        empty=""
+        columns={[
+          {
+            title: "For",
+            cell: ({ node, stack, workload, workloadId }) =>
+              workloadId ? <Link to={workloadPath({ id: workloadId })}>{`${stack}/${workload}`}</Link> : <Link to={`/nodes/${node}`}>{node}</Link>,
+          },
+          { title: "Why", cell: (insight) => insight.text },
+          { title: "Change in the manifest", cell: (insight) => (insight.change ? <code>{insight.change}</code> : "-") },
+        ]}
+      />
+    </Section>
+  );
+}
+
 function Problems({ nodes, workloads, backups, receivedAt }: { nodes: Node[]; workloads: Workload[]; backups: StackBackups[]; receivedAt: number }) {
-  const badBackups = backups.filter((stack) => stack.error);
+  const badBackups = backups.filter((stack) => stack.error || failedCheck(stack));
   const badNodes = nodes.filter(nodeProblem);
   const badWorkloads = workloads.filter((workload) => troubled.includes(workload.summary) || workload.secretChanged || workload.warning);
   return (
@@ -91,7 +119,7 @@ function Problems({ nodes, workloads, backups, receivedAt }: { nodes: Node[]; wo
               <Link to={backupsPath(stack.stack)}>Backups of {stack.stack}</Link>
               <BackupState stack={stack} />
               <p>
-                <Text text={stack.error} />
+                <Text text={stack.error || (stack.check?.error ?? "")} />
               </p>
             </li>
           ))}

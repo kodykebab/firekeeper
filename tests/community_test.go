@@ -7,7 +7,6 @@ import (
 	"database/sql"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -154,15 +153,9 @@ func TestCommunityCatalog(t *testing.T) {
 func (c *cluster) ageCatalogs() {
 	c.Helper()
 	c.stop()
-	database, err := sql.Open("sqlite", filepath.Join(c.configuration.Directory, "firekeeper.db"))
-	if err != nil {
-		c.Fatal(err)
-	}
-	if _, err := database.Exec("UPDATE catalogs SET tried_at = 1"); err != nil {
-		c.Fatal(err)
-	}
-	if err := database.Close(); err != nil {
-		c.Fatal(err)
-	}
+	c.changeDatabase("firekeeper.db", func(database *sql.DB) error {
+		_, err := database.Exec("UPDATE catalogs SET tried_at = 1")
+		return err
+	})
 	c.startController()
 }

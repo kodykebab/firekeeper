@@ -49,6 +49,7 @@ type Controller struct {
 	// community are the apps of the catalogs in the database.
 	community    atomic.Pointer[[]catalog.App]
 	catalogsLoad sync.Mutex // keeps an older read from replacing a newer one
+	usage        usageCache
 }
 
 // Open loads the state of an initialized controller. cloudflareURL is the address of the API of Cloudflare.

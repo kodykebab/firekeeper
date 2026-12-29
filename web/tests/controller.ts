@@ -6,7 +6,7 @@ import { CatalogService, UpdateState } from "../src/gen/firekeeper/v1/catalog_pb
 import { Connectivity, DesiredState, ObservedState, Role, Summary, WorkloadKind } from "../src/gen/firekeeper/v1/common_pb";
 import { DeployService } from "../src/gen/firekeeper/v1/deploy_pb";
 import { AccessService, IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
-import { DiscoveryService, MetricsService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
+import { DiscoveryService, InsightKind, MetricsService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
 import { MoveState, PlannedChange, StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { BackupAction, BackupService } from "../src/gen/firekeeper/v1/backup_pb";
 import { ChannelKind, ChannelService } from "../src/gen/firekeeper/v1/channel_pb";
@@ -245,6 +245,14 @@ export function clusterIn(condition: Condition): FakeController {
       failedRuntimes: blocked ? [{ node: "arch", runtime: "podman (alex)" }] : [],
     }))
     .on(MetricsService.method.query, ({ metrics, workloadId }) => ({ series: empty ? [] : metrics.map((metric) => seriesOf(metric, workloadId)) }))
+    .on(MetricsService.method.listInsights, () => ({
+      insights: empty
+        ? []
+        : [
+            { kind: InsightKind.DISK_FULL, node: "arch", text: "The disk of /srv is full in about 12 days, if it goes on like this week." },
+            { kind: InsightKind.LESS_MEMORY, node: "arch", stack: "notes", workload: "web", workloadId: "w-web", text: "It never used more than 92 MiB of its 512 MiB of memory in 6 days.", change: "container.memory: 160Mi" },
+          ],
+    }))
     .on(MetricsService.method.listIdle, ({ period }) => ({
       workloads: empty
         ? []
