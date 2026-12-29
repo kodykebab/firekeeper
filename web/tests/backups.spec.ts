@@ -113,6 +113,7 @@ test("one file comes out of a backup", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Download manifest.yaml" })).toBeVisible();
   await expectUsable(page);
   await page.getByRole("link", { name: "notes-db/" }).click();
+  await expect(page.getByRole("row", { name: /archive-2025.tar/ })).toContainText("Too large");
   await expect(page.getByText("A file above 1 GiB")).toBeVisible();
   await expect(page.getByRole("button", { name: "Download archive-2025.tar" })).toBeHidden();
   await expect(page.getByRole("button", { name: "Download latest" })).toBeHidden();

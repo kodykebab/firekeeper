@@ -84,11 +84,13 @@ function Files({ stack, id, path, list }: { stack: string; id: string; path: str
             title: "Actions",
             cell: (file) =>
               file.kind === BackupFileKind.FILE &&
-              file.sizeBytes <= largestDownload && (
+              (file.sizeBytes > largestDownload ? (
+                "Too large"
+              ) : (
                 <Button size="md" kind="ghost" disabled={running} aria-label={`Download ${file.name}`} onClick={() => run(`Download ${file.name}`, () => download(stack, id, inside(file), file.name))}>
                   Download
                 </Button>
-              ),
+              )),
           },
         ]}
       />

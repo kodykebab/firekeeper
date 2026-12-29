@@ -162,6 +162,11 @@ pre {
   inline-size: 300px;
 }
 
+.cds--breadcrumb.cds--breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+}
+
 // Room for a finger, also when the path needs several lines.
 .cds--breadcrumb .cds--link {
   min-block-size: 1.5rem;
