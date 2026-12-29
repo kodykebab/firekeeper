@@ -276,6 +276,9 @@ func (c *Containers) Build(ctx context.Context, request runtime.BuildRequest) (s
 	return digest, err
 }
 
+// CleanBuilds implements runtime.Containers. A build leaves nothing here.
+func (c *Containers) CleanBuilds(context.Context) error { return nil }
+
 // HasVolume implements runtime.Containers.
 func (c *Containers) HasVolume(_ context.Context, name string) (bool, error) {
 	return c.volumeDirectory(name) != "", nil

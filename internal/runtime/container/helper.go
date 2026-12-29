@@ -46,23 +46,30 @@ func (d *Driver) RunHelper(ctx context.Context, request runtime.HelperRequest) (
 		return err
 	}
 	defer func() { err = errors.Join(err, d.removeHelper(context.WithoutCancel(ctx), name)) }()
-	attached, err := d.client.ContainerAttach(ctx, created.ID, client.ContainerAttachOptions{Stream: true, Stdout: true, Stderr: true})
-	if err != nil {
-		return err
-	}
-	defer attached.Close()
-	defer context.AfterFunc(ctx, attached.Close)()
-	if _, err := d.client.ContainerStart(ctx, created.ID, client.ContainerStartOptions{}); err != nil {
-		return err
-	}
 	var output runtime.LastText
-	// The output ends with the helper.
-	_, err = stdcopy.StdCopy(&output, &output, attached.Reader)
+	err = d.runAttached(ctx, created.ID, &output)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 	if text := strings.TrimSpace(output.String()); text != "" {
 		return errors.New(text)
+	}
+	return err
+}
+
+// runAttached starts a container and copies its output until the container ends.
+func (d *Driver) runAttached(ctx context.Context, id string, output io.Writer) error {
+	attached, err := d.client.ContainerAttach(ctx, id, client.ContainerAttachOptions{Stream: true, Stdout: true, Stderr: true})
+	if err != nil {
+		return err
+	}
+	defer attached.Close()
+	defer context.AfterFunc(ctx, attached.Close)()
+	if _, err := d.client.ContainerStart(ctx, id, client.ContainerStartOptions{}); err != nil {
+		return err
+	}
+	if _, err = stdcopy.StdCopy(output, output, attached.Reader); ctx.Err() != nil {
+		return ctx.Err()
 	}
 	return err
 }

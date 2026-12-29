@@ -47,6 +47,8 @@ type Containers interface {
 	Exec(ctx context.Context, id string, request ExecRequest) (exitCode int, err error)
 	// Build makes an image from a tar archive, saves it in the registry and returns its digest.
 	Build(ctx context.Context, request BuildRequest) (digest string, err error)
+	// CleanBuilds ends and deletes what a build left. It must not run during a build.
+	CleanBuilds(ctx context.Context) error
 	// HasVolume reports whether the runtime has a volume with this name. The start of a container would create it empty.
 	HasVolume(ctx context.Context, name string) (bool, error)
 	// Settings reads how another tool configured a container, with the values of its environment. It changes nothing.

@@ -9,12 +9,15 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/containerd/errdefs"
+	"github.com/moby/moby/client"
 
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 )
@@ -176,6 +179,52 @@ func TestHostBuildpacks(t *testing.T) {
 	if got, err := h.getAt(t.Context(), id, 8080); err != nil || got != "user 1002 works" {
 		t.Errorf("the app answers %q, %v", got, err)
 	}
+
+	// The agent dies during a build. The next one deletes what is left.
+	runtime, err := client.New(client.WithHost(h.socket))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go h.deploy(ctx, h.admin, id, "", source)
+	var volumes []string
+	h.waitFor("a step of the build", func() bool {
+		volumes = buildVolumes(t, runtime)
+		return len(volumes) == 2
+	})
+	h.kill()
+	h.start()
+	h.waitFor("the end of the build", func() bool { return len(buildVolumes(t, runtime)) == 0 })
+	for _, name := range volumes {
+		if _, err := runtime.VolumeInspect(t.Context(), name, client.VolumeInspectOptions{}); !errdefs.IsNotFound(err) {
+			t.Errorf("the volume %s is left over: %v", name, err)
+		}
+	}
+}
+
+// buildVolumes lists the volumes of the containers of a build.
+func buildVolumes(t *testing.T, runtime *client.Client) (names []string) {
+	t.Helper()
+	list, err := runtime.ContainerList(t.Context(), client.ContainerListOptions{All: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range list.Items {
+		if item.Labels["io.firekeeper.phase"] == "" {
+			continue
+		}
+		details, err := runtime.ContainerInspect(t.Context(), item.ID, client.ContainerInspectOptions{})
+		if err != nil {
+			continue // it is gone by now
+		}
+		for _, mounted := range details.Container.Mounts {
+			if !slices.Contains(names, mounted.Name) {
+				names = append(names, mounted.Name)
+			}
+		}
+	}
+	return names
 }
 
 func packed(t *testing.T, files map[string]string) string {

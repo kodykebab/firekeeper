@@ -30,34 +30,14 @@ const cleanBuildTimeout = time.Minute
 func (d *Driver) Build(ctx context.Context, request runtime.BuildRequest) (string, error) {
 	repository := d.registry.Address + "/" + request.WorkloadID
 	image := repository + ":" + request.ID
-	source, dockerfile := request.Archive, request.Dockerfile
+	build := d.buildDockerfile
 	if request.Buildpacks {
-		withDockerfile, err := withBuildpacks(source, request.Environment)
-		if err != nil {
-			return "", err
-		}
-		source, dockerfile = withDockerfile, buildpacksName
-		defer func() {
-			clean, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanBuildTimeout)
-			defer cancel()
-			if err := d.removeStages(clean); err != nil {
-				fmt.Fprintln(request.Log, "The node could not delete the layers of the build:", err)
-			}
-		}()
+		build = d.buildWithBuildpacks
 	}
-	result, err := d.client.ImageBuild(ctx, source, client.ImageBuildOptions{
-		Tags: []string{image}, Dockerfile: dockerfile, Remove: true, ForceRemove: true,
-		// Equal limits switch swap off.
-		Memory: request.MemoryBytes, MemorySwap: request.MemoryBytes,
-	})
-	if err != nil {
-		return "", err
-	}
-	defer result.Body.Close()
-	if err := copyMessages(request.Log, result.Body); err != nil {
+	if err := build(ctx, request, image); err != nil {
 		return "", fmt.Errorf("the build failed: %w", err)
 	}
-	digest, err := d.push(ctx, image)
+	digest, err := d.pushedDigest(ctx, image)
 	if err != nil {
 		return "", fmt.Errorf("the image was not saved: %w", err)
 	}
@@ -65,6 +45,22 @@ func (d *Driver) Build(ctx context.Context, request runtime.BuildRequest) (strin
 		fmt.Fprintln(request.Log, "The node could not delete the image of an earlier build:", err)
 	}
 	return digest, nil
+}
+
+func (d *Driver) buildDockerfile(ctx context.Context, request runtime.BuildRequest, image string) error {
+	result, err := d.client.ImageBuild(ctx, request.Archive, client.ImageBuildOptions{
+		Tags: []string{image}, Dockerfile: request.Dockerfile, Remove: true, ForceRemove: true,
+		// Equal limits switch swap off.
+		Memory: request.MemoryBytes, MemorySwap: request.MemoryBytes,
+	})
+	if err != nil {
+		return err
+	}
+	defer result.Body.Close()
+	if err := copyMessages(request.Log, result.Body); err != nil {
+		return err
+	}
+	return d.push(ctx, image)
 }
 
 // forgetBuilds removes the tags of earlier builds. The newest of each workload stays for a while, because its layers make
@@ -105,20 +101,20 @@ func (d *Driver) forgetBuilds(ctx context.Context, repository, newest string) er
 	return nil
 }
 
-func (d *Driver) push(ctx context.Context, image string) (digest string, err error) {
+func (d *Driver) push(ctx context.Context, image string) error {
 	login, err := d.login()
 	if err != nil {
-		return "", err
+		return err
 	}
 	response, err := d.client.ImagePush(ctx, image, client.ImagePushOptions{RegistryAuth: login})
 	if err != nil {
-		return "", err
+		return err
 	}
 	defer response.Close()
 	if err := copyMessages(io.Discard, response); err != nil {
-		return "", err
+		return fmt.Errorf("save the image: %w", err)
 	}
-	return d.pushedDigest(ctx, image)
+	return nil
 }
 
 // pushedDigest asks the registry, because the runtimes report the digest in different ways.

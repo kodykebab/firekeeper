@@ -262,7 +262,13 @@ func (a *Agent) run(ctx context.Context, watchHost func(context.Context, logind.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var workers sync.WaitGroup
-	workers.Go(func() { a.connect(ctx) })
+	workers.Go(func() {
+		// No build runs before the first session.
+		if err := a.containers.CleanBuilds(ctx); err != nil {
+			a.log.Warn("cannot delete what the last build left", "error", err)
+		}
+		a.connect(ctx)
+	})
 	workers.Go(func() { a.observer.Run(ctx) })
 	workers.Go(func() { a.images.serve(ctx) })
 	workers.Go(func() { a.routes.serve(ctx) })
