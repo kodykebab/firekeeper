@@ -1,11 +1,13 @@
 package tests
 
 import (
+	"context"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -32,6 +34,27 @@ func (c *cluster) running(stack string) *pb.Workload {
 	}
 	c.waitForSummary(stack, pb.Summary_SUMMARY_RUNNING)
 	return c.workload(stack)
+}
+
+func TestWatchFromAnEmptyLog(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	if past, err := c.admin.events().List(t.Context(), connect.NewRequest(&pb.EventServiceListRequest{})); err != nil || len(past.Msg.GetEvents()) != 0 {
+		t.Fatalf("a new cluster has the events %v, %v", past.Msg.GetEvents(), err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	stream, err := c.admin.events().Watch(ctx, connect.NewRequest(&pb.WatchRequest{}))
+	if err != nil || !stream.Receive() {
+		t.Fatalf("the watch does not start: %v, %v", err, stream.Err())
+	}
+	c.addNode("arch")
+	for stream.Msg().GetEvent() == nil {
+		if !stream.Receive() {
+			t.Fatalf("no event arrived: %v", stream.Err())
+		}
+	}
+	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
 }
 
 func target(workload *pb.Workload) *pb.Target {

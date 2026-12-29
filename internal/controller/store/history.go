@@ -146,15 +146,17 @@ func (t *Tx) AddEvent(event Event) error {
 // EventFilter selects events. Empty fields select everything.
 type EventFilter struct {
 	Node, Stack, Workload string
-	// Before returns older events, the newest first. After returns newer events, the oldest first.
+	// Before returns older events, and After newer ones.
 	Before, After uint64
 	Limit         int
+	// OldestFirst turns the order around. The newest event is first without it.
+	OldestFirst bool
 }
 
 // Events returns the selected events.
 func (t *Tx) Events(filter EventFilter) ([]Event, error) {
 	order := "DESC"
-	if filter.After > 0 {
+	if filter.OldestFirst {
 		order = "ASC"
 	}
 	rows, err := t.tx.Query(`SELECT id, time, severity, kind, message, actor, node, stack, workload FROM events

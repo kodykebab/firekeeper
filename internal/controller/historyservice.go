@@ -121,13 +121,11 @@ func (s eventService) Watch(ctx context.Context, request *connect.Request[pb.Wat
 	for {
 		changed := s.fleet.changed()
 		var events []store.Event
-		if last > 0 {
-			if err := s.store.Read(ctx, func(tx *store.Tx) (err error) {
-				events, err = tx.Events(store.EventFilter{After: last})
-				return err
-			}); err != nil {
-				return err
-			}
+		if err := s.store.Read(ctx, func(tx *store.Tx) (err error) {
+			events, err = tx.Events(store.EventFilter{After: last, OldestFirst: true})
+			return err
+		}); err != nil {
+			return err
 		}
 		for _, event := range events {
 			last = event.ID
