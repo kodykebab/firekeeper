@@ -111,7 +111,11 @@ func Transaction(ctx context.Context, database *sql.DB, operation func(*sql.Tx) 
 		return err
 	}
 	defer transaction.Rollback()
-	if err := operation(transaction); err != nil {
+	err = operation(transaction)
+	switch {
+	case errors.Is(err, sql.ErrTxDone) && ctx.Err() != nil:
+		return ctx.Err() // the end of the context rolled the transaction back
+	case err != nil:
 		return err
 	}
 	return transaction.Commit()

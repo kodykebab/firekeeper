@@ -85,3 +85,24 @@ func TestFailedMigrationChangesNothing(t *testing.T) {
 		t.Fatalf("the rollback left %d rows, err=%v", count, err)
 	}
 }
+
+// TestEndedContext shows the end of the context, not the state of the transaction that it rolled back.
+func TestEndedContext(t *testing.T) {
+	database, err := Create(filepath.Join(t.TempDir(), "test.db"), []string{"CREATE TABLE numbers (value INTEGER) STRICT;"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	err = Transaction(ctx, database, func(transaction *sql.Tx) error {
+		cancel()
+		for {
+			if _, err := transaction.Exec("INSERT INTO numbers VALUES (1)"); err != nil {
+				return err
+			}
+		}
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("the error is %v", err)
+	}
+}
