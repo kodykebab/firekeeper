@@ -34,8 +34,10 @@ type host struct {
 	name      string // of the stack; the tests share one runtime
 	// imageAddress is different for each host, because the tests share one loopback interface.
 	imageAddress string
-	runtime      *container.Driver
-	process      *exec.Cmd
+	// socket is the one of the runtime, also when the agent uses another one in front of it.
+	socket  string
+	runtime *container.Driver
+	process *exec.Cmd
 }
 
 func newHost(t *testing.T) *host {
@@ -57,8 +59,16 @@ func runtimeSocket(t *testing.T) string {
 // newHostIn adds a host to the cluster. Its agent uses these two sockets.
 func newHostIn(c *cluster, runtimeSocket, libvirtSocket string) *host {
 	c.Helper()
-	h := &host{cluster: c, directory: filepath.Join(c.TempDir(), "agent"), name: strings.ToLower(c.Name()), imageAddress: freeAddress(c.T)}
-	h.enroll("arch", h.directory)
+	h := &host{cluster: c, socket: os.Getenv("FIREKEEPER_TEST_RUNTIME")}
+	h.join("arch", runtimeSocket, libvirtSocket)
+	return h
+}
+
+// join starts the agent of a new node.
+func (h *host) join(node, runtimeSocket, libvirtSocket string) {
+	h.Helper()
+	h.directory, h.name, h.imageAddress = filepath.Join(h.TempDir(), "agent"), strings.ToLower(h.Name()), freeAddress(h.T)
+	h.enroll(node, h.directory)
 	h.volumes = h.directoryFor("volumes")
 	configuration := fmt.Appendf(nil, "directory: %s\nruntime: %s\nlibvirt: %q\nlisten: [\"127.0.0.1:0\"]\nimages: %s\nimage_address: %s\nvolumes: %s\n",
 		h.directory, runtimeSocket, libvirtSocket, h.TempDir(), h.imageAddress, h.volumes)
@@ -73,15 +83,14 @@ func newHostIn(c *cluster, runtimeSocket, libvirtSocket string) *host {
 	}
 	h.runtime = h.driver(me.Msg.GetAuthorityId())
 	h.Cleanup(h.clean)
-	h.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
-	return h
+	h.waitForNode(node, pb.Connectivity_CONNECTIVITY_ONLINE)
 }
 
 // driver controls the containers of one authority without the agent.
 func (h *host) driver(authority string) *container.Driver {
 	h.Helper()
 	driver, err := container.New(container.Options{
-		Socket: os.Getenv("FIREKEEPER_TEST_RUNTIME"), Authority: authority, Registry: runtime.Registry{Address: h.imageAddress},
+		Socket: h.socket, Authority: authority, Registry: runtime.Registry{Address: h.imageAddress},
 	})
 	if err != nil {
 		h.Fatal(err)

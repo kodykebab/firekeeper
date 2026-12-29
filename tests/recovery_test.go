@@ -103,7 +103,7 @@ func (c *recoverable) applyImage(stack, image string) string {
 	return c.lastID
 }
 
-func (c *recoverable) remove(stack string) {
+func (c *cluster) removeStack(stack string) {
 	c.Helper()
 	if _, err := c.admin.stacks().Remove(c.Context(), connect.NewRequest(&pb.RemoveRequest{Change: change(), Stack: stack, Revision: c.stack(stack).GetRevision()})); err != nil {
 		c.Fatal(err)
@@ -125,7 +125,7 @@ func TestRestore(t *testing.T) {
 	c.applyImage("kept", "web:2")
 	c.applyImage("undone", "web:2")
 	c.applyImage("undone", "web:3")
-	c.remove("removed")
+	c.removeStack("removed")
 	added := c.applyImage("added", "web:1")
 	unwanted := c.applyImage("unwanted", "web:1")
 	before := c.containers.Calls()
