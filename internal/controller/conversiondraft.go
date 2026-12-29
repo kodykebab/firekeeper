@@ -18,8 +18,7 @@ import (
 
 const (
 	// unknownNeed is the least limit for a container that had none.
-	unknownNeed       = 512 << 20
-	maximumSecretName = 63
+	unknownNeed = 512 << 20
 )
 
 // anonymousVolume is the name of a volume that nobody named.
@@ -201,7 +200,7 @@ func (d *conversionDraft) secret(workload, setting string, value []byte) string 
 			return name
 		}
 	}
-	name := freeName(compose.SecretName(d.stack.Name, workload, setting), maximumSecretName, func(name string) bool {
+	name := compose.FreeName(compose.SecretName(d.stack.Name, workload, setting), compose.MaximumSecretName, func(name string) bool {
 		saved, exists := d.saved[name]
 		return d.secrets[name] != nil || exists && !bytes.Equal(saved, value)
 	})
@@ -221,7 +220,7 @@ func (d *conversionDraft) volume(workload, project string, mounted model.OldMoun
 	if name := wanted.Existing; name != "" && !anonymousVolume.MatchString(name) {
 		base = strings.TrimPrefix(strings.TrimPrefix(name, project+"_"), project+"-")
 	}
-	wanted.Name = freeName(validName(base), maximumWorkloadName, func(name string) bool {
+	wanted.Name = compose.FreeName(validName(base), maximumWorkloadName, func(name string) bool {
 		return slices.ContainsFunc(d.stack.Volumes, func(known model.Volume) bool { return known.Name == name })
 	})
 	d.stack.Volumes = append(d.stack.Volumes, wanted)

@@ -1,7 +1,9 @@
 package compose
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"math"
 	"path"
@@ -14,34 +16,40 @@ import (
 	"github.com/kodykebab/firekeeper/internal/model"
 )
 
+// MaximumSecretName is the longest name of a secret.
+const MaximumSecretName = 63
+
 var (
 	secretVariable = regexp.MustCompile(`(?i)(PASS|SECRET|TOKEN|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY|CREDENTIAL)`)
 	secretAddress  = regexp.MustCompile(`://[^/\s:@]*:[^/\s@]+@`)
-	pageAddress    = regexp.MustCompile(`(https?)://(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::([0-9]+))?(/[^\s'"|;]*)?`)
+	pageAddress    = regexp.MustCompile(`(https?)://(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::([0-9]+))?(/[^\s'"|;)]*)?(?:[\s'"|;)]|$)`)
 	memorySize     = regexp.MustCompile(`^([0-9]+(?:\.[0-9]+)?)\s*([kmgt]?)i?b?$`)
 )
 
 func (c *converter) addEnvironment(container *model.Container, workload string, source service) error {
 	values := map[string]string{}
-	for _, name := range source.EnvFile {
+	for _, file := range source.EnvFile {
 		if c.options.ReadFile == nil {
-			c.note("%s: left out the variables of the file %s", workload, name)
+			c.note("%s: left out the variables of the file %s", workload, file.Path)
 			continue
 		}
-		content, err := c.options.ReadFile(name)
+		content, err := c.options.ReadFile(file.Path)
+		if errors.Is(err, fs.ErrNotExist) && file.Required != nil && !*file.Required {
+			continue
+		}
 		if err != nil {
 			return err
 		}
-		variables, err := ParseVariables(string(content))
+		variables, err := c.variables.parse(string(content))
 		if err != nil {
-			return fmt.Errorf("%s: %w", name, err)
+			return fmt.Errorf("%s: %w", file.Path, err)
 		}
 		maps.Copy(values, variables)
 	}
 	for name, value := range source.Environment {
 		if value != nil {
 			values[name] = *value
-		} else if given, found := c.options.Variables[name]; found {
+		} else if given, found := c.variables.values[name]; found {
 			values[name] = given
 		} else {
 			c.note("%s: left out the variable %s, which has no value", workload, name)
@@ -72,15 +80,23 @@ func (c *converter) value(workload, name, text string) model.Value {
 			return model.Value{Secret: known}
 		}
 	}
-	reference := SecretName(c.stack.Name, workload, name)
+	reference := c.secretName(workload, name)
 	c.draft.Secrets[reference] = text
 	return model.Value{Secret: reference}
+}
+
+// secretName returns a name that no other secret of the draft has.
+func (c *converter) secretName(workload, name string) string {
+	return FreeName(SecretName(c.stack.Name, workload, name), MaximumSecretName, func(name string) bool {
+		_, isValue := c.draft.Secrets[name]
+		return isValue || slices.Contains(slices.Collect(maps.Values(c.files)), name)
+	})
 }
 
 // SecretName returns the name of the secret for a variable or a file of a workload.
 func SecretName(stack, workload, name string) string {
 	joined := stack + "-" + workload + "-" + strings.Trim(badCharacters.ReplaceAllString(strings.ToLower(name), "-"), "-")
-	return strings.TrimRight(joined[:min(len(joined), 63)], "-")
+	return strings.TrimRight(joined[:min(len(joined), MaximumSecretName)], "-")
 }
 
 func (c *converter) addMount(container *model.Container, workload string, source mount) {
@@ -96,22 +112,56 @@ func (c *converter) addMount(container *model.Container, workload string, source
 		c.note("%s: left out %s, because it belongs to the host", workload, source.Source)
 		return
 	case source.Type == "bind" && path.Ext(path.Base(source.Source)) != "" && !strings.HasPrefix(path.Base(source.Source), "."):
-		name := SecretName(c.stack.Name, workload, path.Base(source.Source))
-		container.Mounts = append(container.Mounts, model.Mount{Secret: name, Path: target, ReadOnly: true})
-		c.note("%s: a volume holds no single file. Save it as a secret first: fk secret set %s < %s", workload, name, source.Source)
+		file := path.Clean(source.Source)
+		if c.files[file] == "" {
+			c.files[file] = c.secretName(workload, path.Base(file))
+			c.note("%s: a volume holds no single file. Save it as a secret first: fk secret set %s < %s", workload, c.files[file], source.Source)
+		}
+		container.Mounts = append(container.Mounts, model.Mount{Secret: c.files[file], Path: target, ReadOnly: true})
+		return
+	case source.Type != "bind" && source.Type != "volume" && source.Type != "":
+		c.note("%s: left out %s, because it is a mount of the type %s", workload, target, source.Type)
 		return
 	}
-	name := validName(source.Source)
-	if source.Type == "bind" || source.Source == "" {
-		name = validName(workload + "-" + path.Base(target))
+	name := c.volume(workload, target, source)
+	container.Mounts = append(container.Mounts, model.Mount{Volume: name, Path: target, ReadOnly: source.ReadOnly})
+	c.nameRest(workload+": the volume "+name, source.Rest)
+}
+
+// volume returns the name of the volume for a mount. The services that share a directory share its volume too.
+func (c *converter) volume(workload, target string, source mount) string {
+	place, wanted := source.Source, source.Source
+	switch {
+	case place == "":
+		place, wanted = workload+":"+target, workload+"-"+path.Base(target) // compose gives each one a volume of its own
+	case source.Type == "bind":
+		place, wanted = path.Clean(place), workload+"-"+path.Base(target)
+		if !strings.HasPrefix(place, "/") && !strings.HasPrefix(place, "~") {
+			place = "./" + place // so it differs from the name of a volume
+		}
+	}
+	name, known := c.volumes[place]
+	if !known {
+		name = FreeName(validName(wanted), maximumName, func(name string) bool {
+			return slices.ContainsFunc(c.stack.Volumes, func(volume model.Volume) bool { return volume.Name == name })
+		})
+		c.volumes[place] = name
+		c.stack.Volumes = append(c.stack.Volumes, model.Volume{Name: name, Managed: true})
 	}
 	if source.Type == "bind" {
 		c.note("%s: the volume %s takes the place of the directory %s", workload, name, source.Source)
 	}
-	if !slices.ContainsFunc(c.stack.Volumes, func(volume model.Volume) bool { return volume.Name == name }) {
-		c.stack.Volumes = append(c.stack.Volumes, model.Volume{Name: name, Managed: true})
+	return name
+}
+
+// FreeName adds a number to a name that is in use.
+func FreeName(base string, maximum int, used func(name string) bool) string {
+	name := base
+	for number := 2; used(name); number++ {
+		suffix := fmt.Sprintf("-%d", number)
+		name = strings.TrimRight(base[:min(len(base), maximum-len(suffix))], "-") + suffix
 	}
-	container.Mounts = append(container.Mounts, model.Mount{Volume: name, Path: target, ReadOnly: source.ReadOnly})
+	return name
 }
 
 func (c *converter) addPorts(container *model.Container, workload string, source port) error {

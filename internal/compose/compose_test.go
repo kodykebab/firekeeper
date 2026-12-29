@@ -6,6 +6,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/kodykebab/firekeeper/internal/manifest"
+	"github.com/kodykebab/firekeeper/internal/model"
 )
 
 const shop = `
@@ -110,10 +113,100 @@ func TestSecretInCommand(t *testing.T) {
 	}
 }
 
+// TestEqualNames has names that become equal, because they are cut or lose their directory.
+func TestEqualNames(t *testing.T) {
+	long := strings.Repeat("a", 30)
+	draft := convert(t, "name: "+long+"\nservices:\n  "+strings.Repeat("b", 30)+`:
+    image: nginx
+    environment: { FIRST_PASSWORD: one, SECOND_PASSWORD: two }
+    volumes: [ "./a/app.conf:/a/app.conf", "./b/app.conf:/b/app.conf", "./a/data:/a/data", "./b/data:/b/data", "/cache/one", "/other/one" ]
+`, Options{})
+	stack := parse(t, draft)
+	container := stack.Workloads[0].Intent.Container
+	values, files, volumes := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for name, want := range map[string]string{"FIRST_PASSWORD": "one", "SECOND_PASSWORD": "two"} {
+		secret := container.Environment[name].Secret
+		if values[secret] = true; draft.Secrets[secret] != want {
+			t.Errorf("%s has the value %q", name, draft.Secrets[secret])
+		}
+	}
+	for _, mount := range container.Mounts {
+		if mount.Secret != "" {
+			files[mount.Secret] = true
+		} else {
+			volumes[mount.Volume] = true
+		}
+		if values[mount.Secret] {
+			t.Errorf("the file and a variable share the secret %s", mount.Secret)
+		}
+	}
+	if len(files) != 2 || len(volumes) != 4 || len(stack.Volumes) != 4 {
+		t.Errorf("the files are %v and the volumes are %v", files, volumes)
+	}
+}
+
+func TestSharedDirectory(t *testing.T) {
+	draft := convert(t, `
+name: a
+services:
+  api: { image: nginx, volumes: [ "./media:/srv/media", "./app.conf:/app.conf" ] }
+  web: { image: nginx, volumes: [ { type: bind, source: media/, target: /usr/share/nginx/html, read_only: true }, "./app.conf:/web.conf" ] }
+  own: { image: nginx, volumes: [ "media:/srv/media" ] }
+`, Options{})
+	mounts := map[string][]model.Mount{}
+	for _, workload := range parse(t, draft).Workloads {
+		mounts[workload.Intent.Name] = workload.Intent.Container.Mounts
+	}
+	if api, web := mounts["api"], mounts["web"]; api[0].Volume != web[0].Volume || !web[0].ReadOnly || api[1].Secret != web[1].Secret {
+		t.Errorf("api has %v and web has %v", api, web)
+	}
+	if mounts["own"][0].Volume != "media" || mounts["api"][0].Volume == "media" {
+		t.Errorf("a volume and a directory with the same name share their data: %v", mounts)
+	}
+}
+
+func TestNotes(t *testing.T) {
+	draft := convert(t, `
+name: a
+services:
+  web:
+    build: { context: ., target: prod, args: { VERSION: 1 } }
+    restart: on-failure:3
+    env_file: [ { path: gone.env, required: false } ]
+    depends_on: { gone: { condition: service_started, required: false }, db: { condition: service_started, restart: true } }
+    healthcheck: { test: curl http://localhost/, start_period: 1m }
+    deploy: { resources: { limits: { memory: 1g, pids: 5 }, reservations: { devices: [ { capabilities: [ gpu ] } ] } } }
+    volumes: [ { type: volume, source: data, target: /data, volume: { subpath: web } }, { type: image, source: nginx, target: /image } ]
+  db: { image: redis, healthcheck: { test: "curl http://localhost:$$PORT/health" } }
+`, Options{ReadFile: func(string) ([]byte, error) { return nil, os.ErrNotExist }})
+	notes := strings.Join(draft.Notes, "\n")
+	for _, note := range []string{
+		"web: build: left out args, target", "web: Firekeeper starts it again also when", "web: depends_on db: left out restart", "web: healthcheck: left out start_period",
+		"web: deploy.resources: left out reservations", "web: deploy.resources.limits: left out pids", "web: the volume data: left out volume", "a mount of the type image",
+		"db: left out the health check",
+	} {
+		if !strings.Contains(notes, note) {
+			t.Errorf("no note says %q", note)
+		}
+	}
+	if t.Failed() {
+		t.Log(notes)
+	}
+}
+
+func parse(t *testing.T, draft Draft) manifest.Stack {
+	t.Helper()
+	stacks, err := manifest.Parse(strings.NewReader(draft.Manifest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return stacks[0]
+}
+
 func TestVariables(t *testing.T) {
 	v := variables{values: map[string]string{"SET": "a", "NONE": ""}, used: map[string]bool{}, missing: map[string]bool{}}
 	for text, want := range map[string]string{
-		"$SET-${SET}": "a-a", "$$SET": "$SET", "${NONE:-b}": "b", "${NONE-b}": "", "${OTHER-b}": "b", "${OTHER:-${SET}c}": "ac", "${SET:+d}": "d", "${NONE:+d}": "", "cost 5$": "cost 5$",
+		"$SET-${SET}": "a-a", "$$SET": "$SET", "${NONE:-b}": "b", "${NONE-b}": "", "${OTHER-b}": "b", "${OTHER:-${SET}c}": "ac", "${OTHER:-${NONE:-${SET}}}d": "ad", "${SET:+d}": "d", "${NONE:+d}": "", "cost 5$": "cost 5$",
 	} {
 		if got := v.expand(text); got != want {
 			t.Errorf("%s is %q, want %q", text, got, want)
@@ -121,5 +214,46 @@ func TestVariables(t *testing.T) {
 	}
 	if v.expand("${GONE}"); !slices.Equal(slices.Collect(maps.Keys(v.missing)), []string{"GONE"}) {
 		t.Errorf("the missing variables are %v", v.missing)
+	}
+}
+
+func TestDotEnv(t *testing.T) {
+	v := variables{values: map[string]string{"HOST": "db", "FROM_SHELL": "s"}, used: map[string]bool{}, missing: map[string]bool{}}
+	values, err := v.parse(`# comment
+export USER = 'ad\'min$X'
+PASSWORD=p#w # comment
+URL=postgres://${USER}:$PASSWORD@${HOST}/shop
+HOST=other
+KEY="-----BEGIN-----
+a=\"b\"\n\$c $$d ${HOST}
+-----END-----" # comment
+yaml: value
+FROM_SHELL
+NOWHERE
+EMPTY=
+`)
+	want := map[string]string{
+		"USER": "ad'min$X", "PASSWORD": "p#w", "URL": "postgres://ad'min$X:p#w@db/shop", "HOST": "other", "KEY": "-----BEGIN-----\na=\"b\"\n$c $d db\n-----END-----",
+		"yaml": "value", "FROM_SHELL": "s", "EMPTY": "",
+	}
+	if err != nil || !maps.Equal(values, want) {
+		t.Errorf("the values are %q (%v)", values, err)
+	}
+	if !maps.Equal(v.missing, map[string]bool{"NOWHERE": true}) {
+		t.Errorf("the missing variables are %v", v.missing)
+	}
+	for text, line := range map[string]string{"A=1\nB C=2": "line 2 ", "A=\"1\n2\"\nB='3": "line 3 ", "A='1' 2": "line 1 ", "=1": "line 1 "} {
+		if values, err := v.parse(text); err == nil || !strings.HasPrefix(err.Error(), line) {
+			t.Errorf("%q gives %q, %v", text, values, err)
+		}
+	}
+}
+
+// TestEmptyVariable keeps the difference between an empty value and none.
+func TestEmptyVariable(t *testing.T) {
+	draft := convert(t, "name: a\nservices: { web: { image: nginx, environment: { DEBUG: \"${NONE}\", MODE: $NONE } } }", Options{DotEnv: "NONE="})
+	environment := parse(t, draft).Workloads[0].Intent.Container.Environment
+	if _, found := environment["MODE"]; !found || len(environment) != 2 {
+		t.Errorf("the variables are %v", environment)
 	}
 }

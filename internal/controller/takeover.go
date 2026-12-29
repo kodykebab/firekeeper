@@ -4,13 +4,13 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"regexp"
 	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
 
+	"github.com/kodykebab/firekeeper/internal/compose"
 	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	"github.com/kodykebab/firekeeper/internal/model"
@@ -87,7 +87,7 @@ func takeovers(stack string, containers []model.Discovered, present []store.Work
 	}
 	var result []store.Workload
 	for _, container := range containers {
-		name := freeName(workloadNameOf(container), maximumWorkloadName, func(name string) bool { return used[name] })
+		name := compose.FreeName(workloadNameOf(container), maximumWorkloadName, func(name string) bool { return used[name] })
 		used[name] = true
 		desired := model.DesiredRunning
 		if container.State == model.ObservedStopped || container.State == model.ObservedCreated {
@@ -99,16 +99,6 @@ func takeovers(stack string, containers []model.Discovered, present []store.Work
 		}})
 	}
 	return result
-}
-
-// freeName adds a number to a name that is in use.
-func freeName(base string, maximum int, used func(name string) bool) string {
-	name := base
-	for number := 2; used(name); number++ {
-		suffix := fmt.Sprintf("-%d", number)
-		name = strings.TrimRight(base[:min(len(base), maximum-len(suffix))], "-") + suffix
-	}
-	return name
 }
 
 func stackNameOf(containers []model.Discovered) string {

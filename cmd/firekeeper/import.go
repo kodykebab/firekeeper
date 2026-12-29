@@ -71,28 +71,17 @@ func draftImport(path string, options compose.Options) (compose.Draft, error) {
 		}
 		return os.ReadFile(name)
 	}
-	if options.Variables, err = composeVariables(options); err != nil {
+	content, err := options.ReadFile(".env")
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return compose.Draft{}, err
+	}
+	options.DotEnv, options.Variables = string(content), map[string]string{}
+	for _, entry := range os.Environ() {
+		name, value, _ := strings.Cut(entry, "=")
+		options.Variables[name] = value
 	}
 	options.Directory = filepath.Base(directory)
 	return compose.Convert(text, options)
-}
-
-// composeVariables returns the values of .env. Those of the shell win.
-func composeVariables(options compose.Options) (map[string]string, error) {
-	values := map[string]string{}
-	content, err := options.ReadFile(".env")
-	if err == nil {
-		values, err = compose.ParseVariables(string(content))
-	}
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf(".env: %w", err)
-	}
-	for _, entry := range os.Environ() {
-		name, value, _ := strings.Cut(entry, "=")
-		values[name] = value
-	}
-	return values, nil
 }
 
 // writeNew never replaces a file, because the user can have changed the last draft.

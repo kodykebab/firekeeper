@@ -20,7 +20,10 @@ import (
 	"github.com/kodykebab/firekeeper/internal/model"
 )
 
-const defaultMemoryMiB = 512
+const (
+	defaultMemoryMiB = 512
+	maximumName      = 32
+)
 
 // Options are what the compose file does not say.
 type Options struct {
@@ -29,8 +32,9 @@ type Options struct {
 	Name string
 	// Directory is the name of the directory of the file. It is the last choice for the name.
 	Directory string
-	// Variables fill the references such as ${TAG}.
+	// Variables fill the references such as ${TAG}. They win over those of DotEnv, the content of the .env file.
 	Variables map[string]string
+	DotEnv    string
 	// ReadFile returns an env_file. It is nil when nobody can read one.
 	ReadFile func(path string) ([]byte, error)
 }
@@ -52,7 +56,9 @@ type converter struct {
 	names map[string]string
 	// checked holds the services with a health check.
 	checked map[string]bool
-	draft   Draft
+	// volumes and files map the sources of mounts to the volumes and secrets that take their place.
+	volumes, files map[string]string
+	draft          Draft
 }
 
 // Convert reads a compose file.
@@ -63,8 +69,15 @@ func Convert(text []byte, options Options) (Draft, error) {
 	}
 	c := &converter{
 		options: options, names: map[string]string{}, checked: map[string]bool{}, draft: Draft{Secrets: map[string]string{}},
+		volumes: map[string]string{}, files: map[string]string{},
 		variables: variables{values: options.Variables, used: map[string]bool{}, missing: map[string]bool{}},
 	}
+	dotEnv, err := c.variables.parse(options.DotEnv)
+	if err != nil {
+		return Draft{}, fmt.Errorf("the variables of .env: %w", err)
+	}
+	maps.Copy(dotEnv, options.Variables)
+	c.variables.values = dotEnv
 	c.variables.fill(&root)
 	var content file
 	if err := root.Decode(&content); err != nil {
@@ -85,7 +98,7 @@ func Convert(text []byte, options Options) (Draft, error) {
 	}
 	c.draft.Manifest = string(exported)
 	for _, name := range slices.Sorted(maps.Keys(c.variables.used)) {
-		if value := options.Variables[name]; secretVariable.MatchString(name) && value != "" && strings.Contains(c.draft.Manifest, value) {
+		if value := c.variables.values[name]; secretVariable.MatchString(name) && value != "" && strings.Contains(c.draft.Manifest, value) {
 			c.note("the manifest contains the value of %s as plain text, such as in the arguments of a program", name)
 		}
 	}
@@ -157,6 +170,8 @@ func (c *converter) addService(name string, source service) error {
 	if source.Healthcheck != nil && !source.Healthcheck.Disable {
 		if intent.Health = healthOf(*source.Healthcheck); intent.Health == nil {
 			c.note("%s: left out the health check, because Firekeeper runs no command in the container. Use a port or a page instead", workload)
+		} else {
+			c.nameRest(workload+": healthcheck", source.Healthcheck.Rest)
 		}
 	}
 	for _, needed := range slices.Sorted(maps.Keys(source.DependsOn)) {
@@ -164,17 +179,24 @@ func (c *converter) addService(name string, source service) error {
 			return err
 		}
 	}
-	if source.Restart == "no" || source.Restart == "" {
+	if restart, _, _ := strings.Cut(source.Restart, ":"); restart == "no" || restart == "" {
 		c.note("%s: Firekeeper starts it again when it ends. Compose does not", workload)
+	} else if restart == "on-failure" {
+		c.note("%s: Firekeeper starts it again also when it ends without an error", workload)
 	}
 	c.nameRest(workload, source.Rest)
 	c.nameRest(workload+": deploy", source.Deploy.Rest)
+	c.nameRest(workload+": deploy.resources", source.Deploy.Resources.Rest)
+	c.nameRest(workload+": deploy.resources.limits", source.Deploy.Resources.Limits.Rest)
 	c.stack.Workloads = append(c.stack.Workloads, manifest.Workload{Intent: intent})
 	return nil
 }
 
-func (c *converter) addDependency(intent *model.Intent, needed, condition string) error {
+func (c *converter) addDependency(intent *model.Intent, needed string, source dependency) error {
 	target, known := c.names[needed]
+	if !known && source.Required != nil && !*source.Required {
+		return nil
+	}
 	if !known {
 		return fmt.Errorf("depends_on names the unknown service %s", needed)
 	}
@@ -183,13 +205,14 @@ func (c *converter) addDependency(intent *model.Intent, needed, condition string
 	}
 	intent.DependsOn[target] = model.ConditionStarted
 	switch {
-	case condition == "service_healthy" && c.checked[needed]:
+	case source.Condition == "service_healthy" && c.checked[needed]:
 		intent.DependsOn[target] = model.ConditionHealthy
-	case condition == "service_healthy":
+	case source.Condition == "service_healthy":
 		c.note("%s: waits only for the start of %s, which has no health check now", intent.Name, target)
-	case condition == "service_completed_successfully":
+	case source.Condition == "service_completed_successfully":
 		c.note("%s: waits only for the start of %s and not for its end", intent.Name, target)
 	}
+	c.nameRest(intent.Name+": depends_on "+needed, source.Rest)
 	return nil
 }
 
@@ -203,6 +226,7 @@ func (c *converter) container(name string, source service) (*model.Container, er
 		container.Image, container.Isolate = "", false // a build is always isolated
 		container.Build = &model.Build{Dockerfile: path.Clean(cmp.Or(source.Build.Dockerfile, "Dockerfile"))}
 		c.note("%s: after the apply, build it with: fk deploy %s/%s %s", workload, c.stack.Name, workload, source.Build.Context)
+		c.nameRest(workload+": build", source.Build.Rest)
 	}
 	limits := source.Deploy.Resources.Limits
 	if cpus := cmp.Or(source.CPUs, limits.CPUs); cpus != "" {
@@ -241,7 +265,7 @@ func validName(names ...string) string {
 	for _, name := range names {
 		name = strings.Trim(badCharacters.ReplaceAllString(strings.ToLower(name), "-"), "-")
 		if name != "" {
-			return strings.TrimRight(name[:min(len(name), 32)], "-")
+			return strings.TrimRight(name[:min(len(name), maximumName)], "-")
 		}
 	}
 	return ""

@@ -263,11 +263,7 @@ func (s stackService) List(ctx context.Context, _ *connect.Request[pb.StackServi
 }
 
 func (s stackService) DraftImport(_ context.Context, request *connect.Request[pb.DraftImportRequest]) (*connect.Response[pb.DraftImportResponse], error) {
-	variables, err := compose.ParseVariables(request.Msg.GetVariables())
-	if err != nil {
-		return nil, invalid("the variables: %v", err)
-	}
-	draft, err := compose.Convert([]byte(request.Msg.GetCompose()), compose.Options{Node: request.Msg.GetNode(), Name: request.Msg.GetStack(), Variables: variables})
+	draft, err := compose.Convert([]byte(request.Msg.GetCompose()), compose.Options{Node: request.Msg.GetNode(), Name: request.Msg.GetStack(), DotEnv: request.Msg.GetVariables()})
 	if err != nil {
 		return nil, invalid("the compose file: %v", err)
 	}

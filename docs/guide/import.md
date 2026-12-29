@@ -22,6 +22,7 @@ To keep your present containers instead, [let Firekeeper manage them as they are
 - Each container has a memory limit. Without one in the compose file, it is 512 MiB.
 - The containers of the stack find each other by name, but do not reach other devices in your local network. Set [`lan: true`](manifest.md#network) for a container that needs them.
 - An app with `build` starts after its first [`fk deploy`](deploy.md).
+- A directory of the host becomes a volume. Services that mount the same directory share this volume.
 - A volume holds a directory and never a single file. A mounted file becomes a secret, and the list shows the command that saves it.
 - Firekeeper runs no command for a health check. It converts a check that asks for a page of the container. Give a database a check such as `health: { tcp: 5432 }`.
 - `privileged`, `devices`, `network_mode`, the socket of the runtime and similar rights over the host do not exist in Firekeeper.

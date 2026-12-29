@@ -42,16 +42,19 @@ type service struct {
 type deploy struct {
 	Resources struct {
 		Limits struct {
-			Memory string `yaml:"memory"`
-			CPUs   string `yaml:"cpus"`
+			Memory string               `yaml:"memory"`
+			CPUs   string               `yaml:"cpus"`
+			Rest   map[string]yaml.Node `yaml:",inline"`
 		} `yaml:"limits"`
+		Rest map[string]yaml.Node `yaml:",inline"`
 	} `yaml:"resources"`
 	Rest map[string]yaml.Node `yaml:",inline"`
 }
 
 type build struct {
-	Context    string `yaml:"context"`
-	Dockerfile string `yaml:"dockerfile"`
+	Context    string               `yaml:"context"`
+	Dockerfile string               `yaml:"dockerfile"`
+	Rest       map[string]yaml.Node `yaml:",inline"`
 }
 
 func (b *build) UnmarshalYAML(node *yaml.Node) error {
@@ -138,32 +141,36 @@ func (e *environment) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
-type envFiles []string
+type envFiles []envFile
+
+type envFile struct {
+	Path     string `yaml:"path"`
+	Required *bool  `yaml:"required"`
+}
 
 func (f *envFiles) UnmarshalYAML(node *yaml.Node) error {
 	if node.Kind == yaml.ScalarNode {
-		*f = envFiles{node.Value}
+		*f = envFiles{{Path: node.Value}}
 		return nil
 	}
 	for _, entry := range node.Content {
-		var long struct {
-			Path string `yaml:"path"`
-		}
+		var long envFile
 		if entry.Kind == yaml.ScalarNode {
 			long.Path = entry.Value
 		} else if err := entry.Decode(&long); err != nil {
 			return err
 		}
-		*f = append(*f, long.Path)
+		*f = append(*f, long)
 	}
 	return nil
 }
 
 type mount struct {
-	Type     string `yaml:"type"`
-	Source   string `yaml:"source"`
-	Target   string `yaml:"target"`
-	ReadOnly bool   `yaml:"read_only"`
+	Type     string               `yaml:"type"`
+	Source   string               `yaml:"source"`
+	Target   string               `yaml:"target"`
+	ReadOnly bool                 `yaml:"read_only"`
+	Rest     map[string]yaml.Node `yaml:",inline"`
 }
 
 func (m *mount) UnmarshalYAML(node *yaml.Node) error {
@@ -215,32 +222,32 @@ func (p *port) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
-type dependencies map[string]string
+type dependencies map[string]dependency
+
+type dependency struct {
+	Condition string               `yaml:"condition"`
+	Required  *bool                `yaml:"required"`
+	Rest      map[string]yaml.Node `yaml:",inline"`
+}
 
 func (d *dependencies) UnmarshalYAML(node *yaml.Node) error {
 	*d = dependencies{}
 	if node.Kind == yaml.SequenceNode {
 		for _, entry := range node.Content {
-			(*d)[entry.Value] = "service_started"
+			(*d)[entry.Value] = dependency{Condition: "service_started"}
 		}
 		return nil
 	}
-	var long map[string]struct {
-		Condition string `yaml:"condition"`
-	}
-	err := node.Decode(&long)
-	for name, dependency := range long {
-		(*d)[name] = dependency.Condition
-	}
-	return err
+	return node.Decode((*map[string]dependency)(d))
 }
 
 type healthcheck struct {
-	Test     test   `yaml:"test"`
-	Interval string `yaml:"interval"`
-	Timeout  string `yaml:"timeout"`
-	Retries  int    `yaml:"retries"`
-	Disable  bool   `yaml:"disable"`
+	Test     test                 `yaml:"test"`
+	Interval string               `yaml:"interval"`
+	Timeout  string               `yaml:"timeout"`
+	Retries  int                  `yaml:"retries"`
+	Disable  bool                 `yaml:"disable"`
+	Rest     map[string]yaml.Node `yaml:",inline"`
 }
 
 // test is the command of a health check as one line.

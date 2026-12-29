@@ -1,7 +1,9 @@
 package compose
 
 import (
+	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"strings"
 
@@ -9,7 +11,7 @@ import (
 )
 
 // reference is $$, $NAME, ${NAME} or ${NAME:-default} and its relatives.
-var reference = regexp.MustCompile(`\$(?:(\$)|([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?[-?+])((?:[^{}]|\$\{[^{}]*\})*))?\})`)
+var reference = regexp.MustCompile(`\$(?:(\$)|([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?[-?+])((?:[^{}]|\$\{(?:[^{}]|\$\{[^{}]*\})*\})*))?\})`)
 
 // variables fills the references in a compose file and remembers which names it found, with and without a value.
 type variables struct {
@@ -22,7 +24,7 @@ type variables struct {
 func (v variables) fill(node *yaml.Node) {
 	if node.Kind == yaml.ScalarNode && strings.Contains(node.Value, "$") {
 		node.Value = v.expand(node.Value)
-		if node.Style == 0 {
+		if node.Style == 0 && node.Value != "" {
 			node.Tag = "" // ${PORT} can become a number
 		}
 		return
@@ -65,29 +67,80 @@ func (v variables) expand(text string) string {
 	})
 }
 
-// ParseVariables reads the lines of an .env file.
-func ParseVariables(text string) (map[string]string, error) {
-	values := map[string]string{}
-	for number, line := range strings.Split(text, "\n") {
-		line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "export "))
-		if line == "" || strings.HasPrefix(line, "#") {
+// escapes are the ones in double quotes. The reference $$ stands for a dollar sign.
+var escapes = strings.NewReplacer(`\\`, `\`, `\"`, `"`, `\$`, `$$`, `\n`, "\n", `\r`, "\r", `\t`, "\t")
+
+const spaces = " \t\r"
+
+// parse reads an .env file as compose does. A reference finds the values that v has and the earlier ones of the file.
+func (v variables) parse(text string) (map[string]string, error) {
+	values, known := map[string]string{}, variables{values: map[string]string{}, used: v.used, missing: v.missing}
+	maps.Copy(known.values, v.values)
+	for rest := text; rest != ""; {
+		line, after, _ := strings.Cut(rest, "\n")
+		statement := strings.TrimPrefix(strings.Trim(line, spaces), "export ")
+		if statement == "" || statement[0] == '#' {
+			rest = after
 			continue
 		}
-		name, value, found := strings.Cut(line, "=")
-		if !found {
-			return nil, fmt.Errorf("line %d is not NAME=value", number+1)
+		name, _, given := strings.Cut(strings.Replace(statement, ":", "=", 1), "=")
+		name = strings.Trim(name, spaces)
+		number := func() int { return 1 + strings.Count(text[:len(text)-len(rest)], "\n") }
+		if name == "" || strings.ContainsAny(name, spaces) {
+			return nil, fmt.Errorf("line %d is not NAME=value", number())
 		}
-		values[strings.TrimSpace(name)] = unquote(strings.TrimSpace(value))
+		value, outside := v.values[name]
+		if given {
+			var err error
+			if value, after, err = known.read(rest[strings.IndexAny(rest, "=:")+1:]); err != nil {
+				return nil, fmt.Errorf("line %d %w", number(), err)
+			}
+		} else if !outside {
+			v.missing[name] = true
+		}
+		if given || outside {
+			values[name] = value
+		}
+		if given && !outside {
+			known.values[name] = value
+		}
+		rest = after
 	}
 	return values, nil
 }
 
-func unquote(value string) string {
-	if len(value) >= 2 && (value[0] == '"' || value[0] == '\'') {
-		if end := strings.IndexByte(value[1:], value[0]); end >= 0 {
-			return value[1 : end+1]
+// read returns the value at the start of the text, and what follows its line. A value in quotes can have more lines.
+func (v variables) read(text string) (value, after string, err error) {
+	text = strings.TrimLeft(text, spaces)
+	if text == "" || text[0] != '"' && text[0] != '\'' {
+		value, after, _ = strings.Cut(text, "\n")
+		value, _, _ = strings.Cut(value, " #")
+		return v.expand(strings.TrimRight(value, spaces)), after, nil
+	}
+	length := quotedLength(text)
+	if length < 0 {
+		return "", "", errors.New("has quotes without an end")
+	}
+	rest, after, _ := strings.Cut(text[length:], "\n")
+	if rest = strings.Trim(rest, spaces); rest != "" && rest[0] != '#' {
+		return "", "", errors.New("has text after the quotes")
+	}
+	value = text[1 : length-1]
+	if text[0] == '\'' {
+		return strings.ReplaceAll(value, `\'`, "'"), after, nil
+	}
+	return v.expand(escapes.Replace(value)), after, nil
+}
+
+// quotedLength returns the length of the quoted part at the start, or -1 when it has no end.
+func quotedLength(text string) int {
+	for index := 1; index < len(text); index++ {
+		switch text[index] {
+		case '\\':
+			index++
+		case text[0]:
+			return index + 1
 		}
 	}
-	value, _, _ = strings.Cut(value, " #")
-	return strings.TrimSpace(value)
+	return -1
 }
