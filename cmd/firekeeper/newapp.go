@@ -3,11 +3,10 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -17,6 +16,7 @@ import (
 
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	"github.com/kodykebab/firekeeper/internal/manifest"
+	"github.com/kodykebab/firekeeper/internal/source"
 )
 
 // newApp describes an app that has no manifest yet.
@@ -27,6 +27,7 @@ type newApp struct {
 	buildpacks bool
 	// repository is on GitHub. It is empty for a source on this computer.
 	repository, branch, directory string
+	databases                     databaseOptions
 }
 
 func (a *newApp) register(command *cobra.Command) {
@@ -37,29 +38,80 @@ func (a *newApp) register(command *cobra.Command) {
 	command.Flags().StringVar(&a.repository, "github", "", "repository of the new app, such as owner/name. Firekeeper deploys each new commit")
 	command.Flags().StringVar(&a.branch, "branch", "", "branch of the repository (default: its default branch)")
 	command.Flags().StringVar(&a.directory, "directory", "", "directory of the app in the repository")
-	command.Flags().BoolVar(&a.buildpacks, "buildpacks", false, "build the repository without a Dockerfile")
+	command.Flags().BoolVar(&a.buildpacks, "buildpacks", false, "build the repository without a Dockerfile, also when it has one")
+	command.Flags().StringSliceVar(&a.databases.names, "database", nil, "create a database for the app: postgres or redis")
+	a.databases.registerBackup(command)
 }
 
-func (a *newApp) check(name, directory string) error {
+func (a *newApp) check(name string) error {
 	stack, workload, _ := strings.Cut(name, "/")
 	switch {
 	case a.memory == "":
-		return usageError("--node, --port, --host and --github describe a new app, which also needs --memory")
+		return usageError("--node, --port, --host, --github and --database describe a new app, which also needs --memory")
 	case stack == "" || workload == "":
 		return usageError("a new app needs a name such as STACK/WORKLOAD")
 	case a.host != "" && a.port == 0:
 		return usageError("--host also needs --port")
 	case a.repository == "" && (a.branch != "" || a.directory != "" || a.buildpacks):
 		return usageError("--branch, --directory and --buildpacks need --github")
-	case a.repository != "":
-		return nil
 	}
-	_, err := os.Stat(filepath.Join(directory, "Dockerfile"))
-	if a.buildpacks = errors.Is(err, fs.ErrNotExist); a.buildpacks {
+	return a.databases.check()
+}
+
+// inspect fills in what the user left out.
+func (a *newApp) inspect(ctx context.Context, c *client, name, directory string) error {
+	found := &pb.InspectResponse{}
+	if a.repository == "" {
+		local, err := inspectDirectory(directory)
+		if err != nil {
+			return err
+		}
+		found = local
+	} else {
+		var err error
+		if found, err = read(ctx, c.github.Inspect, &pb.InspectRequest{Repository: a.repository, Branch: a.branch, Directory: a.directory}); err != nil {
+			return err
+		}
+		if len(found.GetDirectories()) > 0 && !a.buildpacks {
+			return usageError("there is nothing to build here. Choose the directory of the app with --directory: %s", strings.Join(found.GetDirectories(), ", "))
+		}
+	}
+	if !found.GetHasDockerfile() && !a.buildpacks {
+		a.buildpacks = true
 		fmt.Println("There is no Dockerfile, so buildpacks find out how to build the app.")
-		return nil
 	}
-	return err
+	if !a.buildpacks && a.port == 0 && found.GetPort() != 0 {
+		a.port = uint16(found.GetPort())
+		fmt.Printf("The Dockerfile names the port %d. The new version counts as healthy when this port answers.\n", a.port)
+	}
+	for _, need := range found.GetNeeds() {
+		if database := databaseName(need.GetDatabase()); !slices.Contains(a.databases.names, database) {
+			fmt.Printf("%s has a client for %s. To create this database, run: fk database add %s %s\n", need.GetFile(), databaseTitles[need.GetDatabase()], name, database)
+		}
+	}
+	return nil
+}
+
+func inspectDirectory(directory string) (*pb.InspectResponse, error) {
+	entries, err := os.ReadDir(directory)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			names = append(names, entry.Name())
+		}
+	}
+	found, err := source.Inspect(names, func(name string) ([]byte, error) { return os.ReadFile(filepath.Join(directory, name)) })
+	if err != nil {
+		return nil, err
+	}
+	response := &pb.InspectResponse{HasDockerfile: found.Dockerfile, Port: uint32(found.Port)}
+	for _, need := range found.Needs {
+		response.Needs = append(response.Needs, &pb.DatabaseNeed{Database: databaseNamed(string(need.Database)), File: need.File})
+	}
+	return response, nil
 }
 
 func (a *newApp) workload() map[string]any {
@@ -87,13 +139,20 @@ func (a *newApp) workload() map[string]any {
 }
 
 // create applies the manifest of the app. A second run finds the app with the same settings and changes nothing.
-func (a *newApp) create(ctx context.Context, c *client, name string) error {
+func (a *newApp) create(ctx context.Context, c *client, name, directory string) error {
 	stack, workload, _ := strings.Cut(name, "/")
+	if err := a.inspect(ctx, c, name, directory); err != nil {
+		return err
+	}
+	databases, err := a.databases.forApp(ctx, c, stack, workload)
+	if err != nil {
+		return err
+	}
 	text, err := a.manifest(ctx, c, stack, workload)
 	if err != nil {
 		return err
 	}
-	plan, err := read(ctx, c.stacks.Plan, &pb.PlanRequest{Manifest: text})
+	plan, err := read(ctx, c.stacks.Plan, &pb.PlanRequest{Manifest: text, Databases: databases})
 	if err != nil {
 		return err
 	}
@@ -110,7 +169,7 @@ func (a *newApp) create(ctx context.Context, c *client, name string) error {
 		}
 	}
 	printPlan(plan)
-	_, err = c.save(ctx, plan, text, false)
+	_, err = c.save(ctx, plan, text, false, databases...)
 	return err
 }
 

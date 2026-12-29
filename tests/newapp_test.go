@@ -10,9 +10,60 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
+	"github.com/kodykebab/firekeeper/internal/agent"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 )
+
+func TestInspectRepository(t *testing.T) {
+	t.Parallel()
+	c, hub, _ := newGitHub(t)
+	hub.push("b", map[string]string{
+		"README.md": "x", ".github/ci.yml": "x", "app/Dockerfile": "FROM x\nEXPOSE 3000\n", "app/package.json": `{"dependencies": {"pg": "8"}}`,
+		"app/compose.yaml": "services: {}\n", "site/index.html": "x",
+	})
+	inspect := func(from device, repository, branch, directory string) (*pb.InspectResponse, error) {
+		response, err := from.gitHub().Inspect(t.Context(), connect.NewRequest(&pb.InspectRequest{Repository: repository, Branch: branch, Directory: directory}))
+		if err != nil {
+			return nil, err
+		}
+		return response.Msg, nil
+	}
+	_, err := inspect(c.admin, "owner/shop", "", "")
+	wantCode(t, "a private repository without a token", err, connect.CodeInvalidArgument)
+	if _, err := c.admin.gitHub().Connect(t.Context(), connect.NewRequest(&pb.GitHubServiceConnectRequest{Token: gitHubToken})); err != nil {
+		t.Fatal(err)
+	}
+	found, err := inspect(c.admin, "owner/shop", "main", "app")
+	want := &pb.InspectResponse{
+		HasDockerfile: true, Port: 3000, MemoryMib: 512, Needs: []*pb.DatabaseNeed{{Database: pb.Database_DATABASE_POSTGRES, File: "package.json"}},
+		Compose: &pb.ComposeFile{Name: "compose.yaml", Content: "services: {}\n"},
+	}
+	if err != nil || !proto.Equal(found, want) {
+		t.Errorf("the app is %v, %v", found, err)
+	}
+	found, err = inspect(c.admin, "owner/shop", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(found.Directories)
+	if directories := slices.Compact(found.Directories); found.GetHasDockerfile() || found.GetLanguage() != "" || !slices.Equal(directories, []string{"app", "site"}) {
+		t.Errorf("the top of the repository is %v", found)
+	}
+	for what, wrong := range map[string][3]string{
+		"a URL": {"https://github.com/owner/shop"}, "a path in the name": {"owner/.."}, "a path outside": {"owner/shop", "", "../other"},
+		"no branch": {"owner/shop", "gone"}, "no directory": {"owner/shop", "", "gone"}, "no repository": {"owner/gone"},
+	} {
+		_, err := inspect(c.admin, wrong[0], wrong[1], wrong[2])
+		wantCode(t, what, err, connect.CodeInvalidArgument)
+	}
+	_, err = inspect(c.deviceWith(pb.Role_ROLE_OPERATOR), "owner/shop", "", "")
+	wantCode(t, "an operator", err, connect.CodePermissionDenied)
+	hub.set(func() { hub.down = true })
+	_, err = inspect(c.admin, "owner/shop", "", "")
+	wantCode(t, "GitHub is down", err, connect.CodeUnavailable)
+}
 
 func newDatabase(stack, workload string, database pb.Database) *pb.NewDatabase {
 	return &pb.NewDatabase{Stack: stack, Workload: workload, Database: database}
@@ -197,4 +248,50 @@ func TestDatabaseForARunningApp(t *testing.T) {
 	}
 	_, _, err = c.applyWith(c.device(key), export(), database)
 	wantCode(t, "an admin of the stack", err, connect.CodePermissionDenied)
+}
+
+func TestNewAppCommand(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	c.addNode("arch", keepsImages(t.TempDir()), func(options *agent.Options) {
+		options.VolumeDirectory = t.TempDir()
+		options.Filesystem = func(string) (string, error) { return testFilesystem, nil }
+	})
+	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+	line, source := c.commandLine(pb.Role_ROLE_ADMIN), t.TempDir()
+	for name, content := range map[string]string{"Dockerfile": "FROM x\nEXPOSE 3000\n", "package.json": `{"dependencies": {"pg": "8", "ioredis": "5"}}`} {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func(succeeds bool, wants []string, arguments ...string) {
+		t.Helper()
+		output, err := line.command(arguments...).CombinedOutput()
+		if (err == nil) != succeeds {
+			t.Errorf("%q: %v, %s", arguments, err, output)
+		}
+		for _, want := range wants {
+			if !strings.Contains(string(output), want) {
+				t.Errorf("%q does not say %q: %s", arguments, want, output)
+			}
+		}
+	}
+	run(false, []string{"also needs --memory"}, "deploy", "shop/web", source, "--database", "postgres")
+	run(false, []string{`there is no database "mongo"`}, "deploy", "shop/web", source, "--memory", "64Mi", "--database", "mongo")
+	run(false, []string{"need --database"}, "deploy", "shop/web", source, "--memory", "64Mi", "--no-backup")
+	// Nothing answers on the port of the app, so only the saved stack matters.
+	deploy := []string{"deploy", "shop/web", source, "--memory", "64Mi", "--database", "postgres", "--timeout", "1s"}
+	run(false, []string{"names the port 3000", "fk database add shop/web redis", "no backup target", "create   postgres"}, deploy...)
+	run(true, []string{"already has this image"}, deploy...)
+	run(true, []string{"create   redis", "adds the variables REDIS_URL"}, "database", "add", "shop/web", "redis", "--no-backup", "--yes")
+	run(true, []string{"Nothing to change"}, "database", "add", "shop/web", "redis", "--no-backup", "--yes")
+	exported, err := c.admin.stacks().Export(t.Context(), connect.NewRequest(&pb.ExportRequest{Name: "shop"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, part := range []string{"tcp: 3000", "secret: shop-web-database-url", "secret: shop-web-redis-url", "secret: shop-postgres-password"} {
+		if !strings.Contains(exported.Msg.GetManifest(), part) {
+			t.Errorf("the stack has no %q:\n%s", part, exported.Msg.GetManifest())
+		}
+	}
 }

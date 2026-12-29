@@ -35,6 +35,8 @@ type Options struct {
 	// Variables fill the references such as ${TAG}. They win over those of DotEnv, the content of the .env file.
 	Variables map[string]string
 	DotEnv    string
+	// Repository is where the file is from, or nil. Its directory is the one of the file.
+	Repository *model.Repository
 	// ReadFile returns an env_file. It is nil when nobody can read one.
 	ReadFile func(path string) ([]byte, error)
 }
@@ -225,7 +227,15 @@ func (c *converter) container(name string, source service) (*model.Container, er
 	if source.Build != nil {
 		container.Image, container.Isolate = "", false // a build is always isolated
 		container.Build = &model.Build{Dockerfile: path.Clean(cmp.Or(source.Build.Dockerfile, "Dockerfile"))}
-		c.note("%s: after the apply, build it with: fk deploy %s/%s %s", workload, c.stack.Name, workload, source.Build.Context)
+		if c.options.Repository != nil {
+			repository := *c.options.Repository
+			if repository.Directory = path.Join(repository.Directory, source.Build.Context); repository.Directory == "." {
+				repository.Directory = ""
+			}
+			container.Build.GitHub = &repository
+		} else {
+			c.note("%s: after the apply, build it with: fk deploy %s/%s %s", workload, c.stack.Name, workload, source.Build.Context)
+		}
 		c.nameRest(workload+": build", source.Build.Rest)
 	}
 	limits := source.Deploy.Resources.Limits

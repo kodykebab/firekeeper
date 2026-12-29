@@ -1,43 +1,204 @@
-import { Checkbox, TextInput } from "@carbon/react";
+import { Button, Select, SelectItem, TextInput } from "@carbon/react";
 import { useState } from "react";
+import { Link, useNavigate } from "react-router";
 
-import { Confirm } from "../parts";
+import type { InspectResponse } from "../gen/firekeeper/v1/github_pb";
+import { PlannedChange } from "../gen/firekeeper/v1/stack_pb";
+import { deadline, github, nodes, stacks } from "../api";
+import { applyNow, type DatabaseChoice, DatabaseFields, databasesFor, useTargets } from "../databases";
+import { useLive } from "../live";
+import { Command, Screen, Section, useAction } from "../parts";
+import type { ComposeSource } from "./import";
+import { workloadPath } from "./workload";
 
-const empty = { repository: "", name: "", memory: "256Mi", port: "" };
+interface Source {
+  repository: string;
+  branch: string;
+  directory: string;
+}
 
-/** Writes the manifest of an app from a repository. The user checks and applies it. */
-export function NewApp({ done }: { done: (manifest: string) => void }) {
-  const [app, setApp] = useState(empty);
-  const [buildpacks, setBuildpacks] = useState(false);
-  const field = (id: keyof typeof empty) => ({ id: `app-${id}`, value: app[id], onChange: (event: { target: { value: string } }) => setApp({ ...app, [id]: event.target.value }) });
-  const write = async () => {
-    if (!app.repository || !app.name) throw new Error("Enter a repository and a name.");
-    done(manifestOf(app, buildpacks));
-  };
+/** The answer belongs to one source, so another repository needs another look. */
+interface Found {
+  source: Source;
+  app: InspectResponse;
+}
+
+export function NewAppScreen() {
+  const [source, setSource] = useState<Source>({ repository: "", branch: "", directory: "" });
+  const [found, setFound] = useState<Found>();
+  const { run, running, error, status } = useAction(() => {});
+  const look = (wanted: Source) =>
+    run("Look at the repository", async () => {
+      setFound(undefined);
+      const cleaned = { repository: repositoryName(wanted.repository), branch: wanted.branch.trim(), directory: wanted.directory.trim().replace(/^\.?\/+|\/+$/g, "") };
+      setSource(cleaned);
+      if (!cleaned.repository) throw new Error("Enter a repository, such as owner/name.");
+      setFound({ source: cleaned, app: await github.inspect(cleaned, deadline()) });
+    });
+  const field = (id: keyof Source) => ({
+    id: `source-${id}`,
+    value: source[id],
+    onChange: (event: { target: { value: string } }) => {
+      setSource({ ...source, [id]: event.target.value });
+      setFound(undefined);
+    },
+  });
+  const buildable = found && (found.app.hasDockerfile || found.app.language);
   return (
-    <Confirm label="App from GitHub" title="Deploy an app from GitHub" confirm="Write manifest" action={write} done={() => {}}>
-      <p>This writes a manifest for you to check, and starts nothing. After you apply it, Firekeeper deploys each new commit.</p>
-      <TextInput {...field("repository")} labelText="Repository" placeholder="owner/name" />
-      <TextInput {...field("name")} labelText="Name of the app" helperText="Lowercase letters, digits and hyphens." />
-      <TextInput {...field("memory")} labelText="Memory limit" />
-      <TextInput {...field("port")} labelText="Port (optional)" helperText="The app counts as healthy when this port answers." />
-      <Checkbox id="app-buildpacks" labelText="The repository has no Dockerfile" checked={buildpacks} onChange={(_, { checked }) => setBuildpacks(checked)} />
-    </Confirm>
+    <Screen title="New app">
+      <form
+        className="form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          look(source);
+        }}
+      >
+        <TextInput {...field("repository")} labelText="Repository on GitHub" placeholder="owner/name" helperText="Firekeeper deploys its newest commit, and later each new one." />
+        <div className="form__pair">
+          <TextInput {...field("branch")} labelText="Branch (optional)" helperText="Without it, the default branch." />
+          <TextInput {...field("directory")} labelText="Directory (optional)" helperText="For a repository with more than one app." />
+        </div>
+        <div className="actions">
+          <Button type="submit" size="md" kind={buildable ? "tertiary" : "primary"} disabled={running}>
+            Look at the repository
+          </Button>
+        </div>
+        {status}
+        {/token/.test(error) && <Link to="/settings">Open the settings to add a token</Link>}
+      </form>
+      {found && !buildable && <NothingToBuild found={found} choose={(directory) => look({ ...found.source, directory })} />}
+      {found && buildable && <AppForm key={JSON.stringify(found.source)} found={found} />}
+      {!found && (
+        <Section title="From this computer">
+          <p>An app that is not on GitHub needs the command line. Run this in its directory:</p>
+          <Command text="fk deploy NAME/web --memory 512Mi" />
+        </Section>
+      )}
+    </Screen>
   );
 }
 
-function manifestOf(app: typeof empty, buildpacks: boolean): string {
-  const lines = [
-    "apiVersion: firekeeper/v1",
-    "kind: Stack",
-    `name: ${app.name}`,
-    "workloads:",
-    "  web:",
-    "    container:",
-    `      build: { github: ${app.repository}${buildpacks ? ", buildpacks: true" : ""} }`,
-    `      memory: ${app.memory}`,
-  ];
-  if (buildpacks && app.port) lines.push(`      env: { PORT: "${app.port}" }`);
-  if (app.port) lines.push(`    health: { tcp: ${app.port} }`);
-  return lines.join("\n") + "\n";
+const repositoryName = (text: string) => text.trim().replace(/^https?:\/\/github\.com\//, "").replace(/(\.git)?\/*$/, "");
+
+function NothingToBuild({ found, choose }: { found: Found; choose: (directory: string) => void }) {
+  const { app } = found;
+  return (
+    <Section title="There is nothing to build here">
+      <p>Firekeeper found no Dockerfile and no file of a language that it knows. {app.directories.length > 0 && "Is the app in one of these directories?"}</p>
+      <UseCompose found={found} />
+      <div className="actions">
+        {app.directories.map((directory) => (
+          <Button key={directory} size="md" kind="tertiary" onClick={() => choose(directory)}>
+            {directory}
+          </Button>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+function UseCompose({ found: { app, source } }: { found: Found }) {
+  if (!app.compose) return null;
+  const state: { compose: ComposeSource } = { compose: { ...source, content: app.compose.content } };
+  return (
+    <p>
+      The repository also has {app.compose.name}. <Link to="/apply" state={state}>Import the whole file</Link> to get all its services. Many of these files are only for development, so check it first.
+    </p>
+  );
+}
+
+function AppForm({ found }: { found: Found }) {
+  const { app, source } = found;
+  const navigate = useNavigate();
+  const nodeNames = useLive(async () => (await nodes.list({}, deadline())).nodes.map(({ name }) => name)).data ?? [];
+  const targets = useTargets();
+  const [name, setName] = useState(stackName(source.repository));
+  const [port, setPort] = useState(app.port ? String(app.port) : "");
+  const [memory, setMemory] = useState(`${app.memoryMib}Mi`);
+  const [node, setNode] = useState("");
+  const [host, setHost] = useState("");
+  const [choice, setChoice] = useState<DatabaseChoice>({ databases: app.needs.map(({ database }) => database) });
+  const { run, running, status } = useAction(() => {});
+  const deploy = () =>
+    run("Deploy", async () => {
+      if (host && !port) throw new Error("An address needs the port of the app.");
+      const manifest = manifestOf({ name, port: Number(port), memory, node, host, source, buildpacks: !app.hasDockerfile });
+      await applyNow(manifest, databasesFor(choice, targets ?? [], name, workloadName), ({ revision, workloads }) => {
+        if (revision > 0n || workloads.some(({ change }) => change !== PlannedChange.CREATE)) throw new Error(`The stack ${name} exists already. Choose another name.`);
+      });
+      const { stack } = await stacks.get({ name }, deadline());
+      navigate(`${workloadPath(stack!.workloads.find((workload) => workload.name === workloadName)!)}?tab=deployments`);
+    });
+  return (
+    <Section title="The app">
+      <p>{app.hasDockerfile ? "Firekeeper found a Dockerfile and builds the app with it." : `Firekeeper found ${app.language} and no Dockerfile, so buildpacks build the app. The first build downloads about 1.7 GB.`}</p>
+      <UseCompose found={found} />
+      <form
+        className="form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          deploy();
+        }}
+      >
+        <TextInput id="app-name" labelText="Name" helperText="The stack gets this name. Use lowercase letters, digits and hyphens." value={name} onChange={(event) => setName(event.target.value)} />
+        <div className="form__pair">
+          <TextInput
+            id="app-port" labelText={app.port ? "Port" : "Port (optional)"} inputMode="numeric" value={port} onChange={(event) => setPort(event.target.value.replace(/\D/g, ""))}
+            helperText={app.hasDockerfile ? "A new version counts as healthy when this port answers." : "The app gets this port in PORT, and a new version counts as healthy when it answers."}
+          />
+          <TextInput id="app-memory" labelText="Memory limit" helperText="The app cannot use more." value={memory} onChange={(event) => setMemory(event.target.value)} />
+        </div>
+        <div className="form__pair">
+          <TextInput id="app-host" labelText="Address (optional)" placeholder={`${name || "app"}.local`} helperText="The name for the browser. The router must run on one node." value={host} onChange={(event) => setHost(event.target.value.trim())} />
+          <Select id="app-node" labelText="Node" value={node} onChange={(event) => setNode(event.target.value)}>
+            <SelectItem value="" text="Firekeeper chooses" />
+            {nodeNames.map((name) => <SelectItem key={name} value={name} text={name} />)}
+          </Select>
+        </div>
+        <DatabaseFields choice={choice} setChoice={setChoice} targets={targets} reasons={Object.fromEntries(app.needs.map(({ database, file }) => [database, file]))} />
+        <p>You can add other variables on the page of the app after this step.</p>
+        <div className="actions">
+          <Button type="submit" size="md" disabled={running || !name || !memory || !targets}>
+            Deploy
+          </Button>
+        </div>
+        {status}
+      </form>
+    </Section>
+  );
+}
+
+const workloadName = "web";
+
+const stackName = (repository: string) => repository.slice(repository.indexOf("/") + 1).toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 32).replace(/^-+|-+$/g, "");
+
+interface NewApp {
+  name: string;
+  port: number;
+  memory: string;
+  node: string;
+  host: string;
+  source: Source;
+  buildpacks: boolean;
+}
+
+/** JSON is also YAML, and it needs no quotes by hand. */
+function manifestOf({ name, port, memory, node, host, source, buildpacks }: NewApp): string {
+  return JSON.stringify({
+    apiVersion: "firekeeper/v1",
+    kind: "Stack",
+    name,
+    node: node || undefined,
+    workloads: {
+      [workloadName]: {
+        container: {
+          build: { github: source.repository, branch: source.branch || undefined, directory: source.directory || undefined, buildpacks: buildpacks || undefined },
+          memory,
+          env: buildpacks && port ? { PORT: String(port) } : undefined,
+        },
+        health: port ? { tcp: port } : undefined,
+        route: host ? { host, port } : undefined,
+      },
+    },
+  });
 }

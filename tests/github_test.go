@@ -100,6 +100,8 @@ func (g *fakeGitHub) ServeHTTP(writer http.ResponseWriter, request *http.Request
 		json.NewEncoder(writer).Encode(map[string]any{"message": "Commit " + filepath.Base(path)[:1] + "\n\nWhy.", "author": map[string]string{"name": "Mira"}})
 	case path == "/repos/owner/shop/contents/app/.dockerignore" && g.files[request.URL.Query().Get("ref")] != nil:
 		writer.Write([]byte("notes\n"))
+	case strings.HasPrefix(path, "/repos/owner/shop/contents/"):
+		g.contents(writer, strings.TrimPrefix(path, "/repos/owner/shop/contents/"), g.files[request.URL.Query().Get("ref")])
 	case strings.HasPrefix(path, "/repos/owner/shop/tarball/") && g.files[filepath.Base(path)] != nil:
 		g.downloads++
 		http.Redirect(writer, request, "/download/"+filepath.Base(path)+"?token=one-time", http.StatusFound)
@@ -117,6 +119,33 @@ func (g *fakeGitHub) ServeHTTP(writer http.ResponseWriter, request *http.Request
 	default:
 		writer.WriteHeader(http.StatusNotFound)
 	}
+}
+
+// contents writes a file or the list of a directory.
+func (g *fakeGitHub) contents(writer http.ResponseWriter, name string, files map[string]string) {
+	if content, isFile := files[name]; isFile {
+		writer.Write([]byte(content))
+		return
+	}
+	entries := []map[string]string{}
+	for file := range files {
+		if below, inside := strings.CutPrefix(file, name+"/"); inside || name == "" {
+			first, _, deeper := strings.Cut(below, "/")
+			if name == "" {
+				first, _, deeper = strings.Cut(file, "/")
+			}
+			entry := map[string]string{"name": first, "type": "file"}
+			if deeper {
+				entry["type"] = "dir"
+			}
+			entries = append(entries, entry)
+		}
+	}
+	if len(entries) == 0 {
+		writer.WriteHeader(http.StatusNotFound)
+		return
+	}
+	json.NewEncoder(writer).Encode(entries)
 }
 
 func archive(writer http.ResponseWriter, files map[string]string) {

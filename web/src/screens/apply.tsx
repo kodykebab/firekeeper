@@ -1,6 +1,6 @@
 import { Button, Checkbox } from "@carbon/react";
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 
 import { type ApplyResponse, PlannedChange, type PlannedWorkload, type StackPlan } from "../gen/firekeeper/v1/stack_pb";
 import { change, deadline, discovery, messageOf, stacks } from "../api";
@@ -8,8 +8,7 @@ import { Notice } from "../live";
 import { Rows, Screen, Section, useAction } from "../parts";
 import { word } from "../words";
 import { Editor } from "./editor";
-import { ImportCompose } from "./import";
-import { NewApp } from "./newapp";
+import { type ComposeSource, ImportCompose } from "./import";
 
 const example = `apiVersion: firekeeper/v1
 kind: Stack
@@ -33,6 +32,7 @@ interface Plan {
 
 export default function ApplyScreen() {
   const [parameters] = useSearchParams();
+  const compose = (useLocation().state as { compose?: ComposeSource } | null)?.compose;
   const stack = parameters.get("stack");
   const adopted = parameters.getAll("adopt").join(" ");
   const [start, setStart] = useState<string>();
@@ -50,20 +50,13 @@ export default function ApplyScreen() {
       action={
         !adopted &&
         !stack && (
-          <>
-            <NewApp
-              done={(manifest) => {
-                setStart(manifest);
-                setNotes([]);
-              }}
-            />
-            <ImportCompose
-              done={({ manifest, notes }) => {
-                setStart(manifest);
-                setNotes(notes);
-              }}
-            />
-          </>
+          <ImportCompose
+            source={compose}
+            done={({ manifest, notes }) => {
+              setStart(manifest);
+              setNotes(notes);
+            }}
+          />
         )
       }
     >

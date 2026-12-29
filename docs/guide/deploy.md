@@ -32,6 +32,9 @@ fk deploy shop/web --node homelab --memory 256Mi --port 8080 --host shop.local
 | `--node` | The node that runs the app. Without it, [Firekeeper chooses one](manifest.md#automatic-choice-of-the-node), and an existing stack keeps its node. |
 | `--port` | The port of the app. The new version counts as healthy when this port answers. |
 | `--host` | An [address for the browser](routes.md). It needs `--port`. |
+| `--database` | Creates a [database](apps.md#add-a-database-to-your-app) for the app, `postgres` or `redis`. |
+
+Without `--port`, the port in the `EXPOSE` line of the Dockerfile counts. `fk deploy` also names each database that your source has a client for.
 
 Only an admin can create an app. When the first build fails, the app stays with the reason `NOT_DEPLOYED`. Repair the source and run the same command again.
 
@@ -90,6 +93,10 @@ A later `fk apply` keeps the deployed image. A changed file in the directory nee
 
 With a repository, Firekeeper looks for new commits by itself. It needs no webhook and no public address.
 
+In the web UI, choose **New app** and enter the repository. Firekeeper reads it and suggests how to build the app, its port and its databases. Correct what is wrong, and choose **Deploy**. When the repository has a compose file, you can [import the whole file](import.md) instead. Its services with `build` then follow the new commits too.
+
+In a terminal, run:
+
 ```sh
 fk deploy shop/web --github mira/shop --memory 256Mi --port 8080
 ```
@@ -99,7 +106,7 @@ fk deploy shop/web --github mira/shop --memory 256Mi --port 8080
 | `--github` | The repository, as `owner/name`. |
 | `--branch` | The branch. Without it, the default branch of the repository. |
 | `--directory` | The directory of the app, when the repository has more than one. |
-| `--buildpacks` | Build [without a Dockerfile](#deploy-without-a-dockerfile). |
+| `--buildpacks` | Build [without a Dockerfile](#deploy-without-a-dockerfile), although the repository has one. |
 
 In a manifest, the same settings are in `build`:
 
@@ -109,7 +116,7 @@ container:
   memory: 256Mi
 ```
 
-The page **Apply manifest** of the web UI writes this manifest with **App from GitHub**. Only an admin of the cluster can choose a repository, because the token below can read more than one.
+Only an admin of the cluster can choose a repository, because the token below can read more than one.
 
 Firekeeper reads public repositories without an account, every 10 minutes and for up to 10 branches. For a private repository, or to look every minute, add a token:
 

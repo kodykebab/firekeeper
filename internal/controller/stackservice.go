@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"errors"
+	"path"
 	"slices"
 
 	"connectrpc.com/connect"
@@ -269,7 +270,12 @@ func (s stackService) List(ctx context.Context, _ *connect.Request[pb.StackServi
 }
 
 func (s stackService) DraftImport(_ context.Context, request *connect.Request[pb.DraftImportRequest]) (*connect.Response[pb.DraftImportResponse], error) {
-	draft, err := compose.Convert([]byte(request.Msg.GetCompose()), compose.Options{Node: request.Msg.GetNode(), Name: request.Msg.GetStack(), DotEnv: request.Msg.GetVariables()})
+	options := compose.Options{Node: request.Msg.GetNode(), Name: request.Msg.GetStack(), DotEnv: request.Msg.GetVariables()}
+	if name := request.Msg.GetRepository(); name != "" {
+		options.Repository = &model.Repository{Name: name, Branch: request.Msg.GetBranch(), Directory: request.Msg.GetDirectory()}
+		options.Directory = path.Base(name)
+	}
+	draft, err := compose.Convert([]byte(request.Msg.GetCompose()), options)
 	if err != nil {
 		return nil, invalid("the compose file: %v", err)
 	}

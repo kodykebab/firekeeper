@@ -366,10 +366,9 @@ func (b build) model() (*model.Build, error) {
 		return nil, errors.New("container.build: set either branch or the number of a pull_request")
 	case b.GitHub == "":
 		return result, nil
-	case !repositoryName.MatchString(b.GitHub) || strings.HasSuffix(b.GitHub, "/.") || strings.HasSuffix(b.GitHub, "/.."):
-		return nil, errors.New("container.build.github must be a name such as owner/repository")
-	case b.Directory != "" && !cleanPath(b.Directory):
-		return nil, errors.New("container.build.directory must be a clean path inside the repository")
+	}
+	if err := CheckRepository(b.GitHub, b.Directory); err != nil {
+		return nil, fmt.Errorf("container.build.%w", err)
 	}
 	directory := b.Directory
 	if directory == "." {
@@ -377,6 +376,17 @@ func (b build) model() (*model.Build, error) {
 	}
 	result.GitHub = &model.Repository{Name: b.GitHub, Branch: b.Branch, Directory: directory, PullRequest: b.PullRequest}
 	return result, nil
+}
+
+// CheckRepository returns an error that starts with the name of the wrong field.
+func CheckRepository(name, directory string) error {
+	if !repositoryName.MatchString(name) || strings.HasSuffix(name, "/.") || strings.HasSuffix(name, "/..") {
+		return errors.New("github must be a name such as owner/repository")
+	}
+	if directory != "" && !cleanPath(directory) {
+		return errors.New("directory must be a clean path inside the repository")
+	}
+	return nil
 }
 
 func cleanPath(name string) bool { return filepath.IsLocal(name) && path.Clean(name) == name }

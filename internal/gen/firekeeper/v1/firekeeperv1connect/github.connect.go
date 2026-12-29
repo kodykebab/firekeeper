@@ -40,6 +40,8 @@ const (
 	// GitHubServiceDisconnectProcedure is the fully-qualified name of the GitHubService's Disconnect
 	// RPC.
 	GitHubServiceDisconnectProcedure = "/firekeeper.v1.GitHubService/Disconnect"
+	// GitHubServiceInspectProcedure is the fully-qualified name of the GitHubService's Inspect RPC.
+	GitHubServiceInspectProcedure = "/firekeeper.v1.GitHubService/Inspect"
 )
 
 // GitHubServiceClient is a client for the firekeeper.v1.GitHubService service.
@@ -49,6 +51,8 @@ type GitHubServiceClient interface {
 	Connect(context.Context, *connect.Request[v1.GitHubServiceConnectRequest]) (*connect.Response[v1.GitHubServiceConnectResponse], error)
 	// Forgets the token. Public repositories continue to work.
 	Disconnect(context.Context, *connect.Request[v1.GitHubServiceDisconnectRequest]) (*connect.Response[v1.GitHubServiceDisconnectResponse], error)
+	// Reads the newest commit and suggests how to build the app. It saves nothing.
+	Inspect(context.Context, *connect.Request[v1.InspectRequest]) (*connect.Response[v1.InspectResponse], error)
 }
 
 // NewGitHubServiceClient constructs a client for the firekeeper.v1.GitHubService service. By
@@ -80,6 +84,12 @@ func NewGitHubServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(gitHubServiceMethods.ByName("Disconnect")),
 			connect.WithClientOptions(opts...),
 		),
+		inspect: connect.NewClient[v1.InspectRequest, v1.InspectResponse](
+			httpClient,
+			baseURL+GitHubServiceInspectProcedure,
+			connect.WithSchema(gitHubServiceMethods.ByName("Inspect")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -88,6 +98,7 @@ type gitHubServiceClient struct {
 	get        *connect.Client[v1.GitHubServiceGetRequest, v1.GitHubServiceGetResponse]
 	connect    *connect.Client[v1.GitHubServiceConnectRequest, v1.GitHubServiceConnectResponse]
 	disconnect *connect.Client[v1.GitHubServiceDisconnectRequest, v1.GitHubServiceDisconnectResponse]
+	inspect    *connect.Client[v1.InspectRequest, v1.InspectResponse]
 }
 
 // Get calls firekeeper.v1.GitHubService.Get.
@@ -105,6 +116,11 @@ func (c *gitHubServiceClient) Disconnect(ctx context.Context, req *connect.Reque
 	return c.disconnect.CallUnary(ctx, req)
 }
 
+// Inspect calls firekeeper.v1.GitHubService.Inspect.
+func (c *gitHubServiceClient) Inspect(ctx context.Context, req *connect.Request[v1.InspectRequest]) (*connect.Response[v1.InspectResponse], error) {
+	return c.inspect.CallUnary(ctx, req)
+}
+
 // GitHubServiceHandler is an implementation of the firekeeper.v1.GitHubService service.
 type GitHubServiceHandler interface {
 	Get(context.Context, *connect.Request[v1.GitHubServiceGetRequest]) (*connect.Response[v1.GitHubServiceGetResponse], error)
@@ -112,6 +128,8 @@ type GitHubServiceHandler interface {
 	Connect(context.Context, *connect.Request[v1.GitHubServiceConnectRequest]) (*connect.Response[v1.GitHubServiceConnectResponse], error)
 	// Forgets the token. Public repositories continue to work.
 	Disconnect(context.Context, *connect.Request[v1.GitHubServiceDisconnectRequest]) (*connect.Response[v1.GitHubServiceDisconnectResponse], error)
+	// Reads the newest commit and suggests how to build the app. It saves nothing.
+	Inspect(context.Context, *connect.Request[v1.InspectRequest]) (*connect.Response[v1.InspectResponse], error)
 }
 
 // NewGitHubServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -139,6 +157,12 @@ func NewGitHubServiceHandler(svc GitHubServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(gitHubServiceMethods.ByName("Disconnect")),
 		connect.WithHandlerOptions(opts...),
 	)
+	gitHubServiceInspectHandler := connect.NewUnaryHandler(
+		GitHubServiceInspectProcedure,
+		svc.Inspect,
+		connect.WithSchema(gitHubServiceMethods.ByName("Inspect")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/firekeeper.v1.GitHubService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case GitHubServiceGetProcedure:
@@ -147,6 +171,8 @@ func NewGitHubServiceHandler(svc GitHubServiceHandler, opts ...connect.HandlerOp
 			gitHubServiceConnectHandler.ServeHTTP(w, r)
 		case GitHubServiceDisconnectProcedure:
 			gitHubServiceDisconnectHandler.ServeHTTP(w, r)
+		case GitHubServiceInspectProcedure:
+			gitHubServiceInspectHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -166,4 +192,8 @@ func (UnimplementedGitHubServiceHandler) Connect(context.Context, *connect.Reque
 
 func (UnimplementedGitHubServiceHandler) Disconnect(context.Context, *connect.Request[v1.GitHubServiceDisconnectRequest]) (*connect.Response[v1.GitHubServiceDisconnectResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.GitHubService.Disconnect is not implemented"))
+}
+
+func (UnimplementedGitHubServiceHandler) Inspect(context.Context, *connect.Request[v1.InspectRequest]) (*connect.Response[v1.InspectResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.GitHubService.Inspect is not implemented"))
 }

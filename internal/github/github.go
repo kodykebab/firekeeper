@@ -161,6 +161,28 @@ func (a Account) File(ctx context.Context, repository, commit, name string) ([]b
 	return content, err
 }
 
+// Entry is a file or a directory of a repository.
+type Entry struct {
+	Name string
+	Type string
+}
+
+// Directory lists a directory at a commit. Empty means the top of the repository.
+func (a Account) Directory(ctx context.Context, repository, commit, directory string) (entries []Entry, err error) {
+	path := (&url.URL{Path: "/repos/" + repository + "/contents/" + directory}).EscapedPath()
+	content, err := a.read(ctx, path+"?ref="+commit, "application/vnd.github+json")
+	if status := statusError(0); errors.As(err, &status) && status == http.StatusNotFound {
+		return nil, Refusal("the repository " + repository + " has no directory " + directory)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(content) == 0 || content[0] != '[' {
+		return nil, Refusal(directory + " is a file and not a directory")
+	}
+	return entries, json.Unmarshal(content, &entries)
+}
+
 // Archive returns the files of a commit as a tar archive with one top directory. The context limits the whole download.
 func (a Account) Archive(ctx context.Context, repository, commit string) (io.ReadCloser, error) {
 	response, err := a.send(ctx, "/repos/"+repository+"/tarball/"+commit, "application/vnd.github+json")

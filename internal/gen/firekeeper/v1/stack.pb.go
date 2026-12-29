@@ -2317,7 +2317,13 @@ type DraftImportRequest struct {
 	// The name of the node.
 	Node string `protobuf:"bytes,3,opt,name=node,proto3" json:"node,omitempty"`
 	// Empty takes the name in the file.
-	Stack         string `protobuf:"bytes,4,opt,name=stack,proto3" json:"stack,omitempty"`
+	Stack string `protobuf:"bytes,4,opt,name=stack,proto3" json:"stack,omitempty"`
+	// The repository of the file, such as owner/name. Its services with a build follow the new commits. Empty for a file from
+	// elsewhere.
+	Repository string `protobuf:"bytes,5,opt,name=repository,proto3" json:"repository,omitempty"`
+	Branch     string `protobuf:"bytes,6,opt,name=branch,proto3" json:"branch,omitempty"`
+	// The directory of the file in the repository.
+	Directory     string `protobuf:"bytes,7,opt,name=directory,proto3" json:"directory,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2376,6 +2382,27 @@ func (x *DraftImportRequest) GetNode() string {
 func (x *DraftImportRequest) GetStack() string {
 	if x != nil {
 		return x.Stack
+	}
+	return ""
+}
+
+func (x *DraftImportRequest) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *DraftImportRequest) GetBranch() string {
+	if x != nil {
+		return x.Branch
+	}
+	return ""
+}
+
+func (x *DraftImportRequest) GetDirectory() string {
+	if x != nil {
+		return x.Directory
 	}
 	return ""
 }
@@ -2606,12 +2633,17 @@ const file_firekeeper_v1_stack_proto_rawDesc = "" +
 	"\rExportRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\",\n" +
 	"\x0eExportResponse\x12\x1a\n" +
-	"\bmanifest\x18\x01 \x01(\tR\bmanifest\"v\n" +
+	"\bmanifest\x18\x01 \x01(\tR\bmanifest\"\xcc\x01\n" +
 	"\x12DraftImportRequest\x12\x18\n" +
 	"\acompose\x18\x01 \x01(\tR\acompose\x12\x1c\n" +
 	"\tvariables\x18\x02 \x01(\tR\tvariables\x12\x12\n" +
 	"\x04node\x18\x03 \x01(\tR\x04node\x12\x14\n" +
-	"\x05stack\x18\x04 \x01(\tR\x05stack\"\xce\x01\n" +
+	"\x05stack\x18\x04 \x01(\tR\x05stack\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x05 \x01(\tR\n" +
+	"repository\x12\x16\n" +
+	"\x06branch\x18\x06 \x01(\tR\x06branch\x12\x1c\n" +
+	"\tdirectory\x18\a \x01(\tR\tdirectory\"\xce\x01\n" +
 	"\x13DraftImportResponse\x12\x1a\n" +
 	"\bmanifest\x18\x01 \x01(\tR\bmanifest\x12\x14\n" +
 	"\x05notes\x18\x02 \x03(\tR\x05notes\x12I\n" +

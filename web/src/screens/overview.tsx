@@ -1,3 +1,4 @@
+import { Button } from "@carbon/react";
 import { Link } from "react-router";
 
 import type { Insight } from "../gen/firekeeper/v1/node_pb";
@@ -29,7 +30,7 @@ const load = async () => {
 export function OverviewScreen() {
   const live = useLive(load);
   return (
-    <Screen title="Overview" live={live}>
+    <Screen title="Overview" live={live} action={<Button as={Link} to="/new" size="md">New app</Button>}>
       <Loaded live={live}>
         {(data) => {
           const workloads = data.stacks.flatMap((stack) => stack.workloads);
@@ -54,7 +55,7 @@ export function OverviewScreen() {
                   label="Stacks"
                   rows={data.stacks}
                   id={(stack) => stack.name}
-                  empty={<>No stacks yet. <Link to="/apply">Apply a manifest.</Link></>}
+                  empty={<>No stacks yet. <Link to="/new">Deploy an app.</Link></>}
                   columns={[
                     { title: "Name", cell: (stack) => <Link to={`/stacks/${stack.name}`}>{stack.name}</Link> },
                     { title: "State", cell: (stack) => <StackHealth stack={stack} /> },

@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"time"
 
 	"connectrpc.com/connect"
@@ -28,7 +29,7 @@ func deployCommand() *cobra.Command {
 		Use: "deploy STACK/WORKLOAD [DIRECTORY]", Short: "Build an app from its source and run it",
 		Long: "Build an app from its source and run it. Without DIRECTORY, an app with a repository on GitHub gets its newest commit. Another app gets the present directory.",
 		Example: "  fk deploy shop/web\n  fk deploy shop/web --node homelab --memory 256Mi --port 8080 --host shop.local\n" +
-			"  fk deploy shop/web --github owner/shop --memory 256Mi --port 8080", Args: arguments(1, 2),
+			"  fk deploy shop/web --github owner/shop --memory 256Mi --database postgres", Args: arguments(1, 2),
 		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
 			directory := "."
 			if len(given) == 2 {
@@ -40,11 +41,11 @@ func deployCommand() *cobra.Command {
 			if app.repository != "" && len(given) == 2 {
 				return usageError("set either DIRECTORY or --github")
 			}
-			if app != (newApp{}) {
-				if err := app.check(given[0], directory); err != nil {
+			if !reflect.DeepEqual(app, newApp{}) {
+				if err := app.check(given[0]); err != nil {
 					return err
 				}
-				if err := app.create(command.Context(), c, given[0]); err != nil {
+				if err := app.create(command.Context(), c, given[0], directory); err != nil {
 					return err
 				}
 			}

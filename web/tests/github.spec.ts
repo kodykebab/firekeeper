@@ -3,8 +3,8 @@ import { expect, test } from "@playwright/test";
 
 import { DeployService, DeployState } from "../src/gen/firekeeper/v1/deploy_pb";
 import { GitHubService } from "../src/gen/firekeeper/v1/github_pb";
-import { StackService } from "../src/gen/firekeeper/v1/stack_pb";
-import { clusterIn } from "./controller";
+import { Database, PlannedChange, StackService } from "../src/gen/firekeeper/v1/stack_pb";
+import { clusterIn, Refusal } from "./controller";
 import { expectUsable } from "./usable";
 
 const id = "4f1c9a27d03be65f8a1190cc7be2d4583f60a1e7";
@@ -58,22 +58,95 @@ test("a build that runs shows its log and can be stopped", async ({ page }) => {
   expect(controller.sent("StopDeploy")).toMatchObject([{ deployId: "d-9" }]);
 });
 
-test("a repository becomes a manifest to check", async ({ page }) => {
-  await clusterIn("fresh").attach(page);
-  await page.goto("/apply");
-  await page.getByRole("button", { name: "App from GitHub" }).click();
+const shop = {
+  hasDockerfile: true, port: 3000, memoryMib: 512, needs: [{ database: Database.POSTGRES, file: "package.json" }],
+  compose: { name: "compose.yaml", content: "services: { web: { build: . } }" },
+};
+
+test("a repository becomes an app with a database", async ({ page }) => {
+  let taken = true;
+  const controller = clusterIn("fresh")
+    .on(GitHubService.method.inspect, ({ directory }) => (directory ? shop : { memoryMib: 512, directories: ["apps", "site"] }))
+    .on(StackService.method.plan, () => ({ stacks: [{ stack: "shop", node: "arch", revision: taken ? 2n : 0n, workloads: [{ name: "web", change: PlannedChange.CREATE }, { name: "postgres", change: PlannedChange.CREATE }] }] }))
+    .on(StackService.method.get, () => ({ stack: { name: "shop", workloads: [{ id: "w-db", name: "postgres" }, { id: "w-shop", name: "web" }] } }));
+  await controller.attach(page);
+  await page.goto("/");
+  await page.getByRole("link", { name: "New app" }).click();
+  await page.getByRole("button", { name: "Look at the repository" }).click();
+  await expect(page.getByText("Enter a repository, such as owner/name.")).toBeVisible();
+  await expectUsable(page);
+  await page.getByLabel("Repository on GitHub").fill("https://github.com/mira/shop.git");
+  await page.getByRole("button", { name: "Look at the repository" }).click();
+  await expect(page.getByText("There is nothing to build here")).toBeVisible();
+  await page.getByRole("button", { name: "apps" }).click();
+
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("shop");
+  await expect(page.getByLabel("Port", { exact: true })).toHaveValue("3000");
+  await expect(page.getByLabel("PostgreSQL")).toBeChecked();
+  await expect(page.getByText("package.json has a client for it")).toBeVisible();
+  await expect(page.getByLabel("Redis (Valkey)")).not.toBeChecked();
+  await expect(page.getByLabel("Backup every night")).toHaveValue("usb");
+  await expectUsable(page);
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/${test.info().project.name}-newapp.png`, fullPage: true });
+  await page.getByRole("button", { name: "Deploy" }).click();
+  await expect(page.getByText("The stack shop exists already")).toBeVisible();
+  expect(controller.sent("Apply")).toHaveLength(0);
+  taken = false;
+  await page.getByRole("button", { name: "Deploy" }).click();
+  await expect(page).toHaveURL(/w-shop\?tab=deployments$/);
+  const [request] = controller.sent("Apply");
+  expect(request.databases).toMatchObject([{ stack: "shop", workload: "web", database: Database.POSTGRES, backupTarget: "usb" }]);
+  expect(JSON.parse(request.manifest)).toEqual({
+    apiVersion: "firekeeper/v1", kind: "Stack", name: "shop",
+    workloads: { web: { container: { build: { github: "mira/shop", directory: "apps" }, memory: "512Mi" }, health: { tcp: 3000 } } },
+  });
+});
+
+test("an app without a Dockerfile gets its port", async ({ page }) => {
+  const controller = clusterIn("empty")
+    .on(GitHubService.method.inspect, () => ({ language: "Go", port: 8080, memoryMib: 512, needs: [{ database: Database.REDIS, file: "go.mod" }] }))
+    .on(StackService.method.plan, () => ({ stacks: [{ stack: "api", node: "arch" }] }));
+  await controller.attach(page);
+  await page.goto("/new");
+  await page.getByLabel("Repository on GitHub").fill("mira/api");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("found Go and no Dockerfile")).toBeVisible();
+  await expect(page.getByText("a broken disk loses the data")).toBeVisible();
+  await page.getByLabel("Address (optional)").fill("api.local");
+  await expectUsable(page);
+  await page.getByRole("button", { name: "Deploy" }).click();
+  await expect.poll(() => controller.sent("Apply").length).toBe(1);
+  const [request] = controller.sent("Apply");
+  expect(request.databases).toMatchObject([{ database: Database.REDIS, backupTarget: "" }]);
+  expect(JSON.parse(request.manifest).workloads.web).toMatchObject({ container: { build: { buildpacks: true }, env: { PORT: "8080" } }, route: { host: "api.local", port: 8080 } });
+});
+
+test("a compose file of a repository opens the import", async ({ page }) => {
+  const controller = clusterIn("fresh")
+    .on(GitHubService.method.inspect, () => shop)
+    .on(StackService.method.draftImport, () => ({ manifest: "name: shop\n", notes: ["web: left out expose"] }));
+  await controller.attach(page);
+  await page.goto("/new");
+  await page.getByLabel("Repository on GitHub").fill("mira/shop");
+  await page.getByRole("button", { name: "Look at the repository" }).click();
+  await page.getByRole("link", { name: "Import the whole file" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Write manifest" }).click();
-  await expect(dialog.getByText("Enter a repository and a name.")).toBeVisible();
-  await dialog.getByLabel("Repository", { exact: true }).fill("mira/shop");
-  await dialog.getByLabel("Name of the app").fill("shop");
-  await dialog.getByLabel("Port (optional)").fill("8080");
-  await dialog.getByText("The repository has no Dockerfile").click();
+  await expect(dialog.getByLabel("Compose file", { exact: true })).toHaveValue("services: { web: { build: . } }");
   await expectUsable(page, "[role=dialog]");
-  await dialog.getByRole("button", { name: "Write manifest" }).click();
-  await expect(dialog).toHaveCount(0);
-  await expect(page.getByLabel("Manifest")).toContainText("github: mira/shop, buildpacks: true");
-  await expect(page.getByLabel("Manifest")).toContainText('PORT: "8080"');
+  await dialog.getByRole("button", { name: "Import" }).click();
+  await expect(page.getByText("web: left out expose")).toBeVisible();
+  expect(controller.sent("DraftImport")).toMatchObject([{ repository: "mira/shop" }]);
+});
+
+test("a private repository leads to the settings", async ({ page }) => {
+  const problem = "GitHub shows no repository mira/secret. A private one needs a token that can read it";
+  await clusterIn("fresh").on(GitHubService.method.inspect, () => new Refusal("invalid_argument", problem)).attach(page);
+  await page.goto("/new");
+  await page.getByLabel("Repository on GitHub").fill("mira/secret");
+  await page.getByRole("button", { name: "Look at the repository" }).click();
+  await expect(page.getByText(problem)).toBeVisible();
+  await page.getByRole("link", { name: "Open the settings" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
 });
 
 test("the settings save a token for GitHub", async ({ page }) => {

@@ -323,6 +323,12 @@ message DraftImportRequest {
   string node = 3;
   // Empty takes the name in the file.
   string stack = 4;
+  // The repository of the file, such as owner/name. Its services with a build follow the new commits. Empty for a file from
+  // elsewhere.
+  string repository = 5;
+  string branch = 6;
+  // The directory of the file in the repository.
+  string directory = 7;
 }
 
 message DraftImportResponse {

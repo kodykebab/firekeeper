@@ -257,3 +257,24 @@ func TestEmptyVariable(t *testing.T) {
 		t.Errorf("the variables are %v", environment)
 	}
 }
+
+func TestRepository(t *testing.T) {
+	repository := &model.Repository{Name: "mira/shop", Branch: "main", Directory: "deploy"}
+	draft, err := Convert([]byte("services: { web: { build: . }, api: { build: { context: ../api, dockerfile: Dockerfile.api } } }"), Options{Name: "shop", Repository: repository})
+	if err != nil {
+		t.Fatal(err)
+	}
+	workloads := parse(t, draft).Workloads
+	if api := workloads[0].Intent.Container.Build; *api.GitHub != (model.Repository{Name: "mira/shop", Branch: "main", Directory: "api"}) || api.Dockerfile != "Dockerfile.api" {
+		t.Errorf("api builds %+v from %+v", api, api.GitHub)
+	}
+	if web := workloads[1].Intent.Container.Build; *web.GitHub != *repository {
+		t.Errorf("web builds from %+v", web.GitHub)
+	}
+	if strings.Contains(strings.Join(draft.Notes, " "), "fk deploy") {
+		t.Errorf("the notes are %q", draft.Notes)
+	}
+	if _, err := Convert([]byte("services: { web: { build: ../.. } }"), Options{Name: "shop", Repository: repository}); err == nil {
+		t.Error("a build outside the repository is possible")
+	}
+}

@@ -4,7 +4,7 @@ package firekeeper.v1;
 
 option go_package = "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1";
 
-// Workloads with a public host get their address through a Cloudflare Tunnel in the account of the user.
+import "firekeeper/v1/stack.proto";
 
 // GitHubService holds the token that reads the repositories of the apps.
 service GitHubService {
@@ -13,6 +13,8 @@ service GitHubService {
   rpc Connect(GitHubServiceConnectRequest) returns (GitHubServiceConnectResponse);
   // Forgets the token. Public repositories continue to work.
   rpc Disconnect(GitHubServiceDisconnectRequest) returns (GitHubServiceDisconnectResponse);
+  // Reads the newest commit and suggests how to build the app. It saves nothing.
+  rpc Inspect(InspectRequest) returns (InspectResponse);
 }
 
 message GitHubServiceGetRequest {}
@@ -30,3 +32,37 @@ message GitHubServiceConnectResponse {}
 message GitHubServiceDisconnectRequest {}
 
 message GitHubServiceDisconnectResponse {}
+
+message InspectRequest {
+  // Such as owner/name.
+  string repository = 1;
+  // Empty means the default branch.
+  string branch = 2;
+  // Empty means the whole repository.
+  string directory = 3;
+}
+
+message InspectResponse {
+  bool has_dockerfile = 1;
+  // What the buildpacks can build without a Dockerfile, such as "Go". Empty when they cannot.
+  string language = 2;
+  // Zero when the source does not say it.
+  uint32 port = 3;
+  int32 memory_mib = 4;
+  repeated DatabaseNeed needs = 5;
+  // Absent without a compose file.
+  ComposeFile compose = 6;
+  // The directories below, only when there is nothing to build here.
+  repeated string directories = 7;
+}
+
+// DatabaseNeed says which file mentions a client of a database.
+message DatabaseNeed {
+  Database database = 1;
+  string file = 2;
+}
+
+message ComposeFile {
+  string name = 1;
+  string content = 2;
+}

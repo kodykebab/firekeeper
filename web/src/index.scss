@@ -204,6 +204,19 @@ pre {
   gap: 8px;
 }
 
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-inline-size: 640px;
+}
+
+.form__pair {
+  display: grid;
+  gap: 24px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+
 // Carbon hides the text below a checkbox of a group.
 .cds--checkbox-group .cds--checkbox-wrapper > .cds--form__helper-text.cds--form__helper-text {
   display: block;

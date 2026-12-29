@@ -67,6 +67,7 @@ var rules = map[string]rule{
 	pbconnect.GitHubServiceGetProcedure:        {role: store.RoleAdmin},
 	pbconnect.GitHubServiceConnectProcedure:    {role: store.RoleAdmin},
 	pbconnect.GitHubServiceDisconnectProcedure: {role: store.RoleAdmin},
+	pbconnect.GitHubServiceInspectProcedure:    {role: store.RoleAdmin}, // the token can read more than the caller
 
 	pbconnect.ChannelServiceListChannelsProcedure:  {role: store.RoleAdmin},
 	pbconnect.ChannelServiceSetChannelProcedure:    {role: store.RoleAdmin},

@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"errors"
+	"path"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -10,7 +11,9 @@ import (
 	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	"github.com/kodykebab/firekeeper/internal/github"
+	"github.com/kodykebab/firekeeper/internal/manifest"
 	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/source"
 	"github.com/kodykebab/firekeeper/internal/wire"
 )
 
@@ -48,6 +51,68 @@ func (s gitHubService) saveToken(ctx context.Context, encrypted []byte, event st
 	})
 	s.commits.lookNow()
 	return err
+}
+
+// Inspect asks GitHub a few times, so a person starts it and no page repeats it.
+func (s gitHubService) Inspect(ctx context.Context, request *connect.Request[pb.InspectRequest]) (*connect.Response[pb.InspectResponse], error) {
+	repository, directory := request.Msg.GetRepository(), request.Msg.GetDirectory()
+	if err := manifest.CheckRepository(repository, directory); err != nil {
+		return nil, invalid("%v", err)
+	}
+	account, err := s.gitHubAccount(ctx)
+	if err != nil {
+		return nil, err
+	}
+	response, err := inspect(ctx, account, repository, request.Msg.GetBranch(), directory)
+	if isRefusal(err) {
+		return nil, invalid("%v", err)
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, err)
+	}
+	return connect.NewResponse(response), nil
+}
+
+func inspect(ctx context.Context, account github.Account, repository, branch, directory string) (*pb.InspectResponse, error) {
+	commit, err := account.Commit(ctx, repository, branch)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := account.Directory(ctx, repository, commit, directory)
+	if err != nil {
+		return nil, err
+	}
+	var files, directories []string
+	for _, entry := range entries {
+		switch {
+		case entry.Type == "file":
+			files = append(files, entry.Name)
+		case entry.Type == "dir" && !strings.HasPrefix(entry.Name, "."):
+			directories = append(directories, path.Join(directory, entry.Name))
+		}
+	}
+	read := func(name string) ([]byte, error) {
+		return account.File(ctx, repository, commit, path.Join(directory, name))
+	}
+	found, err := source.Inspect(files, read)
+	if err != nil {
+		return nil, err
+	}
+	response := &pb.InspectResponse{HasDockerfile: found.Dockerfile, Language: found.Language, Port: uint32(found.Port), MemoryMib: int32(found.MemoryMiB)}
+	for _, need := range found.Needs {
+		response.Needs = append(response.Needs, &pb.DatabaseNeed{Database: pb.Database(pb.Database_value["DATABASE_"+strings.ToUpper(string(need.Database))]), File: need.File})
+	}
+	if found.ComposeFile != "" {
+		content, err := read(found.ComposeFile)
+		if err != nil {
+			return nil, err
+		}
+		response.Compose = &pb.ComposeFile{Name: found.ComposeFile, Content: strings.ToValidUTF8(string(content), "")}
+	}
+	if !found.Buildable() {
+		response.Directories = directories
+	}
+	return response, nil
 }
 
 // BuildCommit forgets the source of the last build, so the next look builds the newest commit.

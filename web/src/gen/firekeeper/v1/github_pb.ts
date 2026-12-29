@@ -4,13 +4,15 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Database } from "./stack_pb";
+import { file_firekeeper_v1_stack } from "./stack_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file firekeeper/v1/github.proto.
  */
 export const file_firekeeper_v1_github: GenFile = /*@__PURE__*/
-  fileDesc("ChpmaXJla2VlcGVyL3YxL2dpdGh1Yi5wcm90bxINZmlyZWtlZXBlci52MSIZChdHaXRIdWJTZXJ2aWNlR2V0UmVxdWVzdCItChhHaXRIdWJTZXJ2aWNlR2V0UmVzcG9uc2USEQoJY29ubmVjdGVkGAEgASgIIjEKG0dpdEh1YlNlcnZpY2VDb25uZWN0UmVxdWVzdBISCgV0b2tlbhgBIAEoCUIDgAEBIh4KHEdpdEh1YlNlcnZpY2VDb25uZWN0UmVzcG9uc2UiIAoeR2l0SHViU2VydmljZURpc2Nvbm5lY3RSZXF1ZXN0IiEKH0dpdEh1YlNlcnZpY2VEaXNjb25uZWN0UmVzcG9uc2UyuAIKDUdpdEh1YlNlcnZpY2USVgoDR2V0EiYuZmlyZWtlZXBlci52MS5HaXRIdWJTZXJ2aWNlR2V0UmVxdWVzdBonLmZpcmVrZWVwZXIudjEuR2l0SHViU2VydmljZUdldFJlc3BvbnNlEmIKB0Nvbm5lY3QSKi5maXJla2VlcGVyLnYxLkdpdEh1YlNlcnZpY2VDb25uZWN0UmVxdWVzdBorLmZpcmVrZWVwZXIudjEuR2l0SHViU2VydmljZUNvbm5lY3RSZXNwb25zZRJrCgpEaXNjb25uZWN0Ei0uZmlyZWtlZXBlci52MS5HaXRIdWJTZXJ2aWNlRGlzY29ubmVjdFJlcXVlc3QaLi5maXJla2VlcGVyLnYxLkdpdEh1YlNlcnZpY2VEaXNjb25uZWN0UmVzcG9uc2VCSVpHZ2l0aHViLmNvbS9rb2R5a2ViYWIvZmlyZWtlZXBlci9pbnRlcm5hbC9nZW4vZmlyZWtlZXBlci92MTtmaXJla2VlcGVydjFiBnByb3RvMw");
+  fileDesc("ChpmaXJla2VlcGVyL3YxL2dpdGh1Yi5wcm90bxINZmlyZWtlZXBlci52MSIZChdHaXRIdWJTZXJ2aWNlR2V0UmVxdWVzdCItChhHaXRIdWJTZXJ2aWNlR2V0UmVzcG9uc2USEQoJY29ubmVjdGVkGAEgASgIIjEKG0dpdEh1YlNlcnZpY2VDb25uZWN0UmVxdWVzdBISCgV0b2tlbhgBIAEoCUIDgAEBIh4KHEdpdEh1YlNlcnZpY2VDb25uZWN0UmVzcG9uc2UiIAoeR2l0SHViU2VydmljZURpc2Nvbm5lY3RSZXF1ZXN0IiEKH0dpdEh1YlNlcnZpY2VEaXNjb25uZWN0UmVzcG9uc2UiRwoOSW5zcGVjdFJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIOCgZicmFuY2gYAiABKAkSEQoJZGlyZWN0b3J5GAMgASgJIssBCg9JbnNwZWN0UmVzcG9uc2USFgoOaGFzX2RvY2tlcmZpbGUYASABKAgSEAoIbGFuZ3VhZ2UYAiABKAkSDAoEcG9ydBgDIAEoDRISCgptZW1vcnlfbWliGAQgASgFEioKBW5lZWRzGAUgAygLMhsuZmlyZWtlZXBlci52MS5EYXRhYmFzZU5lZWQSKwoHY29tcG9zZRgGIAEoCzIaLmZpcmVrZWVwZXIudjEuQ29tcG9zZUZpbGUSEwoLZGlyZWN0b3JpZXMYByADKAkiRwoMRGF0YWJhc2VOZWVkEikKCGRhdGFiYXNlGAEgASgOMhcuZmlyZWtlZXBlci52MS5EYXRhYmFzZRIMCgRmaWxlGAIgASgJIiwKC0NvbXBvc2VGaWxlEgwKBG5hbWUYASABKAkSDwoHY29udGVudBgCIAEoCTKCAwoNR2l0SHViU2VydmljZRJWCgNHZXQSJi5maXJla2VlcGVyLnYxLkdpdEh1YlNlcnZpY2VHZXRSZXF1ZXN0GicuZmlyZWtlZXBlci52MS5HaXRIdWJTZXJ2aWNlR2V0UmVzcG9uc2USYgoHQ29ubmVjdBIqLmZpcmVrZWVwZXIudjEuR2l0SHViU2VydmljZUNvbm5lY3RSZXF1ZXN0GisuZmlyZWtlZXBlci52MS5HaXRIdWJTZXJ2aWNlQ29ubmVjdFJlc3BvbnNlEmsKCkRpc2Nvbm5lY3QSLS5maXJla2VlcGVyLnYxLkdpdEh1YlNlcnZpY2VEaXNjb25uZWN0UmVxdWVzdBouLmZpcmVrZWVwZXIudjEuR2l0SHViU2VydmljZURpc2Nvbm5lY3RSZXNwb25zZRJICgdJbnNwZWN0Eh0uZmlyZWtlZXBlci52MS5JbnNwZWN0UmVxdWVzdBoeLmZpcmVrZWVwZXIudjEuSW5zcGVjdFJlc3BvbnNlQklaR2dpdGh1Yi5jb20va29keWtlYmFiL2ZpcmVrZWVwZXIvaW50ZXJuYWwvZ2VuL2ZpcmVrZWVwZXIvdjE7ZmlyZWtlZXBlcnYxYgZwcm90bzM", [file_firekeeper_v1_stack]);
 
 /**
  * @generated from message firekeeper.v1.GitHubServiceGetRequest
@@ -99,6 +101,140 @@ export const GitHubServiceDisconnectResponseSchema: GenMessage<GitHubServiceDisc
   messageDesc(file_firekeeper_v1_github, 5);
 
 /**
+ * @generated from message firekeeper.v1.InspectRequest
+ */
+export type InspectRequest = Message<"firekeeper.v1.InspectRequest"> & {
+  /**
+   * Such as owner/name.
+   *
+   * @generated from field: string repository = 1;
+   */
+  repository: string;
+
+  /**
+   * Empty means the default branch.
+   *
+   * @generated from field: string branch = 2;
+   */
+  branch: string;
+
+  /**
+   * Empty means the whole repository.
+   *
+   * @generated from field: string directory = 3;
+   */
+  directory: string;
+};
+
+/**
+ * Describes the message firekeeper.v1.InspectRequest.
+ * Use `create(InspectRequestSchema)` to create a new message.
+ */
+export const InspectRequestSchema: GenMessage<InspectRequest> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_github, 6);
+
+/**
+ * @generated from message firekeeper.v1.InspectResponse
+ */
+export type InspectResponse = Message<"firekeeper.v1.InspectResponse"> & {
+  /**
+   * @generated from field: bool has_dockerfile = 1;
+   */
+  hasDockerfile: boolean;
+
+  /**
+   * What the buildpacks can build without a Dockerfile, such as "Go". Empty when they cannot.
+   *
+   * @generated from field: string language = 2;
+   */
+  language: string;
+
+  /**
+   * Zero when the source does not say it.
+   *
+   * @generated from field: uint32 port = 3;
+   */
+  port: number;
+
+  /**
+   * @generated from field: int32 memory_mib = 4;
+   */
+  memoryMib: number;
+
+  /**
+   * @generated from field: repeated firekeeper.v1.DatabaseNeed needs = 5;
+   */
+  needs: DatabaseNeed[];
+
+  /**
+   * Absent without a compose file.
+   *
+   * @generated from field: firekeeper.v1.ComposeFile compose = 6;
+   */
+  compose?: ComposeFile | undefined;
+
+  /**
+   * The directories below, only when there is nothing to build here.
+   *
+   * @generated from field: repeated string directories = 7;
+   */
+  directories: string[];
+};
+
+/**
+ * Describes the message firekeeper.v1.InspectResponse.
+ * Use `create(InspectResponseSchema)` to create a new message.
+ */
+export const InspectResponseSchema: GenMessage<InspectResponse> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_github, 7);
+
+/**
+ * DatabaseNeed says which file mentions a client of a database.
+ *
+ * @generated from message firekeeper.v1.DatabaseNeed
+ */
+export type DatabaseNeed = Message<"firekeeper.v1.DatabaseNeed"> & {
+  /**
+   * @generated from field: firekeeper.v1.Database database = 1;
+   */
+  database: Database;
+
+  /**
+   * @generated from field: string file = 2;
+   */
+  file: string;
+};
+
+/**
+ * Describes the message firekeeper.v1.DatabaseNeed.
+ * Use `create(DatabaseNeedSchema)` to create a new message.
+ */
+export const DatabaseNeedSchema: GenMessage<DatabaseNeed> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_github, 8);
+
+/**
+ * @generated from message firekeeper.v1.ComposeFile
+ */
+export type ComposeFile = Message<"firekeeper.v1.ComposeFile"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string content = 2;
+   */
+  content: string;
+};
+
+/**
+ * Describes the message firekeeper.v1.ComposeFile.
+ * Use `create(ComposeFileSchema)` to create a new message.
+ */
+export const ComposeFileSchema: GenMessage<ComposeFile> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_github, 9);
+
+/**
  * GitHubService holds the token that reads the repositories of the apps.
  *
  * @generated from service firekeeper.v1.GitHubService
@@ -131,6 +267,16 @@ export const GitHubService: GenService<{
     methodKind: "unary";
     input: typeof GitHubServiceDisconnectRequestSchema;
     output: typeof GitHubServiceDisconnectResponseSchema;
+  },
+  /**
+   * Reads the newest commit and suggests how to build the app. It saves nothing.
+   *
+   * @generated from rpc firekeeper.v1.GitHubService.Inspect
+   */
+  inspect: {
+    methodKind: "unary";
+    input: typeof InspectRequestSchema;
+    output: typeof InspectResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_firekeeper_v1_github, 0);

@@ -21,6 +21,7 @@ import { DiscoveredScreen } from "./screens/discovered";
 import { IdleScreen } from "./screens/idle";
 import { NodeScreen } from "./screens/node";
 import { NodesScreen } from "./screens/nodes";
+import { NewAppScreen } from "./screens/newapp";
 import { OverviewScreen } from "./screens/overview";
 import { SettingsScreen } from "./screens/settings";
 import { BackupFilesScreen } from "./screens/backupfiles";
@@ -39,7 +40,7 @@ const Tweaks = import.meta.env.DEV ? lazy(() => import("./tweaks")) : null;
 const links = [
   { to: "/", title: "Overview", icon: Dashboard },
   { to: "/nodes", title: "Nodes", icon: VirtualMachine, parts: ["/discovered"] },
-  { to: "/stacks", title: "Stacks", icon: Layers, parts: ["/workloads", "/apply", "/idle"] },
+  { to: "/stacks", title: "Stacks", icon: Layers, parts: ["/workloads", "/apply", "/new", "/idle"] },
   { to: "/apps", title: "Apps", icon: Catalog },
   { to: "/backups", title: "Backups", icon: DataBackup },
   { to: "/activity", title: "Activity", icon: Activity },
@@ -79,6 +80,7 @@ export function App() {
               <Route path="stacks/:name" element={<StackScreen />} />
               <Route path="apps" element={<AppsScreen />} />
               <Route path="apply" element={<ApplyScreen />} />
+              <Route path="new" element={<NewAppScreen />} />
               <Route path="workloads/:id" element={<WorkloadScreen />} />
               <Route path="backups" element={<BackupsScreen />} />
               <Route path="backups/:name" element={<StackBackupsScreen />} />

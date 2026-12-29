@@ -33,8 +33,11 @@ export function StacksScreen() {
           <Button as={Link} to="/idle" size="md" kind="ghost">
             Idle workloads
           </Button>
-          <Button as={Link} to="/apply" size="md">
+          <Button as={Link} to="/apply" size="md" kind="tertiary">
             Apply manifest
+          </Button>
+          <Button as={Link} to="/new" size="md">
+            New app
           </Button>
         </>
       }

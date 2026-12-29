@@ -145,13 +145,14 @@ interface ConfirmProps {
   /** False while the dialog cannot act yet. */
   ready?: boolean;
   kind?: "ghost" | "tertiary" | "danger--ghost" | "primary";
+  startOpen?: boolean;
   action: () => Promise<unknown>;
   done: () => void;
 }
 
 /** A button that asks before it acts. It stays open when the action fails. */
-export function Confirm({ label, title, children, confirm, danger, disabled, ready = true, kind = "ghost", action, done }: ConfirmProps) {
-  const [open, setOpen] = useState(false);
+export function Confirm({ label, title, children, confirm, danger, disabled, ready = true, kind = "ghost", startOpen = false, action, done }: ConfirmProps) {
+  const [open, setOpen] = useState(startOpen);
   const button = useRef<HTMLButtonElement>(null);
   const { run, running, status } = useAction(done);
   const close = () => {

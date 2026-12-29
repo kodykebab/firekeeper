@@ -32,7 +32,7 @@ fk database add shop/web postgres
 | `postgres` | `DATABASE_URL`, such as `postgresql://app:PASSWORD@postgres:5432/app?sslmode=disable` |
 | `redis` | `REDIS_URL`, such as `redis://default:PASSWORD@redis:6379/0`. The server is Valkey, the free version of Redis. |
 
-In the web UI, choose **Add database** in **Variables** on the page of the app.
+In the web UI, choose **Add database** in **Variables** on the page of the app. The form for a [new app](deploy.md#deploy-from-github) has the same choice.
 
 - The address is a [secret](manifest.md#secrets), and the app starts only after the database is healthy.
 - The first [backup target](backup.md) gets a backup of the database every night. `--backup NAME` chooses another one, and `--no-backup` creates none. A stack with backups keeps its target.
