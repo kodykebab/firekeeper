@@ -26,6 +26,8 @@ const (
 // ErrToken means that GitHub does not accept the token.
 var ErrToken = errors.New("GitHub refuses the token")
 
+var errLimit = errors.New("GitHub accepts no more calls for now")
+
 // Refusal is an answer of GitHub that a repeat does not change.
 type Refusal string
 
@@ -190,10 +192,13 @@ func problem(response *http.Response) error {
 	case response.StatusCode == http.StatusUnauthorized:
 		return ErrToken
 	case response.Header.Get("X-RateLimit-Remaining") == "0" || response.StatusCode == http.StatusTooManyRequests:
-		return errors.New("GitHub accepts no more calls for now")
+		return errLimit
 	case response.StatusCode == http.StatusForbidden:
 		var answer struct{ Message string }
 		json.NewDecoder(io.LimitReader(response.Body, maximumAnswer)).Decode(&answer)
+		if strings.Contains(strings.ToLower(answer.Message), "rate limit") {
+			return errLimit // the limit for many calls at once has no other sign
+		}
 		return Refusal("GitHub refuses the call: " + strings.TrimSpace(answer.Message))
 	}
 	return statusError(response.StatusCode)
