@@ -128,3 +128,31 @@ func TestRemoveHelper(t *testing.T) {
 		t.Errorf("the helper is left over: %v", err)
 	}
 }
+
+// TestLateCopy covers an agent that died while the runtime still created a copy, so that the cleanup did not see it.
+func TestLateCopy(t *testing.T) {
+	t.Parallel()
+	driver := newDriver(t)
+	digest, err := driver.Pull(t.Context(), image)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := driver.RemoveCopies(context.Background()); err != nil {
+			t.Error(err)
+		}
+	})
+	wanted := request(driver, "sleep 9999")
+	wanted.Image = digest
+	late, err := driver.StartCopy(t.Context(), wanted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := driver.StartCopy(t.Context(), wanted)
+	if err != nil || id == late {
+		t.Fatalf("the second copy: %q, %v", id, err)
+	}
+	if copied, err := driver.Copy(t.Context(), id); err != nil || copied.State != model.ObservedRunning {
+		t.Errorf("the second copy: %+v, %v", copied, err)
+	}
+}

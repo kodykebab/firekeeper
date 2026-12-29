@@ -81,7 +81,8 @@ func (d *Driver) RemoveHelpers(ctx context.Context) error {
 	return errors.Join(d.removeHelper(ctx, d.helperName(runtime.HelperWorker)), d.removeHelper(ctx, d.helperName(runtime.HelperReader)))
 }
 
-// createHelper ends the previous helper first. An agent that just died can have asked for one that appears only now.
+// createHelper ends the previous helper first. An agent that just died can have asked for one that appears only now. A copy
+// counts as a helper.
 func (d *Driver) createHelper(ctx context.Context, name string, options client.ContainerCreateOptions) (client.ContainerCreateResult, error) {
 	deadline := time.Now().Add(removeTimeout)
 	for {
@@ -166,7 +167,7 @@ func (d *Driver) ensureHelperImage(ctx context.Context) error {
 	return copyMessages(io.Discard, response)
 }
 
-// removeHelper also ends a helper that still runs. This is safe at each step of its work. A copy counts as a helper.
+// removeHelper also ends a helper that still runs. This is safe at each step of its work.
 func (d *Driver) removeHelper(ctx context.Context, name string) error {
 	ctx, cancel := context.WithTimeout(ctx, removeTimeout)
 	defer cancel()

@@ -41,7 +41,7 @@ func (d *Driver) StartCopy(ctx context.Context, request runtime.CreateRequest) (
 	if err := d.ensureNetwork(ctx, networkName, true); err != nil {
 		return "", err
 	}
-	created, err := d.client.ContainerCreate(ctx, options)
+	created, err := d.createHelper(ctx, name, options)
 	if err != nil {
 		return "", err
 	}
