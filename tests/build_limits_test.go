@@ -36,7 +36,7 @@ func TestBuildLimits(t *testing.T) {
 			t.Errorf("no %q: %v, %s", want, err, log)
 		}
 	}
-	shows("at most 30m0s and 4096 MiB (default)")
+	shows("at most 30m and 4096 MiB (default)")
 	builds("one", "with 4096 MiB")
 	set("use --time", []string{}...)
 	set("not a time", "--time", "30")
@@ -68,7 +68,7 @@ func TestBuildLimits(t *testing.T) {
 	}
 	containers.SetPlan(nil)
 	set("The next builds", "--time", "default")
-	shows("at most 30m0s and 6144 MiB")
+	shows("at most 30m and 6144 MiB")
 	builds("three", "with 6144 MiB")
 
 	_, err := c.deviceWith(pb.Role_ROLE_OPERATOR).nodes().SetBuildLimits(t.Context(), connect.NewRequest(&pb.SetBuildLimitsRequest{Change: change(), Id: "arch", Time: durationpb.New(time.Hour)}))

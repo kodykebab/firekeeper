@@ -182,7 +182,7 @@ func afterMovedStart(tx *store.Tx, move *store.Move, to store.Node) error {
 		}
 	}
 	if !ready && problem == "" && time.Since(move.ChangedAt) > startTimeout {
-		problem = "the apps were not healthy after " + startTimeout.String()
+		problem = "the apps were not healthy after " + model.Duration(startTimeout).String()
 	}
 	switch {
 	case problem != "":

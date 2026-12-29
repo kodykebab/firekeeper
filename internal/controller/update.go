@@ -147,7 +147,7 @@ func (c *Controller) afterStart(tx *store.Tx, update *store.Update, stack store.
 		}
 	}
 	if !ready && problem == "" && time.Since(update.ChangedAt) > startTimeout {
-		problem = "the new version was not healthy after " + startTimeout.String()
+		problem = "the new version was not healthy after " + model.Duration(startTimeout).String()
 	}
 	switch {
 	case problem != "":
@@ -173,7 +173,7 @@ func startState(workload store.Workload) (steady bool, failure string) {
 	case intent.Task != nil:
 		return true, ""
 	case status.Health == model.HealthUnhealthy && time.Since(status.Instance.StartedAt) > patience:
-		return false, "it is still not healthy after " + patience.String()
+		return false, "it is still not healthy after " + model.Duration(patience).String()
 	case intent.Health != nil:
 		return status.Health == model.HealthHealthy, ""
 	}

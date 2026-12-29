@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/kodykebab/firekeeper/internal/model"
 )
 
 // document is the YAML form of a stack.
@@ -172,7 +174,7 @@ func (d *duration) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
-func (d duration) MarshalYAML() (any, error) { return time.Duration(d).String(), nil }
+func (d duration) MarshalYAML() (any, error) { return model.Duration(d).String(), nil }
 
 // size is a number of bytes. It needs a binary unit, so that nobody writes 512 and gets 512 bytes.
 type size int64

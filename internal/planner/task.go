@@ -49,7 +49,7 @@ func (r Record) endRun(intent model.Intent, instances []model.Instance, now time
 		case intent.Desired != model.DesiredRunning:
 			r.Task.WantedAt = time.Time{}
 		case now.Sub(r.Task.WantedAt) > TaskLateness:
-			run.Problem = "it could not start for " + TaskLateness.String()
+			run.Problem = "it could not start for " + model.Duration(TaskLateness).String()
 			r.Task.WantedAt, r.Task.MissedAt, r.Task.Last = time.Time{}, run.WantedAt, run
 		}
 		return r
@@ -75,7 +75,7 @@ func (r Record) runProblem(intent model.Intent, instance model.Instance) string 
 	timeout := time.Duration(intent.Task.Timeout)
 	switch {
 	case r.StopSent(instance) && r.StopSentAt.Sub(instance.StartedAt) >= timeout:
-		return "it ran longer than " + timeout.String()
+		return "it ran longer than " + model.Duration(timeout).String()
 	case r.StopSent(instance):
 		return "somebody stopped it"
 	case instance.ExitCode != 0:

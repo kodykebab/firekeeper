@@ -72,7 +72,7 @@ func (e *Engine) AwaitHealthy(ctx context.Context, workloadID string) error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("the workload is not healthy after %s", healthyTimeout)
+			return fmt.Errorf("the workload is not healthy after %s", model.Duration(healthyTimeout))
 		case <-time.After(startPoll):
 		}
 	}

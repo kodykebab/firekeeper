@@ -161,7 +161,7 @@ func (p *pause) begin(freeze func() (func() error, error)) error {
 
 // giveUp thaws the containers at once, before the helper is gone.
 func (p *pause) giveUp() {
-	failed := fmt.Errorf("the containers were frozen for longer than freeze_limit, which is %s", p.limit)
+	failed := fmt.Errorf("the containers were frozen for longer than freeze_limit, which is %s", model.Duration(p.limit))
 	p.mutex.Lock()
 	p.failed = failed
 	p.mutex.Unlock()

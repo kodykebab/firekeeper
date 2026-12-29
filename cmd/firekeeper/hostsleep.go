@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	"github.com/kodykebab/firekeeper/internal/model"
 )
 
 const (
@@ -131,7 +132,7 @@ func hostSleepText(sleep *pb.HostSleep) string {
 	if sleep.GetAfter() == nil {
 		return "never"
 	}
-	text := "after " + sleep.GetAfter().AsDuration().String()
+	text := "after " + model.Duration(sleep.GetAfter().AsDuration()).String()
 	if len(sleep.GetIgnored()) > 0 {
 		text += ", also while these run: " + strings.Join(sleep.GetIgnored(), ", ")
 	}

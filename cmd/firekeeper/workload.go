@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	"github.com/kodykebab/firekeeper/internal/model"
 )
 
 // find returns the workloads that a STACK, a STACK/WORKLOAD or a unique workload name means.
@@ -139,10 +140,10 @@ func printWorkload(workload *pb.Workload) {
 		rows[4][1] = "never"
 	}
 	if workload.GetFreezeAfter() != nil {
-		add("Sleeps after", workload.GetFreezeAfter().AsDuration().String())
+		add("Sleeps after", model.Duration(workload.GetFreezeAfter().AsDuration()).String())
 	}
 	if workload.GetStopAfter() != nil {
-		add("Stops after", workload.GetStopAfter().AsDuration().String()+" of sleep")
+		add("Stops after", model.Duration(workload.GetStopAfter().AsDuration()).String()+" of sleep")
 	}
 	if workload.GetTask() != nil {
 		rows = append(rows, taskRows(workload)...)
@@ -163,7 +164,7 @@ func taskRows(workload *pb.Workload) [][]string {
 	if schedule == "" {
 		schedule = "only on request"
 	}
-	rows := [][]string{{"Schedule", schedule}, {"Timeout", workload.GetTask().GetTimeout().AsDuration().String()}}
+	rows := [][]string{{"Schedule", schedule}, {"Timeout", model.Duration(workload.GetTask().GetTimeout().AsDuration()).String()}}
 	status := workload.GetStatus().GetTask()
 	if status.GetNextAt() != nil {
 		rows = append(rows, []string{"Next run", localTime(status.GetNextAt())})

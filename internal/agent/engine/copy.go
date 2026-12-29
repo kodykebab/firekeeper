@@ -124,7 +124,7 @@ func (e *Engine) advanceCopy(ctx context.Context, copies map[string]*copied, one
 		return e.containers.Start(ctx, one.id)
 	}
 	if !one.works && now.Sub(one.begunAt) >= healthyTimeout {
-		return fmt.Errorf("it is not healthy after %s", healthyTimeout)
+		return fmt.Errorf("it is not healthy after %s", model.Duration(healthyTimeout))
 	}
 	return nil
 }

@@ -60,7 +60,7 @@ func (s *session) build(ctx context.Context, request *pb.OpenBuild) {
 		<-s.building
 		switch {
 		case err != nil && errors.Is(building.Err(), context.DeadlineExceeded):
-			last.Error = fmt.Sprintf("the build took longer than %s. An admin can change the limit with `fk node build-limits`", limits.Time)
+			last.Error = fmt.Sprintf("the build took longer than %s. An admin can change the limit with `fk node build-limits`", model.Duration(limits.Time))
 		case err != nil:
 			last.Error = err.Error()
 		default:

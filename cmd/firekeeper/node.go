@@ -12,6 +12,7 @@ import (
 
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	"github.com/kodykebab/firekeeper/internal/manifest"
+	"github.com/kodykebab/firekeeper/internal/model"
 )
 
 func nodeCommand() *cobra.Command {
@@ -116,7 +117,7 @@ func nodeShowCommand() *cobra.Command {
 
 func buildLimitsText(node *pb.Node) string {
 	limits := node.GetBuildLimits()
-	text := fmt.Sprintf("at most %s and %d MiB", limits.GetTime().AsDuration(), limits.GetMemoryBytes()>>20)
+	text := fmt.Sprintf("at most %s and %d MiB", model.Duration(limits.GetTime().AsDuration()), limits.GetMemoryBytes()>>20)
 	if proto.Equal(limits, node.GetDefaultBuildLimits()) {
 		text += " (default)"
 	}

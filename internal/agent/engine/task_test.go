@@ -92,7 +92,7 @@ func TestTaskFails(t *testing.T) {
 		}
 		n.nextHour()
 		time.Sleep(31 * time.Minute)
-		n.checkLastRun("it ran longer than 30m0s")
+		n.checkLastRun("it ran longer than 30m")
 		n.nextHour()
 		n.runtime.Crash("report")
 		time.Sleep(time.Second)
@@ -107,7 +107,7 @@ func TestTaskFails(t *testing.T) {
 		}
 		n.want("report", func(intent *model.Intent) { intent.Task.Schedule = "" })
 		time.Sleep(planner.TaskLateness + sweepInterval)
-		n.checkLastRun("it could not start for 1h0m0s")
+		n.checkLastRun("it could not start for 1h")
 	})
 }
 

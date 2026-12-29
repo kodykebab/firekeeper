@@ -54,7 +54,7 @@ func (s nodeService) SetHostSleep(ctx context.Context, request *connect.Request[
 			if err := s.checkHostSleep(tx, node, sleep); err != nil {
 				return nil, err
 			}
-			message = fmt.Sprintf("the host sleeps when nothing needs it for %s", sleep.After)
+			message = fmt.Sprintf("the host sleeps when nothing needs it for %s", model.Duration(sleep.After))
 		}
 		if err := tx.SaveHostSleep(node.ID, sleep); err != nil {
 			return nil, err

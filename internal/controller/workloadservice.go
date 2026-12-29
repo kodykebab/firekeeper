@@ -222,7 +222,7 @@ func (s workloadService) KeepAwake(ctx context.Context, request *connect.Request
 	}
 	message := "the workload may sleep again"
 	if duration > 0 {
-		message = "the workload stays awake for " + duration.String()
+		message = "the workload stays awake for " + model.Duration(duration).String()
 	}
 	err = s.store.Write(ctx, callerOf(ctx).Name, func(tx *store.Tx) error {
 		return tx.AddEvent(store.Event{Kind: "workload.lease", Node: node.Name, Stack: intent.Stack, Workload: intent.Name, Message: message})

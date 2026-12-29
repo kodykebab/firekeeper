@@ -46,7 +46,7 @@ func (in Input) switchFrom(old model.Instance, older []model.Instance, current *
 	case in.Health == model.HealthHealthy, in.Intent.Health == nil && age >= SwitchUptime:
 		return in.stopActive(old)
 	case age >= SwitchTimeout:
-		return reject(old, fmt.Sprintf("the new version was not healthy after %s", SwitchTimeout))
+		return reject(old, fmt.Sprintf("the new version was not healthy after %s", model.Duration(SwitchTimeout)))
 	}
 	return wait(model.ReasonSwitching, "the old version runs until the new one is healthy")
 }
