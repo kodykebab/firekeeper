@@ -21,7 +21,8 @@ func (s stackService) Plan(ctx context.Context, request *connect.Request[pb.Plan
 		return nil, err
 	}
 	response := &pb.PlanResponse{}
-	err = s.store.Read(ctx, func(tx *store.Tx) error {
+	// Each stack counts for the next one, as in an apply.
+	err = s.store.Try(ctx, func(tx *store.Tx) error {
 		for _, stack := range stacks {
 			plan, err := s.planStack(ctx, tx, stack, request.Msg.GetPull())
 			if err != nil {
@@ -31,6 +32,9 @@ func (s stackService) Plan(ctx context.Context, request *connect.Request[pb.Plan
 				return err
 			}
 			response.Stacks = append(response.Stacks, plan.message())
+			if _, err := plan.save(tx); err != nil {
+				return err
+			}
 		}
 		return nil
 	})

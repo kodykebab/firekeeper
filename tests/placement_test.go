@@ -31,6 +31,12 @@ func TestPlacement(t *testing.T) {
 	_, stopAttic := c.addNode("attic", func(options *agent.Options) { options.Host.MemoryBytes = 32 << 30 })
 	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
 	c.waitForNode("attic", pb.Connectivity_CONNECTIVITY_ONLINE)
+	// The stacks of one file share the memory of the nodes. A plan saves nothing.
+	pair := anywhere("first", "23Gi", "") + "---\n" + anywhere("second", "6Gi", "")
+	both, err := c.admin.stacks().Plan(t.Context(), connect.NewRequest(&pb.PlanRequest{Manifest: pair}))
+	if err != nil || both.Msg.GetStacks()[0].GetNode() != "attic" || both.Msg.GetStacks()[1].GetNode() != "arch" {
+		t.Errorf("two stacks that do not fit on one node: %v, %v", both, err)
+	}
 	wantNode := func(text, node string) {
 		t.Helper()
 		if _, err := c.apply(c.admin, text); err != nil {
@@ -48,7 +54,7 @@ func TestPlacement(t *testing.T) {
 	// A stack stays where it is, also when another node is better.
 	wantNode(anywhere("small", "2Gi", ""), "attic")
 
-	_, err := c.apply(c.admin, anywhere("huge", "30Gi", ""))
+	_, err = c.apply(c.admin, anywhere("huge", "30Gi", ""))
 	wantCode(t, "a stack that fits nowhere", err, connect.CodeInvalidArgument)
 	if !strings.Contains(err.Error(), "arch: the node arch has 8192 MiB") || !strings.Contains(err.Error(), "attic: the node attic has 32768 MiB") {
 		t.Error(err)

@@ -3,6 +3,7 @@ package store
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -77,6 +78,18 @@ type Tx struct {
 // Read runs an operation that changes nothing.
 func (s *Store) Read(ctx context.Context, operation func(*Tx) error) error {
 	return s.Write(ctx, "", operation)
+}
+
+// errUndo ends the transaction of a Try.
+var errUndo = errors.New("undo")
+
+// Try runs an operation and undoes all its changes.
+func (s *Store) Try(ctx context.Context, operation func(*Tx) error) error {
+	err := s.Write(ctx, "", func(tx *Tx) error { return cmp.Or(operation(tx), errUndo) })
+	if err == errUndo {
+		return nil
+	}
+	return err
 }
 
 // Write runs an operation of the controller itself or of an agent.
