@@ -10,7 +10,7 @@ import {
   SkipToContent,
   Theme,
 } from "@carbon/react";
-import { Activity, Asleep, Catalog, Dashboard, DataBackup, Layers, Search, Settings, VirtualMachine } from "@carbon/icons-react";
+import { Activity, Catalog, Dashboard, DataBackup, Layers, Settings, VirtualMachine } from "@carbon/icons-react";
 import { lazy, Suspense, useSyncExternalStore } from "react";
 import { Link, Route, Routes, useLocation } from "react-router";
 
@@ -38,12 +38,10 @@ const Tweaks = import.meta.env.DEV ? lazy(() => import("./tweaks")) : null;
 
 const links = [
   { to: "/", title: "Overview", icon: Dashboard },
-  { to: "/nodes", title: "Nodes", icon: VirtualMachine },
-  { to: "/stacks", title: "Stacks", icon: Layers, parts: ["/workloads", "/apply"] },
+  { to: "/nodes", title: "Nodes", icon: VirtualMachine, parts: ["/discovered"] },
+  { to: "/stacks", title: "Stacks", icon: Layers, parts: ["/workloads", "/apply", "/idle"] },
   { to: "/apps", title: "Apps", icon: Catalog },
   { to: "/backups", title: "Backups", icon: DataBackup },
-  { to: "/idle", title: "Idle", icon: Asleep },
-  { to: "/discovered", title: "Discovered", icon: Search },
   { to: "/activity", title: "Activity", icon: Activity },
   { to: "/settings", title: "Settings", icon: Settings },
 ];

@@ -13,7 +13,18 @@ const load = async () => (await nodes.list({}, deadline())).nodes;
 export function NodesScreen() {
   const live = useLive(load);
   return (
-    <Screen title="Nodes" live={live} action={<InviteNode />}>
+    <Screen
+      title="Nodes"
+      live={live}
+      action={
+        <>
+          <Button as={Link} to="/discovered" size="md" kind="ghost">
+            Discovered workloads
+          </Button>
+          <InviteNode />
+        </>
+      }
+    >
       <Loaded live={live}>
         {(list) => (
           <Rows

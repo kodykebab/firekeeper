@@ -365,6 +365,10 @@ pre {
     font-size: 14px;
   }
 
+  .screen__header .actions > .cds--btn--ghost:first-child {
+    margin-inline-start: -16px;
+  }
+
   .problems li {
     grid-template-columns: minmax(0, 1fr);
   }

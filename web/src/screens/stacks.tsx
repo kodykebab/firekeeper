@@ -29,9 +29,14 @@ export function StacksScreen() {
       title="Stacks"
       live={live}
       action={
-        <Button as={Link} to="/apply" size="md">
-          Apply manifest
-        </Button>
+        <>
+          <Button as={Link} to="/idle" size="md" kind="ghost">
+            Idle workloads
+          </Button>
+          <Button as={Link} to="/apply" size="md">
+            Apply manifest
+          </Button>
+        </>
       }
     >
       <Loaded live={live}>

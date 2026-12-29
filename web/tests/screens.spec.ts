@@ -95,3 +95,17 @@ test("the menu shows that a workload belongs to the stacks", async ({ page, isMo
   if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
   await expect(page.getByRole("link", { name: "Stacks" })).toHaveAttribute("aria-current", "page");
 });
+
+for (const { from, link, title } of [
+  { from: "Nodes", link: "Discovered workloads", title: "Discovered" },
+  { from: "Stacks", link: "Idle workloads", title: "Idle" },
+]) {
+  test(`the page ${title} opens from ${from}, and the menu stays there`, async ({ page, isMobile }) => {
+    await clusterIn("fresh").attach(page);
+    await page.goto(`/${from.toLowerCase()}`);
+    await page.getByRole("link", { name: link }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: from })).toHaveAttribute("aria-current", "page");
+  });
+}

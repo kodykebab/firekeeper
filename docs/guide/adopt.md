@@ -10,7 +10,7 @@ Later, you can [turn them into normal stacks](#turn-them-into-normal-stacks), wi
 fk discover
 ```
 
-The page Discovered in the web UI shows the same list.
+In the web UI, open Nodes and click **Discovered workloads** to see the same list.
 
 ## 2. Take them over
 

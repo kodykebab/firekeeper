@@ -239,7 +239,7 @@ A workload is in use while a connection through Firekeeper is open, or while an 
 
 `fk keep-awake STACK/WORKLOAD 2h` keeps the workload awake for work that Firekeeper does not see. It wakes the workload when it sleeps. `0` instead of the time ends this, and 7 days is the longest time.
 
-`fk idle` and the page Idle in the web UI show how long each of these workloads slept, how often it woke and how long a wake took. `fk idle --days 30` looks further back, up to 90 days. The newest minutes can be missing.
+`fk idle` shows how long each of these workloads slept, how often it woke and how long a wake took. `fk idle --days 30` looks further back, up to 90 days. In the web UI, open Stacks and click **Idle workloads** to see the same table. The newest minutes can be missing.
 
 `idle` needs a container without `ports`, because Firekeeper does not see the connections to a port of the node. The health check pauses during the sleep. A container that is not healthy yet does not sleep.
 
