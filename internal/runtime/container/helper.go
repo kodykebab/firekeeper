@@ -33,7 +33,7 @@ var certificateFiles = []string{"/etc/ssl/certs/ca-certificates.crt", "/etc/pki/
 
 // RunHelper implements runtime.Containers. The name of the container is the same for each helper, so two never run at once.
 func (d *Driver) RunHelper(ctx context.Context, request runtime.HelperRequest) (err error) {
-	name := "fk-helper-" + d.authority
+	name := d.helperName()
 	if err := d.ensureHelperImage(ctx); err != nil {
 		return fmt.Errorf("prepare the image of the helper: %w", err)
 	}
@@ -73,6 +73,11 @@ func (d *Driver) runAttached(ctx context.Context, id string, output io.Writer) e
 	}
 	return err
 }
+
+func (d *Driver) helperName() string { return "fk-helper-" + d.authority }
+
+// RemoveHelper implements runtime.Containers.
+func (d *Driver) RemoveHelper(ctx context.Context) error { return d.removeHelper(ctx, d.helperName()) }
 
 // createHelper ends the previous helper first. An agent that just died can have asked for one that appears only now.
 func (d *Driver) createHelper(ctx context.Context, name string, options client.ContainerCreateOptions) (client.ContainerCreateResult, error) {

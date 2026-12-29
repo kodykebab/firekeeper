@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/containerd/errdefs"
+	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
 	"github.com/kodykebab/firekeeper/internal/backup"
@@ -97,5 +99,32 @@ func TestHelper(t *testing.T) {
 	inContainer(t, driver, digest, volume, `rm -rf /data/* /data/.[a-z]*`)
 	if entries, _ := os.ReadDir(volume); len(entries) > 0 {
 		t.Error("the volume is not empty at the end")
+	}
+}
+
+// TestRemoveHelper covers an agent that died while its helper ran.
+func TestRemoveHelper(t *testing.T) {
+	t.Parallel()
+	driver := newDriver(t)
+	if _, err := driver.Pull(t.Context(), image); err != nil {
+		t.Fatal(err)
+	}
+	created, err := driver.createHelper(t.Context(), driver.helperName(), client.ContainerCreateOptions{
+		Name: driver.helperName(), Config: &container.Config{Image: image, Entrypoint: []string{"sleep", "9999"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := driver.client.ContainerStart(t.Context(), created.ID, client.ContainerStartOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	// The second call finds nothing.
+	for range 2 {
+		if err := driver.RemoveHelper(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := driver.client.ContainerInspect(t.Context(), created.ID, client.ContainerInspectOptions{}); !errdefs.IsNotFound(err) {
+		t.Errorf("the helper is left over: %v", err)
 	}
 }

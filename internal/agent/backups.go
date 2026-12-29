@@ -96,6 +96,9 @@ func (b *backups) resume(ctx context.Context) error {
 }
 
 func (b *backups) run(ctx context.Context) {
+	if err := b.containers.RemoveHelper(ctx); err != nil && ctx.Err() == nil {
+		b.log.Warn("cannot remove the helper of the last agent", "error", err)
+	}
 	if err := b.cleanCheck(ctx); err != nil && ctx.Err() == nil {
 		b.log.Error("cannot remove what is left of the check of a backup", "error", err)
 	}
