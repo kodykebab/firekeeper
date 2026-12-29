@@ -104,7 +104,7 @@ function ObserveButton({ workload, refresh }: { workload: Discovered; refresh: (
   return (
     <>
       <Button
-        size="sm"
+        size="md"
         kind="ghost"
         disabled={running}
         aria-label={`${name} ${workload.name}`}
