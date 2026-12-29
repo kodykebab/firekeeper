@@ -59,7 +59,7 @@ func newRoot() *cobra.Command {
 		eventsCommand(), jobCommand(), nodeCommand(), controllerCommand(), uiCommand(), upgradeCommand(), tailnetCommand(), cloudflareCommand(), gitHubCommand(), previewsCommand(), deviceCommand(), grantCommand(), revokeGrantCommand(), secretCommand(), volumeCommand(), backupCommand(), channelCommand(), logsCommand(),
 		deployCommand(), rollbackCommand(), deploysCommand(),
 		sshCommand(), shellCommand(), shellAccessCommand(), forwardCommand(), tunnelCommand(),
-		appCommand(), moveCommand(), discoverCommand(), adoptCommand(), convertCommand(), importCommand(), observeCommand(), unobserveCommand(), topCommand(), idleCommand(), insightsCommand(),
+		appCommand(), moveCommand(), discoverCommand(), adoptCommand(), convertCommand(), importCommand(), observeCommand(), unobserveCommand(), topCommand(), idleCommand(), insightsCommand(), prometheusCommand(),
 		&cobra.Command{Use: "version", Short: "Print the version", Args: arguments(0, 0), Run: func(*cobra.Command, []string) { fmt.Println(version) }},
 	)
 	return root

@@ -19,6 +19,7 @@ import (
 	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
 	"github.com/kodykebab/firekeeper/internal/identity"
+	"github.com/kodykebab/firekeeper/internal/remote"
 	"github.com/kodykebab/firekeeper/internal/transport"
 	"github.com/kodykebab/firekeeper/web"
 )
@@ -178,6 +179,7 @@ func (c *Controller) api() http.Handler {
 		}),
 	}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET "+remote.PrometheusPath, guard{c}.servePrometheus)
 	mux.Handle(pbconnect.NewAgentServiceHandler(agentService{Controller: c}, options...))
 	mux.Handle(pbconnect.NewStackServiceHandler(stackService{c}, options...))
 	mux.Handle(pbconnect.NewCatalogServiceHandler(catalogService{c}, options...))

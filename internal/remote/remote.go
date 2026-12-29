@@ -25,6 +25,9 @@ type Controller struct {
 // TailnetHeader tells a device in each reply where the controller is in the tailnet, separated by commas.
 const TailnetHeader = "Firekeeper-Tailnet-Addresses"
 
+// PrometheusPath is where the controller answers a scrape of Prometheus.
+const PrometheusPath = "/metrics"
+
 // Load reads the file of Save.
 func Load(path string) (controller Controller, err error) {
 	return controller, directory.LoadJSON(path, &controller)

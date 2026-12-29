@@ -1,8 +1,11 @@
 package identity
 
 import (
+	"crypto/ed25519"
+	"crypto/sha256"
 	"crypto/tls"
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -126,5 +129,17 @@ func TestToken(t *testing.T) {
 		if _, err := ParseToken(damaged); err == nil {
 			t.Errorf("%q was accepted", damaged)
 		}
+	}
+}
+
+// TestCertificateNeverChanges protects the copy that Prometheus keeps of the certificate of the controller.
+func TestCertificateNeverChanges(t *testing.T) {
+	key := Key{ed25519.NewKeyFromSeed(make([]byte, ed25519.SeedSize))}
+	content, err := key.CertificatePEM()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum := fmt.Sprintf("%x", sha256.Sum256(content)); sum != "2742870ff1a1264034511d498a52f024b2f50d04f0debb660e6ee81f6966be90" {
+		t.Errorf("the certificate changed, now %s:\n%s", sum, content)
 	}
 }

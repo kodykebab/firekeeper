@@ -98,15 +98,33 @@ func (k Key) Public() PublicKey {
 // Sign signs a message.
 func (k Key) Sign(message []byte) []byte { return ed25519.Sign(k.private, message) }
 
-// certificate wraps the key for TLS. Peers compare the key and ignore every other field.
+// ServerName is the name in every certificate, for a program that cannot compare keys.
+const ServerName = "controller.firekeeper"
+
+// certificate wraps the key for TLS. Peers of Firekeeper compare the key and ignore every other field. Prometheus
+// compares the whole certificate with a saved one, so the same key must always give the same bytes.
 func (k Key) certificate() (tls.Certificate, error) {
 	template := &x509.Certificate{
 		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "firekeeper"},
 		NotBefore: time.Unix(0, 0), NotAfter: time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC),
-		KeyUsage: x509.KeyUsageDigitalSignature,
+		KeyUsage: x509.KeyUsageDigitalSignature, DNSNames: []string{ServerName},
 	}
 	content, err := x509.CreateCertificate(rand.Reader, template, template, k.private.Public(), k.private)
 	return tls.Certificate{Certificate: [][]byte{content}, PrivateKey: k.private}, err
+}
+
+// CertificatePEM returns the certificate of the key for a program that reads it from a file.
+func (k Key) CertificatePEM() ([]byte, error) {
+	certificate, err := k.certificate()
+	if err != nil {
+		return nil, err
+	}
+	return EncodeCertificate(certificate.Certificate[0]), nil
+}
+
+// EncodeCertificate returns the content of a certificate file.
+func EncodeCertificate(content []byte) []byte {
+	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: content})
 }
 
 // PublicKey identifies a controller, an agent or a device.

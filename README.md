@@ -29,6 +29,7 @@ The controller and an agent can share one host.
 - [Back up and restore](docs/guide/backup.md)
 - [Move a stack to another node](docs/guide/move.md)
 - [Get a message when something fails](docs/guide/messages.md)
+- [Read the metrics with Prometheus](docs/guide/prometheus.md)
 - [Let a host sleep](docs/guide/host-sleep.md)
 - [Upgrade Firekeeper](docs/guide/upgrade.md)
 - [Manifest reference](docs/guide/manifest.md)

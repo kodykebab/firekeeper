@@ -45,6 +45,8 @@ var rules = map[string]rule{
 	pbconnect.AgentServiceFetchSnapshotProcedure: {open: true},
 	pbconnect.AgentServiceBuildProcedure:         {open: true},
 
+	remote.PrometheusPath: {role: store.RoleViewer},
+
 	pbconnect.IdentityServiceEnrollDeviceProcedure: {open: true},
 	pbconnect.IdentityServiceWhoAmIProcedure:       {role: store.RoleViewer, scoped: true},
 	pbconnect.IdentityServiceInviteDeviceProcedure: {role: store.RoleAdmin},

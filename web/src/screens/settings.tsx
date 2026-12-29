@@ -50,6 +50,12 @@ export function SettingsScreen() {
             {data.shells && <Shells allowed={data.shells.allowed} refresh={live.refresh} />}
             {data.suggestions && <Suggestions memory={data.suggestions.suggestions} refresh={live.refresh} />}
             <Snapshots nodes={data.nodes} />
+            {data.devices && (
+              <Section title="Prometheus">
+                <p>This command gives Prometheus its own key for the metrics and prints the lines for its configuration. Prometheus then appears under Devices, where you can revoke it.</p>
+                <Command text="fk prometheus DIRECTORY" />
+              </Section>
+            )}
             <Section title="Versions">
               <Facts
                 facts={[
