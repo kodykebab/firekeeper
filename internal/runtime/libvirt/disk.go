@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/digitalocean/go-libvirt"
+	"github.com/google/uuid"
 
 	"github.com/kodykebab/firekeeper/internal/libvirtsocket"
 	"github.com/kodykebab/firekeeper/internal/runtime"
@@ -250,9 +251,11 @@ func imageProblem(header []byte) string {
 func openPool(client *libvirt.Libvirt) (libvirt.StoragePool, error) {
 	pool, err := client.StoragePoolLookupByName(poolName)
 	if isMissing(err) {
-		pool, err = client.StoragePoolDefineXML("<pool type='dir'><name>"+poolName+"</name><target><path>"+poolDirectory+"</path></target></pool>", 0)
+		text := "<pool type='dir'><name>" + poolName + "</name><uuid>" + uuid.NewString() + "</uuid><target><path>" + poolDirectory + "</path></target></pool>"
+		// libvirt saves the pool only after its directory exists. A saved pool without one would never start.
+		pool, err = client.StoragePoolCreateXML(text, libvirt.StoragePoolCreateWithBuild)
 		if err == nil {
-			err = client.StoragePoolBuild(pool, 0)
+			_, err = client.StoragePoolDefineXML(text, 0)
 		}
 		if err == nil {
 			err = client.StoragePoolSetAutostart(pool, 1)
