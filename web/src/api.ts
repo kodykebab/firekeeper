@@ -10,6 +10,7 @@ import { DiscoveryService, MetricsService, NodeService } from "./gen/firekeeper/
 import { StackService } from "./gen/firekeeper/v1/stack_pb";
 import { ChannelService } from "./gen/firekeeper/v1/channel_pb";
 import { CloudflareService } from "./gen/firekeeper/v1/cloudflare_pb";
+import { GitHubService } from "./gen/firekeeper/v1/github_pb";
 import { TailnetService } from "./gen/firekeeper/v1/tailnet_pb";
 import { EventService, JobService, WorkloadService } from "./gen/firekeeper/v1/workload_pb";
 
@@ -39,6 +40,7 @@ export const secrets = createClient(SecretService, transport);
 export const tailnet = createClient(TailnetService, transport);
 export const backups = createClient(BackupService, transport);
 export const cloudflare = createClient(CloudflareService, transport);
+export const github = createClient(GitHubService, transport);
 export const channels = createClient(ChannelService, transport);
 
 /** Exchanges the code in the link of `fk ui` for the session of this browser. */

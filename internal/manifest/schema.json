@@ -165,10 +165,14 @@
         "build": {
           "type": "object",
           "additionalProperties": false,
-          "description": "fk deploy builds the image from the source of the app.",
+          "description": "fk deploy builds the image from the source of the app. With github, Firekeeper builds each new commit.",
+          "dependentRequired": { "branch": ["github"], "directory": ["github"] },
           "properties": {
             "dockerfile": { "type": "string", "minLength": 1, "default": "Dockerfile" },
-            "buildpacks": { "type": "boolean", "default": false, "description": "Builds an app without a Dockerfile. Cloud Native Buildpacks find out its language." }
+            "buildpacks": { "type": "boolean", "default": false, "description": "Builds an app without a Dockerfile. Cloud Native Buildpacks find out its language." },
+            "github": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$", "description": "A repository such as owner/name." },
+            "branch": { "type": "string", "minLength": 1, "description": "Without it, the default branch of the repository." },
+            "directory": { "type": "string", "minLength": 1, "description": "The directory of the app in the repository." }
           }
         },
         "command": { "type": "array", "items": { "type": "string" } },

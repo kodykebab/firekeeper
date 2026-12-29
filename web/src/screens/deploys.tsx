@@ -1,19 +1,21 @@
-import type { Deploy } from "../gen/firekeeper/v1/deploy_pb";
+import type { Commit, Deploy } from "../gen/firekeeper/v1/deploy_pb";
 import type { Workload } from "../gen/firekeeper/v1/common_pb";
 import { change, deadline, deploys as service } from "../api";
 import { Command, Confirm, Rows, Section } from "../parts";
 import { localTime } from "../words";
+import { Repository } from "./repository";
 import { targetOf } from "./workload";
 
 /** The start of the digest is enough to tell two versions apart. */
 const version = (image: string) => image.split("@sha256:")[1]?.slice(0, 12) ?? image;
 
-/** The versions that `fk deploy` built. A workload with a ready image has none. */
-export function Deploys({ workload, deploys, refresh }: { workload: Workload; deploys: Deploy[]; refresh: () => void }) {
-  if (deploys.length === 0 && workload.image) return null;
+/** The versions that Firekeeper built. A workload with a ready image has none. */
+export function Deploys({ workload, deploys, commit, refresh }: { workload: Workload; deploys: Deploy[]; commit?: Commit; refresh: () => void }) {
+  if (deploys.length === 0 && workload.image && !commit) return null;
   const name = `${workload.stack}/${workload.name}`;
   return (
     <Section title="Deploys">
+      {commit && <Repository workload={workload} commit={commit} refresh={refresh} />}
       <Rows
         label="Deploys"
         rows={deploys}
@@ -42,8 +44,12 @@ export function Deploys({ workload, deploys, refresh }: { workload: Workload; de
           },
         ]}
       />
-      <p>Run this command in the directory of the app to deploy a new version.</p>
-      <Command text={`fk deploy ${name}`} />
+      {!commit && (
+        <>
+          <p>Run this command in the directory of the app to deploy a new version.</p>
+          <Command text={`fk deploy ${name}`} />
+        </>
+      )}
     </Section>
   );
 }

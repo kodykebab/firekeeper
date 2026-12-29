@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package firekeeper.v1;
+
+option go_package = "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1";
+
+// Workloads with a public host get their address through a Cloudflare Tunnel in the account of the user.
+
+// GitHubService holds the token that reads the repositories of the apps.
+service GitHubService {
+  rpc Get(GitHubServiceGetRequest) returns (GitHubServiceGetResponse);
+  // Checks and saves the token. A repeat replaces it.
+  rpc Connect(GitHubServiceConnectRequest) returns (GitHubServiceConnectResponse);
+  // Forgets the token. Public repositories continue to work.
+  rpc Disconnect(GitHubServiceDisconnectRequest) returns (GitHubServiceDisconnectResponse);
+}
+
+message GitHubServiceGetRequest {}
+
+message GitHubServiceGetResponse {
+  bool connected = 1;
+}
+
+message GitHubServiceConnectRequest {
+  string token = 1 [debug_redact = true];
+}
+
+message GitHubServiceConnectResponse {}
+
+message GitHubServiceDisconnectRequest {}
+
+message GitHubServiceDisconnectResponse {}

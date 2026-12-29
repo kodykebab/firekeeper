@@ -22,6 +22,7 @@ const buildOpenTimeout = 15 * time.Second
 type build struct {
 	id, nodeID, workloadID string
 
+	size    int                   // of the source so far
 	archive chan []byte           // closes after the last part
 	output  chan *pb.BuildRequest // closes when the agent sends nothing more
 	failed  chan error            // holds the first problem with the source or the start
@@ -38,7 +39,6 @@ func (b *build) fail(err error) {
 
 // receiveArchive reads the source from the caller. It ends with the stream.
 func (b *build) receiveArchive(stream *deployStream) {
-	size := 0
 	for {
 		message, err := stream.Receive()
 		if errors.Is(err, io.EOF) {
@@ -49,15 +49,34 @@ func (b *build) receiveArchive(stream *deployStream) {
 			b.fail(err)
 			return
 		}
-		if size += len(message.GetArchive()); size > maximumArchive {
-			b.fail(invalid("the source is larger than %d MiB. Add a .dockerignore file", maximumArchive>>20))
+		if err := b.pass(message.GetArchive()); err != nil {
+			b.fail(err)
 			return
 		}
-		select {
-		case b.archive <- message.GetArchive():
-		case <-b.ended:
-			return
-		}
+	}
+}
+
+var (
+	errTooLarge   = invalid("the source is larger than %d MiB. Add a .dockerignore file", maximumArchive>>20)
+	errBuildEnded = errors.New("the build ended")
+	errBusy       = errors.New("another build runs for this workload or on this node. Try again when it is complete")
+)
+
+// failedBuild is the reason that the node gives. The same source fails again.
+type failedBuild string
+
+func (f failedBuild) Error() string { return string(f) }
+
+// pass gives a part of the source to the node. Only one goroutine calls it.
+func (b *build) pass(part []byte) error {
+	if b.size += len(part); b.size > maximumArchive {
+		return errTooLarge
+	}
+	select {
+	case b.archive <- part:
+		return nil
+	case <-b.ended:
+		return errBuildEnded
 	}
 }
 
@@ -71,7 +90,7 @@ func (f *fleet) openBuild(node store.Node, workloadID string, source model.Build
 	for _, other := range f.running {
 		if other.workloadID == workloadID || other.nodeID == node.ID {
 			f.mutex.Unlock()
-			return nil, errors.New("another build runs for this workload or on this node. Try again when it is complete")
+			return nil, errBusy
 		}
 	}
 	f.running[open.id] = open

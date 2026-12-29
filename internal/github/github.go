@@ -1,0 +1,149 @@
+// Package github reads repositories through the API of GitHub. It changes nothing there.
+package github
+
+import (
+	"compress/gzip"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+)
+
+// URL is the address of the public API.
+const URL = "https://api.github.com"
+
+const (
+	callTimeout   = 15 * time.Second
+	maximumAnswer = 4 << 20
+)
+
+// ErrToken means that GitHub does not accept the token.
+var ErrToken = errors.New("GitHub refuses the token")
+
+// Refusal is an answer of GitHub that a repeat does not change.
+type Refusal string
+
+func (r Refusal) Error() string { return string(r) }
+
+// Account calls the API. Without a token, it reaches only public repositories, 60 times an hour.
+type Account struct {
+	URL   string
+	Token string
+}
+
+// Check reports whether GitHub accepts the token.
+func (a Account) Check(ctx context.Context) error {
+	_, err := a.read(ctx, "/rate_limit", "application/vnd.github+json")
+	return err
+}
+
+var commitID = regexp.MustCompile(`^[0-9a-f]{40,64}$`)
+
+// Commit returns the newest commit of a branch. An empty name means the default branch.
+func (a Account) Commit(ctx context.Context, repository, branch string) (string, error) {
+	reference := "HEAD"
+	if branch != "" {
+		reference = "heads/" + branch
+	}
+	content, err := a.read(ctx, "/repos/"+repository+"/commits/"+url.PathEscape(reference), "application/vnd.github.sha")
+	var status statusError
+	switch {
+	case errors.As(err, &status) && status == http.StatusUnprocessableEntity:
+		return "", Refusal("the repository " + repository + " has no branch " + branch)
+	case errors.As(err, &status) && status == http.StatusNotFound:
+		return "", Refusal("GitHub shows no repository " + repository + ". A private one needs a token that can read it")
+	case err != nil:
+		return "", err
+	}
+	if commit := string(content); commitID.MatchString(commit) {
+		return commit, nil
+	}
+	return "", errors.New("GitHub sent no commit")
+}
+
+// File returns the content of a small file at a commit, or nil when there is none.
+func (a Account) File(ctx context.Context, repository, commit, name string) ([]byte, error) {
+	path := (&url.URL{Path: "/repos/" + repository + "/contents/" + name}).EscapedPath()
+	content, err := a.read(ctx, path+"?ref="+commit, "application/vnd.github.raw+json")
+	if status := statusError(0); errors.As(err, &status) && status == http.StatusNotFound {
+		return nil, nil
+	}
+	return content, err
+}
+
+// Archive returns the files of a commit as a tar archive with one top directory. The context limits the whole download.
+func (a Account) Archive(ctx context.Context, repository, commit string) (io.ReadCloser, error) {
+	response, err := a.send(ctx, "/repos/"+repository+"/tarball/"+commit, "application/vnd.github+json")
+	if err != nil {
+		return nil, err
+	}
+	content, err := gzip.NewReader(response.Body)
+	if err != nil {
+		return nil, errors.Join(err, response.Body.Close())
+	}
+	return struct {
+		io.Reader
+		io.Closer
+	}{content, response.Body}, nil
+}
+
+func (a Account) read(ctx context.Context, path, accept string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+	response, err := a.send(ctx, path, accept)
+	if err != nil {
+		return nil, err
+	}
+	defer response.Body.Close()
+	return io.ReadAll(http.MaxBytesReader(nil, response.Body, maximumAnswer))
+}
+
+type statusError int
+
+func (s statusError) Error() string { return fmt.Sprintf("GitHub answered with the status %d", int(s)) }
+
+func (a Account) send(ctx context.Context, path, accept string) (*http.Response, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, a.URL+path, nil)
+	if err != nil {
+		return nil, errors.New("the name of the repository is not valid")
+	}
+	request.Header.Set("Accept", accept)
+	request.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	request.Header.Set("User-Agent", "firekeeper")
+	if a.Token != "" {
+		request.Header.Set("Authorization", "Bearer "+a.Token)
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		// The error of the client has the whole URL, and the one of a download holds a token.
+		if failed, ok := errors.AsType[*url.Error](err); ok {
+			err = failed.Err
+		}
+		return nil, fmt.Errorf("cannot reach GitHub: %w", err)
+	}
+	if response.StatusCode == http.StatusOK {
+		return response, nil
+	}
+	defer response.Body.Close()
+	return nil, problem(response)
+}
+
+func problem(response *http.Response) error {
+	switch {
+	case response.StatusCode == http.StatusUnauthorized:
+		return ErrToken
+	case response.Header.Get("X-RateLimit-Remaining") == "0" || response.StatusCode == http.StatusTooManyRequests:
+		return errors.New("GitHub accepts no more calls for now")
+	case response.StatusCode == http.StatusForbidden:
+		var answer struct{ Message string }
+		json.NewDecoder(io.LimitReader(response.Body, maximumAnswer)).Decode(&answer)
+		return Refusal("GitHub refuses the call: " + strings.TrimSpace(answer.Message))
+	}
+	return statusError(response.StatusCode)
+}

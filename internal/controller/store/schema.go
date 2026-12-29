@@ -245,4 +245,16 @@ CREATE TABLE links (
 	port INTEGER NOT NULL,
 	PRIMARY KEY (stack, name)
 ) STRICT;
+`, `
+CREATE TABLE github (
+	id INTEGER PRIMARY KEY CHECK (id = 1),
+	token BLOB NOT NULL
+) STRICT;
+
+-- the newest commit that Firekeeper tried to deploy for each workload
+CREATE TABLE commits (
+	workload_id TEXT PRIMARY KEY REFERENCES workloads ON DELETE CASCADE,
+	content TEXT NOT NULL,
+	log BLOB NOT NULL DEFAULT ''
+) STRICT;
 `}

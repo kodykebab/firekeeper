@@ -1,6 +1,6 @@
 # Deploy an app
 
-`fk deploy` builds an app from a directory and runs it. You need no account at an image registry.
+`fk deploy` builds an app from a directory and runs it. You need no account at an image registry. Firekeeper can also deploy [each new commit of a repository on GitHub](#deploy-from-github).
 
 ## 1. Choose a node for the images
 
@@ -84,6 +84,45 @@ fk forward shop/web 8080
 An app without volumes and `ports` runs twice for a short time, the old version and the new one. `fk deploy` warns when the node has no memory for both, and continues.
 
 A later `fk apply` keeps the deployed image. A changed file in the directory needs a new `fk deploy`.
+
+## Deploy from GitHub
+
+With a repository, Firekeeper looks for new commits by itself. It needs no webhook and no public address.
+
+```sh
+fk deploy shop/web --github mira/shop --memory 256Mi --port 8080
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--github` | The repository, as `owner/name`. |
+| `--branch` | The branch. Without it, the default branch of the repository. |
+| `--directory` | The directory of the app, when the repository has more than one. |
+| `--buildpacks` | Build [without a Dockerfile](#deploy-without-a-dockerfile). |
+
+In a manifest, the same settings are in `build`:
+
+```yaml
+container:
+  build: { github: mira/shop, branch: main, directory: apps/web }
+  memory: 256Mi
+```
+
+The page **Apply manifest** of the web UI writes this manifest with **App from GitHub**. Only an admin of the cluster can choose a repository, because the token below can read more than one.
+
+Firekeeper reads public repositories without an account, every 10 minutes and for up to 10 branches. For a private repository, or to look every minute, add a token:
+
+1. On GitHub, open **Settings > Developer settings > Fine-grained tokens** and create a token.
+2. Select only the repositories of your apps, and the permission **Contents** with **Read-only**.
+3. Run `fk github connect` and paste the token, or use the page **Settings** of the web UI.
+
+`fk deploys shop/web` shows the commit, and why it does not run. `--log` prints the end of the last build. These rules apply:
+
+- A failed build changes nothing, and you get a [message](messages.md). The next commit starts a new build. `fk deploy shop/web` builds the newest commit again.
+- When no node can build, Firekeeper tries again after 10 minutes.
+- After `fk rollback`, the old version stays until the next commit.
+- `fk deploy shop/web DIRECTORY` deploys a directory of your computer instead, until the next commit.
+- Submodules and files in Git LFS are not part of the source.
 
 ## Roll back
 

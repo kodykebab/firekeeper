@@ -1,0 +1,347 @@
+package controller
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"path"
+	"strings"
+	"sync"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+
+	"github.com/kodykebab/firekeeper/internal/controller/store"
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	"github.com/kodykebab/firekeeper/internal/github"
+	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/source"
+)
+
+const (
+	gitHubTokenName = "github/token"
+	commitInterval  = time.Minute
+	// publicInterval keeps ten apps below the 60 calls an hour that GitHub allows without a token.
+	publicInterval = 10 * time.Minute
+	// commitRetry is for problems that can go away, such as a node that is offline.
+	commitRetry = 10 * time.Minute
+	archivePart = 256 << 10
+	keptLog     = 64 << 10
+)
+
+var errNewSource = errors.New("the manifest names another source since the start of the build")
+
+// GitHubAPI replaces the API of GitHub in a test.
+type GitHubAPI struct {
+	URL      string
+	Interval time.Duration
+}
+
+// commits are the builds of new commits that run now.
+type commits struct {
+	building sync.Map // the IDs of the workloads
+	// now starts a look at the repositories at once.
+	now chan struct{}
+}
+
+func (c *commits) lookNow() {
+	select {
+	case c.now <- struct{}{}:
+	default:
+	}
+}
+
+// followRepositories deploys each new commit. It asks GitHub, because GitHub cannot reach a controller that is not public.
+func (c *Controller) followRepositories(ctx context.Context) {
+	var builds sync.WaitGroup
+	defer builds.Wait()
+	for {
+		interval, err := c.checkRepositories(ctx, &builds)
+		if err != nil && ctx.Err() == nil {
+			c.log.Error("cannot look for new commits", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-c.commits.now:
+		case <-time.After(interval):
+		}
+	}
+}
+
+// followed is a workload whose source is a repository.
+type followed struct {
+	intent model.Intent
+	commit store.Commit
+}
+
+func (c *Controller) checkRepositories(ctx context.Context, builds *sync.WaitGroup) (time.Duration, error) {
+	account, err := c.gitHubAccount(ctx)
+	if err != nil {
+		return commitInterval, err
+	}
+	interval := commitInterval
+	if c.configuration.GitHub.Interval > 0 {
+		interval = c.configuration.GitHub.Interval
+	} else if account.Token == "" {
+		interval = publicInterval
+	}
+	apps, err := c.followedApps(ctx)
+	if err != nil {
+		return interval, err
+	}
+	type branch struct{ repository, name string }
+	type answer struct {
+		commit string
+		err    error
+	}
+	answers := map[branch]answer{}
+	var problems []error
+	for _, app := range apps {
+		repository := app.intent.Container.Build.GitHub
+		wanted := branch{repository.Name, repository.Branch}
+		found, known := answers[wanted]
+		if !known {
+			found.commit, found.err = account.Commit(ctx, repository.Name, repository.Branch)
+			answers[wanted] = found
+			if found.err != nil && !isRefusal(found.err) {
+				problems = append(problems, found.err)
+			}
+		}
+		problems = append(problems, c.followCommit(ctx, builds, account, app, found.commit, found.err))
+	}
+	return interval, errors.Join(problems...)
+}
+
+func isRefusal(err error) bool {
+	_, refused := errors.AsType[github.Refusal](err)
+	return refused || errors.Is(err, github.ErrToken)
+}
+
+// followCommit starts a build when the commit is new. A failure of the network changes nothing.
+func (c *Controller) followCommit(ctx context.Context, builds *sync.WaitGroup, account github.Account, app followed, commit string, problem error) error {
+	id, refusal := app.intent.WorkloadID, ""
+	if _, runs := c.commits.building.Load(id); runs {
+		return nil
+	}
+	switch {
+	case isRefusal(problem):
+		refusal = problem.Error()
+	case problem != nil:
+		return nil
+	}
+	if refusal != app.commit.Refusal {
+		if err := c.saveRefusal(ctx, id, refusal); err != nil {
+			return err
+		}
+	}
+	saved, wanted := app.commit, sourceOf(app.intent)
+	retry := !saved.RetryAt.IsZero() && time.Now().After(saved.RetryAt)
+	if refusal != "" || saved.Source == wanted && saved.ID == commit && !retry {
+		return nil
+	}
+	c.commits.building.Store(id, true)
+	builds.Go(func() {
+		defer c.fleet.ring()
+		defer c.commits.building.Delete(id)
+		if err := c.deployCommit(ctx, account, app.intent, commit); err != nil && ctx.Err() == nil {
+			c.log.Error("cannot save the build of a commit", "stack", app.intent.Stack, "workload", app.intent.Name, "error", err)
+		}
+	})
+	return nil
+}
+
+func (c *Controller) saveRefusal(ctx context.Context, workloadID, refusal string) error {
+	defer c.fleet.ring()
+	return c.store.Write(ctx, actorController, func(tx *store.Tx) error {
+		saved, err := tx.Commits()
+		if err != nil {
+			return err
+		}
+		commit := saved[workloadID]
+		commit.WorkloadID, commit.Refusal = workloadID, refusal
+		return tx.SaveCommit(commit)
+	})
+}
+
+// deployCommit builds and deploys a commit, and saves the result. A controller that stops here builds it again.
+func (c *Controller) deployCommit(ctx context.Context, account github.Account, intent model.Intent, id string) error {
+	repository := intent.Container.Build.GitHub
+	ctx = context.WithValue(ctx, callerContext{}, caller{store.Device{
+		ID: "github", Name: repository.Name + "@" + id[:7], Approved: true, Grants: []store.Grant{{Role: store.RoleAdmin}},
+	}})
+	commit := store.Commit{WorkloadID: intent.WorkloadID, Source: sourceOf(intent), ID: id, TriedAt: time.Now(), Log: []byte{}}
+	start := &pb.DeployStart{Change: &pb.Change{RequestId: uuid.NewString()}, WorkloadId: intent.WorkloadID}
+	deploys := deployService{c}
+	image, err := deploys.build(ctx, start, func(ctx context.Context, open *build, _ *pb.DeployAccepted) error {
+		c.fleet.ring()
+		go open.sendCommit(ctx, account, *intent.Container.Build, id)
+		return nil
+	}, func(part []byte) error {
+		commit.Log = append(commit.Log, part...)
+		commit.Log = commit.Log[max(0, len(commit.Log)-keptLog):]
+		return nil
+	})
+	if err == nil {
+		_, err = deploys.saveDeploy(ctx, start, image, &commit)
+	}
+	if err == nil || ctx.Err() != nil || errors.Is(err, errBusy) || errors.Is(err, errNewSource) || errors.Is(err, store.ErrNotFound) {
+		return ctx.Err() // the next look starts what is still necessary
+	}
+	return c.saveFailedCommit(ctx, intent, commit, err)
+}
+
+func (c *Controller) saveFailedCommit(ctx context.Context, intent model.Intent, commit store.Commit, problem error) error {
+	commit.Problem = strings.TrimPrefix(problem.Error(), store.ErrInvalid.Error()+": ")
+	if public, ok := errors.AsType[*connect.Error](problem); ok {
+		commit.Problem = public.Message()
+	}
+	if _, failed := errors.AsType[failedBuild](problem); !failed && !errors.Is(problem, errTooLarge) && !errors.Is(problem, source.ErrNoDirectory) {
+		commit.RetryAt = time.Now().Add(commitRetry)
+	}
+	return c.store.Write(ctx, actorController, func(tx *store.Tx) error {
+		workload, err := tx.Workload(intent.WorkloadID)
+		if errors.Is(err, store.ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		before, err := tx.Commits()
+		if err != nil {
+			return err
+		}
+		if err := tx.SaveCommit(commit); err != nil {
+			return err
+		}
+		if old := before[intent.WorkloadID]; old.ID == commit.ID && old.Problem == commit.Problem {
+			return nil // a repeat is no news
+		}
+		node, err := tx.Node(workload.NodeID)
+		if err != nil {
+			return err
+		}
+		return tx.AddEvent(store.Event{
+			Kind: "deploy.failed", Node: node.Name, Stack: intent.Stack, Workload: intent.Name, Severity: store.SeverityWarning,
+			Message: "cannot deploy the commit " + commit.ID[:7] + " of " + intent.Container.Build.GitHub.Name,
+		})
+	})
+}
+
+// sendCommit downloads a commit and gives the directory of the app to the node.
+func (b *build) sendCommit(ctx context.Context, account github.Account, wanted model.Build, commit string) {
+	repository := wanted.GitHub
+	err := func() error {
+		ignored, err := account.File(ctx, repository.Name, commit, path.Join(repository.Directory, ".dockerignore"))
+		if err != nil {
+			return err
+		}
+		archive, err := account.Archive(ctx, repository.Name, commit)
+		if err != nil {
+			return err
+		}
+		defer archive.Close()
+		parts := bufio.NewWriterSize(archiveWriter{b}, archivePart)
+		if err := source.Repack(parts, archive, repository.Directory, ignored, wanted.Dockerfile); err != nil {
+			return err
+		}
+		return parts.Flush()
+	}()
+	if err != nil {
+		b.fail(err)
+		return
+	}
+	close(b.archive)
+}
+
+type archiveWriter struct{ build *build }
+
+// Write copies the data, because the caller uses its buffer again.
+func (w archiveWriter) Write(data []byte) (int, error) {
+	return len(data), w.build.pass(bytes.Clone(data))
+}
+
+func (c *Controller) gitHubAccount(ctx context.Context) (github.Account, error) {
+	account := github.Account{URL: c.gitHubURL()}
+	err := c.store.Read(ctx, func(tx *store.Tx) error {
+		encrypted, err := tx.GitHubToken()
+		if err != nil || encrypted == nil {
+			return err
+		}
+		token, err := c.secrets.open(gitHubTokenName, encrypted)
+		account.Token = string(token)
+		return err
+	})
+	return account, err
+}
+
+func (c *Controller) gitHubURL() string {
+	if c.configuration.GitHub.URL != "" {
+		return c.configuration.GitHub.URL
+	}
+	return github.URL
+}
+
+func (c *Controller) followedApps(ctx context.Context) (apps []followed, err error) {
+	err = c.store.Read(ctx, func(tx *store.Tx) error {
+		saved, err := tx.Commits()
+		if err != nil {
+			return err
+		}
+		workloads, err := tx.Workloads("")
+		for _, workload := range workloads {
+			if repositoryOf(workload.Intent) != nil && workload.Intent.Desired != model.DesiredRemoved {
+				commit := saved[workload.Intent.WorkloadID]
+				commit.WorkloadID = workload.Intent.WorkloadID
+				apps = append(apps, followed{intent: workload.Intent, commit: commit})
+			}
+		}
+		return err
+	})
+	return apps, err
+}
+
+func repositoryOf(intent model.Intent) *model.Repository {
+	if intent.Container == nil || intent.Container.Build == nil {
+		return nil
+	}
+	return intent.Container.Build.GitHub
+}
+
+func sourceOf(intent model.Intent) string {
+	content, _ := json.Marshal(intent.Container.Build) // this type always has a form in JSON
+	return string(content)
+}
+
+// commitFindings reports each app whose newest commit does not run.
+func commitFindings(tx *store.Tx) ([]finding, error) {
+	commits, err := tx.Commits()
+	if err != nil {
+		return nil, err
+	}
+	workloads, err := tx.Workloads("")
+	if err != nil {
+		return nil, err
+	}
+	var findings []finding
+	for _, workload := range workloads {
+		intent := workload.Intent
+		commit, known := commits[intent.WorkloadID]
+		if !known || repositoryOf(intent) == nil {
+			continue
+		}
+		found := finding{id: "commit/" + intent.WorkloadID, condition: conditionGood,
+			problem: model.Problem{Name: "The deploy of " + intent.Stack + "/" + intent.Name, Stack: intent.Stack, Workload: intent.Name}}
+		switch {
+		case commit.Refusal != "":
+			found.condition, found.problem.Text = conditionBad, "cannot read its repository"
+		case commit.Problem != "":
+			found.condition, found.problem.Text = conditionBad, "failed"
+		}
+		findings = append(findings, found)
+	}
+	return findings, nil
+}

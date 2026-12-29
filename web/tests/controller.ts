@@ -11,10 +11,11 @@ import { MoveState, PlannedChange, StackService } from "../src/gen/firekeeper/v1
 import { BackupAction, BackupService } from "../src/gen/firekeeper/v1/backup_pb";
 import { ChannelKind, ChannelService } from "../src/gen/firekeeper/v1/channel_pb";
 import { CloudflareService } from "../src/gen/firekeeper/v1/cloudflare_pb";
+import { GitHubService } from "../src/gen/firekeeper/v1/github_pb";
 import { TailnetService, TailnetState } from "../src/gen/firekeeper/v1/tailnet_pb";
 import { EventService, JobService, JobState, WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
 
-const services = [StackService, WorkloadService, DeployService, NodeService, DiscoveryService, MetricsService, JobService, EventService, IdentityService, SecretService, AccessService, TailnetService, CloudflareService, ChannelService, BackupService, CatalogService];
+const services = [StackService, WorkloadService, DeployService, NodeService, DiscoveryService, MetricsService, JobService, EventService, IdentityService, SecretService, AccessService, TailnetService, CloudflareService, GitHubService, ChannelService, BackupService, CatalogService];
 
 export type Condition = "fresh" | "stale" | "blocked" | "empty";
 
@@ -267,6 +268,7 @@ export function clusterIn(condition: Condition): FakeController {
         empty: { state: TailnetState.OFF },
       }[condition],
     }))
+    .on(GitHubService.method.get, () => ({ connected: !empty }))
     .on(CloudflareService.method.get, () => ({
       cloudflare: {
         fresh: { connected: true, online: true, domains: ["example.com"], names: [{ host: "notes.example.com" }] },

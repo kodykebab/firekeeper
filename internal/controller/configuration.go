@@ -39,6 +39,8 @@ type Configuration struct {
 	MessageDelay time.Duration `yaml:"-"`
 	// CatalogClient downloads the catalogs of others. Only tests change it.
 	CatalogClient *http.Client `yaml:"-"`
+	// GitHub replaces the address of the API and the time between two looks at the commits. Only tests change it.
+	GitHub GitHubAPI `yaml:"-"`
 	// SleepTimes are the times around the sleep of a host. Only tests change them.
 	SleepTimes *SleepTimes `yaml:"-"`
 }

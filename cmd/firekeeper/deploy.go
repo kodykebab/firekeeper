@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	"github.com/kodykebab/firekeeper/internal/source"
 )
 
 // archivePart stays far below the largest message.
@@ -25,7 +26,9 @@ func deployCommand() *cobra.Command {
 	var timeout time.Duration
 	command := &cobra.Command{
 		Use: "deploy STACK/WORKLOAD [DIRECTORY]", Short: "Build an app from its source and run it",
-		Example: "  fk deploy shop/web\n  fk deploy shop/web --node homelab --memory 256Mi --port 8080 --host shop.local", Args: arguments(1, 2),
+		Long: "Build an app from its source and run it. Without DIRECTORY, an app with a repository on GitHub gets its newest commit. Another app gets the present directory.",
+		Example: "  fk deploy shop/web\n  fk deploy shop/web --node homelab --memory 256Mi --port 8080 --host shop.local\n" +
+			"  fk deploy shop/web --github owner/shop --memory 256Mi --port 8080", Args: arguments(1, 2),
 		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
 			directory := "."
 			if len(given) == 2 {
@@ -33,6 +36,9 @@ func deployCommand() *cobra.Command {
 			}
 			if information, err := os.Stat(directory); err != nil || !information.IsDir() {
 				return usageError("%s is not a directory", directory)
+			}
+			if app.repository != "" && len(given) == 2 {
+				return usageError("set either DIRECTORY or --github")
 			}
 			if app != (newApp{}) {
 				if err := app.check(given[0], directory); err != nil {
@@ -45,6 +51,11 @@ func deployCommand() *cobra.Command {
 			workload, err := c.findOne(command.Context(), given[0])
 			if err != nil {
 				return err
+			}
+			if len(given) == 1 {
+				if built, err := c.buildCommit(command.Context(), given[0], workload.GetId()); built || err != nil {
+					return err
+				}
 			}
 			result, err := c.deploy(command.Context(), workload.GetId(), node, directory)
 			if err != nil {
@@ -124,7 +135,7 @@ func sendSource(stream *deployStream, directory, dockerfile string) error {
 	}
 	sender := &sourceSender{stream: stream}
 	parts := bufio.NewWriterSize(sender, archivePart)
-	err := packSource(parts, directory, dockerfile)
+	err := source.Pack(parts, directory, dockerfile)
 	if err == nil {
 		err = parts.Flush()
 	}
@@ -177,18 +188,25 @@ func rollbackCommand() *cobra.Command {
 }
 
 func deploysCommand() *cobra.Command {
-	return &cobra.Command{
-		Use: "deploys STACK/WORKLOAD", Short: "List the images for a rollback", Args: arguments(1, 1),
+	var log bool
+	command := &cobra.Command{
+		Use: "deploys STACK/WORKLOAD", Short: "Show the state of the repository and the images for a rollback", Args: arguments(1, 1),
 		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
 			workload, err := c.findOne(command.Context(), given[0])
 			if err != nil {
 				return err
+			}
+			if log {
+				return c.showCommitLog(command.Context(), workload.GetId())
 			}
 			response, err := read(command.Context(), c.deploys.List, &pb.DeployServiceListRequest{WorkloadId: workload.GetId()})
 			if err != nil {
 				return err
 			}
 			return show(command, response, func() {
+				if response.GetCommit() != nil {
+					showCommit(response.GetCommit())
+				}
 				rows := [][]string{{"DEPLOYED", "BY", "CURRENT", "IMAGE"}}
 				for _, deploy := range response.GetDeploys() {
 					current := "-"
@@ -201,4 +219,6 @@ func deploysCommand() *cobra.Command {
 			})
 		}),
 	}
+	command.Flags().BoolVar(&log, "log", false, "show the end of the log of the last build from GitHub")
+	return command
 }

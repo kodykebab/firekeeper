@@ -280,11 +280,20 @@ func planWorkload(existing map[string]model.Intent, wanted manifest.Workload, pu
 		return plannedChange{kind: pb.PlannedChange_PLANNED_CHANGE_NONE, intent: old}, nil
 	}
 	intent.NextGeneration()
-	// Only the router uses the route, but the first one can isolate the container.
-	if intent.Container != nil && slices.Equal(fields, []string{"route"}) && intent.Isolated() == old.Isolated() {
+	// Only the router uses the route, but the first one can isolate the container. A build uses its settings only later.
+	if intent.Container != nil && !slices.ContainsFunc(fields, needsContainer) && intent.Isolated() == old.Isolated() {
 		intent.ContainerGeneration = old.InstanceGeneration()
 	}
 	return plannedChange{kind: pb.PlannedChange_PLANNED_CHANGE_UPDATE, intent: intent, fields: fields}, nil
+}
+
+func needsContainer(field string) bool { return field != "route" && field != "container.build" }
+
+// changesRepository reports whether the workload gets its source from another place on GitHub.
+func (c plannedChange) changesRepository() bool {
+	container := c.intent.Container
+	return container != nil && container.Build != nil && container.Build.GitHub != nil &&
+		(c.kind == pb.PlannedChange_PLANNED_CHANGE_CREATE || slices.Contains(c.fields, "container.build"))
 }
 
 // check compares the plan with everything else on the node.

@@ -102,6 +102,15 @@ type Build struct {
 	Dockerfile string `json:"dockerfile"`
 	// Buildpacks find out how to build an app without a Dockerfile.
 	Buildpacks bool `json:"buildpacks,omitempty"`
+	// GitHub is the repository whose new commits Firekeeper deploys, or nil.
+	GitHub *Repository `json:"github,omitempty"`
+}
+
+// Repository is the source of an app on GitHub.
+type Repository struct {
+	Name      string `json:"name"`                // owner/name
+	Branch    string `json:"branch,omitempty"`    // empty means the default branch
+	Directory string `json:"directory,omitempty"` // empty means the whole repository
 }
 
 // Value is a plain text value or a reference to a secret.

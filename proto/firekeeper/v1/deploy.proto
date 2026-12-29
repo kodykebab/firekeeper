@@ -17,6 +17,10 @@ service DeployService {
   rpc Rollback(RollbackRequest) returns (RollbackResponse);
   // Lists nothing for a workload that is not built.
   rpc List(DeployServiceListRequest) returns (DeployServiceListResponse);
+  // Builds the newest commit of the repository again. It does not wait for the build.
+  rpc BuildCommit(BuildCommitRequest) returns (BuildCommitResponse);
+  // Returns the end of the log of the newest build of a commit.
+  rpc GetCommitLog(GetCommitLogRequest) returns (GetCommitLogResponse);
 }
 
 message DeployRequest {
@@ -74,6 +78,39 @@ message DeployServiceListRequest {
 message DeployServiceListResponse {
   // The newest first.
   repeated Deploy deploys = 1;
+  // Absent for an app without a repository.
+  Commit commit = 2;
+}
+
+// Commit is the newest commit that Firekeeper tried to deploy.
+message Commit {
+  string repository = 1;
+  // Empty means the default branch.
+  string branch = 2;
+  string directory = 3;
+  // Empty before the first build.
+  string id = 4;
+  google.protobuf.Timestamp tried_at = 5;
+  bool building = 6;
+  // Why the build failed, or why Firekeeper cannot read the repository.
+  string problem = 7;
+  // Absent when only a new commit or a request starts the next build.
+  google.protobuf.Timestamp retry_at = 8;
+}
+
+message BuildCommitRequest {
+  Change change = 1;
+  string workload_id = 2;
+}
+
+message BuildCommitResponse {}
+
+message GetCommitLogRequest {
+  string workload_id = 1;
+}
+
+message GetCommitLogResponse {
+  bytes log = 1;
 }
 
 message Deploy {

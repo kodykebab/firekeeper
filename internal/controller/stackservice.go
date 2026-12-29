@@ -43,7 +43,7 @@ func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.App
 		return nil, err
 	}
 	response := &pb.ApplyResponse{}
-	everyNode := false
+	everyNode, newRepository := false, false
 	err = s.change(ctx, request.Msg, response, func(tx *store.Tx) (nodeIDs []string, err error) {
 		for _, stack := range stacks {
 			if stack.Node == "" {
@@ -64,6 +64,7 @@ func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.App
 				return nil, err
 			}
 			everyNode = everyNode || plan.linksChanged || plan.backupChanged
+			newRepository = newRepository || slices.ContainsFunc(plan.changes, plannedChange.changesRepository)
 			if plan.backupChanged {
 				if plan.backup != nil {
 					if err := s.addBackupRepository(tx, plan.name, plan.backup.Target); err != nil {
@@ -81,6 +82,9 @@ func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.App
 		}
 		return nodeIDs, nil
 	})
+	if newRepository {
+		s.commits.lookNow()
+	}
 	if err == nil && everyNode {
 		s.fleet.allIntentsChanged() // the node with the backup target or the target of a link must know it too
 	}
@@ -101,6 +105,10 @@ func (s stackService) allowApply(ctx context.Context, tx *store.Tx, plan stackPl
 		if err := plan.allowLinks(ctx, tx); err != nil {
 			return err
 		}
+	}
+	// The token of the cluster can read more repositories than the caller.
+	if slices.ContainsFunc(plan.changes, plannedChange.changesRepository) && !callerOf(ctx).can(store.RoleAdmin, "", "") {
+		return connect.NewError(connect.CodePermissionDenied, errors.New("only an admin of the cluster can choose a repository on GitHub"))
 	}
 	return s.checkHold(plan.node)
 }

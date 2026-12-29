@@ -62,6 +62,10 @@ var rules = map[string]rule{
 	pbconnect.CloudflareServiceConnectProcedure:    {role: store.RoleAdmin},
 	pbconnect.CloudflareServiceDisconnectProcedure: {role: store.RoleAdmin},
 
+	pbconnect.GitHubServiceGetProcedure:        {role: store.RoleAdmin},
+	pbconnect.GitHubServiceConnectProcedure:    {role: store.RoleAdmin},
+	pbconnect.GitHubServiceDisconnectProcedure: {role: store.RoleAdmin},
+
 	pbconnect.ChannelServiceListChannelsProcedure:  {role: store.RoleAdmin},
 	pbconnect.ChannelServiceSetChannelProcedure:    {role: store.RoleAdmin},
 	pbconnect.ChannelServiceRemoveChannelProcedure: {role: store.RoleAdmin},
@@ -122,9 +126,11 @@ var rules = map[string]rule{
 
 	pbconnect.WorkloadServiceStreamLogsProcedure: {role: store.RoleOperator, scoped: true},
 
-	pbconnect.DeployServiceDeployProcedure:   {role: store.RoleAdmin, scoped: true},
-	pbconnect.DeployServiceRollbackProcedure: {role: store.RoleOperator, scoped: true},
-	pbconnect.DeployServiceListProcedure:     {role: store.RoleViewer, scoped: true},
+	pbconnect.DeployServiceDeployProcedure:       {role: store.RoleAdmin, scoped: true},
+	pbconnect.DeployServiceRollbackProcedure:     {role: store.RoleOperator, scoped: true},
+	pbconnect.DeployServiceListProcedure:         {role: store.RoleViewer, scoped: true},
+	pbconnect.DeployServiceBuildCommitProcedure:  {role: store.RoleOperator, scoped: true},
+	pbconnect.DeployServiceGetCommitLogProcedure: {role: store.RoleOperator, scoped: true},
 
 	pbconnect.AccessServiceCreateTicketProcedure:     {role: store.RoleOperator, scoped: true},
 	pbconnect.AccessServiceGetShellsAllowedProcedure: {role: store.RoleAdmin},

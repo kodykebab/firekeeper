@@ -138,6 +138,11 @@ func (c *Controller) findings(tx *store.Tx, startedAt, now time.Time) ([]finding
 			findings = append(findings, found)
 		}
 	}
+	commits, err := commitFindings(tx)
+	if err != nil {
+		return nil, err
+	}
+	findings = append(findings, commits...)
 	backups, err := backupFindings(tx, now)
 	return append(findings, backups...), err
 }

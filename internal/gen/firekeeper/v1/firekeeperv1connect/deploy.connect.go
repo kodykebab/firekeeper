@@ -39,6 +39,12 @@ const (
 	DeployServiceRollbackProcedure = "/firekeeper.v1.DeployService/Rollback"
 	// DeployServiceListProcedure is the fully-qualified name of the DeployService's List RPC.
 	DeployServiceListProcedure = "/firekeeper.v1.DeployService/List"
+	// DeployServiceBuildCommitProcedure is the fully-qualified name of the DeployService's BuildCommit
+	// RPC.
+	DeployServiceBuildCommitProcedure = "/firekeeper.v1.DeployService/BuildCommit"
+	// DeployServiceGetCommitLogProcedure is the fully-qualified name of the DeployService's
+	// GetCommitLog RPC.
+	DeployServiceGetCommitLogProcedure = "/firekeeper.v1.DeployService/GetCommitLog"
 )
 
 // DeployServiceClient is a client for the firekeeper.v1.DeployService service.
@@ -50,6 +56,10 @@ type DeployServiceClient interface {
 	Rollback(context.Context, *connect.Request[v1.RollbackRequest]) (*connect.Response[v1.RollbackResponse], error)
 	// Lists nothing for a workload that is not built.
 	List(context.Context, *connect.Request[v1.DeployServiceListRequest]) (*connect.Response[v1.DeployServiceListResponse], error)
+	// Builds the newest commit of the repository again. It does not wait for the build.
+	BuildCommit(context.Context, *connect.Request[v1.BuildCommitRequest]) (*connect.Response[v1.BuildCommitResponse], error)
+	// Returns the end of the log of the newest build of a commit.
+	GetCommitLog(context.Context, *connect.Request[v1.GetCommitLogRequest]) (*connect.Response[v1.GetCommitLogResponse], error)
 }
 
 // NewDeployServiceClient constructs a client for the firekeeper.v1.DeployService service. By
@@ -81,14 +91,28 @@ func NewDeployServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(deployServiceMethods.ByName("List")),
 			connect.WithClientOptions(opts...),
 		),
+		buildCommit: connect.NewClient[v1.BuildCommitRequest, v1.BuildCommitResponse](
+			httpClient,
+			baseURL+DeployServiceBuildCommitProcedure,
+			connect.WithSchema(deployServiceMethods.ByName("BuildCommit")),
+			connect.WithClientOptions(opts...),
+		),
+		getCommitLog: connect.NewClient[v1.GetCommitLogRequest, v1.GetCommitLogResponse](
+			httpClient,
+			baseURL+DeployServiceGetCommitLogProcedure,
+			connect.WithSchema(deployServiceMethods.ByName("GetCommitLog")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // deployServiceClient implements DeployServiceClient.
 type deployServiceClient struct {
-	deploy   *connect.Client[v1.DeployRequest, v1.DeployResponse]
-	rollback *connect.Client[v1.RollbackRequest, v1.RollbackResponse]
-	list     *connect.Client[v1.DeployServiceListRequest, v1.DeployServiceListResponse]
+	deploy       *connect.Client[v1.DeployRequest, v1.DeployResponse]
+	rollback     *connect.Client[v1.RollbackRequest, v1.RollbackResponse]
+	list         *connect.Client[v1.DeployServiceListRequest, v1.DeployServiceListResponse]
+	buildCommit  *connect.Client[v1.BuildCommitRequest, v1.BuildCommitResponse]
+	getCommitLog *connect.Client[v1.GetCommitLogRequest, v1.GetCommitLogResponse]
 }
 
 // Deploy calls firekeeper.v1.DeployService.Deploy.
@@ -106,6 +130,16 @@ func (c *deployServiceClient) List(ctx context.Context, req *connect.Request[v1.
 	return c.list.CallUnary(ctx, req)
 }
 
+// BuildCommit calls firekeeper.v1.DeployService.BuildCommit.
+func (c *deployServiceClient) BuildCommit(ctx context.Context, req *connect.Request[v1.BuildCommitRequest]) (*connect.Response[v1.BuildCommitResponse], error) {
+	return c.buildCommit.CallUnary(ctx, req)
+}
+
+// GetCommitLog calls firekeeper.v1.DeployService.GetCommitLog.
+func (c *deployServiceClient) GetCommitLog(ctx context.Context, req *connect.Request[v1.GetCommitLogRequest]) (*connect.Response[v1.GetCommitLogResponse], error) {
+	return c.getCommitLog.CallUnary(ctx, req)
+}
+
 // DeployServiceHandler is an implementation of the firekeeper.v1.DeployService service.
 type DeployServiceHandler interface {
 	// Builds an image on a node and gives the workload a new generation with it. A stream that ends
@@ -115,6 +149,10 @@ type DeployServiceHandler interface {
 	Rollback(context.Context, *connect.Request[v1.RollbackRequest]) (*connect.Response[v1.RollbackResponse], error)
 	// Lists nothing for a workload that is not built.
 	List(context.Context, *connect.Request[v1.DeployServiceListRequest]) (*connect.Response[v1.DeployServiceListResponse], error)
+	// Builds the newest commit of the repository again. It does not wait for the build.
+	BuildCommit(context.Context, *connect.Request[v1.BuildCommitRequest]) (*connect.Response[v1.BuildCommitResponse], error)
+	// Returns the end of the log of the newest build of a commit.
+	GetCommitLog(context.Context, *connect.Request[v1.GetCommitLogRequest]) (*connect.Response[v1.GetCommitLogResponse], error)
 }
 
 // NewDeployServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -142,6 +180,18 @@ func NewDeployServiceHandler(svc DeployServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(deployServiceMethods.ByName("List")),
 		connect.WithHandlerOptions(opts...),
 	)
+	deployServiceBuildCommitHandler := connect.NewUnaryHandler(
+		DeployServiceBuildCommitProcedure,
+		svc.BuildCommit,
+		connect.WithSchema(deployServiceMethods.ByName("BuildCommit")),
+		connect.WithHandlerOptions(opts...),
+	)
+	deployServiceGetCommitLogHandler := connect.NewUnaryHandler(
+		DeployServiceGetCommitLogProcedure,
+		svc.GetCommitLog,
+		connect.WithSchema(deployServiceMethods.ByName("GetCommitLog")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/firekeeper.v1.DeployService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case DeployServiceDeployProcedure:
@@ -150,6 +200,10 @@ func NewDeployServiceHandler(svc DeployServiceHandler, opts ...connect.HandlerOp
 			deployServiceRollbackHandler.ServeHTTP(w, r)
 		case DeployServiceListProcedure:
 			deployServiceListHandler.ServeHTTP(w, r)
+		case DeployServiceBuildCommitProcedure:
+			deployServiceBuildCommitHandler.ServeHTTP(w, r)
+		case DeployServiceGetCommitLogProcedure:
+			deployServiceGetCommitLogHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -169,4 +223,12 @@ func (UnimplementedDeployServiceHandler) Rollback(context.Context, *connect.Requ
 
 func (UnimplementedDeployServiceHandler) List(context.Context, *connect.Request[v1.DeployServiceListRequest]) (*connect.Response[v1.DeployServiceListResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.DeployService.List is not implemented"))
+}
+
+func (UnimplementedDeployServiceHandler) BuildCommit(context.Context, *connect.Request[v1.BuildCommitRequest]) (*connect.Response[v1.BuildCommitResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.DeployService.BuildCommit is not implemented"))
+}
+
+func (UnimplementedDeployServiceHandler) GetCommitLog(context.Context, *connect.Request[v1.GetCommitLogRequest]) (*connect.Response[v1.GetCommitLogResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.DeployService.GetCommitLog is not implemented"))
 }

@@ -9,6 +9,7 @@ import { Rows, Screen, Section, useAction } from "../parts";
 import { word } from "../words";
 import { Editor } from "./editor";
 import { ImportCompose } from "./import";
+import { NewApp } from "./newapp";
 
 const example = `apiVersion: firekeeper/v1
 kind: Stack
@@ -49,12 +50,20 @@ export default function ApplyScreen() {
       action={
         !adopted &&
         !stack && (
-          <ImportCompose
-            done={({ manifest, notes }) => {
-              setStart(manifest);
-              setNotes(notes);
-            }}
-          />
+          <>
+            <NewApp
+              done={(manifest) => {
+                setStart(manifest);
+                setNotes([]);
+              }}
+            />
+            <ImportCompose
+              done={({ manifest, notes }) => {
+                setStart(manifest);
+                setNotes(notes);
+              }}
+            />
+          </>
         )
       }
     >

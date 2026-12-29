@@ -25,6 +25,8 @@ type newApp struct {
 	port               uint16
 	// buildpacks replace a missing Dockerfile.
 	buildpacks bool
+	// repository is on GitHub. It is empty for a source on this computer.
+	repository, branch, directory string
 }
 
 func (a *newApp) register(command *cobra.Command) {
@@ -32,17 +34,25 @@ func (a *newApp) register(command *cobra.Command) {
 	command.Flags().StringVar(&a.node, "node", "", "node that runs the new app (default: Firekeeper chooses one, and an existing stack keeps its node)")
 	command.Flags().Uint16Var(&a.port, "port", 0, "port of the new app, for its health check")
 	command.Flags().StringVar(&a.host, "host", "", "address of the new app for the browser, such as shop.local")
+	command.Flags().StringVar(&a.repository, "github", "", "repository of the new app, such as owner/name. Firekeeper deploys each new commit")
+	command.Flags().StringVar(&a.branch, "branch", "", "branch of the repository (default: its default branch)")
+	command.Flags().StringVar(&a.directory, "directory", "", "directory of the app in the repository")
+	command.Flags().BoolVar(&a.buildpacks, "buildpacks", false, "build the repository without a Dockerfile")
 }
 
 func (a *newApp) check(name, directory string) error {
 	stack, workload, _ := strings.Cut(name, "/")
 	switch {
 	case a.memory == "":
-		return usageError("--node, --port and --host describe a new app, which also needs --memory")
+		return usageError("--node, --port, --host and --github describe a new app, which also needs --memory")
 	case stack == "" || workload == "":
 		return usageError("a new app needs a name such as STACK/WORKLOAD")
 	case a.host != "" && a.port == 0:
 		return usageError("--host also needs --port")
+	case a.repository == "" && (a.branch != "" || a.directory != "" || a.buildpacks):
+		return usageError("--branch, --directory and --buildpacks need --github")
+	case a.repository != "":
+		return nil
 	}
 	_, err := os.Stat(filepath.Join(directory, "Dockerfile"))
 	if a.buildpacks = errors.Is(err, fs.ErrNotExist); a.buildpacks {
@@ -53,10 +63,16 @@ func (a *newApp) check(name, directory string) error {
 }
 
 func (a *newApp) workload() map[string]any {
-	container := map[string]any{"build": map[string]any{}, "memory": a.memory}
+	build := map[string]any{}
 	if a.buildpacks {
-		container["build"] = map[string]any{"buildpacks": true}
+		build["buildpacks"] = true
 	}
+	for name, value := range map[string]string{"github": a.repository, "branch": a.branch, "directory": a.directory} {
+		if value != "" {
+			build[name] = value
+		}
+	}
+	container := map[string]any{"build": build, "memory": a.memory}
 	if a.buildpacks && a.port != 0 {
 		container["env"] = map[string]any{"PORT": strconv.Itoa(int(a.port))} // most of these apps listen there
 	}

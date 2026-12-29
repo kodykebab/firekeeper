@@ -11,7 +11,7 @@ Start with `fk status`. It shows each problem with its reason. `fk show STACK/WO
 | `STOP_TIMEOUT` | The workload ignores the stop request | Wait, set `init: true`, or run `fk stop --force`, which can lose data |
 | `VOLUME_NOT_READY` | The directory or its filesystem is absent, or it is read-only | Mount the right disk. Firekeeper checks again every 30 seconds. |
 | `VERSION_FAILED` | The new version ended or was not healthy after two minutes. The old version still runs. | Read `fk logs`, which shows the new version. Then apply a corrected one. `fk retry` tries the same one again. |
-| `NOT_DEPLOYED` | The app has `build` in its manifest and no image yet | Run [`fk deploy`](deploy.md) |
+| `NOT_DEPLOYED` | The app has `build` in its manifest and no image yet | Run [`fk deploy`](deploy.md). For an app from GitHub, `fk deploys` shows what is wrong. |
 | `SWITCHING` | The new version starts next to the old one | Wait. The old version answers until the new one is healthy. |
 | `DEPENDENCY` | Another workload is not started or not healthy yet | Look at that workload |
 | `OPERATION_UNKNOWN` | A call to libvirt ended without a clear result | Check the VM on its host, then run `fk resolve` |

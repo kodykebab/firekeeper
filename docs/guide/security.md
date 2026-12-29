@@ -20,6 +20,8 @@ An admin of the cluster decides which images run and which directories they get.
 
 `fk deploy` runs the commands of a Dockerfile, or of the [buildpacks](deploy.md#deploy-without-a-dockerfile) and the scripts of the app, in containers on the node that builds. They can reach your LAN and the internet, also when the app itself is isolated. Deploy only source that you trust.
 
+With a [repository](deploy.md#deploy-from-github), everybody who can push to its branch can run commands on your nodes and change the app. Protect the branch on GitHub, and give the token only read access to the repositories of your apps. The controller keeps the token encrypted and sends it only to GitHub.
+
 ## Who can read secrets
 
 - The API and the web UI never show a secret value.

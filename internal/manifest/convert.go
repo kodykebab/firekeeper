@@ -284,17 +284,9 @@ func (c container) source() (image string, built *model.Build, err error) {
 	switch {
 	case (c.Image == "") == (c.Build == nil):
 		return "", nil, errors.New("container: set either image or build")
-	case c.Build != nil && c.Build.Buildpacks:
-		if c.Build.Dockerfile != "" {
-			return "", nil, errors.New("container.build: set either dockerfile or buildpacks")
-		}
-		return "", &model.Build{Buildpacks: true}, nil
 	case c.Build != nil:
-		dockerfile := cmp.Or(c.Build.Dockerfile, "Dockerfile")
-		if !filepath.IsLocal(dockerfile) || path.Clean(dockerfile) != dockerfile {
-			return "", nil, errors.New("container.build.dockerfile must be a clean path inside the source")
-		}
-		return "", &model.Build{Dockerfile: dockerfile}, nil
+		built, err = c.Build.model()
+		return "", built, err
 	}
 	named, err := reference.ParseNormalizedNamed(c.Image)
 	if err != nil {
@@ -303,6 +295,38 @@ func (c container) source() (image string, built *model.Build, err error) {
 	// The full name makes every runtime use the same registry.
 	return reference.TagNameOnly(named).String(), nil, nil
 }
+
+var repositoryName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$`)
+
+func (b build) model() (*model.Build, error) {
+	result := &model.Build{Buildpacks: b.Buildpacks}
+	switch {
+	case b.Buildpacks && b.Dockerfile != "":
+		return nil, errors.New("container.build: set either dockerfile or buildpacks")
+	case !b.Buildpacks:
+		if result.Dockerfile = cmp.Or(b.Dockerfile, "Dockerfile"); !cleanPath(result.Dockerfile) {
+			return nil, errors.New("container.build.dockerfile must be a clean path inside the source")
+		}
+	}
+	switch {
+	case b.GitHub == "" && (b.Branch != "" || b.Directory != ""):
+		return nil, errors.New("container.build: branch and directory need github")
+	case b.GitHub == "":
+		return result, nil
+	case !repositoryName.MatchString(b.GitHub) || strings.HasSuffix(b.GitHub, "/.") || strings.HasSuffix(b.GitHub, "/.."):
+		return nil, errors.New("container.build.github must be a name such as owner/repository")
+	case b.Directory != "" && !cleanPath(b.Directory):
+		return nil, errors.New("container.build.directory must be a clean path inside the repository")
+	}
+	directory := b.Directory
+	if directory == "." {
+		directory = ""
+	}
+	result.GitHub = &model.Repository{Name: b.GitHub, Branch: b.Branch, Directory: directory}
+	return result, nil
+}
+
+func cleanPath(name string) bool { return filepath.IsLocal(name) && path.Clean(name) == name }
 
 func (p port) model() (model.Port, error) {
 	result := model.Port{Container: p.Container, Host: p.Host, Protocol: p.Protocol}

@@ -1,0 +1,247 @@
+package tests
+
+import (
+	"archive/tar"
+	"compress/gzip"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+
+	"github.com/kodykebab/firekeeper/internal/controller"
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
+	"github.com/kodykebab/firekeeper/internal/remote"
+	"github.com/kodykebab/firekeeper/internal/runtime/fake"
+)
+
+func (d device) gitHub() pbconnect.GitHubServiceClient {
+	return pbconnect.NewGitHubServiceClient(d.http, remote.URL)
+}
+
+const gitHubToken = "github_pat_secret"
+
+// fakeGitHub has the private repository owner/shop.
+type fakeGitHub struct {
+	mutex sync.Mutex
+	// files are the content of the newest commit.
+	commit string
+	files  map[string]string
+	down   bool
+	// downloads counts the archives.
+	downloads int
+}
+
+func (g *fakeGitHub) push(commit string, files map[string]string) {
+	g.mutex.Lock()
+	defer g.mutex.Unlock()
+	g.commit, g.files = strings.Repeat(commit, 40), files
+}
+
+func (g *fakeGitHub) set(change func()) {
+	g.mutex.Lock()
+	defer g.mutex.Unlock()
+	change()
+}
+
+func (g *fakeGitHub) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
+	g.mutex.Lock()
+	defer g.mutex.Unlock()
+	token, path := request.Header.Get("Authorization"), request.URL.EscapedPath()
+	switch {
+	case g.down:
+		writer.WriteHeader(http.StatusBadGateway)
+	case token != "" && token != "Bearer "+gitHubToken:
+		writer.WriteHeader(http.StatusUnauthorized)
+	case path == "/rate_limit":
+	case token == "":
+		writer.WriteHeader(http.StatusNotFound)
+	case path == "/repos/owner/shop/commits/heads%2Fmain", path == "/repos/owner/shop/commits/HEAD":
+		writer.Write([]byte(g.commit))
+	case strings.HasPrefix(path, "/repos/owner/shop/commits/"):
+		writer.WriteHeader(http.StatusUnprocessableEntity)
+	case path == "/repos/owner/shop/contents/app/.dockerignore" && request.URL.RawQuery == "ref="+g.commit:
+		writer.Write([]byte("notes\n"))
+	case path == "/repos/owner/shop/tarball/"+g.commit:
+		g.downloads++
+		// The real API sends the client to another server, which must not get the token.
+		http.Redirect(writer, request, "/download?token=one-time", http.StatusFound)
+	case path == "/download":
+		g.archive(writer)
+	default:
+		writer.WriteHeader(http.StatusNotFound)
+	}
+}
+
+func (g *fakeGitHub) archive(writer http.ResponseWriter) {
+	packed := gzip.NewWriter(writer)
+	archive := tar.NewWriter(packed)
+	archive.WriteHeader(&tar.Header{Typeflag: tar.TypeXGlobalHeader, Name: "pax_global_header", PAXRecords: map[string]string{"comment": g.commit}})
+	archive.WriteHeader(&tar.Header{Typeflag: tar.TypeDir, Name: "owner-shop-1234567/", Mode: 0o755})
+	for name, content := range g.files {
+		archive.WriteHeader(&tar.Header{Typeflag: tar.TypeReg, Name: "owner-shop-1234567/" + name, Size: int64(len(content)), Mode: 0o644})
+		archive.Write([]byte(content))
+	}
+	archive.Close()
+	packed.Close()
+}
+
+func repositoryManifest(branch string) string {
+	return strings.Replace(appManifest("arch"), "build: {}", "build: { github: owner/shop, branch: "+branch+", directory: app }", 1)
+}
+
+func newGitHub(t *testing.T) (*cluster, *fakeGitHub, *fake.Containers) {
+	hub := &fakeGitHub{}
+	hub.push("a", map[string]string{"app/Dockerfile": "one", "app/notes": "x", "other": "x"})
+	server := httptest.NewServer(hub)
+	t.Cleanup(server.Close)
+	c := newCluster(t)
+	c.stop()
+	c.configuration.GitHub = controller.GitHubAPI{URL: server.URL, Interval: 100 * time.Millisecond}
+	c.startController()
+	containers, _ := c.addNode("arch", keepsImages(t.TempDir()))
+	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+	return c, hub, containers
+}
+
+func (c *cluster) commit() *pb.Commit {
+	c.Helper()
+	list, err := c.admin.deploys().List(c.Context(), connect.NewRequest(&pb.DeployServiceListRequest{WorkloadId: c.workload("shop").GetId()}))
+	if err != nil {
+		c.Fatal(err)
+	}
+	return list.Msg.GetCommit()
+}
+
+func (c *cluster) commitIs(id, problem string) {
+	c.Helper()
+	defer func() {
+		if c.Failed() {
+			c.Logf("last: %v", c.commit())
+		}
+	}()
+	c.waitFor("the commit "+id+" with the problem "+problem, func() bool {
+		commit := c.commit()
+		return !commit.GetBuilding() && strings.HasPrefix(commit.GetId(), id) && strings.Contains(commit.GetProblem(), problem) && (problem != "" || commit.GetProblem() == "")
+	})
+}
+
+func (c *cluster) buildCommit() {
+	c.Helper()
+	_, err := c.admin.deploys().BuildCommit(c.Context(), connect.NewRequest(&pb.BuildCommitRequest{Change: change(), WorkloadId: c.workload("shop").GetId()}))
+	if err != nil {
+		c.Fatal(err)
+	}
+}
+
+func TestGitHub(t *testing.T) {
+	c, hub, _ := newGitHub(t)
+	if _, err := c.apply(c.admin, repositoryManifest("main")); err != nil {
+		t.Fatal(err)
+	}
+	// Without a token, GitHub hides a private repository.
+	c.commitIs("", "needs a token")
+	_, err := c.admin.gitHub().Connect(t.Context(), connect.NewRequest(&pb.GitHubServiceConnectRequest{Token: "wrong"}))
+	wantCode(t, "a wrong token", err, connect.CodeInvalidArgument)
+	if _, err := c.admin.gitHub().Connect(t.Context(), connect.NewRequest(&pb.GitHubServiceConnectRequest{Token: gitHubToken})); err != nil {
+		t.Fatal(err)
+	}
+	c.commitIs("aaaa", "")
+	first := c.workload("shop").GetImage()
+	c.runs(first)
+
+	hub.push("b", map[string]string{"app/Dockerfile": "two"})
+	c.commitIs("bbbb", "")
+	second := c.workload("shop").GetImage()
+	if second == first {
+		t.Error("the new commit has the image of the old one")
+	}
+	c.runs(second)
+	list, err := c.admin.deploys().List(t.Context(), connect.NewRequest(&pb.DeployServiceListRequest{WorkloadId: c.lastID}))
+	if err != nil || len(list.Msg.GetDeploys()) != 2 || list.Msg.GetDeploys()[0].GetActor() != "owner/shop@bbbbbbb" {
+		t.Errorf("deploys %v, %v", list, err)
+	}
+
+	// A rollback stays until the next commit.
+	workload := c.workload("shop")
+	if _, err := c.admin.deploys().Rollback(t.Context(), connect.NewRequest(&pb.RollbackRequest{Change: change(), Target: &pb.Target{
+		WorkloadId: workload.GetId(), ExpectedGeneration: workload.GetGeneration(),
+	}})); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(500 * time.Millisecond)
+	c.runs(first)
+	c.buildCommit()
+	c.runs(second)
+
+	// A failure of GitHub changes nothing, and neither does a restart.
+	hub.set(func() { hub.down = true })
+	c.stop()
+	c.startController()
+	time.Sleep(300 * time.Millisecond)
+	c.commitIs("bbbb", "")
+	downloads := 0
+	hub.set(func() { hub.down, downloads = false, hub.downloads })
+	time.Sleep(300 * time.Millisecond)
+	hub.set(func() {
+		if hub.downloads != downloads {
+			t.Error("a restart built the same commit again")
+		}
+	})
+}
+
+func TestGitHubProblems(t *testing.T) {
+	c, hub, _ := newGitHub(t)
+	log := c.captureLog()
+	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+	if _, err := c.admin.gitHub().Connect(t.Context(), connect.NewRequest(&pb.GitHubServiceConnectRequest{Token: gitHubToken})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.apply(c.admin, repositoryManifest("main")); err != nil {
+		t.Fatal(err)
+	}
+	c.commitIs("aaaa", "")
+	good := c.workload("shop")
+
+	hub.push("b", map[string]string{"other": "x"})
+	c.commitIs("bbbb", "directory of the app does not exist")
+	if commit := c.commit(); commit.GetRetryAt() != nil {
+		t.Errorf("a repeat would fail again, but it comes at %v", commit.GetRetryAt())
+	}
+	// Another place in the repository needs no new container.
+	if _, err := c.apply(c.admin, repositoryManifest("missing")); err != nil {
+		t.Fatal(err)
+	}
+	c.commitIs("bbbb", "has no branch missing")
+	if now := c.workload("shop"); now.GetImage() != good.GetImage() || now.GetGeneration() != good.GetGeneration()+1 {
+		t.Errorf("the workload has generation %d and %s", now.GetGeneration(), now.GetImage())
+	}
+	hub.push("c", map[string]string{"app/Dockerfile": "three"})
+	if _, err := c.apply(c.admin, repositoryManifest("main")); err != nil {
+		t.Fatal(err)
+	}
+	c.commitIs("cccc", "")
+
+	// An admin of the stack must not read other repositories with the token of the cluster.
+	key := newKey(t)
+	id, err := enroll(c, key, c.invite(pb.Role_ROLE_VIEWER, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.admin.identities().Grant(t.Context(), connect.NewRequest(&pb.GrantRequest{Change: change(), DeviceId: id, Grant: &pb.GrantEntry{Role: pb.Role_ROLE_ADMIN, Stack: "shop"}})); err != nil {
+		t.Fatal(err)
+	}
+	owner := c.device(key)
+	_, err = c.apply(owner, strings.Replace(repositoryManifest("main"), "owner/shop", "owner/other", 1))
+	wantCode(t, "another repository", err, connect.CodePermissionDenied)
+	if _, err := c.apply(owner, strings.Replace(repositoryManifest("main"), "64Mi", "65Mi", 1)); err != nil {
+		t.Errorf("a change of the memory: %v", err)
+	}
+	if text := log.String(); strings.Contains(text, gitHubToken) || strings.Contains(text, "one-time") {
+		t.Error("the log has a token")
+	}
+}

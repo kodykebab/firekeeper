@@ -52,6 +52,7 @@ type Controller struct {
 	community    atomic.Pointer[[]catalog.App]
 	catalogsLoad sync.Mutex // keeps an older read from replacing a newer one
 	usage        usageCache
+	commits      commits
 }
 
 // Open loads the state of an initialized controller. cloudflareURL is the address of the API of Cloudflare.
@@ -89,6 +90,7 @@ func Open(configuration Configuration, tailnet Tailnet, cloudflareURL string, lo
 		configuration: configuration, store: database, key: key, secrets: secrets, log: log, fleet: newFleet(),
 		snapshots: snapshots, tailnet: tailnet, epoch: authority.Epoch, metrics: history,
 		publicNames: publicNames{url: cloudflareURL}, wakeNow: make(chan struct{}, 1), wakeTests: make(chan store.Node, 1),
+		commits: commits{now: make(chan struct{}, 1)},
 	}
 	if err := errors.Join(controller.recallSleep(), controller.loadCatalogs(context.Background())); err != nil {
 		return nil, errors.Join(err, controller.Close())
@@ -154,6 +156,7 @@ func (c *Controller) Run(ctx context.Context) error {
 	workers.Go(func() { c.runWakeTests(ctx) })
 	workers.Go(func() { c.runProcedures(ctx) })
 	workers.Go(func() { c.refreshCatalogs(ctx) })
+	workers.Go(func() { c.followRepositories(ctx) })
 	// Nothing writes into the directory after Run returns.
 	defer workers.Wait()
 	defer cancel()
@@ -191,6 +194,7 @@ func (c *Controller) api() http.Handler {
 	mux.Handle(pbconnect.NewBackupServiceHandler(backupService{c}, options...))
 	mux.Handle(pbconnect.NewTailnetServiceHandler(tailnetService{c}, options...))
 	mux.Handle(pbconnect.NewCloudflareServiceHandler(cloudflareService{c}, options...))
+	mux.Handle(pbconnect.NewGitHubServiceHandler(gitHubService{c}, options...))
 	mux.Handle(pbconnect.NewChannelServiceHandler(channelService{c}, options...))
 	return mux
 }

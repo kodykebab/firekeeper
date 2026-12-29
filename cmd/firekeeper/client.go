@@ -55,6 +55,7 @@ type client struct {
 	metrics    pbconnect.MetricsServiceClient
 	tailnet    pbconnect.TailnetServiceClient
 	cloudflare pbconnect.CloudflareServiceClient
+	github     pbconnect.GitHubServiceClient
 	channels   pbconnect.ChannelServiceClient
 	backups    pbconnect.BackupServiceClient
 }
@@ -143,6 +144,7 @@ func newClient() (*client, error) {
 		metrics:    pbconnect.NewMetricsServiceClient(connection, remote.URL),
 		tailnet:    pbconnect.NewTailnetServiceClient(connection, remote.URL),
 		cloudflare: pbconnect.NewCloudflareServiceClient(connection, remote.URL),
+		github:     pbconnect.NewGitHubServiceClient(connection, remote.URL),
 		channels:   pbconnect.NewChannelServiceClient(connection, remote.URL),
 		backups:    pbconnect.NewBackupServiceClient(connection, remote.URL),
 	}, nil
