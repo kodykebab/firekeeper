@@ -77,6 +77,14 @@ func (c *cluster) previewStops(stack string) {
 	})
 }
 
+func (c *cluster) previewIsGone(stack string) {
+	c.Helper()
+	c.waitFor(stack+" is gone", func() bool {
+		_, err := c.admin.stacks().Get(c.Context(), connect.NewRequest(&pb.StackServiceGetRequest{Name: stack}))
+		return connect.CodeOf(err) == connect.CodeNotFound && c.previews()[stack] == nil
+	})
+}
+
 func TestPreviews(t *testing.T) {
 	c, hub, _ := newGitHub(t)
 	if _, err := c.admin.gitHub().Connect(t.Context(), connect.NewRequest(&pb.GitHubServiceConnectRequest{Token: gitHubToken})); err != nil {
@@ -126,7 +134,15 @@ func TestPreviews(t *testing.T) {
 
 	// The end of a pull request makes room, and the oldest one starts again.
 	hub.propose(14, "closed", "owner/shop", "2")
-	c.previewStops("shop-pr-14")
+	c.previewIsGone("shop-pr-14")
+	c.previewRuns("shop-pr-12", "dddd")
+
+	// A pull request that opens again gets a new preview.
+	hub.propose(14, "open", "owner/shop", "2")
+	c.previewRuns("shop-pr-14", "2222")
+	c.previewStops("shop-pr-12")
+	hub.propose(14, "closed", "owner/shop", "2")
+	c.previewIsGone("shop-pr-14")
 	c.previewRuns("shop-pr-12", "dddd")
 
 	// A person removes a preview, and it stays away.
@@ -134,15 +150,9 @@ func TestPreviews(t *testing.T) {
 	if _, err := c.admin.stacks().Remove(t.Context(), connect.NewRequest(&pb.RemoveRequest{Change: change(), Stack: "shop-pr-13", Revision: stack.GetRevision()})); err != nil {
 		t.Fatal(err)
 	}
-	gone := func() bool {
-		_, err := c.admin.stacks().Get(t.Context(), connect.NewRequest(&pb.StackServiceGetRequest{Name: "shop-pr-13"}))
-		return connect.CodeOf(err) == connect.CodeNotFound
-	}
-	c.waitFor("the preview is gone", gone)
+	c.previewIsGone("shop-pr-13")
 	time.Sleep(500 * time.Millisecond)
-	if !gone() || c.previews()["shop-pr-13"] != nil {
-		t.Error("the preview came back")
-	}
+	c.previewIsGone("shop-pr-13")
 
 	// A change of the stack reaches its previews, and without the setting they stop.
 	if _, err := c.apply(c.admin, strings.Replace(previewedShop, "memory: 64Mi }\n    depends_on", "memory: 96Mi }\n    depends_on", 1)); err != nil {
@@ -156,6 +166,8 @@ func TestPreviews(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.previewStops("shop-pr-12")
+	hub.propose(12, "closed", "owner/shop", "d")
+	c.previewIsGone("shop-pr-12")
 	if web := c.stack("shop").GetWorkloads()[2]; web.GetDesired() != pb.DesiredState_DESIRED_STATE_RUNNING {
 		t.Error("the end of the previews stopped the stack itself")
 	}

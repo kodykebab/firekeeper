@@ -25,13 +25,14 @@ type previewed struct {
 }
 
 // keepPreviews makes the previews match the open pull requests. A preview is a normal stack, so followCommit builds its
-// apps. It is only stopped at the end, because only a person removes a stack.
+// apps. It is removed only after GitHub says that the pull request is closed. Without this answer it only stops.
 func (c *Controller) keepPreviews(ctx context.Context, account github.Account) error {
 	parents, saved, err := c.previewedStacks(ctx)
 	if err != nil {
 		return err
 	}
 	var problems []error
+	open := map[string]bool{}
 	for _, parent := range parents {
 		repository := parent.Repository()
 		requests, err := account.PullRequests(ctx, repository.Name, repository.Branch)
@@ -46,8 +47,12 @@ func (c *Controller) keepPreviews(ctx context.Context, account github.Account) e
 			continue
 		}
 		requests = slices.DeleteFunc(requests, func(request github.PullRequest) bool { return !request.IsFrom(repository.Name) || !request.IsOpen() })
-		for _, request := range requests[:min(len(requests), parent.Previews)] {
+		for index, request := range requests {
 			preview := store.Preview{Stack: fmt.Sprintf("%s-pr-%d", parent.Name, request.Number), Parent: parent.Name}
+			if index >= parent.Previews {
+				open[preview.Stack] = true
+				continue
+			}
 			if index := slices.IndexFunc(saved, func(other store.Preview) bool { return other.Stack == preview.Stack }); index >= 0 {
 				preview = saved[index]
 				saved = slices.Delete(saved, index, index+1)
@@ -57,7 +62,7 @@ func (c *Controller) keepPreviews(ctx context.Context, account github.Account) e
 		}
 	}
 	for _, old := range saved {
-		problems = append(problems, c.closePreview(asGitHub(ctx, fmt.Sprintf("%s#%d", old.Repository, old.Number)), old))
+		problems = append(problems, c.endPreview(asGitHub(ctx, fmt.Sprintf("%s#%d", old.Repository, old.Number)), account, old, open[old.Stack]))
 	}
 	return errors.Join(problems...)
 }
@@ -153,13 +158,23 @@ func isPreview(stack manifest.Stack, preview store.Preview) bool {
 	return repository != nil && repository.PullRequest == preview.Number && repository.Name == preview.Repository
 }
 
-func (c *Controller) closePreview(ctx context.Context, preview store.Preview) error {
+// endPreview removes the preview of a closed pull request and stops the one of an open pull request.
+func (c *Controller) endPreview(ctx context.Context, account github.Account, preview store.Preview, open bool) error {
 	present, exists, err := c.previewState(ctx, preview.Stack)
 	if err != nil {
 		return err
 	}
 	if !exists || !isPreview(present, preview) {
 		return c.store.Write(ctx, actorController, func(tx *store.Tx) error { return tx.ForgetPreview(preview.Stack) })
+	}
+	if !open {
+		request, err := account.PullRequest(ctx, preview.Repository, preview.Number)
+		if err != nil && !isRefusal(err) {
+			return err
+		}
+		if err == nil && request.IsClosed() {
+			return c.removePreview(ctx, preview.Stack)
+		}
 	}
 	if preview.Closed {
 		return nil // a person can start it again
@@ -169,6 +184,20 @@ func (c *Controller) closePreview(ctx context.Context, preview store.Preview) er
 	}
 	preview.Closed, preview.Problem = true, ""
 	return c.savePreview(ctx, preview)
+}
+
+// removePreview keeps the record until the next look, so a crash in between changes nothing.
+func (c *Controller) removePreview(ctx context.Context, name string) error {
+	var revision uint64
+	if err := c.store.Read(ctx, func(tx *store.Tx) error {
+		stack, err := tx.Stack(name)
+		revision = stack.Revision
+		return err
+	}); err != nil {
+		return err
+	}
+	_, err := stackService{c}.Remove(ctx, connect.NewRequest(&pb.RemoveRequest{Change: &pb.Change{RequestId: uuid.NewString()}, Stack: name, Revision: revision}))
+	return err
 }
 
 func (c *Controller) setPreviewState(ctx context.Context, stack string, wanted model.DesiredState) error {

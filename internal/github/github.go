@@ -83,6 +83,9 @@ type PullRequest struct {
 // IsOpen reports whether nobody merged or closed it.
 func (p PullRequest) IsOpen() bool { return p.State == "open" }
 
+// IsClosed reports whether somebody merged or closed it.
+func (p PullRequest) IsClosed() bool { return p.State == "closed" }
+
 // IsFrom reports whether the change is in the repository itself, so its author may push there.
 func (p PullRequest) IsFrom(repository string) bool {
 	return p.Head.Repo != nil && strings.EqualFold(p.Head.Repo.FullName, repository)

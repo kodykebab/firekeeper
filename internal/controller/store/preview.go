@@ -11,7 +11,7 @@ type Preview struct {
 	Repository string `json:"repository"`
 	// Revision is the one of the parent that the preview copies. It is zero until the first copy is saved.
 	Revision uint64 `json:"revision,omitempty"`
-	// Closed means that the preview is stopped.
+	// Closed means that Firekeeper stopped the preview while its pull request was still open.
 	Closed bool `json:"closed,omitempty"`
 	// Problem says why the preview is not up to date.
 	Problem string `json:"problem,omitempty"`

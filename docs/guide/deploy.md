@@ -155,7 +155,8 @@ These rules apply:
 
 - Only a pull request from a branch of the same repository gets a preview. A fork gets none, because its author can be anybody.
 - With more pull requests than previews, the newest ones run.
-- When a pull request closes, its preview stops. `fk rm shop-pr-12` removes it. Firekeeper does not create it again while the pull request is open.
+- When a pull request closes, Firekeeper removes its preview. This is the only stack that it removes by itself.
+- A preview without room only stops, and it starts again when there is room. `fk rm shop-pr-12` removes a preview earlier, and Firekeeper does not create it again while the pull request is open.
 - A change of the stack also changes its previews. A workload that you remove from the stack stays in them.
 - Each preview needs the memory of the whole stack. Add [`idle`](manifest.md#idle-workloads) to stop the apps that nobody uses.
 - Every app of the stack with `build` needs the same `github` and `branch`. The stack can have no VM and no existing container.
