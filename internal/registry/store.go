@@ -89,7 +89,7 @@ func (s *Store) finish(upload, digest string) error {
 	if err := file.Sync(); err != nil {
 		return err
 	}
-	return os.Rename(upload, s.path("blobs", digest))
+	return rename(upload, s.path("blobs", digest))
 }
 
 var (
@@ -139,7 +139,19 @@ func (s *Store) write(path string, content []byte) error {
 	if err := errors.Join(err, file.Sync(), file.Close()); err != nil {
 		return errors.Join(err, os.Remove(file.Name()))
 	}
-	return os.Rename(file.Name(), path)
+	return rename(file.Name(), path)
+}
+
+// rename returns after the new name is on the disk, because the controller then relies on the image.
+func rename(from, to string) error {
+	if err := os.Rename(from, to); err != nil {
+		return err
+	}
+	directory, err := os.Open(filepath.Dir(to))
+	if err != nil {
+		return err
+	}
+	return errors.Join(directory.Sync(), directory.Close())
 }
 
 // manifest is an image, or an index of images.
