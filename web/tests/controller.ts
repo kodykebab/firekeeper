@@ -4,7 +4,7 @@ import type { Page, Route } from "@playwright/test";
 
 import { CatalogService, UpdateState } from "../src/gen/firekeeper/v1/catalog_pb";
 import { Connectivity, DesiredState, ObservedState, Role, Summary, WorkloadKind } from "../src/gen/firekeeper/v1/common_pb";
-import { DeployService } from "../src/gen/firekeeper/v1/deploy_pb";
+import { DeployService, DeployState } from "../src/gen/firekeeper/v1/deploy_pb";
 import { AccessService, IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
 import { DiscoveryService, InsightKind, MemorySuggestions, MetricsService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
 import { MoveState, PlannedChange, StackService } from "../src/gen/firekeeper/v1/stack_pb";
@@ -125,12 +125,14 @@ export function clusterIn(condition: Condition): FakeController {
     ...database, id: "w-reports", name: "reports", image: "ghcr.io/example/reports:2.0", summary: stale ? Summary.UNKNOWN : Summary.ASLEEP,
     status: { ...database.status, state: ObservedState.PAUSED }, freezeAfter: { seconds: 600n, nanos: 0 }, stopAfter: { seconds: 86_400n, nanos: 0 },
   };
+  const deployed = { workloadId: "w-shop", stack: "notes", workload: "shop", node: "arch", actor: "laptop", state: DeployState.SUCCEEDED };
   const versions = [
-    { image: builtImage("9f2c41d07be3"), at: ago(20 * minute), actor: "laptop", current: true },
-    { image: builtImage("51ab7e90c2d4"), at: ago(3_000 * minute), actor: "laptop" },
+    { ...deployed, id: "d-3", state: DeployState.FAILED, problem: "the command 'npm run build' returned a non-zero code: 1", at: ago(9 * minute), endedAt: ago(8 * minute) },
+    { ...deployed, id: "d-2", image: builtImage("9f2c41d07be3"), at: ago(20 * minute), endedAt: ago(18 * minute), current: true },
+    { ...deployed, id: "d-1", image: builtImage("51ab7e90c2d4"), at: ago(3_000 * minute), endedAt: ago(2_998 * minute), canRollBack: true },
   ];
   const shop = {
-    ...database, id: "w-shop", name: "shop", image: empty || blocked ? "" : versions[0].image, summary: stale ? Summary.UNKNOWN : blocked ? Summary.BLOCKED : Summary.RUNNING,
+    ...database, id: "w-shop", name: "shop", image: empty || blocked ? "" : builtImage("9f2c41d07be3"), summary: stale ? Summary.UNKNOWN : blocked ? Summary.BLOCKED : Summary.RUNNING,
     advice: blocked ? "Run `fk deploy` with the source of the app." : "",
     status: blocked ? { state: ObservedState.MISSING, observedGeneration: 3n, blocked: true, reason: "NOT_DEPLOYED", detail: "nobody deployed this app yet" } : database.status,
   };
@@ -261,7 +263,9 @@ export function clusterIn(condition: Condition): FakeController {
       const workload = workloads.find((workload) => workload.id === id);
       return workload ? { workload, configuration: "container:\n  image: ghcr.io/example/notes:1.4\n  memory: 256Mi\n" } : missing(id);
     })
-    .on(DeployService.method.list, ({ workloadId }) => ({ deploys: workloadId === "w-shop" && !blocked ? versions : [], switchWarning: "the old and the new version run together during the switch" }))
+    .on(DeployService.method.list, ({ workloadId }) => ({ deploys: (workloadId === "w-shop" || !workloadId) && !blocked && !empty ? versions : [], switchWarning: "the old and the new version run together during the switch" }))
+    .onStream(DeployService.method.streamDeployLog, () => [{ log: new TextEncoder().encode("Step 4/6 : RUN npm run build\nerror TS2304\n") }])
+    .on(DeployService.method.stopDeploy, () => ({}))
     .on(DeployService.method.rollback, ({ image }) => ({ jobIds: ["j-5"], image }))
     .onStream(WorkloadService.method.streamLogs, ({ workloadId }) => [{ data: new TextEncoder().encode(workloadId === "w-web" && blocked ? crashLogs : "18:02:11 ready\n") }])
     .on(WorkloadService.method.keepAwake, () => ({}))

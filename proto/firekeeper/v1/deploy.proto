@@ -15,12 +15,14 @@ service DeployService {
   rpc Deploy(stream DeployRequest) returns (stream DeployResponse);
   // Goes back to an image that was deployed before.
   rpc Rollback(RollbackRequest) returns (RollbackResponse);
-  // Lists nothing for a workload that is not built.
+  // Lists every build, also the ones that failed. It lists nothing for a workload that is not built.
   rpc List(DeployServiceListRequest) returns (DeployServiceListResponse);
   // Builds the newest commit of the repository again. It does not wait for the build.
   rpc BuildCommit(BuildCommitRequest) returns (BuildCommitResponse);
-  // Returns the end of the log of the newest build of a commit.
-  rpc GetCommitLog(GetCommitLogRequest) returns (GetCommitLogResponse);
+  // Ends a build that runs, and changes nothing when it is over.
+  rpc StopDeploy(StopDeployRequest) returns (StopDeployResponse);
+  // Returns the end of the log of a build, and follows it while the build runs.
+  rpc StreamDeployLog(StreamDeployLogRequest) returns (stream StreamDeployLogResponse);
 }
 
 message DeployRequest {
@@ -72,6 +74,7 @@ message RollbackResponse {
 }
 
 message DeployServiceListRequest {
+  // Empty lists the newest deploys of all workloads.
   string workload_id = 1;
 }
 
@@ -109,19 +112,61 @@ message BuildCommitRequest {
 
 message BuildCommitResponse {}
 
-message GetCommitLogRequest {
-  string workload_id = 1;
+message StopDeployRequest {
+  string deploy_id = 1;
 }
 
-message GetCommitLogResponse {
+message StopDeployResponse {}
+
+message StreamDeployLogRequest {
+  string deploy_id = 1;
+}
+
+message StreamDeployLogResponse {
   bytes log = 1;
 }
 
+// Deploy is one build for a workload.
 message Deploy {
+  // Empty until the build is complete and the workload has the image.
   string image = 1;
   google.protobuf.Timestamp at = 2;
-  // The device that deployed it.
+  // The device that deployed it, or the commit.
   string actor = 3;
   // The image that the workload should run now.
   bool current = 4;
+  string id = 5;
+  DeployState state = 6;
+  string workload_id = 7;
+  string stack = 8;
+  string workload = 9;
+  // The node that builds.
+  string node = 10;
+  google.protobuf.Timestamp ended_at = 11;
+  // Why the build failed.
+  string problem = 12;
+  // The image still exists, and the workload runs another one.
+  bool can_roll_back = 13;
+  // Absent for a directory that a person sent.
+  DeployedCommit commit = 14;
+}
+
+enum DeployState {
+  DEPLOY_STATE_UNSPECIFIED = 0;
+  DEPLOY_STATE_RUNNING = 1;
+  DEPLOY_STATE_SUCCEEDED = 2;
+  DEPLOY_STATE_FAILED = 3;
+  DEPLOY_STATE_STOPPED = 4;
+  // The caller or the controller went away during the build.
+  DEPLOY_STATE_INTERRUPTED = 5;
+}
+
+message DeployedCommit {
+  string repository = 1;
+  // Zero for a branch.
+  int32 pull_request = 2;
+  string id = 3;
+  // The title and the author are empty when GitHub did not answer.
+  string title = 4;
+  string author = 5;
 }

@@ -1,22 +1,29 @@
 import { Link } from "react-router";
 
 import type { Insight } from "../gen/firekeeper/v1/node_pb";
-import { backups, deadline, metrics, nodes, stacks } from "../api";
+import type { Deploy } from "../gen/firekeeper/v1/deploy_pb";
+import { backups, deadline, deploys, metrics, nodes, stacks } from "../api";
 import { Loaded, useLive } from "../live";
 import { Rows, Screen, Section } from "../parts";
 import { Problems } from "../problems";
 import { NodeState } from "../status";
+import { localTime } from "../words";
+import { DeploymentSource, DeploymentState } from "./deploys";
 import { StackHealth } from "./stacks";
 import { workloadPath } from "./workload";
 
+/** The page of an app has all its deployments. */
+const newest = 5;
+
 const load = async () => {
-  const [nodeList, stackList, backupList, insightList] = await Promise.all([
+  const [nodeList, stackList, backupList, insightList, deployList] = await Promise.all([
     nodes.list({}, deadline()),
     stacks.list({}, deadline()),
     backups.listBackups({}, deadline()),
     metrics.listInsights({}, deadline()),
+    deploys.list({}, deadline()),
   ]);
-  return { nodes: nodeList.nodes, stacks: stackList.stacks, backups: backupList.stacks, insights: insightList.insights };
+  return { nodes: nodeList.nodes, stacks: stackList.stacks, backups: backupList.stacks, insights: insightList.insights, deploys: deployList.deploys.slice(0, newest) };
 };
 
 export function OverviewScreen() {
@@ -55,12 +62,32 @@ export function OverviewScreen() {
                   ]}
                 />
               </Section>
+              {data.deploys.length > 0 && <Newest deploys={data.deploys} />}
               {data.insights.length > 0 && <Suggestions insights={data.insights} />}
             </>
           );
         }}
       </Loaded>
     </Screen>
+  );
+}
+
+function Newest({ deploys }: { deploys: Deploy[] }) {
+  return (
+    <Section title="Newest deployments">
+      <Rows
+        label="Newest deployments"
+        rows={deploys}
+        id={(deploy) => deploy.id}
+        empty=""
+        columns={[
+          { title: "App", cell: (deploy) => <Link to={`${workloadPath({ id: deploy.workloadId })}?tab=deployments`}>{`${deploy.stack}/${deploy.workload}`}</Link> },
+          { title: "State", cell: (deploy) => <DeploymentState deploy={deploy} /> },
+          { title: "Source", cell: (deploy) => <DeploymentSource deploy={deploy} /> },
+          { title: "Started", cell: (deploy) => localTime(deploy.at) },
+        ]}
+      />
+    </Section>
   );
 }
 

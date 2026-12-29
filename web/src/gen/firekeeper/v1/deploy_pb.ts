@@ -2,8 +2,8 @@
 // @generated from file firekeeper/v1/deploy.proto (package firekeeper.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Change } from "./common_pb";
 import { file_firekeeper_v1_common } from "./common_pb";
 import type { Target } from "./workload_pb";
@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file firekeeper/v1/deploy.proto.
  */
 export const file_firekeeper_v1_deploy: GenFile = /*@__PURE__*/
-  fileDesc("ChpmaXJla2VlcGVyL3YxL2RlcGxveS5wcm90bxINZmlyZWtlZXBlci52MSJLCg1EZXBsb3lSZXF1ZXN0EikKBXN0YXJ0GAEgASgLMhouZmlyZWtlZXBlci52MS5EZXBsb3lTdGFydBIPCgdhcmNoaXZlGAIgASgMIl0KC0RlcGxveVN0YXJ0EiUKBmNoYW5nZRgBIAEoCzIVLmZpcmVrZWVwZXIudjEuQ2hhbmdlEhMKC3dvcmtsb2FkX2lkGAIgASgJEhIKCmJ1aWxkX25vZGUYAyABKAkiewoORGVwbG95UmVzcG9uc2USLwoIYWNjZXB0ZWQYASABKAsyHS5maXJla2VlcGVyLnYxLkRlcGxveUFjY2VwdGVkEgsKA2xvZxgCIAEoDBIrCgZyZXN1bHQYAyABKAsyGy5maXJla2VlcGVyLnYxLkRlcGxveVJlc3VsdCJjCg5EZXBsb3lBY2NlcHRlZBIMCgRub2RlGAEgASgJEhIKCmRvY2tlcmZpbGUYAiABKAkSHQoVbWF4aW11bV9hcmNoaXZlX2J5dGVzGAMgASgDEhAKCHdhcm5pbmdzGAQgAygJIi4KDERlcGxveVJlc3VsdBINCgVpbWFnZRgBIAEoCRIPCgdqb2JfaWRzGAIgAygJIm4KD1JvbGxiYWNrUmVxdWVzdBIlCgZjaGFuZ2UYASABKAsyFS5maXJla2VlcGVyLnYxLkNoYW5nZRIlCgZ0YXJnZXQYAiABKAsyFS5maXJla2VlcGVyLnYxLlRhcmdldBINCgVpbWFnZRgDIAEoCSIyChBSb2xsYmFja1Jlc3BvbnNlEg8KB2pvYl9pZHMYASADKAkSDQoFaW1hZ2UYAiABKAkiLwoYRGVwbG95U2VydmljZUxpc3RSZXF1ZXN0EhMKC3dvcmtsb2FkX2lkGAEgASgJIoIBChlEZXBsb3lTZXJ2aWNlTGlzdFJlc3BvbnNlEiYKB2RlcGxveXMYASADKAsyFS5maXJla2VlcGVyLnYxLkRlcGxveRIlCgZjb21taXQYAiABKAsyFS5maXJla2VlcGVyLnYxLkNvbW1pdBIWCg5zd2l0Y2hfd2FybmluZxgDIAEoCSLgAQoGQ29tbWl0EhIKCnJlcG9zaXRvcnkYASABKAkSDgoGYnJhbmNoGAIgASgJEhEKCWRpcmVjdG9yeRgDIAEoCRIKCgJpZBgEIAEoCRIsCgh0cmllZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIYnVpbGRpbmcYBiABKAgSDwoHcHJvYmxlbRgHIAEoCRIsCghyZXRyeV9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMcHVsbF9yZXF1ZXN0GAkgASgFIlAKEkJ1aWxkQ29tbWl0UmVxdWVzdBIlCgZjaGFuZ2UYASABKAsyFS5maXJla2VlcGVyLnYxLkNoYW5nZRITCgt3b3JrbG9hZF9pZBgCIAEoCSIVChNCdWlsZENvbW1pdFJlc3BvbnNlIioKE0dldENvbW1pdExvZ1JlcXVlc3QSEwoLd29ya2xvYWRfaWQYASABKAkiIwoUR2V0Q29tbWl0TG9nUmVzcG9uc2USCwoDbG9nGAEgASgMIl8KBkRlcGxveRINCgVpbWFnZRgBIAEoCRImCgJhdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFYWN0b3IYAyABKAkSDwoHY3VycmVudBgEIAEoCDKxAwoNRGVwbG95U2VydmljZRJJCgZEZXBsb3kSHC5maXJla2VlcGVyLnYxLkRlcGxveVJlcXVlc3QaHS5maXJla2VlcGVyLnYxLkRlcGxveVJlc3BvbnNlKAEwARJLCghSb2xsYmFjaxIeLmZpcmVrZWVwZXIudjEuUm9sbGJhY2tSZXF1ZXN0Gh8uZmlyZWtlZXBlci52MS5Sb2xsYmFja1Jlc3BvbnNlElkKBExpc3QSJy5maXJla2VlcGVyLnYxLkRlcGxveVNlcnZpY2VMaXN0UmVxdWVzdBooLmZpcmVrZWVwZXIudjEuRGVwbG95U2VydmljZUxpc3RSZXNwb25zZRJUCgtCdWlsZENvbW1pdBIhLmZpcmVrZWVwZXIudjEuQnVpbGRDb21taXRSZXF1ZXN0GiIuZmlyZWtlZXBlci52MS5CdWlsZENvbW1pdFJlc3BvbnNlElcKDEdldENvbW1pdExvZxIiLmZpcmVrZWVwZXIudjEuR2V0Q29tbWl0TG9nUmVxdWVzdBojLmZpcmVrZWVwZXIudjEuR2V0Q29tbWl0TG9nUmVzcG9uc2VCSVpHZ2l0aHViLmNvbS9rb2R5a2ViYWIvZmlyZWtlZXBlci9pbnRlcm5hbC9nZW4vZmlyZWtlZXBlci92MTtmaXJla2VlcGVydjFiBnByb3RvMw", [file_firekeeper_v1_common, file_firekeeper_v1_workload, file_google_protobuf_timestamp]);
+  fileDesc("ChpmaXJla2VlcGVyL3YxL2RlcGxveS5wcm90bxINZmlyZWtlZXBlci52MSJLCg1EZXBsb3lSZXF1ZXN0EikKBXN0YXJ0GAEgASgLMhouZmlyZWtlZXBlci52MS5EZXBsb3lTdGFydBIPCgdhcmNoaXZlGAIgASgMIl0KC0RlcGxveVN0YXJ0EiUKBmNoYW5nZRgBIAEoCzIVLmZpcmVrZWVwZXIudjEuQ2hhbmdlEhMKC3dvcmtsb2FkX2lkGAIgASgJEhIKCmJ1aWxkX25vZGUYAyABKAkiewoORGVwbG95UmVzcG9uc2USLwoIYWNjZXB0ZWQYASABKAsyHS5maXJla2VlcGVyLnYxLkRlcGxveUFjY2VwdGVkEgsKA2xvZxgCIAEoDBIrCgZyZXN1bHQYAyABKAsyGy5maXJla2VlcGVyLnYxLkRlcGxveVJlc3VsdCJjCg5EZXBsb3lBY2NlcHRlZBIMCgRub2RlGAEgASgJEhIKCmRvY2tlcmZpbGUYAiABKAkSHQoVbWF4aW11bV9hcmNoaXZlX2J5dGVzGAMgASgDEhAKCHdhcm5pbmdzGAQgAygJIi4KDERlcGxveVJlc3VsdBINCgVpbWFnZRgBIAEoCRIPCgdqb2JfaWRzGAIgAygJIm4KD1JvbGxiYWNrUmVxdWVzdBIlCgZjaGFuZ2UYASABKAsyFS5maXJla2VlcGVyLnYxLkNoYW5nZRIlCgZ0YXJnZXQYAiABKAsyFS5maXJla2VlcGVyLnYxLlRhcmdldBINCgVpbWFnZRgDIAEoCSIyChBSb2xsYmFja1Jlc3BvbnNlEg8KB2pvYl9pZHMYASADKAkSDQoFaW1hZ2UYAiABKAkiLwoYRGVwbG95U2VydmljZUxpc3RSZXF1ZXN0EhMKC3dvcmtsb2FkX2lkGAEgASgJIoIBChlEZXBsb3lTZXJ2aWNlTGlzdFJlc3BvbnNlEiYKB2RlcGxveXMYASADKAsyFS5maXJla2VlcGVyLnYxLkRlcGxveRIlCgZjb21taXQYAiABKAsyFS5maXJla2VlcGVyLnYxLkNvbW1pdBIWCg5zd2l0Y2hfd2FybmluZxgDIAEoCSLgAQoGQ29tbWl0EhIKCnJlcG9zaXRvcnkYASABKAkSDgoGYnJhbmNoGAIgASgJEhEKCWRpcmVjdG9yeRgDIAEoCRIKCgJpZBgEIAEoCRIsCgh0cmllZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIYnVpbGRpbmcYBiABKAgSDwoHcHJvYmxlbRgHIAEoCRIsCghyZXRyeV9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMcHVsbF9yZXF1ZXN0GAkgASgFIlAKEkJ1aWxkQ29tbWl0UmVxdWVzdBIlCgZjaGFuZ2UYASABKAsyFS5maXJla2VlcGVyLnYxLkNoYW5nZRITCgt3b3JrbG9hZF9pZBgCIAEoCSIVChNCdWlsZENvbW1pdFJlc3BvbnNlIiYKEVN0b3BEZXBsb3lSZXF1ZXN0EhEKCWRlcGxveV9pZBgBIAEoCSIUChJTdG9wRGVwbG95UmVzcG9uc2UiKwoWU3RyZWFtRGVwbG95TG9nUmVxdWVzdBIRCglkZXBsb3lfaWQYASABKAkiJgoXU3RyZWFtRGVwbG95TG9nUmVzcG9uc2USCwoDbG9nGAEgASgMIt8CCgZEZXBsb3kSDQoFaW1hZ2UYASABKAkSJgoCYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBWFjdG9yGAMgASgJEg8KB2N1cnJlbnQYBCABKAgSCgoCaWQYBSABKAkSKQoFc3RhdGUYBiABKA4yGi5maXJla2VlcGVyLnYxLkRlcGxveVN0YXRlEhMKC3dvcmtsb2FkX2lkGAcgASgJEg0KBXN0YWNrGAggASgJEhAKCHdvcmtsb2FkGAkgASgJEgwKBG5vZGUYCiABKAkSLAoIZW5kZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3Byb2JsZW0YDCABKAkSFQoNY2FuX3JvbGxfYmFjaxgNIAEoCBItCgZjb21taXQYDiABKAsyHS5maXJla2VlcGVyLnYxLkRlcGxveWVkQ29tbWl0ImUKDkRlcGxveWVkQ29tbWl0EhIKCnJlcG9zaXRvcnkYASABKAkSFAoMcHVsbF9yZXF1ZXN0GAIgASgFEgoKAmlkGAMgASgJEg0KBXRpdGxlGAQgASgJEg4KBmF1dGhvchgFIAEoCSqyAQoLRGVwbG95U3RhdGUSHAoYREVQTE9ZX1NUQVRFX1VOU1BFQ0lGSUVEEAASGAoUREVQTE9ZX1NUQVRFX1JVTk5JTkcQARIaChZERVBMT1lfU1RBVEVfU1VDQ0VFREVEEAISFwoTREVQTE9ZX1NUQVRFX0ZBSUxFRBADEhgKFERFUExPWV9TVEFURV9TVE9QUEVEEAQSHAoYREVQTE9ZX1NUQVRFX0lOVEVSUlVQVEVEEAUyjwQKDURlcGxveVNlcnZpY2USSQoGRGVwbG95EhwuZmlyZWtlZXBlci52MS5EZXBsb3lSZXF1ZXN0Gh0uZmlyZWtlZXBlci52MS5EZXBsb3lSZXNwb25zZSgBMAESSwoIUm9sbGJhY2sSHi5maXJla2VlcGVyLnYxLlJvbGxiYWNrUmVxdWVzdBofLmZpcmVrZWVwZXIudjEuUm9sbGJhY2tSZXNwb25zZRJZCgRMaXN0EicuZmlyZWtlZXBlci52MS5EZXBsb3lTZXJ2aWNlTGlzdFJlcXVlc3QaKC5maXJla2VlcGVyLnYxLkRlcGxveVNlcnZpY2VMaXN0UmVzcG9uc2USVAoLQnVpbGRDb21taXQSIS5maXJla2VlcGVyLnYxLkJ1aWxkQ29tbWl0UmVxdWVzdBoiLmZpcmVrZWVwZXIudjEuQnVpbGRDb21taXRSZXNwb25zZRJRCgpTdG9wRGVwbG95EiAuZmlyZWtlZXBlci52MS5TdG9wRGVwbG95UmVxdWVzdBohLmZpcmVrZWVwZXIudjEuU3RvcERlcGxveVJlc3BvbnNlEmIKD1N0cmVhbURlcGxveUxvZxIlLmZpcmVrZWVwZXIudjEuU3RyZWFtRGVwbG95TG9nUmVxdWVzdBomLmZpcmVrZWVwZXIudjEuU3RyZWFtRGVwbG95TG9nUmVzcG9uc2UwAUJJWkdnaXRodWIuY29tL2tvZHlrZWJhYi9maXJla2VlcGVyL2ludGVybmFsL2dlbi9maXJla2VlcGVyL3YxO2ZpcmVrZWVwZXJ2MWIGcHJvdG8z", [file_firekeeper_v1_common, file_firekeeper_v1_workload, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message firekeeper.v1.DeployRequest
@@ -218,6 +218,8 @@ export const RollbackResponseSchema: GenMessage<RollbackResponse> = /*@__PURE__*
  */
 export type DeployServiceListRequest = Message<"firekeeper.v1.DeployServiceListRequest"> & {
   /**
+   * Empty lists the newest deploys of all workloads.
+   *
    * @generated from field: string workload_id = 1;
    */
   workloadId: string;
@@ -368,26 +370,56 @@ export const BuildCommitResponseSchema: GenMessage<BuildCommitResponse> = /*@__P
   messageDesc(file_firekeeper_v1_deploy, 11);
 
 /**
- * @generated from message firekeeper.v1.GetCommitLogRequest
+ * @generated from message firekeeper.v1.StopDeployRequest
  */
-export type GetCommitLogRequest = Message<"firekeeper.v1.GetCommitLogRequest"> & {
+export type StopDeployRequest = Message<"firekeeper.v1.StopDeployRequest"> & {
   /**
-   * @generated from field: string workload_id = 1;
+   * @generated from field: string deploy_id = 1;
    */
-  workloadId: string;
+  deployId: string;
 };
 
 /**
- * Describes the message firekeeper.v1.GetCommitLogRequest.
- * Use `create(GetCommitLogRequestSchema)` to create a new message.
+ * Describes the message firekeeper.v1.StopDeployRequest.
+ * Use `create(StopDeployRequestSchema)` to create a new message.
  */
-export const GetCommitLogRequestSchema: GenMessage<GetCommitLogRequest> = /*@__PURE__*/
+export const StopDeployRequestSchema: GenMessage<StopDeployRequest> = /*@__PURE__*/
   messageDesc(file_firekeeper_v1_deploy, 12);
 
 /**
- * @generated from message firekeeper.v1.GetCommitLogResponse
+ * @generated from message firekeeper.v1.StopDeployResponse
  */
-export type GetCommitLogResponse = Message<"firekeeper.v1.GetCommitLogResponse"> & {
+export type StopDeployResponse = Message<"firekeeper.v1.StopDeployResponse"> & {
+};
+
+/**
+ * Describes the message firekeeper.v1.StopDeployResponse.
+ * Use `create(StopDeployResponseSchema)` to create a new message.
+ */
+export const StopDeployResponseSchema: GenMessage<StopDeployResponse> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_deploy, 13);
+
+/**
+ * @generated from message firekeeper.v1.StreamDeployLogRequest
+ */
+export type StreamDeployLogRequest = Message<"firekeeper.v1.StreamDeployLogRequest"> & {
+  /**
+   * @generated from field: string deploy_id = 1;
+   */
+  deployId: string;
+};
+
+/**
+ * Describes the message firekeeper.v1.StreamDeployLogRequest.
+ * Use `create(StreamDeployLogRequestSchema)` to create a new message.
+ */
+export const StreamDeployLogRequestSchema: GenMessage<StreamDeployLogRequest> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_deploy, 14);
+
+/**
+ * @generated from message firekeeper.v1.StreamDeployLogResponse
+ */
+export type StreamDeployLogResponse = Message<"firekeeper.v1.StreamDeployLogResponse"> & {
   /**
    * @generated from field: bytes log = 1;
    */
@@ -395,17 +427,21 @@ export type GetCommitLogResponse = Message<"firekeeper.v1.GetCommitLogResponse">
 };
 
 /**
- * Describes the message firekeeper.v1.GetCommitLogResponse.
- * Use `create(GetCommitLogResponseSchema)` to create a new message.
+ * Describes the message firekeeper.v1.StreamDeployLogResponse.
+ * Use `create(StreamDeployLogResponseSchema)` to create a new message.
  */
-export const GetCommitLogResponseSchema: GenMessage<GetCommitLogResponse> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_deploy, 13);
+export const StreamDeployLogResponseSchema: GenMessage<StreamDeployLogResponse> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_deploy, 15);
 
 /**
+ * Deploy is one build for a workload.
+ *
  * @generated from message firekeeper.v1.Deploy
  */
 export type Deploy = Message<"firekeeper.v1.Deploy"> & {
   /**
+   * Empty until the build is complete and the workload has the image.
+   *
    * @generated from field: string image = 1;
    */
   image: string;
@@ -416,7 +452,7 @@ export type Deploy = Message<"firekeeper.v1.Deploy"> & {
   at?: Timestamp | undefined;
 
   /**
-   * The device that deployed it.
+   * The device that deployed it, or the commit.
    *
    * @generated from field: string actor = 3;
    */
@@ -428,6 +464,64 @@ export type Deploy = Message<"firekeeper.v1.Deploy"> & {
    * @generated from field: bool current = 4;
    */
   current: boolean;
+
+  /**
+   * @generated from field: string id = 5;
+   */
+  id: string;
+
+  /**
+   * @generated from field: firekeeper.v1.DeployState state = 6;
+   */
+  state: DeployState;
+
+  /**
+   * @generated from field: string workload_id = 7;
+   */
+  workloadId: string;
+
+  /**
+   * @generated from field: string stack = 8;
+   */
+  stack: string;
+
+  /**
+   * @generated from field: string workload = 9;
+   */
+  workload: string;
+
+  /**
+   * The node that builds.
+   *
+   * @generated from field: string node = 10;
+   */
+  node: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp ended_at = 11;
+   */
+  endedAt?: Timestamp | undefined;
+
+  /**
+   * Why the build failed.
+   *
+   * @generated from field: string problem = 12;
+   */
+  problem: string;
+
+  /**
+   * The image still exists, and the workload runs another one.
+   *
+   * @generated from field: bool can_roll_back = 13;
+   */
+  canRollBack: boolean;
+
+  /**
+   * Absent for a directory that a person sent.
+   *
+   * @generated from field: firekeeper.v1.DeployedCommit commit = 14;
+   */
+  commit?: DeployedCommit | undefined;
 };
 
 /**
@@ -435,7 +529,91 @@ export type Deploy = Message<"firekeeper.v1.Deploy"> & {
  * Use `create(DeploySchema)` to create a new message.
  */
 export const DeploySchema: GenMessage<Deploy> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_deploy, 14);
+  messageDesc(file_firekeeper_v1_deploy, 16);
+
+/**
+ * @generated from message firekeeper.v1.DeployedCommit
+ */
+export type DeployedCommit = Message<"firekeeper.v1.DeployedCommit"> & {
+  /**
+   * @generated from field: string repository = 1;
+   */
+  repository: string;
+
+  /**
+   * Zero for a branch.
+   *
+   * @generated from field: int32 pull_request = 2;
+   */
+  pullRequest: number;
+
+  /**
+   * @generated from field: string id = 3;
+   */
+  id: string;
+
+  /**
+   * The title and the author are empty when GitHub did not answer.
+   *
+   * @generated from field: string title = 4;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string author = 5;
+   */
+  author: string;
+};
+
+/**
+ * Describes the message firekeeper.v1.DeployedCommit.
+ * Use `create(DeployedCommitSchema)` to create a new message.
+ */
+export const DeployedCommitSchema: GenMessage<DeployedCommit> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_deploy, 17);
+
+/**
+ * @generated from enum firekeeper.v1.DeployState
+ */
+export enum DeployState {
+  /**
+   * @generated from enum value: DEPLOY_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: DEPLOY_STATE_RUNNING = 1;
+   */
+  RUNNING = 1,
+
+  /**
+   * @generated from enum value: DEPLOY_STATE_SUCCEEDED = 2;
+   */
+  SUCCEEDED = 2,
+
+  /**
+   * @generated from enum value: DEPLOY_STATE_FAILED = 3;
+   */
+  FAILED = 3,
+
+  /**
+   * @generated from enum value: DEPLOY_STATE_STOPPED = 4;
+   */
+  STOPPED = 4,
+
+  /**
+   * The caller or the controller went away during the build.
+   *
+   * @generated from enum value: DEPLOY_STATE_INTERRUPTED = 5;
+   */
+  INTERRUPTED = 5,
+}
+
+/**
+ * Describes the enum firekeeper.v1.DeployState.
+ */
+export const DeployStateSchema: GenEnum<DeployState> = /*@__PURE__*/
+  enumDesc(file_firekeeper_v1_deploy, 0);
 
 /**
  * DeployService builds apps from their source and selects the version that runs.
@@ -465,7 +643,7 @@ export const DeployService: GenService<{
     output: typeof RollbackResponseSchema;
   },
   /**
-   * Lists nothing for a workload that is not built.
+   * Lists every build, also the ones that failed. It lists nothing for a workload that is not built.
    *
    * @generated from rpc firekeeper.v1.DeployService.List
    */
@@ -485,14 +663,24 @@ export const DeployService: GenService<{
     output: typeof BuildCommitResponseSchema;
   },
   /**
-   * Returns the end of the log of the newest build of a commit.
+   * Ends a build that runs, and changes nothing when it is over.
    *
-   * @generated from rpc firekeeper.v1.DeployService.GetCommitLog
+   * @generated from rpc firekeeper.v1.DeployService.StopDeploy
    */
-  getCommitLog: {
+  stopDeploy: {
     methodKind: "unary";
-    input: typeof GetCommitLogRequestSchema;
-    output: typeof GetCommitLogResponseSchema;
+    input: typeof StopDeployRequestSchema;
+    output: typeof StopDeployResponseSchema;
+  },
+  /**
+   * Returns the end of the log of a build, and follows it while the build runs.
+   *
+   * @generated from rpc firekeeper.v1.DeployService.StreamDeployLog
+   */
+  streamDeployLog: {
+    methodKind: "server_streaming";
+    input: typeof StreamDeployLogRequestSchema;
+    output: typeof StreamDeployLogResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_firekeeper_v1_deploy, 0);

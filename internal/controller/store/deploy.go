@@ -1,52 +1,156 @@
 package store
 
 import (
+	"bytes"
+	"compress/gzip"
+	"encoding/json"
+	"errors"
+	"io"
+	"slices"
 	"time"
 
 	"github.com/kodykebab/firekeeper/internal/model"
 )
 
-// keptDeploys is how many images of a workload stay for a rollback.
-const keptDeploys = 5
+const (
+	// keptDeploys is how many builds of a workload stay in its history.
+	keptDeploys = 20
+	// keptImages is how many images of a workload stay for a rollback. They stay in the history too.
+	keptImages = 5
+)
 
-// Deploy is an image that Firekeeper built for a workload.
+// Deploy is one build for a workload. A build that ended in an unknown way has neither an image nor a problem.
 type Deploy struct {
-	Image string
-	Actor string
-	At    time.Time
+	ID         string    `json:"-"`
+	WorkloadID string    `json:"-"`
+	Actor      string    `json:"-"`
+	At         time.Time `json:"-"`
+	// Image is empty until the workload gets it.
+	Image string `json:"-"`
+	// Node is the one that builds.
+	Node    string `json:"node,omitempty"`
+	Problem string `json:"problem,omitempty"`
+	// Stopped means that a person ended the build.
+	Stopped bool      `json:"stopped,omitempty"`
+	EndedAt time.Time `json:"ended_at,omitzero"`
+	// Source is absent for a directory that a person sent.
+	Source *DeployedCommit `json:"source,omitempty"`
 }
 
-// SaveDeploy makes the image the newest one of the workload and forgets the oldest ones.
-func (t *Tx) SaveDeploy(workloadID, image string) error {
-	if _, err := t.tx.Exec("DELETE FROM deploys WHERE workload_id = ? AND image = ?", workloadID, image); err != nil {
+// DeployedCommit describes the source of a deploy.
+type DeployedCommit struct {
+	Repository  string `json:"repository"`
+	PullRequest int    `json:"pull_request,omitempty"`
+	ID          string `json:"id"`
+	Title       string `json:"title,omitempty"`
+	Author      string `json:"author,omitempty"`
+}
+
+// StartDeploy adds a deploy of the present actor and forgets the oldest ones.
+func (t *Tx) StartDeploy(deploy Deploy) error {
+	content, err := json.Marshal(deploy)
+	if err != nil {
 		return err
 	}
-	if _, err := t.tx.Exec("INSERT INTO deploys (workload_id, image, actor, created_at) VALUES (?, ?, ?, ?)", workloadID, image, t.actor, milliseconds(t.now)); err != nil {
+	if _, err := t.tx.Exec("INSERT INTO deploys (id, workload_id, actor, created_at, image, content) VALUES (?, ?, ?, ?, '', ?)",
+		deploy.ID, deploy.WorkloadID, t.actor, milliseconds(t.now), string(content)); err != nil {
 		return err
 	}
-	_, err := t.tx.Exec(`DELETE FROM deploys WHERE workload_id = ? AND sequence NOT IN
-		(SELECT sequence FROM deploys WHERE workload_id = ? ORDER BY sequence DESC LIMIT ?)`, workloadID, workloadID, keptDeploys)
+	_, err = t.tx.Exec(`DELETE FROM deploys WHERE workload_id = ?1
+		AND sequence NOT IN (SELECT sequence FROM deploys WHERE workload_id = ?1 ORDER BY sequence DESC LIMIT ?2)
+		AND sequence NOT IN (SELECT MAX(sequence) FROM deploys WHERE workload_id = ?1 AND image != '' GROUP BY image ORDER BY 1 DESC LIMIT ?3)`,
+		deploy.WorkloadID, keptDeploys, keptImages)
 	return err
 }
 
-// Deploys returns the images of a workload, the newest first.
+// EndDeploy saves the result and the log. A commit that fails again in the same way takes the place of its last failure.
+func (t *Tx) EndDeploy(deploy Deploy, log []byte) error {
+	deploy.EndedAt = t.now
+	content, err := json.Marshal(deploy)
+	if err != nil {
+		return err
+	}
+	var compressed bytes.Buffer
+	writer := gzip.NewWriter(&compressed)
+	if _, err := writer.Write(log); err != nil {
+		return err
+	}
+	if err := writer.Close(); err != nil {
+		return err
+	}
+	if err := t.exec(nil, "UPDATE deploys SET image = ?, content = ?, log = ? WHERE id = ?", deploy.Image, string(content), compressed.Bytes(), deploy.ID); err != nil {
+		return err
+	}
+	deploys, err := t.Deploys(deploy.WorkloadID)
+	if err != nil || len(deploys) < 2 || !deploys[0].repeats(deploys[1]) {
+		return err
+	}
+	return t.exec(nil, "DELETE FROM deploys WHERE id = ?", deploys[1].ID)
+}
+
+func (d Deploy) repeats(before Deploy) bool {
+	return d.Source != nil && before.Source != nil && d.Source.ID == before.Source.ID && d.Problem != "" && d.Problem == before.Problem
+}
+
+const selectDeploy = "SELECT id, workload_id, actor, created_at, image, content FROM deploys "
+
+// Deploys returns the deploys of a workload, or all deploys for an empty ID, the newest first.
 func (t *Tx) Deploys(workloadID string) ([]Deploy, error) {
-	rows, err := t.tx.Query("SELECT image, actor, created_at FROM deploys WHERE workload_id = ? ORDER BY sequence DESC", workloadID)
+	rows, err := t.tx.Query(selectDeploy+"WHERE ? IN ('', workload_id) ORDER BY sequence DESC", workloadID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	var deploys []Deploy
 	for rows.Next() {
-		var deploy Deploy
-		var createdAt int64
-		if err := rows.Scan(&deploy.Image, &deploy.Actor, &createdAt); err != nil {
+		deploy, err := scanDeploy(rows)
+		if err != nil {
 			return nil, err
 		}
-		deploy.At = timeOf(createdAt)
 		deploys = append(deploys, deploy)
 	}
 	return deploys, rows.Err()
+}
+
+// Deploy returns one deploy.
+func (t *Tx) Deploy(id string) (Deploy, error) {
+	deploy, err := scanDeploy(t.tx.QueryRow(selectDeploy+"WHERE id = ?", id))
+	return deploy, found(err)
+}
+
+func scanDeploy(row interface{ Scan(...any) error }) (deploy Deploy, err error) {
+	var createdAt int64
+	var content string
+	if err := row.Scan(&deploy.ID, &deploy.WorkloadID, &deploy.Actor, &createdAt, &deploy.Image, &content); err != nil {
+		return deploy, err
+	}
+	deploy.At = timeOf(createdAt)
+	return deploy, json.Unmarshal([]byte(content), &deploy)
+}
+
+// DeployLog returns the end of the log. It is empty for a build that did not end.
+func (t *Tx) DeployLog(id string) ([]byte, error) {
+	var compressed []byte
+	if err := t.tx.QueryRow("SELECT log FROM deploys WHERE id = ?", id).Scan(&compressed); err != nil || len(compressed) == 0 {
+		return nil, found(err)
+	}
+	reader, err := gzip.NewReader(bytes.NewReader(compressed))
+	if err != nil {
+		return nil, err
+	}
+	log, err := io.ReadAll(reader)
+	return log, errors.Join(err, reader.Close())
+}
+
+// RollbackImages returns the images that the workload can still use, the newest first.
+func RollbackImages(deploys []Deploy) []string {
+	var images []string
+	for _, deploy := range deploys {
+		if deploy.Image != "" && !slices.Contains(images, deploy.Image) && len(images) < keptImages {
+			images = append(images, deploy.Image)
+		}
+	}
+	return images
 }
 
 // NeededImages returns the digests that a rollback or a saved generation can use.
@@ -64,8 +168,8 @@ func (t *Tx) NeededImages() ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, deploy := range append(deploys, Deploy{Image: workload.Intent.Container.Image}) {
-			if digest := model.ImageDigest(deploy.Image); digest != "" {
+		for _, image := range append(RollbackImages(deploys), workload.Intent.Container.Image) {
+			if digest := model.ImageDigest(image); digest != "" {
 				digests = append(digests, digest)
 			}
 		}

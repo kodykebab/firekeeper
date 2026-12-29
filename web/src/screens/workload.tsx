@@ -12,7 +12,7 @@ import { Command, Confirm, Facts, RouteLink, Screen, Section, useAction } from "
 import { logsExplain, WorkloadState } from "../status";
 import { bytes, forButtons, localTime, sentence, short, word } from "../words";
 import { EventRows } from "./activity";
-import { Deploys } from "./deploys";
+import { Deployments } from "./deploys";
 import { Logs } from "./logs";
 
 const Terminal = lazy(() => import("./terminal"));
@@ -38,7 +38,7 @@ export function WorkloadScreen() {
         {(data) => (
           <>
             <Status workload={data.workload} receivedAt={live.receivedAt} refresh={live.refresh} />
-            <Panels label="Parts of the workload" start={logsExplain(data.workload) ? "Logs" : undefined} panels={panelsOf(data, live.refresh)} />
+            <Panels label="Parts of the workload" start={data.workload.status?.reason === "NOT_DEPLOYED" ? "Deployments" : logsExplain(data.workload) ? "Logs" : undefined} panels={panelsOf(data, live.refresh)} />
           </>
         )}
       </Loaded>
@@ -54,7 +54,6 @@ function panelsOf({ workload, configuration, events, deploys, commit, switchWarn
       content: (
         <>
           <MainFacts workload={workload} />
-          {container && <Deploys workload={workload} deploys={deploys} commit={commit} warning={switchWarning} refresh={refresh} />}
           <Section title="Events">
             <EventRows events={events} empty="Nothing happened to this workload yet." />
           </Section>
@@ -63,6 +62,9 @@ function panelsOf({ workload, configuration, events, deploys, commit, switchWarn
         </>
       ),
     },
+    ...(container && (deploys.length > 0 || commit || !workload.image)
+      ? [{ title: "Deployments", content: <Deployments workload={workload} deploys={deploys} commit={commit} warning={switchWarning} refresh={refresh} /> }]
+      : []),
     ...(container ? [{ title: "Logs", content: <Section title="Logs"><Logs workloadId={workload.id} /></Section> }] : []),
     { title: "Metrics", content: <Metrics node={workload.node} workloadId={workload.id} /> },
     {

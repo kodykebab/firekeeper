@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"os"
 
 	"github.com/spf13/cobra"
 
@@ -77,15 +76,6 @@ func (c *client) buildCommit(ctx context.Context, name, workloadID string) (buil
 	}
 	fmt.Printf("Firekeeper builds the newest commit of %s. See the result with: fk deploys %s\n", response.GetCommit().GetRepository(), name)
 	return true, nil
-}
-
-func (c *client) showCommitLog(ctx context.Context, workloadID string) error {
-	response, err := read(ctx, c.deploys.GetCommitLog, &pb.GetCommitLogRequest{WorkloadId: workloadID})
-	if err != nil {
-		return err
-	}
-	_, err = os.Stdout.Write(response.GetLog())
-	return err
 }
 
 func showCommit(commit *pb.Commit) {

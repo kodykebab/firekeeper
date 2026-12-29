@@ -291,4 +291,22 @@ CREATE TABLE conversions (
 ALTER TABLE meta ADD COLUMN saving_suggestions INTEGER NOT NULL DEFAULT 0;
 `, `
 ALTER TABLE volumes ADD COLUMN preview INTEGER NOT NULL DEFAULT 0;
+`, `
+-- a deploy is now every build, also one without an image
+ALTER TABLE deploys RENAME TO old_deploys;
+CREATE TABLE deploys (
+	sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+	id TEXT NOT NULL UNIQUE,
+	workload_id TEXT NOT NULL REFERENCES workloads ON DELETE CASCADE,
+	actor TEXT NOT NULL,
+	created_at INTEGER NOT NULL,
+	image TEXT NOT NULL,
+	content TEXT NOT NULL,
+	log BLOB NOT NULL DEFAULT x''
+) STRICT;
+INSERT INTO deploys (sequence, id, workload_id, actor, created_at, image, content)
+	SELECT sequence, lower(hex(randomblob(16))), workload_id, actor, created_at, image, '{}' FROM old_deploys;
+DROP TABLE old_deploys;
+CREATE INDEX deploys_of_workload ON deploys (workload_id, sequence);
+ALTER TABLE commits DROP COLUMN log;
 `}

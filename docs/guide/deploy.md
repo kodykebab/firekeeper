@@ -117,7 +117,7 @@ Firekeeper reads public repositories without an account, every 10 minutes and fo
 2. Select only the repositories of your apps, and the permission **Contents** with **Read-only**. For [previews](#preview-a-pull-request), add **Pull requests** with **Read-only**.
 3. Run `fk github connect` and paste the token, or use the page **Settings** of the web UI.
 
-`fk deploys shop/web` shows the commit, and why it does not run. `--log` prints the end of the last build. These rules apply:
+`fk deploys shop/web` shows the commit, and why it does not run. It also lists [every build](#follow-a-build). These rules apply:
 
 - A failed build changes nothing, and you get a [message](messages.md). The next commit starts a new build. `fk deploy shop/web` builds the newest commit again.
 - When no node can build, Firekeeper tries again at its next look. After a build that a node could not finish, it waits 10 minutes.
@@ -164,6 +164,23 @@ These rules apply:
 - Each preview needs the memory of the whole stack. Add [`idle`](manifest.md#idle-workloads) to stop the apps that nobody uses.
 - Every app of the stack with `build` needs the same `github` and `branch`. The stack can have no VM and no existing container.
 
+## Follow a build
+
+```sh
+fk deploys                        # the newest builds of all apps
+fk deploys shop/web               # the builds of one app
+fk deploys shop/web --log         # the log of the newest build
+fk deploys shop/web --log --id 5F3QKX2M
+fk deploys shop/web --stop
+```
+
+The page of the app in the web UI has the same list in **Deployments**, and the **Overview** shows the newest ones of all apps. While a build runs, its log grows there. This is the way to follow a build that a new commit started.
+
+- Firekeeper keeps the last 20 builds of each app, with up to 256 KiB from the end of each log. A commit that fails again for the same reason stays one entry.
+- A stopped build changes nothing. Firekeeper does not try the same commit again by itself.
+- An interrupted build lost its caller or its controller before the end. It has no log.
+- A log can contain what the build prints about its settings, so only an operator can read it. A viewer sees the list.
+
 ## Roll back
 
 ```sh
@@ -171,7 +188,7 @@ fk deploys shop/web
 fk rollback shop/web
 ```
 
-`fk rollback` returns to the version before the current one. `--to IMAGE` selects another one from the list. The configuration and the data of the app stay as they are. The web UI shows the same list on the page of the workload.
+`fk rollback` returns to the version before the current one. `--to IMAGE` selects another one from the list. The configuration and the data of the app stay as they are. In the web UI, use **Roll back** in **Deployments** on the page of the app.
 
 Firekeeper keeps the last five versions of each app. A rollback needs no build, but the node with the images must be online when the node of the app no longer has the image.
 

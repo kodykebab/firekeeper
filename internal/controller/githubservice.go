@@ -73,22 +73,6 @@ func (s deployService) BuildCommit(ctx context.Context, request *connect.Request
 	return connect.NewResponse(response), err
 }
 
-func (s deployService) GetCommitLog(ctx context.Context, request *connect.Request[pb.GetCommitLogRequest]) (*connect.Response[pb.GetCommitLogResponse], error) {
-	response := &pb.GetCommitLogResponse{}
-	err := s.store.Read(ctx, func(tx *store.Tx) error {
-		workload, _, err := s.deployable(ctx, tx, request.Msg.GetWorkloadId(), store.RoleOperator)
-		if err != nil {
-			return err
-		}
-		response.Log, err = tx.CommitLog(workload.Intent.WorkloadID)
-		if errors.Is(err, store.ErrNotFound) {
-			return nil
-		}
-		return err
-	})
-	return connect.NewResponse(response), err
-}
-
 // commitView returns nil for an app without a repository.
 func (s deployService) commitView(tx *store.Tx, intent model.Intent) (*pb.Commit, error) {
 	repository := repositoryOf(intent)

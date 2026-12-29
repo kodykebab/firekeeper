@@ -27,7 +27,6 @@ const (
 	// commitRetry is for a build that ended early, because the next one downloads the source again.
 	commitRetry = 10 * time.Minute
 	archivePart = 256 << 10
-	keptLog     = 64 << 10
 )
 
 var errNewSource = errors.New("the manifest names another source since the start of the build")
@@ -188,29 +187,30 @@ func (c *Controller) saveRefusal(ctx context.Context, workloadID, refusal string
 func (c *Controller) deployCommit(ctx context.Context, account github.Account, intent model.Intent, id string) error {
 	repository := intent.Container.Build.GitHub
 	ctx = asGitHub(ctx, repository.Name+"@"+id[:7])
-	commit := store.Commit{WorkloadID: intent.WorkloadID, Source: sourceOf(intent), ID: id, TriedAt: time.Now(), Log: []byte{}}
+	commit := newCommit{
+		record: store.Commit{WorkloadID: intent.WorkloadID, Source: sourceOf(intent), ID: id, TriedAt: time.Now()},
+		source: store.DeployedCommit{Repository: repository.Name, PullRequest: repository.PullRequest, ID: id},
+	}
+	details, err := account.Details(ctx, repository.Name, id)
+	if err != nil {
+		c.log.Warn("cannot read the title of a commit", "repository", repository.Name, "commit", id, "error", err)
+	}
+	commit.source.Title, commit.source.Author = details.Title, details.Author
 	start := &pb.DeployStart{Change: &pb.Change{RequestId: uuid.NewString()}, WorkloadId: intent.WorkloadID}
-	deploys, retry := deployService{c}, time.Duration(0) // the next look can try again when no node could build
-	image, err := deploys.build(ctx, start, func(ctx context.Context, open *build, _ *pb.DeployAccepted) error {
-		c.fleet.ring()
+	retry := time.Duration(0) // the next look can try again when no node could build
+	_, err = deployService{c}.deploy(ctx, start, &commit, func(ctx context.Context, open *build, _ *pb.DeployAccepted) error {
 		retry = commitRetry
 		go open.sendCommit(ctx, account, *intent.Container.Build, id)
 		return nil
-	}, func(part []byte) error {
-		commit.Log = append(commit.Log, part...)
-		commit.Log = commit.Log[max(0, len(commit.Log)-keptLog):]
-		return nil
-	})
-	if err == nil {
-		_, err = deploys.saveDeploy(ctx, start, image, &commit)
-	}
+	}, func([]byte) error { return nil })
 	if err == nil || ctx.Err() != nil || errors.Is(err, errBusy) || errors.Is(err, errNewSource) || errors.Is(err, store.ErrNotFound) {
 		return ctx.Err() // the next look starts what is still necessary
 	}
-	if _, failed := errors.AsType[failedBuild](err); !failed && !errors.Is(err, errTooLarge) && !errors.Is(err, source.ErrNoDirectory) {
-		commit.RetryAt = time.Now().Add(retry)
+	_, commit.record.Stopped = errors.AsType[stoppedBuild](err)
+	if _, failed := errors.AsType[failedBuild](err); !failed && !commit.record.Stopped && !errors.Is(err, errTooLarge) && !errors.Is(err, source.ErrNoDirectory) {
+		commit.record.RetryAt = time.Now().Add(retry)
 	}
-	return c.saveFailedCommit(ctx, intent, commit, err)
+	return c.saveFailedCommit(ctx, intent, commit.record, err)
 }
 
 func (c *Controller) saveFailedCommit(ctx context.Context, intent model.Intent, commit store.Commit, problem error) error {
@@ -230,8 +230,8 @@ func (c *Controller) saveFailedCommit(ctx context.Context, intent model.Intent, 
 		if err := tx.SaveCommit(commit); err != nil {
 			return err
 		}
-		if old := before[intent.WorkloadID]; old.ID == commit.ID && old.Problem == commit.Problem {
-			return nil // a repeat is no news
+		if old := before[intent.WorkloadID]; commit.Stopped || old.ID == commit.ID && old.Problem == commit.Problem {
+			return nil // a repeat is no news, and a stop has its own event
 		}
 		node, err := tx.Node(workload.NodeID)
 		if err != nil {
@@ -353,6 +353,8 @@ func commitFindings(tx *store.Tx) ([]finding, error) {
 		switch {
 		case commit.Refusal != "":
 			found.condition, found.problem.Text = conditionBad, "cannot read its repository"
+		case commit.Stopped:
+			found.condition = conditionUnknown
 		case commit.Problem != "":
 			found.condition, found.problem.Text = conditionBad, "failed"
 		}

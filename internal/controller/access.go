@@ -133,11 +133,12 @@ var rules = map[string]rule{
 
 	pbconnect.WorkloadServiceStreamLogsProcedure: {role: store.RoleOperator, scoped: true},
 
-	pbconnect.DeployServiceDeployProcedure:       {role: store.RoleAdmin, scoped: true},
-	pbconnect.DeployServiceRollbackProcedure:     {role: store.RoleOperator, scoped: true},
-	pbconnect.DeployServiceListProcedure:         {role: store.RoleViewer, scoped: true},
-	pbconnect.DeployServiceBuildCommitProcedure:  {role: store.RoleOperator, scoped: true},
-	pbconnect.DeployServiceGetCommitLogProcedure: {role: store.RoleOperator, scoped: true},
+	pbconnect.DeployServiceDeployProcedure:          {role: store.RoleAdmin, scoped: true},
+	pbconnect.DeployServiceRollbackProcedure:        {role: store.RoleOperator, scoped: true},
+	pbconnect.DeployServiceListProcedure:            {role: store.RoleViewer, scoped: true},
+	pbconnect.DeployServiceBuildCommitProcedure:     {role: store.RoleOperator, scoped: true},
+	pbconnect.DeployServiceStopDeployProcedure:      {role: store.RoleOperator, scoped: true},
+	pbconnect.DeployServiceStreamDeployLogProcedure: {role: store.RoleOperator, scoped: true},
 
 	pbconnect.AccessServiceCreateTicketProcedure:          {role: store.RoleOperator, scoped: true},
 	pbconnect.AccessServiceGetShellsAllowedProcedure:      {role: store.RoleAdmin},

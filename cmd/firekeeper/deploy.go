@@ -193,39 +193,3 @@ func rollbackCommand() *cobra.Command {
 	waiting.register(command)
 	return command
 }
-
-func deploysCommand() *cobra.Command {
-	var log bool
-	command := &cobra.Command{
-		Use: "deploys STACK/WORKLOAD", Short: "Show the state of the repository and the images for a rollback", Args: arguments(1, 1),
-		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
-			workload, err := c.findOne(command.Context(), given[0])
-			if err != nil {
-				return err
-			}
-			if log {
-				return c.showCommitLog(command.Context(), workload.GetId())
-			}
-			response, err := read(command.Context(), c.deploys.List, &pb.DeployServiceListRequest{WorkloadId: workload.GetId()})
-			if err != nil {
-				return err
-			}
-			return show(command, response, func() {
-				if response.GetCommit() != nil {
-					showCommit(response.GetCommit())
-				}
-				rows := [][]string{{"DEPLOYED", "BY", "CURRENT", "IMAGE"}}
-				for _, deploy := range response.GetDeploys() {
-					current := "-"
-					if deploy.GetCurrent() {
-						current = "yes"
-					}
-					rows = append(rows, []string{localTime(deploy.GetAt()), deploy.GetActor(), current, deploy.GetImage()})
-				}
-				table(rows...)
-			})
-		}),
-	}
-	command.Flags().BoolVar(&log, "log", false, "show the end of the log of the last build from GitHub")
-	return command
-}

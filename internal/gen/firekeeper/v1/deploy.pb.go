@@ -22,6 +22,65 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type DeployState int32
+
+const (
+	DeployState_DEPLOY_STATE_UNSPECIFIED DeployState = 0
+	DeployState_DEPLOY_STATE_RUNNING     DeployState = 1
+	DeployState_DEPLOY_STATE_SUCCEEDED   DeployState = 2
+	DeployState_DEPLOY_STATE_FAILED      DeployState = 3
+	DeployState_DEPLOY_STATE_STOPPED     DeployState = 4
+	// The caller or the controller went away during the build.
+	DeployState_DEPLOY_STATE_INTERRUPTED DeployState = 5
+)
+
+// Enum value maps for DeployState.
+var (
+	DeployState_name = map[int32]string{
+		0: "DEPLOY_STATE_UNSPECIFIED",
+		1: "DEPLOY_STATE_RUNNING",
+		2: "DEPLOY_STATE_SUCCEEDED",
+		3: "DEPLOY_STATE_FAILED",
+		4: "DEPLOY_STATE_STOPPED",
+		5: "DEPLOY_STATE_INTERRUPTED",
+	}
+	DeployState_value = map[string]int32{
+		"DEPLOY_STATE_UNSPECIFIED": 0,
+		"DEPLOY_STATE_RUNNING":     1,
+		"DEPLOY_STATE_SUCCEEDED":   2,
+		"DEPLOY_STATE_FAILED":      3,
+		"DEPLOY_STATE_STOPPED":     4,
+		"DEPLOY_STATE_INTERRUPTED": 5,
+	}
+)
+
+func (x DeployState) Enum() *DeployState {
+	p := new(DeployState)
+	*p = x
+	return p
+}
+
+func (x DeployState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DeployState) Descriptor() protoreflect.EnumDescriptor {
+	return file_firekeeper_v1_deploy_proto_enumTypes[0].Descriptor()
+}
+
+func (DeployState) Type() protoreflect.EnumType {
+	return &file_firekeeper_v1_deploy_proto_enumTypes[0]
+}
+
+func (x DeployState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DeployState.Descriptor instead.
+func (DeployState) EnumDescriptor() ([]byte, []int) {
+	return file_firekeeper_v1_deploy_proto_rawDescGZIP(), []int{0}
+}
+
 type DeployRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The first message has only this field.
@@ -435,8 +494,9 @@ func (x *RollbackResponse) GetImage() string {
 }
 
 type DeployServiceListRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkloadId    string                 `protobuf:"bytes,1,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty lists the newest deploys of all workloads.
+	WorkloadId    string `protobuf:"bytes,1,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -743,27 +803,27 @@ func (*BuildCommitResponse) Descriptor() ([]byte, []int) {
 	return file_firekeeper_v1_deploy_proto_rawDescGZIP(), []int{11}
 }
 
-type GetCommitLogRequest struct {
+type StopDeployRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkloadId    string                 `protobuf:"bytes,1,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
+	DeployId      string                 `protobuf:"bytes,1,opt,name=deploy_id,json=deployId,proto3" json:"deploy_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GetCommitLogRequest) Reset() {
-	*x = GetCommitLogRequest{}
+func (x *StopDeployRequest) Reset() {
+	*x = StopDeployRequest{}
 	mi := &file_firekeeper_v1_deploy_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetCommitLogRequest) String() string {
+func (x *StopDeployRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetCommitLogRequest) ProtoMessage() {}
+func (*StopDeployRequest) ProtoMessage() {}
 
-func (x *GetCommitLogRequest) ProtoReflect() protoreflect.Message {
+func (x *StopDeployRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_firekeeper_v1_deploy_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -775,40 +835,120 @@ func (x *GetCommitLogRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetCommitLogRequest.ProtoReflect.Descriptor instead.
-func (*GetCommitLogRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use StopDeployRequest.ProtoReflect.Descriptor instead.
+func (*StopDeployRequest) Descriptor() ([]byte, []int) {
 	return file_firekeeper_v1_deploy_proto_rawDescGZIP(), []int{12}
 }
 
-func (x *GetCommitLogRequest) GetWorkloadId() string {
+func (x *StopDeployRequest) GetDeployId() string {
 	if x != nil {
-		return x.WorkloadId
+		return x.DeployId
 	}
 	return ""
 }
 
-type GetCommitLogResponse struct {
+type StopDeployResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StopDeployResponse) Reset() {
+	*x = StopDeployResponse{}
+	mi := &file_firekeeper_v1_deploy_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StopDeployResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StopDeployResponse) ProtoMessage() {}
+
+func (x *StopDeployResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_deploy_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StopDeployResponse.ProtoReflect.Descriptor instead.
+func (*StopDeployResponse) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_deploy_proto_rawDescGZIP(), []int{13}
+}
+
+type StreamDeployLogRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DeployId      string                 `protobuf:"bytes,1,opt,name=deploy_id,json=deployId,proto3" json:"deploy_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StreamDeployLogRequest) Reset() {
+	*x = StreamDeployLogRequest{}
+	mi := &file_firekeeper_v1_deploy_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamDeployLogRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamDeployLogRequest) ProtoMessage() {}
+
+func (x *StreamDeployLogRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_deploy_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamDeployLogRequest.ProtoReflect.Descriptor instead.
+func (*StreamDeployLogRequest) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_deploy_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *StreamDeployLogRequest) GetDeployId() string {
+	if x != nil {
+		return x.DeployId
+	}
+	return ""
+}
+
+type StreamDeployLogResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Log           []byte                 `protobuf:"bytes,1,opt,name=log,proto3" json:"log,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GetCommitLogResponse) Reset() {
-	*x = GetCommitLogResponse{}
-	mi := &file_firekeeper_v1_deploy_proto_msgTypes[13]
+func (x *StreamDeployLogResponse) Reset() {
+	*x = StreamDeployLogResponse{}
+	mi := &file_firekeeper_v1_deploy_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetCommitLogResponse) String() string {
+func (x *StreamDeployLogResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetCommitLogResponse) ProtoMessage() {}
+func (*StreamDeployLogResponse) ProtoMessage() {}
 
-func (x *GetCommitLogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_deploy_proto_msgTypes[13]
+func (x *StreamDeployLogResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_deploy_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -819,33 +959,49 @@ func (x *GetCommitLogResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetCommitLogResponse.ProtoReflect.Descriptor instead.
-func (*GetCommitLogResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_deploy_proto_rawDescGZIP(), []int{13}
+// Deprecated: Use StreamDeployLogResponse.ProtoReflect.Descriptor instead.
+func (*StreamDeployLogResponse) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_deploy_proto_rawDescGZIP(), []int{15}
 }
 
-func (x *GetCommitLogResponse) GetLog() []byte {
+func (x *StreamDeployLogResponse) GetLog() []byte {
 	if x != nil {
 		return x.Log
 	}
 	return nil
 }
 
+// Deploy is one build for a workload.
 type Deploy struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty until the build is complete and the workload has the image.
 	Image string                 `protobuf:"bytes,1,opt,name=image,proto3" json:"image,omitempty"`
 	At    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=at,proto3" json:"at,omitempty"`
-	// The device that deployed it.
+	// The device that deployed it, or the commit.
 	Actor string `protobuf:"bytes,3,opt,name=actor,proto3" json:"actor,omitempty"`
 	// The image that the workload should run now.
-	Current       bool `protobuf:"varint,4,opt,name=current,proto3" json:"current,omitempty"`
+	Current    bool        `protobuf:"varint,4,opt,name=current,proto3" json:"current,omitempty"`
+	Id         string      `protobuf:"bytes,5,opt,name=id,proto3" json:"id,omitempty"`
+	State      DeployState `protobuf:"varint,6,opt,name=state,proto3,enum=firekeeper.v1.DeployState" json:"state,omitempty"`
+	WorkloadId string      `protobuf:"bytes,7,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
+	Stack      string      `protobuf:"bytes,8,opt,name=stack,proto3" json:"stack,omitempty"`
+	Workload   string      `protobuf:"bytes,9,opt,name=workload,proto3" json:"workload,omitempty"`
+	// The node that builds.
+	Node    string                 `protobuf:"bytes,10,opt,name=node,proto3" json:"node,omitempty"`
+	EndedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	// Why the build failed.
+	Problem string `protobuf:"bytes,12,opt,name=problem,proto3" json:"problem,omitempty"`
+	// The image still exists, and the workload runs another one.
+	CanRollBack bool `protobuf:"varint,13,opt,name=can_roll_back,json=canRollBack,proto3" json:"can_roll_back,omitempty"`
+	// Absent for a directory that a person sent.
+	Commit        *DeployedCommit `protobuf:"bytes,14,opt,name=commit,proto3" json:"commit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Deploy) Reset() {
 	*x = Deploy{}
-	mi := &file_firekeeper_v1_deploy_proto_msgTypes[14]
+	mi := &file_firekeeper_v1_deploy_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -857,7 +1013,7 @@ func (x *Deploy) String() string {
 func (*Deploy) ProtoMessage() {}
 
 func (x *Deploy) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_deploy_proto_msgTypes[14]
+	mi := &file_firekeeper_v1_deploy_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -870,7 +1026,7 @@ func (x *Deploy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Deploy.ProtoReflect.Descriptor instead.
 func (*Deploy) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_deploy_proto_rawDescGZIP(), []int{14}
+	return file_firekeeper_v1_deploy_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Deploy) GetImage() string {
@@ -899,6 +1055,154 @@ func (x *Deploy) GetCurrent() bool {
 		return x.Current
 	}
 	return false
+}
+
+func (x *Deploy) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Deploy) GetState() DeployState {
+	if x != nil {
+		return x.State
+	}
+	return DeployState_DEPLOY_STATE_UNSPECIFIED
+}
+
+func (x *Deploy) GetWorkloadId() string {
+	if x != nil {
+		return x.WorkloadId
+	}
+	return ""
+}
+
+func (x *Deploy) GetStack() string {
+	if x != nil {
+		return x.Stack
+	}
+	return ""
+}
+
+func (x *Deploy) GetWorkload() string {
+	if x != nil {
+		return x.Workload
+	}
+	return ""
+}
+
+func (x *Deploy) GetNode() string {
+	if x != nil {
+		return x.Node
+	}
+	return ""
+}
+
+func (x *Deploy) GetEndedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndedAt
+	}
+	return nil
+}
+
+func (x *Deploy) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+func (x *Deploy) GetCanRollBack() bool {
+	if x != nil {
+		return x.CanRollBack
+	}
+	return false
+}
+
+func (x *Deploy) GetCommit() *DeployedCommit {
+	if x != nil {
+		return x.Commit
+	}
+	return nil
+}
+
+type DeployedCommit struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Repository string                 `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
+	// Zero for a branch.
+	PullRequest int32  `protobuf:"varint,2,opt,name=pull_request,json=pullRequest,proto3" json:"pull_request,omitempty"`
+	Id          string `protobuf:"bytes,3,opt,name=id,proto3" json:"id,omitempty"`
+	// The title and the author are empty when GitHub did not answer.
+	Title         string `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
+	Author        string `protobuf:"bytes,5,opt,name=author,proto3" json:"author,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeployedCommit) Reset() {
+	*x = DeployedCommit{}
+	mi := &file_firekeeper_v1_deploy_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeployedCommit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeployedCommit) ProtoMessage() {}
+
+func (x *DeployedCommit) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_deploy_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeployedCommit.ProtoReflect.Descriptor instead.
+func (*DeployedCommit) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_deploy_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *DeployedCommit) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *DeployedCommit) GetPullRequest() int32 {
+	if x != nil {
+		return x.PullRequest
+	}
+	return 0
+}
+
+func (x *DeployedCommit) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *DeployedCommit) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *DeployedCommit) GetAuthor() string {
+	if x != nil {
+		return x.Author
+	}
+	return ""
 }
 
 var File_firekeeper_v1_deploy_proto protoreflect.FileDescriptor
@@ -959,23 +1263,54 @@ const file_firekeeper_v1_deploy_proto_rawDesc = "" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x1f\n" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +
 	"workloadId\"\x15\n" +
-	"\x13BuildCommitResponse\"6\n" +
-	"\x13GetCommitLogRequest\x12\x1f\n" +
-	"\vworkload_id\x18\x01 \x01(\tR\n" +
-	"workloadId\"(\n" +
-	"\x14GetCommitLogResponse\x12\x10\n" +
-	"\x03log\x18\x01 \x01(\fR\x03log\"z\n" +
+	"\x13BuildCommitResponse\"0\n" +
+	"\x11StopDeployRequest\x12\x1b\n" +
+	"\tdeploy_id\x18\x01 \x01(\tR\bdeployId\"\x14\n" +
+	"\x12StopDeployResponse\"5\n" +
+	"\x16StreamDeployLogRequest\x12\x1b\n" +
+	"\tdeploy_id\x18\x01 \x01(\tR\bdeployId\"+\n" +
+	"\x17StreamDeployLogResponse\x12\x10\n" +
+	"\x03log\x18\x01 \x01(\fR\x03log\"\xcf\x03\n" +
 	"\x06Deploy\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12*\n" +
 	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x14\n" +
 	"\x05actor\x18\x03 \x01(\tR\x05actor\x12\x18\n" +
-	"\acurrent\x18\x04 \x01(\bR\acurrent2\xb1\x03\n" +
+	"\acurrent\x18\x04 \x01(\bR\acurrent\x12\x0e\n" +
+	"\x02id\x18\x05 \x01(\tR\x02id\x120\n" +
+	"\x05state\x18\x06 \x01(\x0e2\x1a.firekeeper.v1.DeployStateR\x05state\x12\x1f\n" +
+	"\vworkload_id\x18\a \x01(\tR\n" +
+	"workloadId\x12\x14\n" +
+	"\x05stack\x18\b \x01(\tR\x05stack\x12\x1a\n" +
+	"\bworkload\x18\t \x01(\tR\bworkload\x12\x12\n" +
+	"\x04node\x18\n" +
+	" \x01(\tR\x04node\x125\n" +
+	"\bended_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12\x18\n" +
+	"\aproblem\x18\f \x01(\tR\aproblem\x12\"\n" +
+	"\rcan_roll_back\x18\r \x01(\bR\vcanRollBack\x125\n" +
+	"\x06commit\x18\x0e \x01(\v2\x1d.firekeeper.v1.DeployedCommitR\x06commit\"\x91\x01\n" +
+	"\x0eDeployedCommit\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x01 \x01(\tR\n" +
+	"repository\x12!\n" +
+	"\fpull_request\x18\x02 \x01(\x05R\vpullRequest\x12\x0e\n" +
+	"\x02id\x18\x03 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x04 \x01(\tR\x05title\x12\x16\n" +
+	"\x06author\x18\x05 \x01(\tR\x06author*\xb2\x01\n" +
+	"\vDeployState\x12\x1c\n" +
+	"\x18DEPLOY_STATE_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14DEPLOY_STATE_RUNNING\x10\x01\x12\x1a\n" +
+	"\x16DEPLOY_STATE_SUCCEEDED\x10\x02\x12\x17\n" +
+	"\x13DEPLOY_STATE_FAILED\x10\x03\x12\x18\n" +
+	"\x14DEPLOY_STATE_STOPPED\x10\x04\x12\x1c\n" +
+	"\x18DEPLOY_STATE_INTERRUPTED\x10\x052\x8f\x04\n" +
 	"\rDeployService\x12I\n" +
 	"\x06Deploy\x12\x1c.firekeeper.v1.DeployRequest\x1a\x1d.firekeeper.v1.DeployResponse(\x010\x01\x12K\n" +
 	"\bRollback\x12\x1e.firekeeper.v1.RollbackRequest\x1a\x1f.firekeeper.v1.RollbackResponse\x12Y\n" +
 	"\x04List\x12'.firekeeper.v1.DeployServiceListRequest\x1a(.firekeeper.v1.DeployServiceListResponse\x12T\n" +
-	"\vBuildCommit\x12!.firekeeper.v1.BuildCommitRequest\x1a\".firekeeper.v1.BuildCommitResponse\x12W\n" +
-	"\fGetCommitLog\x12\".firekeeper.v1.GetCommitLogRequest\x1a#.firekeeper.v1.GetCommitLogResponseBIZGgithub.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1b\x06proto3"
+	"\vBuildCommit\x12!.firekeeper.v1.BuildCommitRequest\x1a\".firekeeper.v1.BuildCommitResponse\x12Q\n" +
+	"\n" +
+	"StopDeploy\x12 .firekeeper.v1.StopDeployRequest\x1a!.firekeeper.v1.StopDeployResponse\x12b\n" +
+	"\x0fStreamDeployLog\x12%.firekeeper.v1.StreamDeployLogRequest\x1a&.firekeeper.v1.StreamDeployLogResponse0\x01BIZGgithub.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1b\x06proto3"
 
 var (
 	file_firekeeper_v1_deploy_proto_rawDescOnce sync.Once
@@ -989,55 +1324,65 @@ func file_firekeeper_v1_deploy_proto_rawDescGZIP() []byte {
 	return file_firekeeper_v1_deploy_proto_rawDescData
 }
 
-var file_firekeeper_v1_deploy_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_firekeeper_v1_deploy_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_firekeeper_v1_deploy_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_firekeeper_v1_deploy_proto_goTypes = []any{
-	(*DeployRequest)(nil),             // 0: firekeeper.v1.DeployRequest
-	(*DeployStart)(nil),               // 1: firekeeper.v1.DeployStart
-	(*DeployResponse)(nil),            // 2: firekeeper.v1.DeployResponse
-	(*DeployAccepted)(nil),            // 3: firekeeper.v1.DeployAccepted
-	(*DeployResult)(nil),              // 4: firekeeper.v1.DeployResult
-	(*RollbackRequest)(nil),           // 5: firekeeper.v1.RollbackRequest
-	(*RollbackResponse)(nil),          // 6: firekeeper.v1.RollbackResponse
-	(*DeployServiceListRequest)(nil),  // 7: firekeeper.v1.DeployServiceListRequest
-	(*DeployServiceListResponse)(nil), // 8: firekeeper.v1.DeployServiceListResponse
-	(*Commit)(nil),                    // 9: firekeeper.v1.Commit
-	(*BuildCommitRequest)(nil),        // 10: firekeeper.v1.BuildCommitRequest
-	(*BuildCommitResponse)(nil),       // 11: firekeeper.v1.BuildCommitResponse
-	(*GetCommitLogRequest)(nil),       // 12: firekeeper.v1.GetCommitLogRequest
-	(*GetCommitLogResponse)(nil),      // 13: firekeeper.v1.GetCommitLogResponse
-	(*Deploy)(nil),                    // 14: firekeeper.v1.Deploy
-	(*Change)(nil),                    // 15: firekeeper.v1.Change
-	(*Target)(nil),                    // 16: firekeeper.v1.Target
-	(*timestamppb.Timestamp)(nil),     // 17: google.protobuf.Timestamp
+	(DeployState)(0),                  // 0: firekeeper.v1.DeployState
+	(*DeployRequest)(nil),             // 1: firekeeper.v1.DeployRequest
+	(*DeployStart)(nil),               // 2: firekeeper.v1.DeployStart
+	(*DeployResponse)(nil),            // 3: firekeeper.v1.DeployResponse
+	(*DeployAccepted)(nil),            // 4: firekeeper.v1.DeployAccepted
+	(*DeployResult)(nil),              // 5: firekeeper.v1.DeployResult
+	(*RollbackRequest)(nil),           // 6: firekeeper.v1.RollbackRequest
+	(*RollbackResponse)(nil),          // 7: firekeeper.v1.RollbackResponse
+	(*DeployServiceListRequest)(nil),  // 8: firekeeper.v1.DeployServiceListRequest
+	(*DeployServiceListResponse)(nil), // 9: firekeeper.v1.DeployServiceListResponse
+	(*Commit)(nil),                    // 10: firekeeper.v1.Commit
+	(*BuildCommitRequest)(nil),        // 11: firekeeper.v1.BuildCommitRequest
+	(*BuildCommitResponse)(nil),       // 12: firekeeper.v1.BuildCommitResponse
+	(*StopDeployRequest)(nil),         // 13: firekeeper.v1.StopDeployRequest
+	(*StopDeployResponse)(nil),        // 14: firekeeper.v1.StopDeployResponse
+	(*StreamDeployLogRequest)(nil),    // 15: firekeeper.v1.StreamDeployLogRequest
+	(*StreamDeployLogResponse)(nil),   // 16: firekeeper.v1.StreamDeployLogResponse
+	(*Deploy)(nil),                    // 17: firekeeper.v1.Deploy
+	(*DeployedCommit)(nil),            // 18: firekeeper.v1.DeployedCommit
+	(*Change)(nil),                    // 19: firekeeper.v1.Change
+	(*Target)(nil),                    // 20: firekeeper.v1.Target
+	(*timestamppb.Timestamp)(nil),     // 21: google.protobuf.Timestamp
 }
 var file_firekeeper_v1_deploy_proto_depIdxs = []int32{
-	1,  // 0: firekeeper.v1.DeployRequest.start:type_name -> firekeeper.v1.DeployStart
-	15, // 1: firekeeper.v1.DeployStart.change:type_name -> firekeeper.v1.Change
-	3,  // 2: firekeeper.v1.DeployResponse.accepted:type_name -> firekeeper.v1.DeployAccepted
-	4,  // 3: firekeeper.v1.DeployResponse.result:type_name -> firekeeper.v1.DeployResult
-	15, // 4: firekeeper.v1.RollbackRequest.change:type_name -> firekeeper.v1.Change
-	16, // 5: firekeeper.v1.RollbackRequest.target:type_name -> firekeeper.v1.Target
-	14, // 6: firekeeper.v1.DeployServiceListResponse.deploys:type_name -> firekeeper.v1.Deploy
-	9,  // 7: firekeeper.v1.DeployServiceListResponse.commit:type_name -> firekeeper.v1.Commit
-	17, // 8: firekeeper.v1.Commit.tried_at:type_name -> google.protobuf.Timestamp
-	17, // 9: firekeeper.v1.Commit.retry_at:type_name -> google.protobuf.Timestamp
-	15, // 10: firekeeper.v1.BuildCommitRequest.change:type_name -> firekeeper.v1.Change
-	17, // 11: firekeeper.v1.Deploy.at:type_name -> google.protobuf.Timestamp
-	0,  // 12: firekeeper.v1.DeployService.Deploy:input_type -> firekeeper.v1.DeployRequest
-	5,  // 13: firekeeper.v1.DeployService.Rollback:input_type -> firekeeper.v1.RollbackRequest
-	7,  // 14: firekeeper.v1.DeployService.List:input_type -> firekeeper.v1.DeployServiceListRequest
-	10, // 15: firekeeper.v1.DeployService.BuildCommit:input_type -> firekeeper.v1.BuildCommitRequest
-	12, // 16: firekeeper.v1.DeployService.GetCommitLog:input_type -> firekeeper.v1.GetCommitLogRequest
-	2,  // 17: firekeeper.v1.DeployService.Deploy:output_type -> firekeeper.v1.DeployResponse
-	6,  // 18: firekeeper.v1.DeployService.Rollback:output_type -> firekeeper.v1.RollbackResponse
-	8,  // 19: firekeeper.v1.DeployService.List:output_type -> firekeeper.v1.DeployServiceListResponse
-	11, // 20: firekeeper.v1.DeployService.BuildCommit:output_type -> firekeeper.v1.BuildCommitResponse
-	13, // 21: firekeeper.v1.DeployService.GetCommitLog:output_type -> firekeeper.v1.GetCommitLogResponse
-	17, // [17:22] is the sub-list for method output_type
-	12, // [12:17] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	2,  // 0: firekeeper.v1.DeployRequest.start:type_name -> firekeeper.v1.DeployStart
+	19, // 1: firekeeper.v1.DeployStart.change:type_name -> firekeeper.v1.Change
+	4,  // 2: firekeeper.v1.DeployResponse.accepted:type_name -> firekeeper.v1.DeployAccepted
+	5,  // 3: firekeeper.v1.DeployResponse.result:type_name -> firekeeper.v1.DeployResult
+	19, // 4: firekeeper.v1.RollbackRequest.change:type_name -> firekeeper.v1.Change
+	20, // 5: firekeeper.v1.RollbackRequest.target:type_name -> firekeeper.v1.Target
+	17, // 6: firekeeper.v1.DeployServiceListResponse.deploys:type_name -> firekeeper.v1.Deploy
+	10, // 7: firekeeper.v1.DeployServiceListResponse.commit:type_name -> firekeeper.v1.Commit
+	21, // 8: firekeeper.v1.Commit.tried_at:type_name -> google.protobuf.Timestamp
+	21, // 9: firekeeper.v1.Commit.retry_at:type_name -> google.protobuf.Timestamp
+	19, // 10: firekeeper.v1.BuildCommitRequest.change:type_name -> firekeeper.v1.Change
+	21, // 11: firekeeper.v1.Deploy.at:type_name -> google.protobuf.Timestamp
+	0,  // 12: firekeeper.v1.Deploy.state:type_name -> firekeeper.v1.DeployState
+	21, // 13: firekeeper.v1.Deploy.ended_at:type_name -> google.protobuf.Timestamp
+	18, // 14: firekeeper.v1.Deploy.commit:type_name -> firekeeper.v1.DeployedCommit
+	1,  // 15: firekeeper.v1.DeployService.Deploy:input_type -> firekeeper.v1.DeployRequest
+	6,  // 16: firekeeper.v1.DeployService.Rollback:input_type -> firekeeper.v1.RollbackRequest
+	8,  // 17: firekeeper.v1.DeployService.List:input_type -> firekeeper.v1.DeployServiceListRequest
+	11, // 18: firekeeper.v1.DeployService.BuildCommit:input_type -> firekeeper.v1.BuildCommitRequest
+	13, // 19: firekeeper.v1.DeployService.StopDeploy:input_type -> firekeeper.v1.StopDeployRequest
+	15, // 20: firekeeper.v1.DeployService.StreamDeployLog:input_type -> firekeeper.v1.StreamDeployLogRequest
+	3,  // 21: firekeeper.v1.DeployService.Deploy:output_type -> firekeeper.v1.DeployResponse
+	7,  // 22: firekeeper.v1.DeployService.Rollback:output_type -> firekeeper.v1.RollbackResponse
+	9,  // 23: firekeeper.v1.DeployService.List:output_type -> firekeeper.v1.DeployServiceListResponse
+	12, // 24: firekeeper.v1.DeployService.BuildCommit:output_type -> firekeeper.v1.BuildCommitResponse
+	14, // 25: firekeeper.v1.DeployService.StopDeploy:output_type -> firekeeper.v1.StopDeployResponse
+	16, // 26: firekeeper.v1.DeployService.StreamDeployLog:output_type -> firekeeper.v1.StreamDeployLogResponse
+	21, // [21:27] is the sub-list for method output_type
+	15, // [15:21] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_deploy_proto_init() }
@@ -1052,13 +1397,14 @@ func file_firekeeper_v1_deploy_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_firekeeper_v1_deploy_proto_rawDesc), len(file_firekeeper_v1_deploy_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   15,
+			NumEnums:      1,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_firekeeper_v1_deploy_proto_goTypes,
 		DependencyIndexes: file_firekeeper_v1_deploy_proto_depIdxs,
+		EnumInfos:         file_firekeeper_v1_deploy_proto_enumTypes,
 		MessageInfos:      file_firekeeper_v1_deploy_proto_msgTypes,
 	}.Build()
 	File_firekeeper_v1_deploy_proto = out.File

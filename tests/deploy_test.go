@@ -121,7 +121,7 @@ func TestDeploy(t *testing.T) {
 	if warning := list.Msg.GetSwitchWarning(); warning != "" {
 		t.Errorf("a switch with enough memory warns: %s", warning)
 	}
-	if deploys := list.Msg.GetDeploys(); len(deploys) != 2 || deploys[0].GetCurrent() || !deploys[1].GetCurrent() || deploys[1].GetActor() != "mac" {
+	if deploys := list.Msg.GetDeploys(); len(deploys) != 3 || deploys[0].GetCurrent() || !deploys[0].GetCanRollBack() || !deploys[1].GetCurrent() || deploys[1].GetActor() != "mac" || deploys[2].GetCurrent() || deploys[2].GetCanRollBack() {
 		t.Errorf("deploys %v", deploys)
 	}
 	target.ExpectedGeneration = c.workload("shop").GetGeneration()
@@ -222,6 +222,13 @@ func TestDeployInterrupted(t *testing.T) {
 			time.Sleep(2 * time.Second)
 			if workload := c.workload("shop"); workload.GetGeneration() != before || workload.GetImage() != good.GetImage() {
 				t.Errorf("generation %d with %s", workload.GetGeneration(), workload.GetImage())
+			}
+			state := pb.DeployState_DEPLOY_STATE_INTERRUPTED
+			if victim == "agent" {
+				state = pb.DeployState_DEPLOY_STATE_FAILED // the controller saw it go
+			}
+			if last := c.history(c.admin, id)[0]; last.GetState() != state {
+				t.Errorf("the deploy without an end is %v", last)
 			}
 			if victim == "agent" {
 				return

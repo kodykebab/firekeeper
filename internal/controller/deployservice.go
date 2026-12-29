@@ -15,7 +15,6 @@ import (
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	"github.com/kodykebab/firekeeper/internal/metrics"
 	"github.com/kodykebab/firekeeper/internal/model"
-	"github.com/kodykebab/firekeeper/internal/wire"
 )
 
 const (
@@ -38,7 +37,7 @@ func (s deployService) Deploy(ctx context.Context, stream *deployStream) error {
 	if start == nil {
 		return invalid("the first message must start the deploy")
 	}
-	image, err := s.build(ctx, start, func(_ context.Context, open *build, accepted *pb.DeployAccepted) error {
+	result, err := s.deploy(ctx, start, nil, func(_ context.Context, open *build, accepted *pb.DeployAccepted) error {
 		if err := stream.Send(&pb.DeployResponse{Accepted: accepted}); err != nil {
 			return err
 		}
@@ -48,37 +47,67 @@ func (s deployService) Deploy(ctx context.Context, stream *deployStream) error {
 	if err != nil {
 		return err
 	}
-	result, err := s.saveDeploy(ctx, start, image, nil)
-	if err != nil {
-		return err
-	}
 	return stream.Send(&pb.DeployResponse{Result: result})
 }
 
-// build makes an image on a node. Feed starts to send the source. Its context ends with the build.
-func (s deployService) build(ctx context.Context, start *pb.DeployStart, feed func(context.Context, *build, *pb.DeployAccepted) error, log func([]byte) error) (image string, err error) {
+// newCommit is a commit to deploy.
+type newCommit struct {
+	record store.Commit
+	source store.DeployedCommit
+}
+
+// deploy builds an image on a node and gives it to the workload. Commit is nil for a source that a person sends. Feed starts
+// to send the source. Its context ends with the build. Each build that starts is in the history, whatever its end.
+func (s deployService) deploy(ctx context.Context, start *pb.DeployStart, commit *newCommit, feed func(context.Context, *build, *pb.DeployAccepted) error, log func([]byte) error) (*pb.DeployResult, error) {
 	intent, node, warnings, err := s.prepareDeploy(ctx, start)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	limits := node.BuildLimits.OrDefault(node.Information.MemoryBytes)
-	ctx, cancel := context.WithTimeout(ctx, limits.Time+deployMargin)
+	building, cancel := context.WithTimeout(ctx, limits.Time+deployMargin)
 	defer cancel()
-	if err := s.awaken(ctx, node); err != nil {
-		return "", err
+	if err := s.awaken(building, node); err != nil {
+		return nil, err
 	}
 	open, err := s.fleet.openBuild(node, intent.WorkloadID, *intent.Container.Build)
 	if err != nil {
-		return "", connect.NewError(connect.CodeFailedPrecondition, err)
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
+	defer s.fleet.ring()
 	defer s.fleet.closeBuild(open)
-	err = feed(ctx, open, &pb.DeployAccepted{
+	deploy := store.Deploy{ID: open.id, WorkloadID: intent.WorkloadID, Node: node.Name}
+	if commit != nil {
+		deploy.Source = &commit.source
+	}
+	if err := s.store.Write(ctx, callerOf(ctx).Name, func(tx *store.Tx) error { return tx.StartDeploy(deploy) }); err != nil {
+		return nil, err
+	}
+	s.fleet.ring()
+	err = feed(building, open, &pb.DeployAccepted{
 		Node: node.Name, Dockerfile: intent.Container.Build.Dockerfile, MaximumArchiveBytes: maximumArchive, Warnings: warnings,
 	})
-	if err != nil {
-		return "", err
+	if err == nil {
+		deploy.Image, err = s.followBuild(building, open, log)
 	}
-	return s.followBuild(ctx, open, log)
+	if err == nil {
+		var result *pb.DeployResult
+		if result, err = s.saveDeploy(ctx, start, deploy, commit, open.log.end()); err == nil {
+			return result, nil
+		}
+	}
+	if ctx.Err() != nil || errors.Is(err, errCallerGone) {
+		return nil, err // the history shows a build without an end as interrupted
+	}
+	if failed := s.saveFailedDeploy(ctx, deploy, open.log.end(), err); failed != nil && ctx.Err() == nil {
+		s.log.Error("cannot save the end of a build", "stack", intent.Stack, "workload", intent.Name, "error", failed)
+	}
+	return nil, err
+}
+
+func (s deployService) saveFailedDeploy(ctx context.Context, deploy store.Deploy, log []byte, problem error) error {
+	_, deploy.Stopped = errors.AsType[stoppedBuild](problem)
+	deploy.Image, deploy.Problem = "", textOf(problem)
+	return s.store.Write(ctx, actorController, func(tx *store.Tx) error { return tx.EndDeploy(deploy, log) })
 }
 
 // followBuild returns the image, or why there is none.
@@ -101,6 +130,7 @@ func (s deployService) followBuild(ctx context.Context, open *build, log func([]
 			case part.GetImage() != "":
 				return part.GetImage(), nil
 			}
+			open.log.add(part.GetLog())
 			if err := log(part.GetLog()); err != nil {
 				return "", err
 			}
@@ -193,9 +223,8 @@ func (s deployService) mostFreeMemory(ctx context.Context, nodes []store.Node) (
 	return best, nil
 }
 
-// saveDeploy gives the workload a new generation with the image. The manifest can have changed during the build. Commit is
-// nil for a source that a person sent.
-func (s deployService) saveDeploy(ctx context.Context, start *pb.DeployStart, image string, commit *store.Commit) (*pb.DeployResult, error) {
+// saveDeploy gives the workload a new generation with the image. The manifest can have changed during the build.
+func (s deployService) saveDeploy(ctx context.Context, start *pb.DeployStart, deploy store.Deploy, commit *newCommit, log []byte) (*pb.DeployResult, error) {
 	result := &pb.DeployResult{}
 	err := s.change(ctx, start, result, func(tx *store.Tx) ([]string, error) {
 		workload, node, err := s.deployable(ctx, tx, start.GetWorkloadId(), store.RoleAdmin)
@@ -203,18 +232,18 @@ func (s deployService) saveDeploy(ctx context.Context, start *pb.DeployStart, im
 			return nil, err
 		}
 		if commit != nil {
-			if sourceOf(workload.Intent) != commit.Source {
+			if sourceOf(workload.Intent) != commit.record.Source {
 				return nil, errNewSource
 			}
-			if err := tx.SaveCommit(*commit); err != nil {
+			if err := tx.SaveCommit(commit.record); err != nil {
 				return nil, err
 			}
 		}
-		if err := tx.SaveDeploy(workload.Intent.WorkloadID, image); err != nil {
+		if err := tx.EndDeploy(deploy, log); err != nil {
 			return nil, err
 		}
-		result.Image = image
-		result.JobIds, err = s.setImage(tx, node, workload.Intent, workload.Intent.Generation, image, "deploy")
+		result.Image = deploy.Image
+		result.JobIds, err = s.setImage(tx, node, workload.Intent, workload.Intent.Generation, deploy.Image, "deploy")
 		return imageUsers(tx, node.ID, err)
 	})
 	return result, err
@@ -272,45 +301,18 @@ func rollbackImage(tx *store.Tx, intent model.Intent, wanted string) (string, er
 	if err != nil {
 		return "", err
 	}
-	name := intent.Stack + "/" + intent.Name
-	position := func(image string) int {
-		return slices.IndexFunc(deploys, func(deploy store.Deploy) bool { return deploy.Image == image })
-	}
+	name, images := intent.Stack+"/"+intent.Name, store.RollbackImages(deploys)
 	if wanted != "" {
-		if position(wanted) < 0 {
+		if !slices.Contains(images, wanted) {
 			return "", invalid("%s has no such image. `fk deploys %s` lists them", name, name)
 		}
 		return wanted, nil
 	}
-	before := position(intent.Container.Image) + 1
-	if before == 0 || before >= len(deploys) {
+	before := slices.Index(images, intent.Container.Image) + 1
+	if before == 0 || before >= len(images) {
 		return "", invalid("%s has no earlier image", name)
 	}
-	return deploys[before].Image, nil
-}
-
-func (s deployService) List(ctx context.Context, request *connect.Request[pb.DeployServiceListRequest]) (*connect.Response[pb.DeployServiceListResponse], error) {
-	response := &pb.DeployServiceListResponse{}
-	err := s.store.Read(ctx, func(tx *store.Tx) error {
-		workload, node, err := s.workload(ctx, tx, request.Msg.GetWorkloadId(), store.RoleViewer)
-		if err != nil || workload.Intent.Container == nil || workload.Intent.Container.Build == nil {
-			return err
-		}
-		if response.SwitchWarning, err = s.switchWarning(ctx, tx, node, workload.Intent); err != nil {
-			return err
-		}
-		if response.Commit, err = s.commitView(tx, workload.Intent); err != nil {
-			return err
-		}
-		deploys, err := tx.Deploys(workload.Intent.WorkloadID)
-		for _, deploy := range deploys {
-			response.Deploys = append(response.Deploys, &pb.Deploy{
-				Image: deploy.Image, Actor: deploy.Actor, At: wire.FromTime(deploy.At), Current: deploy.Image == workload.Intent.Container.Image,
-			})
-		}
-		return err
-	})
-	return connect.NewResponse(response), err
+	return images[before], nil
 }
 
 // imageKeeper returns the node that keeps the images, or nil. The oldest one wins, so a second one changes nothing.

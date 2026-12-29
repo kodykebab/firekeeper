@@ -1,5 +1,4 @@
 import { Button, InlineLoading } from "@carbon/react";
-import { useState } from "react";
 
 import type { Workload } from "../gen/firekeeper/v1/common_pb";
 import type { Commit } from "../gen/firekeeper/v1/deploy_pb";
@@ -10,11 +9,9 @@ import { localTime } from "../words";
 
 /** The repository of an app, and what happened to its newest commit. */
 export function Repository({ workload, commit, refresh }: { workload: Workload; commit: Commit; refresh: () => void }) {
-  const [log, setLog] = useState<string>();
   const { run, running, status } = useAction(refresh);
   const address = `https://github.com/${commit.repository}`;
   const build = () => run("Build", () => change((id) => deploys.buildCommit({ change: id, workloadId: workload.id }, deadline())));
-  const read = () => run("Show log", async () => setLog(new TextDecoder().decode((await deploys.getCommitLog({ workloadId: workload.id }, deadline())).log)));
   return (
     <>
       <Facts
@@ -32,18 +29,8 @@ export function Repository({ workload, commit, refresh }: { workload: Workload; 
         <Button size="md" kind="tertiary" disabled={!!running || commit.building} onClick={build}>
           Build the newest commit
         </Button>
-        {commit.id && (
-          <Button size="md" kind="ghost" disabled={!!running} onClick={read}>
-            Show build log
-          </Button>
-        )}
       </div>
       {status}
-      {log !== undefined && (
-        <pre className="output output--logs" tabIndex={0} aria-label="Build log">
-          {log || "The last build wrote no log."}
-        </pre>
-      )}
     </>
   );
 }

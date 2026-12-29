@@ -58,7 +58,7 @@ test("a sleeping workload can stay awake for two hours", async ({ page }) => {
 test("a rollback names the version that the user chose", async ({ page }) => {
   const controller = clusterIn("fresh");
   await controller.attach(page);
-  await page.goto("/workloads/w-shop");
+  await page.goto("/workloads/w-shop?tab=deployments");
   await page.getByRole("button", { name: "Roll back" }).click();
   await expect(page.getByRole("heading", { name: "Roll notes/shop back to 51ab7e90c2d4?" })).toBeVisible();
   await expect(page.getByRole("dialog").getByText("run together during the switch")).toBeVisible();
@@ -89,11 +89,11 @@ test("the limits of a build go back to the default with an empty field", async (
   expect(controller.sent("SetBuildLimits")).toMatchObject([{ id: "n-arch", time: { seconds: 0n }, memoryBytes: 4096n << 20n }]);
 });
 
-test("a workload with a ready image shows no deploys", async ({ page }) => {
+test("a workload with a ready image shows no deployments", async ({ page }) => {
   await clusterIn("fresh").attach(page);
   await page.goto("/workloads/w-web");
   await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Deploys" })).toBeHidden();
+  await expect(page.getByRole("tab", { name: "Deployments" })).toBeHidden();
 });
 
 test("a change without a reply is repeated under the same request ID", async ({ page }) => {

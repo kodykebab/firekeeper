@@ -21,6 +21,7 @@ const URL = "https://api.github.com"
 const (
 	callTimeout   = 15 * time.Second
 	maximumAnswer = 4 << 20
+	maximumDetail = 200 // letters
 )
 
 // ErrToken means that GitHub does not accept the token.
@@ -67,6 +68,36 @@ func (a Account) Commit(ctx context.Context, repository, branch string) (string,
 		return commit, nil
 	}
 	return "", errors.New("GitHub sent no commit")
+}
+
+// CommitDetails says what a commit is about.
+type CommitDetails struct {
+	Title  string
+	Author string
+}
+
+// Details returns the first line of the message and the author of a commit.
+func (a Account) Details(ctx context.Context, repository, commit string) (CommitDetails, error) {
+	content, err := a.read(ctx, "/repos/"+repository+"/git/commits/"+commit, "application/vnd.github+json")
+	if err != nil {
+		return CommitDetails{}, err
+	}
+	var answer struct {
+		Message string
+		Author  struct{ Name string }
+	}
+	if err := json.Unmarshal(content, &answer); err != nil {
+		return CommitDetails{}, err
+	}
+	title, _, _ := strings.Cut(answer.Message, "\n")
+	return CommitDetails{Title: shorten(strings.TrimSpace(title)), Author: shorten(answer.Author.Name)}, nil
+}
+
+func shorten(text string) string {
+	if letters := []rune(text); len(letters) > maximumDetail {
+		return string(letters[:maximumDetail-1]) + "…"
+	}
+	return text
 }
 
 // PullRequest is a change that somebody proposes.

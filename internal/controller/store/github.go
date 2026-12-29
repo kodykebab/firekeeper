@@ -17,10 +17,10 @@ type Commit struct {
 	// Problem says why the build failed. RetryAt is zero when a repeat would fail again.
 	Problem string    `json:"problem,omitempty"`
 	RetryAt time.Time `json:"retry_at,omitzero"`
+	// Stopped means that a person ended the build.
+	Stopped bool `json:"stopped,omitempty"`
 	// Refusal says why Firekeeper cannot look for a newer commit.
 	Refusal string `json:"refusal,omitempty"`
-	// Log is the end of the log of the build. Only CommitLog reads it, and nil keeps the saved one.
-	Log []byte `json:"-"`
 }
 
 // Commits returns the commits by workload.
@@ -51,18 +51,7 @@ func (t *Tx) SaveCommit(commit Commit) error {
 	if err != nil {
 		return err
 	}
-	var log any
-	if commit.Log != nil {
-		log = commit.Log
-	}
-	return t.exec(nil, `INSERT INTO commits (workload_id, content, log) VALUES (?1, ?2, COALESCE(?3, x''))
-		ON CONFLICT (workload_id) DO UPDATE SET content = excluded.content, log = COALESCE(?3, log)`, commit.WorkloadID, string(content), log)
-}
-
-// CommitLog returns the end of the log of the newest build of a commit.
-func (t *Tx) CommitLog(workloadID string) (log []byte, err error) {
-	err = t.tx.QueryRow("SELECT log FROM commits WHERE workload_id = ?", workloadID).Scan(&log)
-	return log, found(err)
+	return t.exec(nil, "INSERT OR REPLACE INTO commits (workload_id, content) VALUES (?, ?)", commit.WorkloadID, string(content))
 }
 
 // GitHubToken returns the encrypted token, or nil.

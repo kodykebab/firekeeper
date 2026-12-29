@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"io"
 	"sync"
 	"time"
@@ -28,6 +29,7 @@ type build struct {
 	failed  chan error            // holds the first problem with the source or the start
 	taken   chan struct{}         // closes when the agent opens its stream
 	ended   chan struct{}         // closes when the caller is gone or has the result
+	log     buildLog
 }
 
 func (b *build) fail(err error) {
@@ -46,7 +48,7 @@ func (b *build) receiveArchive(stream *deployStream) {
 			return
 		}
 		if err != nil {
-			b.fail(err)
+			b.fail(fmt.Errorf("%w: %w", errCallerGone, err))
 			return
 		}
 		if err := b.pass(message.GetArchive()); err != nil {
@@ -59,6 +61,7 @@ func (b *build) receiveArchive(stream *deployStream) {
 var (
 	errTooLarge   = invalid("the source is larger than %d MiB. Add a .dockerignore file", maximumArchive>>20)
 	errBuildEnded = errors.New("the build ended")
+	errCallerGone = errors.New("the source did not arrive")
 	errBusy       = errors.New("another build runs for this workload or on this node. Try again when it is complete")
 )
 
@@ -66,6 +69,11 @@ var (
 type failedBuild string
 
 func (f failedBuild) Error() string { return string(f) }
+
+// stoppedBuild has the name of the person who ended the build.
+type stoppedBuild string
+
+func (s stoppedBuild) Error() string { return string(s) + " stopped this build" }
 
 // pass gives a part of the source to the node. Only one goroutine calls it.
 func (b *build) pass(part []byte) error {
@@ -84,7 +92,7 @@ func (b *build) pass(part []byte) error {
 func (f *fleet) openBuild(node store.Node, workloadID string, source model.Build) (*build, error) {
 	open := &build{
 		id: rand.Text(), nodeID: node.ID, workloadID: workloadID, archive: make(chan []byte), output: make(chan *pb.BuildRequest),
-		failed: make(chan error, 1), taken: make(chan struct{}), ended: make(chan struct{}),
+		failed: make(chan error, 1), taken: make(chan struct{}), ended: make(chan struct{}), log: buildLog{more: make(chan struct{})},
 	}
 	f.mutex.Lock()
 	for _, other := range f.running {
@@ -134,6 +142,13 @@ func (f *fleet) takeBuild(id, nodeID string) *build {
 		close(open.taken)
 		return open
 	}
+}
+
+// build returns a build that runs, or nil.
+func (f *fleet) build(id string) *build {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+	return f.running[id]
 }
 
 func (f *fleet) builds(nodeID string) bool {

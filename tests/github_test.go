@@ -96,6 +96,8 @@ func (g *fakeGitHub) ServeHTTP(writer http.ResponseWriter, request *http.Request
 		writer.Write([]byte(g.commit))
 	case strings.HasPrefix(path, "/repos/owner/shop/commits/"):
 		writer.WriteHeader(http.StatusUnprocessableEntity)
+	case strings.HasPrefix(path, "/repos/owner/shop/git/commits/") && g.files[filepath.Base(path)] != nil:
+		json.NewEncoder(writer).Encode(map[string]any{"message": "Commit " + filepath.Base(path)[:1] + "\n\nWhy.", "author": map[string]string{"name": "Mira"}})
 	case path == "/repos/owner/shop/contents/app/.dockerignore" && g.files[request.URL.Query().Get("ref")] != nil:
 		writer.Write([]byte("notes\n"))
 	case strings.HasPrefix(path, "/repos/owner/shop/tarball/") && g.files[filepath.Base(path)] != nil:
@@ -207,6 +209,9 @@ func TestGitHub(t *testing.T) {
 	list, err := c.admin.deploys().List(t.Context(), connect.NewRequest(&pb.DeployServiceListRequest{WorkloadId: c.lastID}))
 	if err != nil || len(list.Msg.GetDeploys()) != 2 || list.Msg.GetDeploys()[0].GetActor() != "owner/shop@bbbbbbb" {
 		t.Errorf("deploys %v, %v", list, err)
+	}
+	if source := list.Msg.GetDeploys()[0].GetCommit(); source.GetRepository() != "owner/shop" || source.GetTitle() != "Commit b" || source.GetAuthor() != "Mira" {
+		t.Errorf("the source of the deploy is %v", source)
 	}
 
 	// A rollback stays until the next commit.

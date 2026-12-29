@@ -1,6 +1,7 @@
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { expect, test } from "@playwright/test";
 
-import { DeployService } from "../src/gen/firekeeper/v1/deploy_pb";
+import { DeployService, DeployState } from "../src/gen/firekeeper/v1/deploy_pb";
 import { GitHubService } from "../src/gen/firekeeper/v1/github_pb";
 import { StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { clusterIn } from "./controller";
@@ -10,24 +11,51 @@ const id = "4f1c9a27d03be65f8a1190cc7be2d4583f60a1e7";
 
 test("a failed commit shows its reason and its log, and builds again", async ({ page }) => {
   let building = false;
+  const failed = {
+    id: "d-1", state: DeployState.FAILED, problem: "the command 'npm run build' returned a non-zero code: 1", actor: "mira/shop@4f1c9a2",
+    commit: { repository: "mira/shop", id, title: "Pay by card", author: "Mira" }, at: timestampFromMs(Date.now() - 90_000), endedAt: timestampFromMs(Date.now() - 30_000),
+  };
   const controller = clusterIn("fresh")
-    .on(DeployService.method.list, () => ({ deploys: [], commit: { repository: "mira/shop", directory: "apps/web", id, building, problem: "the command 'npm run build' returned a non-zero code: 1" } }))
-    .on(DeployService.method.getCommitLog, () => ({ log: new TextEncoder().encode("Step 4/6 : RUN npm run build\nerror TS2304\n") }))
+    .on(DeployService.method.list, () => ({ deploys: [failed], commit: { repository: "mira/shop", directory: "apps/web", id, building, problem: failed.problem } }))
     .on(DeployService.method.buildCommit, () => {
       building = true;
       return {};
     });
   await controller.attach(page);
-  await page.goto("/workloads/w-shop");
-  await expect(page.getByRole("link", { name: "4f1c9a2" })).toHaveAttribute("href", `https://github.com/mira/shop/commit/${id}`);
-  await expect(page.getByText("non-zero code: 1")).toBeVisible();
+  await page.goto("/workloads/w-shop?tab=deployments");
+  await expect(page.getByRole("link", { name: "4f1c9a2" }).first()).toHaveAttribute("href", `https://github.com/mira/shop/commit/${id}`);
+  await expect(page.getByRole("cell", { name: "4f1c9a2 Pay by card" })).toBeVisible();
+  await expect(page.getByText("non-zero code: 1").first()).toBeVisible();
   await expect(page.getByText("fk deploy notes/shop")).toBeHidden();
-  await page.getByRole("button", { name: "Show build log" }).click();
+  await page.getByRole("button", { name: "Show log" }).click();
   await expect(page.getByLabel("Build log")).toContainText("error TS2304");
+  await expect(page.getByText("took 1 min")).toBeVisible();
   await expectUsable(page);
   await page.getByRole("button", { name: "Build the newest commit" }).click();
   await expect(page.getByText("Building the newest commit")).toBeVisible();
   expect(controller.sent("BuildCommit")).toMatchObject([{ workloadId: "w-shop" }]);
+});
+
+test("a build that runs shows its log and can be stopped", async ({ page }) => {
+  let state = DeployState.RUNNING;
+  const controller = clusterIn("fresh")
+    .on(DeployService.method.list, () => ({ deploys: [{ id: "d-9", state, actor: "laptop", node: "arch", at: timestampFromMs(Date.now() - 65_000), problem: state === DeployState.STOPPED ? "laptop stopped this build" : "" }] }))
+    .on(DeployService.method.stopDeploy, () => {
+      state = DeployState.STOPPED;
+      return {};
+    });
+  await controller.attach(page);
+  await page.goto("/workloads/w-shop?tab=deployments");
+  await expect(page.getByRole("heading", { name: "Building now" })).toBeVisible();
+  await expect(page.getByLabel("Build log")).toContainText("RUN npm run build");
+  await expectUsable(page);
+  await page.getByRole("button", { name: "Stop build" }).click();
+  await expect(page.getByText("laptop stopped this build")).toBeVisible();
+  // The log stays open after the end.
+  await expect(page.getByLabel("Build log")).toContainText("RUN npm run build");
+  await page.getByRole("button", { name: "Close log" }).click();
+  await expect(page.getByLabel("Build log")).toBeHidden();
+  expect(controller.sent("StopDeploy")).toMatchObject([{ deployId: "d-9" }]);
 });
 
 test("a repository becomes a manifest to check", async ({ page }) => {

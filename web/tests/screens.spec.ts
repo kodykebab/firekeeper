@@ -8,7 +8,7 @@ import { expectUsable } from "./usable";
 const screens: { path: string; title: string; says: Record<Condition, string[]> }[] = [
   {
     path: "/", title: "Overview",
-    says: { fresh: ["Nothing needs you", "arch", "is full in about 12 days", "container.memory: 160Mi"], stale: ["1 thing needs you", "Unreachable", "heard 47 min ago", "Check its power and its network"], blocked: ["6 things need you", "Crash loop", "Read the logs", "Another machine used the key", "Choose which version to keep", "The image keeps data in /data", "Waits for approval", "Backups of notes"], empty: ["Nothing runs yet", "No nodes yet", "No stacks yet"] },
+    says: { fresh: ["Nothing needs you", "arch", "is full in about 12 days", "container.memory: 160Mi", "Newest deployments"], stale: ["1 thing needs you", "Unreachable", "heard 47 min ago", "Check its power and its network"], blocked: ["6 things need you", "Crash loop", "Read the logs", "Another machine used the key", "Choose which version to keep", "The image keeps data in /data", "Waits for approval", "Backups of notes"], empty: ["Nothing runs yet", "No nodes yet", "No stacks yet"] },
   },
   { path: "/nodes", title: "Nodes", says: { fresh: ["Online"], stale: ["Unreachable"], blocked: ["Online, not ready", "Waits for approval"], empty: ["No nodes yet"] } },
   {
@@ -26,7 +26,7 @@ const screens: { path: string; title: string; says: Record<Condition, string[]> 
   { path: "/workloads/w-web?tab=metrics", title: "notes/web", says: { fresh: ["Memory used"], stale: ["Memory used"], blocked: ["The container ended 5 times", "Memory used"], empty: ["w-web does not exist"] } },
   { path: "/workloads/w-web?tab=configuration", title: "notes/web", says: { fresh: ["Generation"], stale: ["Generation"], blocked: ["CRASH_LOOP", "The container ended 5 times"], empty: ["w-web does not exist"] } },
   {
-    path: "/workloads/w-shop", title: "notes/shop",
+    path: "/workloads/w-shop?tab=deployments", title: "notes/shop",
     says: { fresh: ["9f2c41d07be3", "Current version", "Roll back", "fk deploy notes/shop"], stale: ["was running 47 min ago"], blocked: ["This app has no version yet", "Not deployed"], empty: ["w-shop does not exist"] },
   },
   { path: "/workloads/w-cleanup", title: "notes/cleanup", says: { fresh: ["Ready", "next run", "30 3 * * *"], stale: ["Unknown"], blocked: ["Failed", "it ran longer than 1h"], empty: ["w-cleanup does not exist"] } },
