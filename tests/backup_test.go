@@ -13,6 +13,7 @@ import (
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
 	"github.com/kodykebab/firekeeper/internal/identity"
+	"github.com/kodykebab/firekeeper/internal/observe"
 	"github.com/kodykebab/firekeeper/internal/remote"
 	"github.com/kodykebab/firekeeper/internal/runtime/fake"
 	"github.com/kodykebab/firekeeper/internal/tunnel"
@@ -28,6 +29,7 @@ func (d device) backups() pbconnect.BackupServiceClient {
 type backupNode struct {
 	directory  string
 	containers *fake.Containers
+	observed   []*observe.Runtime
 	stop       func()
 }
 
@@ -39,16 +41,16 @@ type backupCluster struct {
 }
 
 // newBackupCluster runs the stack notes on arch, with a target on nas.
-func newBackupCluster(t *testing.T) *backupCluster {
+func newBackupCluster(t *testing.T, observed ...*observe.Runtime) *backupCluster {
 	c := &backupCluster{cluster: newCluster(t), data: t.TempDir(), target: t.TempDir()}
-	c.arch, c.nas = c.backupNode("arch"), c.backupNode("nas")
+	c.arch, c.nas = c.backupNode("arch", observed...), c.backupNode("nas")
 	c.setTarget("nas", c.target)
 	c.waitFor("the address of nas", func() bool { return len(c.waitForNode("nas", pb.Connectivity_CONNECTIVITY_ONLINE).GetAddresses()) > 0 })
 	c.write("first")
 	return c
 }
 
-func (c *backupCluster) backupNode(name string) *backupNode {
+func (c *backupCluster) backupNode(name string, observed ...*observe.Runtime) *backupNode {
 	c.Helper()
 	// The path of the socket for the helper has a limit of about 100 characters.
 	directory, err := os.MkdirTemp("/tmp", "fk")
@@ -56,7 +58,7 @@ func (c *backupCluster) backupNode(name string) *backupNode {
 		c.Fatal(err)
 	}
 	c.Cleanup(func() { os.RemoveAll(directory) })
-	node := &backupNode{directory: filepath.Join(directory, "agent"), containers: fake.New()}
+	node := &backupNode{directory: filepath.Join(directory, "agent"), containers: fake.New(), observed: observed}
 	c.enroll(name, node.directory)
 	c.start(node)
 	return node
@@ -68,7 +70,7 @@ func (c *backupCluster) start(node *backupNode) {
 	}
 	node.stop = c.startAgent(node.directory, node.containers, func(options *agent.Options) {
 		options.Filesystem = func(string) (string, error) { return testFilesystem, nil }
-		options.VolumeDirectory = node.volumes()
+		options.VolumeDirectory, options.Observed = node.volumes(), node.observed
 	})
 }
 

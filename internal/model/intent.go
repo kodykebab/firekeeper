@@ -67,6 +67,10 @@ type Intent struct {
 	// Task is set for a container that ends by itself.
 	Task *Task `json:"task,omitempty"`
 
+	// Replaces is the ID of the existing container whose place this one took. Both have the same data, so the new one must
+	// not run while the old one does.
+	Replaces string `json:"replaces,omitempty"`
+
 	// Restart goes up with each requested restart, and with each requested run of a task.
 	Restart uint64 `json:"restart,omitempty"`
 	// ForceStop lets the agent kill the workload. Only an admin request sets it.
@@ -260,6 +264,9 @@ func (i Intent) Validate() error {
 	}
 	if (i.Container == nil) == (i.VM == nil) {
 		return fmt.Errorf("workload %s: must be either a container or a VM", i.WorkloadID)
+	}
+	if i.Replaces != "" && (i.IsVM() || i.TakesOver() || !containerIDPattern.MatchString(i.Replaces)) {
+		return fmt.Errorf("workload %s: only a new container can replace an existing one", i.WorkloadID)
 	}
 	if i.StopTimeout <= 0 {
 		return fmt.Errorf("workload %s: stop timeout is not positive", i.WorkloadID)

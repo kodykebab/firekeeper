@@ -19,6 +19,7 @@ Start with `fk status`. It shows each problem with its reason. `fk show STACK/WO
 | `DUPLICATE` | Two containers have the same identity | Remove the wrong one on the host |
 | `NEWER_GENERATION` | The host has a newer container than the controller knows | Check whether the controller was [restored](restore.md) |
 | `CONTAINER_MISSING` | Another tool deleted the [existing container](adopt.md) | Run `fk rm` for the workload, then take over the new container |
+| `REPLACED_RUNS` | Somebody started the old container after [`fk convert`](adopt.md#go-back) | Stop the old container. The new one then starts by itself |
 | `CONTAINER_UNSAFE` | Another tool controls the existing container too, or changed its restart policy | Change what the detail names, or run `fk rm` |
 | `DOMAIN_MISSING` | The VM does not exist on the host | Create it again, or run `fk rm` |
 | `DOMAIN_UNSAFE` | A setting of the VM is not safe | Change what the detail names. The [guide for VMs](vms.md#use-an-existing-vm) lists the conditions. |

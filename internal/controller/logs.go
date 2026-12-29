@@ -25,23 +25,27 @@ func (s workloadService) StreamLogs(ctx context.Context, request *connect.Reques
 	if err != nil {
 		return err
 	}
-	id := rand.Text()
-	open := &logStream{nodeID: nodeID, data: make(chan *pb.SendStreamRequest), ended: make(chan struct{})}
-	s.fleet.addLogs(id, open)
-	defer s.fleet.removeLogs(id)
-	defer close(open.ended)
 	tail := min(max(request.Msg.GetTail(), 0), 10_000)
-	err = s.fleet.send(nodeID, &pb.SessionResponse{Message: &pb.SessionResponse_OpenStream{OpenStream: &pb.OpenStream{
-		StreamId: id, WorkloadId: key, Follow: request.Msg.GetFollow(), Tail: tail,
-	}}})
-	if err != nil {
+	return s.readStream(ctx, nodeID, &pb.OpenStream{WorkloadId: key, Follow: request.Msg.GetFollow(), Tail: tail}, func(part *pb.SendStreamRequest) error {
+		return stream.Send(&pb.StreamLogsResponse{Data: part.GetData(), Stderr: part.GetStderr()})
+	})
+}
+
+// readStream asks an agent for a stream and passes its parts on until it is complete.
+func (c *Controller) readStream(ctx context.Context, nodeID string, request *pb.OpenStream, receive func(*pb.SendStreamRequest) error) error {
+	request.StreamId = rand.Text()
+	open := &logStream{nodeID: nodeID, data: make(chan *pb.SendStreamRequest), ended: make(chan struct{})}
+	c.fleet.addLogs(request.StreamId, open)
+	defer c.fleet.removeLogs(request.StreamId)
+	defer close(open.ended)
+	if err := c.fleet.send(nodeID, &pb.SessionResponse{Message: &pb.SessionResponse_OpenStream{OpenStream: request}}); err != nil {
 		return connect.NewError(connect.CodeUnavailable, err)
 	}
-	disconnected := s.fleet.disconnected(nodeID)
+	disconnected := c.fleet.disconnected(nodeID)
 	for {
 		select {
 		case <-ctx.Done():
-			s.fleet.send(nodeID, &pb.SessionResponse{Message: &pb.SessionResponse_CloseStream{CloseStream: &pb.CloseStream{StreamId: id}}})
+			c.fleet.send(nodeID, &pb.SessionResponse{Message: &pb.SessionResponse_CloseStream{CloseStream: &pb.CloseStream{StreamId: request.StreamId}}})
 			return ctx.Err()
 		case <-disconnected:
 			return connect.NewError(connect.CodeUnavailable, errNotConnected)
@@ -55,7 +59,7 @@ func (s workloadService) StreamLogs(ctx context.Context, request *connect.Reques
 			if part.GetError() != "" {
 				return connect.NewError(connect.CodeFailedPrecondition, errors.New(part.GetError()))
 			}
-			if err := stream.Send(&pb.StreamLogsResponse{Data: part.GetData(), Stderr: part.GetStderr()}); err != nil {
+			if err := receive(part); err != nil {
 				return err
 			}
 		}

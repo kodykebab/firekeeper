@@ -270,7 +270,7 @@ func (c *Controller) changeWorkload(tx *store.Tx, node store.Node, intent model.
 	if err := c.checkHold(node); err != nil {
 		return "", err
 	}
-	if err := checkMove(tx, intent.Stack); err != nil {
+	if err := checkProcedures(tx, intent.Stack); err != nil {
 		return "", err
 	}
 	if intent.Generation != expected {

@@ -2,6 +2,8 @@
 
 Firekeeper finds the containers that you started with Docker, Podman or compose. It can manage them as they are: it starts, stops and restarts the same container, and shows its logs and metrics. It creates no new container and changes no data.
 
+Later, you can [turn them into normal stacks](#turn-them-into-normal-stacks), with updates, backups and a complete manifest.
+
 ## 1. Find them
 
 ```sh
@@ -24,6 +26,68 @@ Firekeeper switches off the restart policy of each container, because two progra
 
 `fk adopt --manifest` prints the [manifest](manifest.md#existing-containers) and changes nothing. You can add a health check, a dependency or a route to it and run `fk apply`.
 
+## Turn them into normal stacks
+
+A normal stack has a manifest with every setting, so Firekeeper can back it up, update it and move it to another node.
+
+```sh
+fk convert shop
+```
+
+The command shows the new manifest, what the new containers do differently, and the values that become [secrets](manifest.md#secrets). It asks before it changes something. The page of the stack in the web UI has the same action.
+
+1. Firekeeper backs up the volumes. The old containers still run.
+2. The old containers stop.
+3. New containers start, with the same image and the same data.
+
+The old containers start again when the backup fails, when one of them does not stop, or when a new one does not become healthy. The data is not copied back, so what the new containers wrote stays.
+
+Firekeeper changes the whole stack at once, and nobody else can change it in the meantime. A stack that writes to a volume needs a [backup target](backup.md). With more than one, choose it with `--backup`.
+
+### Check the plan
+
+Firekeeper cannot see if an app does its work. Without a health check, it only sees that the container still runs after 20 seconds. Therefore:
+
+- Add a health check first. Run `fk export shop > shop.yaml`, add [`health`](manifest.md#health-checks), and apply the file.
+- Read the names. In a normal stack, containers find each other by the name of their workload. When the plan says that an old name is gone, change the addresses that use it.
+- Set `lan: true` for an app that needs other devices in your local network, such as a media server that looks for players.
+- Look for a password that is still readable in the manifest, such as in `args`.
+- Check the memory limits. A container that had none gets 512 MiB, or twice the most that it used.
+
+To change the manifest, save it, edit it, and use the file:
+
+```sh
+fk convert shop --manifest > shop.yaml
+fk convert shop -f shop.yaml
+```
+
+You can leave out a large volume with `backup.exclude`, or allow more time with `backup.freeze_limit`, because the containers are frozen during the copy. The images must stay the same. Update them after the change.
+
+### Go back
+
+The old containers stay on the host, stopped. As long as they exist, you can go back:
+
+```sh
+fk convert shop --undo
+```
+
+They continue with the present data. This is not possible after an update of an app, because the old version could not read the new data.
+
+When everything works, save the new manifest with `fk export shop`, and delete the old containers with `docker rm` or `podman rm`. Delete or rename the old compose file too, because `docker compose up` would create its containers again. If somebody starts an old container, the new one stops with the reason `REPLACED_RUNS`, so that two containers never write to the same data.
+
+Do not run `docker compose down --volumes`. The new containers still use these volumes.
+
+### What cannot change
+
+The plan names each reason. These are the most common ones:
+
+- The container has rights that Firekeeper never gives, such as the network of the host, devices, `privileged`, or the socket of the runtime.
+- Its image was built on the host. [Deploy the app](deploy.md) instead.
+- The user of the agent cannot open a directory. Give it the right to pass each closed directory on the way, for example with `sudo setfacl -m u:firekeeper:x /srv/private`.
+- The stack has a VM. Put the containers into a stack of their own.
+
+A mounted file with at most 64 KiB becomes a secret. The container then has a copy, and a change of the file on the host does not reach it.
+
 ## Give them back
 
 ```sh
@@ -43,5 +107,5 @@ Do not stop these containers with `docker compose stop` any more, because the ag
 - Firekeeper cannot manage a container that systemd starts, that runs in a cluster of another tool, or that the runtime deletes when it stops (`--rm`). `fk discover ID` shows the reason.
 - The container must run in the runtime that the agent uses, such as the rootless Podman of the user `firekeeper`. Other runtimes stay visible, but not manageable.
 - Podman needs version 5 to change a restart policy. An older one works only for containers without a restart policy.
-- [`idle`](manifest.md#idle-workloads) and [backups](backup.md) do not work for these containers yet. A stack with backups cannot contain one.
+- [`idle`](manifest.md#idle-workloads), [backups](backup.md) and moves work only after the [change to a normal stack](#turn-them-into-normal-stacks).
 - `fk logs` shows nothing when Podman writes the output of the container to the system journal.

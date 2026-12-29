@@ -127,3 +127,54 @@ func existingHistory(t *testing.T, random *rand.Rand) {
 	time.Sleep(2 * time.Minute)
 	n.wantExisting(model.ObservedRunning, "always")
 }
+
+// TestReplacedContainer lets a new container take the place of an existing one. Both use the same data.
+func TestReplacedContainer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := newNode(t)
+		defer func() { n.stop() }()
+		n.addExisting(model.ObservedRunning)
+		n.want("web", takeOver)
+		n.want("web", func(intent *model.Intent) { takeOver(intent); intent.Desired = model.DesiredStopped })
+		time.Sleep(time.Minute)
+		replacing := func(intent *model.Intent) {
+			intent.Container = &model.Container{Image: "web:1", MemoryBytes: 1 << 20}
+			intent.Desired, intent.Replaces = model.DesiredRunning, existingID
+		}
+		states := func() (old, current model.ObservedState) {
+			for _, instance := range n.runtime.Of("web") {
+				if instance.RuntimeID == existingID {
+					old = instance.State
+				} else {
+					current = instance.State
+				}
+			}
+			return old, current
+		}
+		want := func(step string, wantedOld, wantedCurrent model.ObservedState) {
+			t.Helper()
+			time.Sleep(time.Minute)
+			if old, current := states(); old != wantedOld || current != wantedCurrent {
+				t.Fatalf("%s: the old container is %s and the new one %s", step, old, current)
+			}
+		}
+		n.want("web", replacing)
+		want("the new one starts", model.ObservedStopped, model.ObservedRunning)
+		n.runtime.Revive(existingID)
+		want("somebody starts the old one", model.ObservedRunning, model.ObservedStopped)
+		statuses, _ := n.engine.Statuses()
+		if status := statuses["web"]; !status.Blocked || status.Reason != model.ReasonReplacedRuns {
+			t.Errorf("the status is %+v", status)
+		}
+		n.runtime.Halt(existingID)
+		want("the old one stops", model.ObservedStopped, model.ObservedRunning)
+		n.want("web", func(intent *model.Intent) { replacing(intent); intent.Desired = model.DesiredRemoved })
+		time.Sleep(time.Minute)
+		n.want("web", func(intent *model.Intent) {
+			takeOver(intent)
+			intent.Desired, intent.Replaces = model.DesiredRunning, ""
+		})
+		time.Sleep(time.Minute)
+		n.wantExisting(model.ObservedRunning, "no")
+	})
+}

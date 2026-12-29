@@ -37,6 +37,7 @@ type Containers struct {
 	links        []runtime.Link
 	// runtimeVolumes holds the directories of the volumes that another tool created, by name.
 	runtimeVolumes map[string]string
+	settings       map[string]model.ContainerSettings
 
 	// IgnoreStop makes containers of these workloads ignore the stop signal.
 	IgnoreStop map[string]bool
@@ -77,8 +78,8 @@ func New() *Containers {
 		instances: map[string]*instance{}, names: map[string]string{},
 		images: map[string]bool{}, services: map[string]func(net.Conn){},
 		copies: map[string][]model.Volume{}, brokenCopies: map[string]int{},
-		runtimeVolumes: map[string]string{},
-		recorder:       newRecorder(), IgnoreStop: map[string]bool{}, AllowKill: map[string]bool{},
+		runtimeVolumes: map[string]string{}, settings: map[string]model.ContainerSettings{},
+		recorder: newRecorder(), IgnoreStop: map[string]bool{}, AllowKill: map[string]bool{},
 	}
 }
 
@@ -278,6 +279,17 @@ func (c *Containers) Build(ctx context.Context, request runtime.BuildRequest) (s
 // HasVolume implements runtime.Containers.
 func (c *Containers) HasVolume(_ context.Context, name string) (bool, error) {
 	return c.volumeDirectory(name) != "", nil
+}
+
+// Settings implements runtime.Containers.
+func (c *Containers) Settings(_ context.Context, id string) (model.ContainerSettings, error) {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	settings, found := c.settings[id]
+	if !found {
+		return settings, fmt.Errorf("%w: no such container of another tool", runtime.ErrRefused)
+	}
+	return settings, nil
 }
 
 func (c *Containers) volumeDirectory(name string) string {

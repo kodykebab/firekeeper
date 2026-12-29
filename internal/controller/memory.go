@@ -117,16 +117,25 @@ func (c *Controller) observedMemory(ctx context.Context, tx *store.Tx, nodeID st
 			unlimited = append(unlimited, observed.Workload.Key)
 		}
 	}
+	peaks, err := c.memoryPeaks(ctx, nodeID, unlimited)
+	for _, peak := range peaks {
+		total += peak
+	}
+	return total, err
+}
+
+// memoryPeaks returns the highest recorded use of each target. One without records is absent.
+func (c *Controller) memoryPeaks(ctx context.Context, nodeID string, targets []string) (map[string]int64, error) {
 	peaks, now := map[string]int64{}, time.Now()
 	for step, length := range map[time.Duration]time.Duration{metricstore.Hour: peakTime, metricstore.TenSeconds: time.Hour} {
 		// A small group keeps the answer below the limit of points.
-		for start := 0; start < len(unlimited); start += 50 {
+		for start := 0; start < len(targets); start += 50 {
 			series, err := c.metrics.Query(ctx, metricstore.Request{
-				NodeID: nodeID, Targets: unlimited[start:min(start+50, len(unlimited))], Names: []string{"memory.peak"},
+				NodeID: nodeID, Targets: targets[start:min(start+50, len(targets))], Names: []string{"memory.peak"},
 				From: now.Add(-length), To: now, Step: step,
 			}, now)
 			if err != nil {
-				return 0, err
+				return nil, err
 			}
 			for _, one := range series {
 				for _, point := range one.Points {
@@ -137,8 +146,5 @@ func (c *Controller) observedMemory(ctx context.Context, tx *store.Tx, nodeID st
 			}
 		}
 	}
-	for _, peak := range peaks {
-		total += peak
-	}
-	return total, nil
+	return peaks, nil
 }

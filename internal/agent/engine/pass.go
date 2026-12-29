@@ -75,7 +75,9 @@ type observation struct {
 	paused     model.Reason
 	pauses     int
 	containers map[string][]model.Instance
-	domains    map[string]domain
+	// replaced holds the IDs of the containers that run although a workload took their place.
+	replaced map[string]bool
+	domains  map[string]domain
 }
 
 func (e *Engine) observe(ctx context.Context, workloads []store.Workload) observation {
@@ -88,11 +90,14 @@ func (e *Engine) observe(ctx context.Context, workloads []store.Workload) observ
 	}
 	ctx, cancel := context.WithTimeout(ctx, listTimeout)
 	defer cancel()
-	existing, ids := map[string]model.Intent{}, []string{}
+	existing, replaced, ids := map[string]model.Intent{}, map[string]bool{}, []string{}
 	for _, workload := range workloads {
 		if workload.Intent.TakesOver() && !workload.Finished {
 			id := workload.Intent.Container.Existing.ID
 			existing[id], ids = workload.Intent, append(ids, id)
+		}
+		if id := workload.Intent.Replaces; id != "" && !workload.Finished {
+			replaced[id], ids = true, append(ids, id)
 		}
 	}
 	instances, err := e.containers.List(ctx, ids)
@@ -101,8 +106,12 @@ func (e *Engine) observe(ctx context.Context, workloads []store.Workload) observ
 		result.problem = model.ReasonRuntimeUnavailable
 		return result
 	}
-	result.containers = map[string][]model.Instance{}
+	result.containers, result.replaced = map[string][]model.Instance{}, map[string]bool{}
 	for _, instance := range instances {
+		if replaced[instance.RuntimeID] {
+			result.replaced[instance.RuntimeID] = planner.Active(instance)
+			continue
+		}
 		if intent, found := existing[instance.RuntimeID]; found {
 			instance.WorkloadID, instance.Authority, instance.Generation = intent.WorkloadID, e.authority, intent.InstanceGeneration()
 		}
@@ -121,7 +130,7 @@ func (e *Engine) inputs(ctx context.Context, workloads []store.Workload, holds m
 		intent := workload.Intent
 		input := planner.Input{
 			Now: seen.at, Intent: intent, Record: workload.Record, Fresh: seen.containers != nil,
-			Instances: seen.containers[intent.WorkloadID], ImageReady: workload.Digest != "" && !workload.ImageMissing,
+			Instances: seen.containers[intent.WorkloadID], ReplacedRuns: seen.replaced[intent.Replaces], ImageReady: workload.Digest != "" && !workload.ImageMissing,
 		}
 		if intent.IsVM() {
 			domain := seen.domains[intent.WorkloadID]

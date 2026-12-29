@@ -280,4 +280,10 @@ CREATE TABLE old_copies (
 ) STRICT;
 `, `
 ALTER TABLE volumes ADD COLUMN existing TEXT NOT NULL DEFAULT '';
+`, `
+-- the last time that containers of Firekeeper took the place of the existing ones in each stack
+CREATE TABLE conversions (
+	stack TEXT PRIMARY KEY REFERENCES stacks ON DELETE CASCADE,
+	content TEXT NOT NULL
+) STRICT;
 `}

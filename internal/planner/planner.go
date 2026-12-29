@@ -101,6 +101,8 @@ type Input struct {
 	// Still means that a backup copies the volumes, and KeepStopped that a restore changes them.
 	Still       bool
 	KeepStopped bool
+	// ReplacedRuns means that somebody started the container whose place this one took.
+	ReplacedRuns bool
 	// DomainProblem is the result of the checks before the first change of a VM.
 	DomainProblem string
 }

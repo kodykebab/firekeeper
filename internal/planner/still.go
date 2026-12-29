@@ -6,7 +6,7 @@ import "github.com/kodykebab/firekeeper/internal/model"
 func (in Input) holdStill() Decision {
 	for _, instance := range in.Instances {
 		switch {
-		case active([]model.Instance{instance}) == nil, in.Record.froze(instance):
+		case !Active(instance), in.Record.froze(instance):
 		case instance.State == model.ObservedRunning && in.Record.StopSent(instance):
 			return in.waitForStop(in.Record.StopSentAt)
 		case instance.State == model.ObservedRunning:
@@ -38,7 +38,7 @@ func (in Input) Quiet() bool {
 		return false
 	}
 	for _, instance := range in.Instances {
-		if active([]model.Instance{instance}) != nil && (in.KeepStopped || !in.Record.froze(instance)) {
+		if Active(instance) && (in.KeepStopped || !in.Record.froze(instance)) {
 			return false
 		}
 	}

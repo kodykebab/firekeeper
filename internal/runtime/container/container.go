@@ -184,6 +184,9 @@ func (d *Driver) Pull(ctx context.Context, image string) (string, error) {
 	if d.isBuilt(image) {
 		return image, d.pullBuilt(ctx, image)
 	}
+	if d.hasExact(ctx, image) {
+		return image, nil
+	}
 	response, err := d.client.ImagePull(ctx, image, client.ImagePullOptions{})
 	if err != nil {
 		return "", refused(err)
@@ -197,6 +200,19 @@ func (d *Driver) Pull(ctx context.Context, image string) (string, error) {
 		return "", err
 	}
 	return digest(image, details.RepoDigests)
+}
+
+// hasExact reports whether the host already has the image with this digest. No registry can have a newer one.
+func (d *Driver) hasExact(ctx context.Context, image string) bool {
+	named, err := reference.ParseNormalizedNamed(image)
+	if err != nil {
+		return false
+	}
+	if _, exact := named.(reference.Digested); !exact {
+		return false
+	}
+	_, err = d.client.ImageInspect(ctx, image)
+	return err == nil
 }
 
 // digest selects the digest that belongs to the repository of the image.

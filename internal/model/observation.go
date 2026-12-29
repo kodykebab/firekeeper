@@ -93,6 +93,7 @@ const (
 	ReasonDomainCrashed      Reason = "DOMAIN_CRASHED"
 	ReasonContainerMissing   Reason = "CONTAINER_MISSING"
 	ReasonContainerUnsafe    Reason = "CONTAINER_UNSAFE"
+	ReasonReplacedRuns       Reason = "REPLACED_RUNS"
 	ReasonUnexpectedState    Reason = "UNEXPECTED_STATE"
 	ReasonRuntimeUnavailable Reason = "RUNTIME_UNAVAILABLE"
 	ReasonStateUnwritable    Reason = "STATE_UNWRITABLE"

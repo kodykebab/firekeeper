@@ -1,10 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { CatalogService } from "../src/gen/firekeeper/v1/catalog_pb";
+import { BackupService } from "../src/gen/firekeeper/v1/backup_pb";
 import { ChannelService } from "../src/gen/firekeeper/v1/channel_pb";
 import { Connectivity } from "../src/gen/firekeeper/v1/common_pb";
 import { DiscoveryService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
-import { PlannedChange, StackService } from "../src/gen/firekeeper/v1/stack_pb";
+import { ConversionState, PlannedChange, StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { EventService, WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
 import { AccessService, IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
 import { clusterIn, lost, Refusal } from "./controller";
@@ -549,6 +550,60 @@ test("a move shows the new places before it starts", async ({ page }) => {
   await dialog.getByRole("button", { name: "Move", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(started).toBe("notes attic 3");
+});
+
+test("a conversion shows its plan first, and can go back", async ({ page }) => {
+  const controller = clusterIn("fresh");
+  const calls: string[] = [];
+  const problems = ["db: it is privileged"];
+  const stack = {
+    name: "shop", node: "arch", revision: 3n, workloads: [{ id: "w-db", stack: "shop", name: "db", node: "arch", existing: true }],
+    conversion: undefined as { state: ConversionState; oldContainers?: string[]; canUndo?: boolean; error?: string } | undefined,
+  };
+  controller
+    .on(StackService.method.get, () => ({ stack }))
+    .on(BackupService.method.listBackupTargets, () => ({ targets: [{ name: "usb" }, { name: "nas" }] }))
+    .on(StackService.method.planConversion, ({ backupTarget }) => {
+      calls.push(`plan ${backupTarget}`);
+      if (backupTarget === "usb") return { problems };
+      return { manifest: "name: shop\n", revision: 3n, notes: ["db: it had no memory limit, and gets 512 MiB now"], newSecrets: ["shop-db-password"], backedUp: ["data"] };
+    })
+    .on(StackService.method.startConversion, ({ stack: name, manifest, revision }) => {
+      calls.push(`start ${name} ${manifest.trim()} ${revision}`);
+      stack.conversion = { state: ConversionState.BACKING_UP };
+      return {};
+    })
+    .on(StackService.method.undoConversion, ({ stack: name }) => {
+      calls.push(`undo ${name}`);
+      stack.conversion = { state: ConversionState.FAILED, error: "db: CRASH_LOOP. The old containers run again" };
+      return {};
+    });
+  await controller.attach(page);
+  await page.goto("/stacks/shop");
+  await page.getByRole("button", { name: "Convert containers" }).click();
+  const dialog = page.getByRole("dialog");
+  const convert = dialog.getByRole("button", { name: "Convert", exact: true });
+  await expect(dialog.getByText("it is privileged")).toBeVisible();
+  await expect(convert).toBeDisabled();
+  await dialog.getByLabel("Backup target").selectOption("nas");
+  await expect(dialog.getByText("gets 512 MiB now")).toBeVisible();
+  await expect(dialog.getByText("shop-db-password")).toBeVisible();
+  await expect(dialog.getByLabel("New manifest")).toHaveText(/name: shop/);
+  await expectUsable(page);
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/convert.png` });
+  await convert.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("The old containers still run.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Convert containers" })).toHaveCount(0);
+
+  stack.conversion = { state: ConversionState.SUCCEEDED, oldContainers: ["shop-db-1"], canUndo: true };
+  await page.reload();
+  await expect(page.getByText("shop-db-1 (stopped)")).toBeVisible();
+  await page.getByRole("button", { name: "Undo conversion" }).click();
+  await dialog.getByRole("button", { name: "Go back" }).click();
+  await expect(page.getByText("The old containers run again")).toBeVisible();
+  await expectUsable(page);
+  expect(calls).toEqual(["plan usb", "plan nas", "start shop name: shop 3", "undo shop"]);
 });
 
 test("a compose file becomes a manifest to check", async ({ page }) => {

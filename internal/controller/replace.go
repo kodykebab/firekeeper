@@ -142,11 +142,11 @@ func (r *replacer) replace(ctx context.Context, tx *store.Tx, name string) (bool
 	})
 }
 
-// isBusy reports whether an update or a move of the stack is open.
+// isBusy reports whether an update, a move or a conversion of the stack is open.
 func isBusy(tx *store.Tx, name string) (bool, error) {
-	moving, err := isMoving(tx, name)
-	if err != nil || moving {
-		return moving, err
+	open, err := hasProcedure(tx, name)
+	if err != nil || open {
+		return open, err
 	}
 	return isUpdating(tx, name)
 }

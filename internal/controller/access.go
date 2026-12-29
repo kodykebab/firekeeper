@@ -106,6 +106,9 @@ var rules = map[string]rule{
 	pbconnect.StackServiceDraftImportProcedure:     {role: store.RoleViewer, scoped: true},
 	pbconnect.StackServicePlanMoveProcedure:        {role: store.RoleAdmin, scoped: true},
 	pbconnect.StackServiceStartMoveProcedure:       {role: store.RoleAdmin, scoped: true},
+	pbconnect.StackServicePlanConversionProcedure:  {role: store.RoleAdmin}, // they save secrets, as SecretService.Set does
+	pbconnect.StackServiceStartConversionProcedure: {role: store.RoleAdmin},
+	pbconnect.StackServiceUndoConversionProcedure:  {role: store.RoleAdmin},
 	pbconnect.CatalogServiceListProcedure:          {role: store.RoleViewer, scoped: true},
 	pbconnect.CatalogServiceListUpdatesProcedure:   {role: store.RoleViewer, scoped: true},
 	pbconnect.CatalogServiceStartUpdateProcedure:   {role: store.RoleAdmin, scoped: true},

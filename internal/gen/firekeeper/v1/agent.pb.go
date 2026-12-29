@@ -2316,11 +2316,14 @@ func (x *ObservedSet) GetKeys() []string {
 }
 
 type OpenStream struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	StreamId      string                 `protobuf:"bytes,1,opt,name=stream_id,json=streamId,proto3" json:"stream_id,omitempty"`
-	WorkloadId    string                 `protobuf:"bytes,2,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
-	Follow        bool                   `protobuf:"varint,3,opt,name=follow,proto3" json:"follow,omitempty"`
-	Tail          int32                  `protobuf:"varint,4,opt,name=tail,proto3" json:"tail,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	StreamId   string                 `protobuf:"bytes,1,opt,name=stream_id,json=streamId,proto3" json:"stream_id,omitempty"`
+	WorkloadId string                 `protobuf:"bytes,2,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
+	Follow     bool                   `protobuf:"varint,3,opt,name=follow,proto3" json:"follow,omitempty"`
+	Tail       int32                  `protobuf:"varint,4,opt,name=tail,proto3" json:"tail,omitempty"`
+	// Sends the settings of an existing container as JSON instead of its output. They contain the values of its
+	// environment, so the agent sends them only for a container that a person took over.
+	Settings      bool `protobuf:"varint,5,opt,name=settings,proto3" json:"settings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2381,6 +2384,13 @@ func (x *OpenStream) GetTail() int32 {
 		return x.Tail
 	}
 	return 0
+}
+
+func (x *OpenStream) GetSettings() bool {
+	if x != nil {
+		return x.Settings
+	}
+	return false
 }
 
 // SetMaintenance changes the maintenance hold, which the agent owns. The next report confirms it.
@@ -3672,14 +3682,15 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	"\bfrom_age\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\afromAge\x120\n" +
 	"\x06to_age\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x05toAge\"!\n" +
 	"\vObservedSet\x12\x12\n" +
-	"\x04keys\x18\x01 \x03(\tR\x04keys\"v\n" +
+	"\x04keys\x18\x01 \x03(\tR\x04keys\"\x92\x01\n" +
 	"\n" +
 	"OpenStream\x12\x1b\n" +
 	"\tstream_id\x18\x01 \x01(\tR\bstreamId\x12\x1f\n" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +
 	"workloadId\x12\x16\n" +
 	"\x06follow\x18\x03 \x01(\bR\x06follow\x12\x12\n" +
-	"\x04tail\x18\x04 \x01(\x05R\x04tail\"$\n" +
+	"\x04tail\x18\x04 \x01(\x05R\x04tail\x12\x1a\n" +
+	"\bsettings\x18\x05 \x01(\bR\bsettings\"$\n" +
 	"\x0eSetMaintenance\x12\x12\n" +
 	"\x04hold\x18\x01 \x01(\bR\x04hold\"~\n" +
 	"\tKeepAwake\x12\x1f\n" +

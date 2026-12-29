@@ -69,6 +69,30 @@ func (c *Containers) AddExisting(container model.Instance) {
 	c.names[container.RuntimeID] = container.RuntimeID
 }
 
+// Revive starts a stopped container that another tool created, as that tool would.
+func (c *Containers) Revive(id string) {
+	c.mutex.Lock()
+	target := c.instances[id]
+	target.State, target.RawState, target.StartedAt = model.ObservedRunning, "running", time.Now()
+	c.mutex.Unlock()
+	c.signal()
+}
+
+// Halt stops a container that another tool created, as that tool would.
+func (c *Containers) Halt(id string) {
+	c.mutex.Lock()
+	c.instances[id].exit()
+	c.mutex.Unlock()
+	c.signal()
+}
+
+// SetSettings says how another tool configured a container.
+func (c *Containers) SetSettings(settings model.ContainerSettings) {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	c.settings[settings.ID] = settings
+}
+
 // AddVolume adds a volume that another tool created.
 func (c *Containers) AddVolume(name, directory string) {
 	c.mutex.Lock()

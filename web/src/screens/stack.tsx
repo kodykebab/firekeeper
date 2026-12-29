@@ -8,6 +8,7 @@ import { Loaded, Notice, useLive } from "../live";
 import { Confirm, Facts, RouteLink, Rows, Screen, Section, useAction } from "../parts";
 import { WorkloadState } from "../status";
 import { backupsPath } from "./backups";
+import { ConversionNotice, ConvertStack } from "./convert";
 import { MoveNotice, MoveStack } from "./move";
 import { Previews } from "./previews";
 import { targetOf, workloadPath } from "./workload";
@@ -29,6 +30,7 @@ export function StackScreen() {
         {(stack) => (
           <>
             <MoveNotice move={stack.move} />
+            <ConversionNotice conversion={stack.conversion} />
             <OldCopies workloads={stack.workloads} />
             <WorkloadList list={stack.workloads} receivedAt={live.receivedAt} refresh={live.refresh} />
             <Section title="Volumes" action={<Link to={backupsPath(name)}>Backups</Link>}>
@@ -64,6 +66,7 @@ export function StackScreen() {
               title="Details"
               action={
                 <>
+                  <ConvertStack stack={stack} refresh={live.refresh} />
                   <MoveStack stack={stack} refresh={live.refresh} />
                   <RemoveStack name={name} revision={stack.revision} />
                 </>
@@ -76,6 +79,7 @@ export function StackScreen() {
                   ["Revision", String(stack.revision)],
                   ["Preview of", stack.previewOf && <Link to={`/stacks/${stack.previewOf}`}>{stack.previewOf}</Link>],
                   ["Old data", !!stack.move?.oldDirectories.length && `${stack.move.oldDirectories.join(", ")} on ${stack.move.from}`],
+                  ["Old containers", !!stack.conversion?.oldContainers.length && `${stack.conversion.oldContainers.join(", ")} (stopped). Delete them when the new ones work.`],
                 ]}
               />
             </Section>

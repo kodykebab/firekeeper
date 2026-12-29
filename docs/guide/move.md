@@ -25,7 +25,8 @@ Nobody can change the stack during the move.
 
 ## What cannot move
 
-- A VM, and a [container that Firekeeper took over](adopt.md)
+- A VM
+- A container that Firekeeper took over, until you [turn it into a normal one](adopt.md#turn-them-into-normal-stacks)
 - An app that was built for another kind of processor
 - A volume that the backups leave out. It starts empty on the new node
 

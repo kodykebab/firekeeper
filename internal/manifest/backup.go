@@ -36,6 +36,11 @@ type workloadBackup struct {
 	Dump []string `yaml:"dump"`
 }
 
+// DefaultBackup returns the policy of a manifest that names only the target.
+func DefaultBackup(target string) model.BackupPolicy {
+	return model.BackupPolicy{Target: target, At: defaultBackupTime, Keep: defaultKeep, FreezeLimit: model.Duration(defaultFreezeLimit)}
+}
+
 func (d document) backupPolicy() (*model.BackupPolicy, error) {
 	var dumps map[string][]string
 	for name, workload := range d.Workloads {
@@ -57,16 +62,14 @@ func (d document) backupPolicy() (*model.BackupPolicy, error) {
 	if d.Backup == nil {
 		return nil, nil
 	}
-	policy := model.BackupPolicy{
-		Target: d.Backup.Target, At: d.Backup.At, Exclude: slices.Sorted(slices.Values(d.Backup.Exclude)),
-		Keep: defaultKeep, FreezeLimit: model.Duration(d.Backup.FreezeLimit), Dumps: dumps,
-		SkipCheck: d.Backup.Check != nil && !*d.Backup.Check,
+	policy := DefaultBackup(d.Backup.Target)
+	policy.Exclude, policy.Dumps = slices.Sorted(slices.Values(d.Backup.Exclude)), dumps
+	policy.SkipCheck = d.Backup.Check != nil && !*d.Backup.Check
+	if d.Backup.At != "" {
+		policy.At = d.Backup.At
 	}
-	if policy.At == "" {
-		policy.At = defaultBackupTime
-	}
-	if policy.FreezeLimit == 0 {
-		policy.FreezeLimit = model.Duration(defaultFreezeLimit)
+	if d.Backup.FreezeLimit != 0 {
+		policy.FreezeLimit = model.Duration(d.Backup.FreezeLimit)
 	}
 	if d.Backup.Keep != nil {
 		policy.Keep = model.Keep(*d.Backup.Keep)

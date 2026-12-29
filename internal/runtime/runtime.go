@@ -49,6 +49,8 @@ type Containers interface {
 	Build(ctx context.Context, request BuildRequest) (digest string, err error)
 	// HasVolume reports whether the runtime has a volume with this name. The start of a container would create it empty.
 	HasVolume(ctx context.Context, name string) (bool, error)
+	// Settings reads how another tool configured a container, with the values of its environment. It changes nothing.
+	Settings(ctx context.Context, id string) (model.ContainerSettings, error)
 	// RunHelper runs a command of the agent in a container of its own until it ends. The end of the context also ends it.
 	RunHelper(ctx context.Context, request HelperRequest) error
 	// KeepLinks makes the helper containers match the links, and connects the running containers of their stacks to them.

@@ -140,13 +140,15 @@ interface ConfirmProps {
   confirm: string;
   danger?: boolean;
   disabled?: boolean;
+  /** False while the dialog cannot act yet. */
+  ready?: boolean;
   kind?: "ghost" | "tertiary" | "danger--ghost" | "primary";
   action: () => Promise<unknown>;
   done: () => void;
 }
 
 /** A button that asks before it acts. It stays open when the action fails. */
-export function Confirm({ label, title, children, confirm, danger, disabled, kind = "ghost", action, done }: ConfirmProps) {
+export function Confirm({ label, title, children, confirm, danger, disabled, ready = true, kind = "ghost", action, done }: ConfirmProps) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const { run, running, status } = useAction(done);
@@ -166,7 +168,7 @@ export function Confirm({ label, title, children, confirm, danger, disabled, kin
           modalHeading={title}
           primaryButtonText={confirm}
           secondaryButtonText="Cancel"
-          primaryButtonDisabled={running}
+          primaryButtonDisabled={running || !ready}
           onRequestClose={close}
           onRequestSubmit={async () => (await run(confirm, action)) && close()}
         >

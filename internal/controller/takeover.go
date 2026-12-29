@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -86,12 +87,7 @@ func takeovers(stack string, containers []model.Discovered, present []store.Work
 	}
 	var result []store.Workload
 	for _, container := range containers {
-		base := workloadNameOf(container)
-		name := base
-		for number := 2; used[name]; number++ {
-			suffix := fmt.Sprintf("-%d", number)
-			name = strings.TrimRight(base[:min(len(base), maximumWorkloadName-len(suffix))], "-") + suffix
-		}
+		name := freeName(workloadNameOf(container), maximumWorkloadName, func(name string) bool { return used[name] })
 		used[name] = true
 		desired := model.DesiredRunning
 		if container.State == model.ObservedStopped || container.State == model.ObservedCreated {
@@ -103,6 +99,16 @@ func takeovers(stack string, containers []model.Discovered, present []store.Work
 		}})
 	}
 	return result
+}
+
+// freeName adds a number to a name that is in use.
+func freeName(base string, maximum int, used func(name string) bool) string {
+	name := base
+	for number := 2; used(name); number++ {
+		suffix := fmt.Sprintf("-%d", number)
+		name = strings.TrimRight(base[:min(len(base), maximum-len(suffix))], "-") + suffix
+	}
+	return name
 }
 
 func stackNameOf(containers []model.Discovered) string {
@@ -153,11 +159,12 @@ func (c plannedChange) takesPolicy() string {
 	return c.intent.Container.Existing.RestartPolicy
 }
 
-// checkTakeovers refuses two workloads with one container. One that is still being given back counts too.
+// checkTakeovers refuses two workloads with one container. One that is still being given back counts too, and one whose
+// place a new container took, because both have the same data.
 func (p *stackPlan) checkTakeovers(others []store.Workload) error {
 	owners := map[string]model.Intent{}
 	for _, other := range others {
-		if id := takeoverID(other.Intent); id != "" {
+		if id := cmp.Or(takeoverID(other.Intent), other.Intent.Replaces); id != "" {
 			owners[id] = other.Intent
 		}
 	}

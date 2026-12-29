@@ -21,12 +21,17 @@ const (
 func (s *session) openLogs(ctx context.Context, request *pb.OpenStream) {
 	session := ctx
 	ctx, cancel := context.WithCancel(ctx)
-	refusal := ""
+	refusal, existing := "", ""
 	statuses, _ := s.engine.Statuses()
 	status := statuses[request.GetWorkloadId()]
 	// After a failed update, a person looks for the reason and not for the old version.
 	container := cmp.Or(status.FailedID, status.Instance.RuntimeID)
+	if request.GetSettings() {
+		existing = s.existingContainer(ctx, request.GetWorkloadId())
+	}
 	switch {
+	case request.GetSettings() && existing == "":
+		refusal = "the workload is no existing container"
 	case len(s.logs) >= maximumLogStreams:
 		refusal = "the agent already sends four log streams"
 	case container == "" && !s.observer.Observes(request.GetWorkloadId()):
@@ -36,7 +41,7 @@ func (s *session) openLogs(ctx context.Context, request *pb.OpenStream) {
 	}
 	go func() {
 		defer cancel()
-		if err := s.sendLogs(ctx, request, container, refusal); err != nil && ctx.Err() == nil {
+		if err := s.sendLogs(ctx, request, cmp.Or(existing, container), refusal); err != nil && ctx.Err() == nil {
 			s.log.Warn("a log stream ended", "error", err)
 		}
 		if refusal == "" {
@@ -54,7 +59,10 @@ func (s *session) sendLogs(ctx context.Context, request *pb.OpenStream, containe
 	last := &pb.SendStreamRequest{StreamId: request.GetStreamId(), Error: refusal}
 	if refusal == "" {
 		read := s.containers.Logs
-		if container == "" {
+		switch {
+		case request.GetSettings():
+			read = s.settings
+		case container == "":
 			container, read = request.GetWorkloadId(), s.observer.Logs
 		}
 		err := read(ctx, container, request.GetFollow(), int(request.GetTail()), output, errorWriter{output})

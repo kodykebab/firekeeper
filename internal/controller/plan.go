@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -87,7 +88,7 @@ func (c *Controller) planOn(ctx context.Context, tx *store.Tx, wanted manifest.S
 		return stackPlan{}, err
 	}
 	plan.revision = saved.Revision
-	if err := checkMove(tx, wanted.Name); err != nil {
+	if err := checkProcedures(tx, wanted.Name); err != nil {
 		return stackPlan{}, err
 	}
 	if saved.Revision > 0 && saved.NodeID != node.ID {
@@ -260,11 +261,11 @@ func planWorkload(existing map[string]model.Intent, wanted manifest.Workload, pu
 	if err := checkVMChange(old, intent); err != nil {
 		return plannedChange{}, err
 	}
-	if takeoverID(old) != takeoverID(intent) {
-		return plannedChange{}, invalid("%s/%s cannot change to or from an existing container. Run `fk rm %s/%s` first", intent.Stack, intent.Name, intent.Stack, intent.Name)
+	if id := takeoverID(old); id != takeoverID(intent) && (id == "" || id != intent.Replaces) {
+		return plannedChange{}, invalid("%s/%s cannot change to or from an existing container. Run `fk convert %s` to get new containers in the place of the existing ones", intent.Stack, intent.Name, intent.Stack)
 	}
 	intent.WorkloadID, intent.Generation, intent.Restart = old.WorkloadID, old.Generation, old.Restart
-	intent.ContainerGeneration = old.ContainerGeneration
+	intent.ContainerGeneration, intent.Replaces = old.ContainerGeneration, cmp.Or(intent.Replaces, old.Replaces)
 	if !wanted.StateSet {
 		intent.Desired = old.Desired
 	}

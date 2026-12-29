@@ -276,6 +276,9 @@ message OpenStream {
   string workload_id = 2;
   bool follow = 3;
   int32 tail = 4;
+  // Sends the settings of an existing container as JSON instead of its output. They contain the values of its
+  // environment, so the agent sends them only for a container that a person took over.
+  bool settings = 5;
 }
 
 // SetMaintenance changes the maintenance hold, which the agent owns. The next report confirms it.

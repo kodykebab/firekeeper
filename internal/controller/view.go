@@ -146,6 +146,7 @@ var advice = map[model.Reason]string{
 	model.ReasonDomainCrashed:    "Check the VM on its host. Shut it off there, then run `fk retry`.",
 	model.ReasonContainerMissing: "Create the container again and take it over, or run `fk rm`.",
 	model.ReasonContainerUnsafe:  "Change the container or the manifest as the detail says, or run `fk rm`.",
+	model.ReasonReplacedRuns:     "Stop the old container on its host. Then this one starts by itself.",
 	model.ReasonUnexpectedState:  "Check the workload on its host.",
 	model.ReasonVersionFailed:    "Read the logs, then deploy or apply a corrected version. `fk rollback` goes back to the image before.",
 	model.ReasonNotDeployed:      "Run `fk deploy` with the source of the app.",

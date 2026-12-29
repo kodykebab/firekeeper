@@ -86,8 +86,8 @@ func (s *agentSession) observe(tx *store.Tx, workload store.Workload, status mod
 	if intent.Desired != model.DesiredRemoved || !status.Converged {
 		return nil
 	}
-	// The other node needs a workload that moves.
-	if moving, err := isMoving(tx, intent.Stack); err != nil || moving {
+	// A move and a conversion still need the workload.
+	if open, err := hasProcedure(tx, intent.Stack); err != nil || open {
 		return err
 	}
 	return tx.DeleteWorkload(intent)

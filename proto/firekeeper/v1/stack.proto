@@ -19,6 +19,13 @@ service StackService {
   rpc PlanMove(PlanMoveRequest) returns (PlanMoveResponse);
   // StartMove takes the stack and its data to another node. The stack returns to its node when this fails.
   rpc StartMove(StartMoveRequest) returns (StartMoveResponse);
+  // PlanConversion writes a manifest with containers of Firekeeper in the place of the existing ones. It changes nothing.
+  rpc PlanConversion(PlanConversionRequest) returns (PlanConversionResponse);
+  // StartConversion makes a backup, stops the existing containers and starts new ones with the same data. The old ones
+  // start again when this fails.
+  rpc StartConversion(StartConversionRequest) returns (StartConversionResponse);
+  // UndoConversion starts the old containers again, with the present data.
+  rpc UndoConversion(UndoConversionRequest) returns (UndoConversionResponse);
 }
 
 enum PlannedChange {
@@ -116,6 +123,8 @@ message Stack {
   string previews_problem = 11;
   // Another node starts the stack when its node is lost.
   bool replace_on_unreachable = 12;
+  // The last conversion of existing containers. Not set when there was none.
+  Conversion conversion = 13;
 }
 
 // Preview is a copy of a stack that runs the code of a pull request.
@@ -186,6 +195,67 @@ message StartMoveRequest {
 }
 
 message StartMoveResponse {}
+
+enum ConversionState {
+  CONVERSION_STATE_UNSPECIFIED = 0;
+  // The old containers still run.
+  CONVERSION_STATE_BACKING_UP = 1;
+  CONVERSION_STATE_STOPPING = 2;
+  CONVERSION_STATE_STARTING = 3;
+  CONVERSION_STATE_RETURNING = 4;
+  CONVERSION_STATE_SUCCEEDED = 5;
+  CONVERSION_STATE_FAILED = 6;
+  // A person went back to the old containers.
+  CONVERSION_STATE_UNDONE = 7;
+}
+
+message Conversion {
+  ConversionState state = 1;
+  string error = 2;
+  google.protobuf.Timestamp changed_at = 3;
+  // The names of the old containers that still exist. Set after a success.
+  repeated string old_containers = 4;
+  bool can_undo = 5;
+}
+
+message PlanConversionRequest {
+  string stack = 1;
+  // Empty takes the only backup target.
+  string backup_target = 2;
+  // Empty writes a manifest. Otherwise the plan checks this one.
+  string manifest = 3;
+}
+
+message PlanConversionResponse {
+  string manifest = 1;
+  uint64 revision = 2;
+  // Why the stack cannot change. The other fields are empty then.
+  repeated string problems = 3;
+  // What the new containers do differently.
+  repeated string notes = 4;
+  repeated string warnings = 5;
+  // The names of the secrets that the start creates from the settings of the old containers.
+  repeated string new_secrets = 6;
+  // The names of the volumes in the backup. The start makes no backup when this is empty.
+  repeated string backed_up = 7;
+}
+
+message StartConversionRequest {
+  Change change = 1;
+  string stack = 2;
+  string manifest = 3;
+  uint64 revision = 4;
+}
+
+message StartConversionResponse {}
+
+message UndoConversionRequest {
+  Change change = 1;
+  string stack = 2;
+  uint64 revision = 3;
+}
+
+message UndoConversionResponse {}
 
 message Volume {
   string name = 1;

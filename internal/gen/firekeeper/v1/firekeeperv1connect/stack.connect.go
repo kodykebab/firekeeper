@@ -52,6 +52,15 @@ const (
 	StackServicePlanMoveProcedure = "/firekeeper.v1.StackService/PlanMove"
 	// StackServiceStartMoveProcedure is the fully-qualified name of the StackService's StartMove RPC.
 	StackServiceStartMoveProcedure = "/firekeeper.v1.StackService/StartMove"
+	// StackServicePlanConversionProcedure is the fully-qualified name of the StackService's
+	// PlanConversion RPC.
+	StackServicePlanConversionProcedure = "/firekeeper.v1.StackService/PlanConversion"
+	// StackServiceStartConversionProcedure is the fully-qualified name of the StackService's
+	// StartConversion RPC.
+	StackServiceStartConversionProcedure = "/firekeeper.v1.StackService/StartConversion"
+	// StackServiceUndoConversionProcedure is the fully-qualified name of the StackService's
+	// UndoConversion RPC.
+	StackServiceUndoConversionProcedure = "/firekeeper.v1.StackService/UndoConversion"
 )
 
 // StackServiceClient is a client for the firekeeper.v1.StackService service.
@@ -67,6 +76,13 @@ type StackServiceClient interface {
 	PlanMove(context.Context, *connect.Request[v1.PlanMoveRequest]) (*connect.Response[v1.PlanMoveResponse], error)
 	// StartMove takes the stack and its data to another node. The stack returns to its node when this fails.
 	StartMove(context.Context, *connect.Request[v1.StartMoveRequest]) (*connect.Response[v1.StartMoveResponse], error)
+	// PlanConversion writes a manifest with containers of Firekeeper in the place of the existing ones. It changes nothing.
+	PlanConversion(context.Context, *connect.Request[v1.PlanConversionRequest]) (*connect.Response[v1.PlanConversionResponse], error)
+	// StartConversion makes a backup, stops the existing containers and starts new ones with the same data. The old ones
+	// start again when this fails.
+	StartConversion(context.Context, *connect.Request[v1.StartConversionRequest]) (*connect.Response[v1.StartConversionResponse], error)
+	// UndoConversion starts the old containers again, with the present data.
+	UndoConversion(context.Context, *connect.Request[v1.UndoConversionRequest]) (*connect.Response[v1.UndoConversionResponse], error)
 }
 
 // NewStackServiceClient constructs a client for the firekeeper.v1.StackService service. By default,
@@ -134,20 +150,41 @@ func NewStackServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(stackServiceMethods.ByName("StartMove")),
 			connect.WithClientOptions(opts...),
 		),
+		planConversion: connect.NewClient[v1.PlanConversionRequest, v1.PlanConversionResponse](
+			httpClient,
+			baseURL+StackServicePlanConversionProcedure,
+			connect.WithSchema(stackServiceMethods.ByName("PlanConversion")),
+			connect.WithClientOptions(opts...),
+		),
+		startConversion: connect.NewClient[v1.StartConversionRequest, v1.StartConversionResponse](
+			httpClient,
+			baseURL+StackServiceStartConversionProcedure,
+			connect.WithSchema(stackServiceMethods.ByName("StartConversion")),
+			connect.WithClientOptions(opts...),
+		),
+		undoConversion: connect.NewClient[v1.UndoConversionRequest, v1.UndoConversionResponse](
+			httpClient,
+			baseURL+StackServiceUndoConversionProcedure,
+			connect.WithSchema(stackServiceMethods.ByName("UndoConversion")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // stackServiceClient implements StackServiceClient.
 type stackServiceClient struct {
-	plan        *connect.Client[v1.PlanRequest, v1.PlanResponse]
-	apply       *connect.Client[v1.ApplyRequest, v1.ApplyResponse]
-	remove      *connect.Client[v1.RemoveRequest, v1.RemoveResponse]
-	get         *connect.Client[v1.StackServiceGetRequest, v1.StackServiceGetResponse]
-	list        *connect.Client[v1.StackServiceListRequest, v1.StackServiceListResponse]
-	export      *connect.Client[v1.ExportRequest, v1.ExportResponse]
-	draftImport *connect.Client[v1.DraftImportRequest, v1.DraftImportResponse]
-	planMove    *connect.Client[v1.PlanMoveRequest, v1.PlanMoveResponse]
-	startMove   *connect.Client[v1.StartMoveRequest, v1.StartMoveResponse]
+	plan            *connect.Client[v1.PlanRequest, v1.PlanResponse]
+	apply           *connect.Client[v1.ApplyRequest, v1.ApplyResponse]
+	remove          *connect.Client[v1.RemoveRequest, v1.RemoveResponse]
+	get             *connect.Client[v1.StackServiceGetRequest, v1.StackServiceGetResponse]
+	list            *connect.Client[v1.StackServiceListRequest, v1.StackServiceListResponse]
+	export          *connect.Client[v1.ExportRequest, v1.ExportResponse]
+	draftImport     *connect.Client[v1.DraftImportRequest, v1.DraftImportResponse]
+	planMove        *connect.Client[v1.PlanMoveRequest, v1.PlanMoveResponse]
+	startMove       *connect.Client[v1.StartMoveRequest, v1.StartMoveResponse]
+	planConversion  *connect.Client[v1.PlanConversionRequest, v1.PlanConversionResponse]
+	startConversion *connect.Client[v1.StartConversionRequest, v1.StartConversionResponse]
+	undoConversion  *connect.Client[v1.UndoConversionRequest, v1.UndoConversionResponse]
 }
 
 // Plan calls firekeeper.v1.StackService.Plan.
@@ -195,6 +232,21 @@ func (c *stackServiceClient) StartMove(ctx context.Context, req *connect.Request
 	return c.startMove.CallUnary(ctx, req)
 }
 
+// PlanConversion calls firekeeper.v1.StackService.PlanConversion.
+func (c *stackServiceClient) PlanConversion(ctx context.Context, req *connect.Request[v1.PlanConversionRequest]) (*connect.Response[v1.PlanConversionResponse], error) {
+	return c.planConversion.CallUnary(ctx, req)
+}
+
+// StartConversion calls firekeeper.v1.StackService.StartConversion.
+func (c *stackServiceClient) StartConversion(ctx context.Context, req *connect.Request[v1.StartConversionRequest]) (*connect.Response[v1.StartConversionResponse], error) {
+	return c.startConversion.CallUnary(ctx, req)
+}
+
+// UndoConversion calls firekeeper.v1.StackService.UndoConversion.
+func (c *stackServiceClient) UndoConversion(ctx context.Context, req *connect.Request[v1.UndoConversionRequest]) (*connect.Response[v1.UndoConversionResponse], error) {
+	return c.undoConversion.CallUnary(ctx, req)
+}
+
 // StackServiceHandler is an implementation of the firekeeper.v1.StackService service.
 type StackServiceHandler interface {
 	Plan(context.Context, *connect.Request[v1.PlanRequest]) (*connect.Response[v1.PlanResponse], error)
@@ -208,6 +260,13 @@ type StackServiceHandler interface {
 	PlanMove(context.Context, *connect.Request[v1.PlanMoveRequest]) (*connect.Response[v1.PlanMoveResponse], error)
 	// StartMove takes the stack and its data to another node. The stack returns to its node when this fails.
 	StartMove(context.Context, *connect.Request[v1.StartMoveRequest]) (*connect.Response[v1.StartMoveResponse], error)
+	// PlanConversion writes a manifest with containers of Firekeeper in the place of the existing ones. It changes nothing.
+	PlanConversion(context.Context, *connect.Request[v1.PlanConversionRequest]) (*connect.Response[v1.PlanConversionResponse], error)
+	// StartConversion makes a backup, stops the existing containers and starts new ones with the same data. The old ones
+	// start again when this fails.
+	StartConversion(context.Context, *connect.Request[v1.StartConversionRequest]) (*connect.Response[v1.StartConversionResponse], error)
+	// UndoConversion starts the old containers again, with the present data.
+	UndoConversion(context.Context, *connect.Request[v1.UndoConversionRequest]) (*connect.Response[v1.UndoConversionResponse], error)
 }
 
 // NewStackServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -271,6 +330,24 @@ func NewStackServiceHandler(svc StackServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(stackServiceMethods.ByName("StartMove")),
 		connect.WithHandlerOptions(opts...),
 	)
+	stackServicePlanConversionHandler := connect.NewUnaryHandler(
+		StackServicePlanConversionProcedure,
+		svc.PlanConversion,
+		connect.WithSchema(stackServiceMethods.ByName("PlanConversion")),
+		connect.WithHandlerOptions(opts...),
+	)
+	stackServiceStartConversionHandler := connect.NewUnaryHandler(
+		StackServiceStartConversionProcedure,
+		svc.StartConversion,
+		connect.WithSchema(stackServiceMethods.ByName("StartConversion")),
+		connect.WithHandlerOptions(opts...),
+	)
+	stackServiceUndoConversionHandler := connect.NewUnaryHandler(
+		StackServiceUndoConversionProcedure,
+		svc.UndoConversion,
+		connect.WithSchema(stackServiceMethods.ByName("UndoConversion")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/firekeeper.v1.StackService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case StackServicePlanProcedure:
@@ -291,6 +368,12 @@ func NewStackServiceHandler(svc StackServiceHandler, opts ...connect.HandlerOpti
 			stackServicePlanMoveHandler.ServeHTTP(w, r)
 		case StackServiceStartMoveProcedure:
 			stackServiceStartMoveHandler.ServeHTTP(w, r)
+		case StackServicePlanConversionProcedure:
+			stackServicePlanConversionHandler.ServeHTTP(w, r)
+		case StackServiceStartConversionProcedure:
+			stackServiceStartConversionHandler.ServeHTTP(w, r)
+		case StackServiceUndoConversionProcedure:
+			stackServiceUndoConversionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -334,4 +417,16 @@ func (UnimplementedStackServiceHandler) PlanMove(context.Context, *connect.Reque
 
 func (UnimplementedStackServiceHandler) StartMove(context.Context, *connect.Request[v1.StartMoveRequest]) (*connect.Response[v1.StartMoveResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.StackService.StartMove is not implemented"))
+}
+
+func (UnimplementedStackServiceHandler) PlanConversion(context.Context, *connect.Request[v1.PlanConversionRequest]) (*connect.Response[v1.PlanConversionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.StackService.PlanConversion is not implemented"))
+}
+
+func (UnimplementedStackServiceHandler) StartConversion(context.Context, *connect.Request[v1.StartConversionRequest]) (*connect.Response[v1.StartConversionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.StackService.StartConversion is not implemented"))
+}
+
+func (UnimplementedStackServiceHandler) UndoConversion(context.Context, *connect.Request[v1.UndoConversionRequest]) (*connect.Response[v1.UndoConversionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.StackService.UndoConversion is not implemented"))
 }

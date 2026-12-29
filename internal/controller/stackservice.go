@@ -180,7 +180,7 @@ func (c *Controller) stack(ctx context.Context, tx *store.Tx, name string, role 
 		return stack, store.Node{}, nil, err
 	}
 	if role != store.RoleViewer {
-		if err := checkMove(tx, stack.Name); err != nil {
+		if err := checkProcedures(tx, stack.Name); err != nil {
 			return stack, store.Node{}, nil, err
 		}
 	}
@@ -215,6 +215,9 @@ func (s stackService) view(ctx context.Context, tx *store.Tx, name string) (*pb.
 		return nil, err
 	}
 	if view.Previews, view.PreviewOf, err = s.previewViews(tx, name, facts); err != nil {
+		return nil, err
+	}
+	if view.Conversion, err = s.conversionView(tx, stack, workloads); err != nil {
 		return nil, err
 	}
 	view.Move, err = moveView(tx, name)

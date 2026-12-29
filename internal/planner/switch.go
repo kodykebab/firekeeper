@@ -82,7 +82,7 @@ func (in Input) kept(older []model.Instance) *model.Instance {
 // keepOlder stops the failed container and keeps the older one running, also after a crash or a boot.
 // The failed container stays for its log.
 func (in Input) keepOlder(failed *model.Instance, kept model.Instance) Decision {
-	if failed != nil && active([]model.Instance{*failed}) != nil {
+	if failed != nil && Active(*failed) {
 		return in.stopActive(*failed)
 	}
 	if kept.State == model.ObservedRunning {

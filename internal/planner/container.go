@@ -30,6 +30,9 @@ func decideContainer(in Input) Decision {
 	}
 	switch in.Intent.Desired {
 	case model.DesiredRunning:
+		if in.ReplacedRuns {
+			return in.yield()
+		}
 		return in.runContainer(current, older)
 	case model.DesiredStopped:
 		return in.stopContainers(false)
@@ -88,6 +91,14 @@ func (in Input) runContainer(current *model.Instance, older []model.Instance) De
 		return in.stopActive(*running)
 	}
 	return in.start(ActionStart, current.RuntimeID)
+}
+
+// yield leaves the data to the replaced container. Firekeeper gave it up, so it stops only its own one.
+func (in Input) yield() Decision {
+	if decision := in.stopContainers(false); decision.Action != ActionNone {
+		return decision
+	}
+	return block(model.ReasonReplacedRuns, "the old container runs again, and both use the same data")
 }
 
 // replace stops the old container only when the new one can be created at once.
@@ -242,6 +253,9 @@ func (in Input) waitForSettledState(instance model.Instance) (Decision, bool) {
 	}
 	return block(model.ReasonUnexpectedState, instance.RawState), true
 }
+
+// Active reports whether the container still holds processes.
+func Active(instance model.Instance) bool { return active([]model.Instance{instance}) != nil }
 
 // active returns the first instance that still holds processes, or nil.
 func active(instances []model.Instance) *model.Instance {

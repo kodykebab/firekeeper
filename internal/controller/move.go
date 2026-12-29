@@ -24,10 +24,27 @@ func isMoving(tx *store.Tx, stack string) (bool, error) {
 	return !move.Finished(), err
 }
 
-func checkMove(tx *store.Tx, stack string) error {
+// hasProcedure reports whether the controller itself changes the stack now, step by step.
+func hasProcedure(tx *store.Tx, stack string) (bool, error) {
+	err := checkProcedures(tx, stack)
+	if connect.CodeOf(err) == connect.CodeFailedPrecondition {
+		return true, nil
+	}
+	return false, err
+}
+
+// checkProcedures refuses a change by anybody else.
+func checkProcedures(tx *store.Tx, stack string) error {
 	moving, err := isMoving(tx, stack)
-	if err == nil && moving {
-		err = connect.NewError(connect.CodeFailedPrecondition, errors.New("the stack "+stack+" is moving to another node. Wait until it is there"))
+	if err != nil {
+		return err
+	}
+	if moving {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("the stack "+stack+" is moving to another node. Wait until it is there"))
+	}
+	converting, err := isConverting(tx, stack)
+	if err == nil && converting {
+		err = connect.NewError(connect.CodeFailedPrecondition, errors.New("the stack "+stack+" gets new containers in the place of its existing ones. Wait until they run"))
 	}
 	return err
 }

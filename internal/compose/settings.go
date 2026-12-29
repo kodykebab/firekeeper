@@ -56,10 +56,15 @@ func (c *converter) addEnvironment(container *model.Container, workload string, 
 	return nil
 }
 
+// IsSecret reports whether the variable looks like a secret.
+func IsSecret(name, text string) bool {
+	secret := secretVariable.MatchString(name) && !strings.HasSuffix(name, "_FILE") && !strings.HasPrefix(text, "/")
+	return text != "" && (secret || secretAddress.MatchString(text))
+}
+
 // value turns what looks like a secret into a reference. Two variables with the same value share one secret.
 func (c *converter) value(workload, name, text string) model.Value {
-	secret := secretVariable.MatchString(name) && !strings.HasSuffix(name, "_FILE") && !strings.HasPrefix(text, "/")
-	if text == "" || !secret && !secretAddress.MatchString(text) {
+	if !IsSecret(name, text) {
 		return model.Value{Text: text}
 	}
 	for _, known := range slices.Sorted(maps.Keys(c.draft.Secrets)) {
@@ -67,13 +72,14 @@ func (c *converter) value(workload, name, text string) model.Value {
 			return model.Value{Secret: known}
 		}
 	}
-	reference := c.secretName(workload, name)
+	reference := SecretName(c.stack.Name, workload, name)
 	c.draft.Secrets[reference] = text
 	return model.Value{Secret: reference}
 }
 
-func (c *converter) secretName(workload, name string) string {
-	joined := c.stack.Name + "-" + workload + "-" + strings.Trim(badCharacters.ReplaceAllString(strings.ToLower(name), "-"), "-")
+// SecretName returns the name of the secret for a variable or a file of a workload.
+func SecretName(stack, workload, name string) string {
+	joined := stack + "-" + workload + "-" + strings.Trim(badCharacters.ReplaceAllString(strings.ToLower(name), "-"), "-")
 	return strings.TrimRight(joined[:min(len(joined), 63)], "-")
 }
 
@@ -90,7 +96,7 @@ func (c *converter) addMount(container *model.Container, workload string, source
 		c.note("%s: left out %s, because it belongs to the host", workload, source.Source)
 		return
 	case source.Type == "bind" && path.Ext(path.Base(source.Source)) != "" && !strings.HasPrefix(path.Base(source.Source), "."):
-		name := c.secretName(workload, path.Base(source.Source))
+		name := SecretName(c.stack.Name, workload, path.Base(source.Source))
 		container.Mounts = append(container.Mounts, model.Mount{Secret: name, Path: target, ReadOnly: true})
 		c.note("%s: a volume holds no single file. Save it as a secret first: fk secret set %s < %s", workload, name, source.Source)
 		return
@@ -171,8 +177,21 @@ func parseMemory(text string) (int64, error) {
 
 // healthOf returns the check of a page, or nil for any other command.
 func healthOf(source healthcheck) *model.HealthCheck {
-	parts := pageAddress.FindStringSubmatch(string(source.Test))
-	if source.Disable || parts == nil || parts[1] == "https" {
+	health := PageCheck(string(source.Test))
+	if source.Disable || health == nil {
+		return nil
+	}
+	health.Interval, health.Timeout = durationOr(source.Interval, 30*time.Second), durationOr(source.Timeout, 30*time.Second)
+	if source.Retries > 0 {
+		health.Failures = source.Retries
+	}
+	return health
+}
+
+// PageCheck returns the check of the page that a command asks for, or nil for any other command.
+func PageCheck(command string) *model.HealthCheck {
+	parts := pageAddress.FindStringSubmatch(command)
+	if parts == nil || parts[1] == "https" {
 		return nil
 	}
 	port, err := strconv.ParseUint(parts[2], 10, 16)
@@ -183,13 +202,9 @@ func healthOf(source healthcheck) *model.HealthCheck {
 	if page == "" {
 		page = "/"
 	}
-	health := &model.HealthCheck{
-		Kind: model.HealthHTTP, Port: uint16(port), Path: page, Interval: durationOr(source.Interval, 30*time.Second), Timeout: durationOr(source.Timeout, 30*time.Second), Failures: 3,
+	return &model.HealthCheck{
+		Kind: model.HealthHTTP, Port: uint16(port), Path: page, Interval: model.Duration(30 * time.Second), Timeout: model.Duration(30 * time.Second), Failures: 3,
 	}
-	if source.Retries > 0 {
-		health.Failures = source.Retries
-	}
-	return health
 }
 
 func durationOr(text string, otherwise time.Duration) model.Duration {
