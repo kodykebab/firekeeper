@@ -108,7 +108,8 @@ func Repack(to io.Writer, from io.Reader, directory string, patterns []byte, doc
 
 // within returns the name of an entry below the directory of the app. The first part of the name is the top directory.
 func within(name, directory string) (inside string, found bool) {
-	_, name, _ = strings.Cut(path.Clean(name), "/")
+	// The slash in front keeps ".." from leaving the archive.
+	_, name, _ = strings.Cut(path.Clean("/" + name)[1:], "/")
 	if directory == "" || name == directory {
 		return strings.TrimPrefix(name, directory), true
 	}

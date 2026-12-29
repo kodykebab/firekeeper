@@ -85,6 +85,7 @@ func TestRepack(t *testing.T) {
 		add(kind, name)
 	}
 	add(tar.TypeSymlink, "top/apps/web/link")
+	add(tar.TypeReg, "top/../../../outside")
 	archive.Close()
 	for _, test := range []struct {
 		directory, ignored string
