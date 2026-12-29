@@ -11,8 +11,8 @@ import (
 )
 
 func gitHubCommand() *cobra.Command {
-	command := &cobra.Command{Use: "github", Short: "Read private repositories on GitHub"}
-	command.AddCommand(gitHubConnectCommand(), gitHubStatusCommand(), gitHubDisconnectCommand())
+	command := &cobra.Command{Use: "github", Short: "Read private repositories on GitHub and show the results of the deploys there"}
+	command.AddCommand(gitHubConnectCommand(), gitHubStatusCommand(), gitHubCommitStatusesCommand(), gitHubDisconnectCommand())
 	return command
 }
 
@@ -44,11 +44,44 @@ func gitHubStatusCommand() *cobra.Command {
 			return show(command, response, func() {
 				if response.GetConnected() {
 					fmt.Println("Firekeeper has a token and looks for new commits every minute.")
+					printCommitStatuses(response)
 					return
 				}
 				fmt.Println("Firekeeper has no token. It reads public repositories every 10 minutes. For private ones, run: fk github connect")
 			})
 		}),
+	}
+}
+
+func gitHubCommitStatusesCommand() *cobra.Command {
+	return &cobra.Command{
+		Use: "commit-statuses [on|off]", Short: "Show or change whether GitHub shows the result of each deploy next to its commit", Args: arguments(0, 1),
+		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
+			if len(given) == 1 {
+				if given[0] != "on" && given[0] != "off" {
+					return usageError("use on or off")
+				}
+				if _, err := read(command.Context(), c.github.SetCommitStatuses, &pb.SetCommitStatusesRequest{Enabled: given[0] == "on"}); err != nil {
+					return err
+				}
+			}
+			response, err := read(command.Context(), c.github.Get, &pb.GitHubServiceGetRequest{})
+			if err != nil {
+				return err
+			}
+			return show(command, response, func() { printCommitStatuses(response) })
+		}),
+	}
+}
+
+func printCommitStatuses(status *pb.GitHubServiceGetResponse) {
+	if !status.GetCommitStatuses() {
+		fmt.Println("Commit statuses are off.")
+		return
+	}
+	fmt.Println("Commit statuses are on. GitHub shows the result of each deploy next to its commit.")
+	for _, problem := range status.GetStatusProblems() {
+		fmt.Println("Problem: " + problem)
 	}
 }
 

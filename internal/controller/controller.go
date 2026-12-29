@@ -158,6 +158,7 @@ func (c *Controller) Run(ctx context.Context) error {
 	workers.Go(func() { c.runProcedures(ctx) })
 	workers.Go(func() { c.refreshCatalogs(ctx) })
 	workers.Go(func() { c.followRepositories(ctx) })
+	workers.Go(func() { c.sendCommitStatuses(ctx) })
 	// Nothing writes into the directory after Run returns.
 	defer workers.Wait()
 	defer cancel()

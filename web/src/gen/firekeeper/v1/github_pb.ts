@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file firekeeper/v1/github.proto.
  */
 export const file_firekeeper_v1_github: GenFile = /*@__PURE__*/
-  fileDesc("ChpmaXJla2VlcGVyL3YxL2dpdGh1Yi5wcm90bxINZmlyZWtlZXBlci52MSIZChdHaXRIdWJTZXJ2aWNlR2V0UmVxdWVzdCItChhHaXRIdWJTZXJ2aWNlR2V0UmVzcG9uc2USEQoJY29ubmVjdGVkGAEgASgIIjEKG0dpdEh1YlNlcnZpY2VDb25uZWN0UmVxdWVzdBISCgV0b2tlbhgBIAEoCUIDgAEBIh4KHEdpdEh1YlNlcnZpY2VDb25uZWN0UmVzcG9uc2UiIAoeR2l0SHViU2VydmljZURpc2Nvbm5lY3RSZXF1ZXN0IiEKH0dpdEh1YlNlcnZpY2VEaXNjb25uZWN0UmVzcG9uc2UiRwoOSW5zcGVjdFJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIOCgZicmFuY2gYAiABKAkSEQoJZGlyZWN0b3J5GAMgASgJIssBCg9JbnNwZWN0UmVzcG9uc2USFgoOaGFzX2RvY2tlcmZpbGUYASABKAgSEAoIbGFuZ3VhZ2UYAiABKAkSDAoEcG9ydBgDIAEoDRISCgptZW1vcnlfbWliGAQgASgFEioKBW5lZWRzGAUgAygLMhsuZmlyZWtlZXBlci52MS5EYXRhYmFzZU5lZWQSKwoHY29tcG9zZRgGIAEoCzIaLmZpcmVrZWVwZXIudjEuQ29tcG9zZUZpbGUSEwoLZGlyZWN0b3JpZXMYByADKAkiRwoMRGF0YWJhc2VOZWVkEikKCGRhdGFiYXNlGAEgASgOMhcuZmlyZWtlZXBlci52MS5EYXRhYmFzZRIMCgRmaWxlGAIgASgJIiwKC0NvbXBvc2VGaWxlEgwKBG5hbWUYASABKAkSDwoHY29udGVudBgCIAEoCTKCAwoNR2l0SHViU2VydmljZRJWCgNHZXQSJi5maXJla2VlcGVyLnYxLkdpdEh1YlNlcnZpY2VHZXRSZXF1ZXN0GicuZmlyZWtlZXBlci52MS5HaXRIdWJTZXJ2aWNlR2V0UmVzcG9uc2USYgoHQ29ubmVjdBIqLmZpcmVrZWVwZXIudjEuR2l0SHViU2VydmljZUNvbm5lY3RSZXF1ZXN0GisuZmlyZWtlZXBlci52MS5HaXRIdWJTZXJ2aWNlQ29ubmVjdFJlc3BvbnNlEmsKCkRpc2Nvbm5lY3QSLS5maXJla2VlcGVyLnYxLkdpdEh1YlNlcnZpY2VEaXNjb25uZWN0UmVxdWVzdBouLmZpcmVrZWVwZXIudjEuR2l0SHViU2VydmljZURpc2Nvbm5lY3RSZXNwb25zZRJICgdJbnNwZWN0Eh0uZmlyZWtlZXBlci52MS5JbnNwZWN0UmVxdWVzdBoeLmZpcmVrZWVwZXIudjEuSW5zcGVjdFJlc3BvbnNlQklaR2dpdGh1Yi5jb20va29keWtlYmFiL2ZpcmVrZWVwZXIvaW50ZXJuYWwvZ2VuL2ZpcmVrZWVwZXIvdjE7ZmlyZWtlZXBlcnYxYgZwcm90bzM", [file_firekeeper_v1_stack]);
+  fileDesc("ChpmaXJla2VlcGVyL3YxL2dpdGh1Yi5wcm90bxINZmlyZWtlZXBlci52MSIZChdHaXRIdWJTZXJ2aWNlR2V0UmVxdWVzdCJfChhHaXRIdWJTZXJ2aWNlR2V0UmVzcG9uc2USEQoJY29ubmVjdGVkGAEgASgIEhcKD2NvbW1pdF9zdGF0dXNlcxgCIAEoCBIXCg9zdGF0dXNfcHJvYmxlbXMYAyADKAkiMQobR2l0SHViU2VydmljZUNvbm5lY3RSZXF1ZXN0EhIKBXRva2VuGAEgASgJQgOAAQEiHgocR2l0SHViU2VydmljZUNvbm5lY3RSZXNwb25zZSIgCh5HaXRIdWJTZXJ2aWNlRGlzY29ubmVjdFJlcXVlc3QiIQofR2l0SHViU2VydmljZURpc2Nvbm5lY3RSZXNwb25zZSIrChhTZXRDb21taXRTdGF0dXNlc1JlcXVlc3QSDwoHZW5hYmxlZBgBIAEoCCIbChlTZXRDb21taXRTdGF0dXNlc1Jlc3BvbnNlIkcKDkluc3BlY3RSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSDgoGYnJhbmNoGAIgASgJEhEKCWRpcmVjdG9yeRgDIAEoCSLLAQoPSW5zcGVjdFJlc3BvbnNlEhYKDmhhc19kb2NrZXJmaWxlGAEgASgIEhAKCGxhbmd1YWdlGAIgASgJEgwKBHBvcnQYAyABKA0SEgoKbWVtb3J5X21pYhgEIAEoBRIqCgVuZWVkcxgFIAMoCzIbLmZpcmVrZWVwZXIudjEuRGF0YWJhc2VOZWVkEisKB2NvbXBvc2UYBiABKAsyGi5maXJla2VlcGVyLnYxLkNvbXBvc2VGaWxlEhMKC2RpcmVjdG9yaWVzGAcgAygJIkcKDERhdGFiYXNlTmVlZBIpCghkYXRhYmFzZRgBIAEoDjIXLmZpcmVrZWVwZXIudjEuRGF0YWJhc2USDAoEZmlsZRgCIAEoCSIsCgtDb21wb3NlRmlsZRIMCgRuYW1lGAEgASgJEg8KB2NvbnRlbnQYAiABKAky6gMKDUdpdEh1YlNlcnZpY2USVgoDR2V0EiYuZmlyZWtlZXBlci52MS5HaXRIdWJTZXJ2aWNlR2V0UmVxdWVzdBonLmZpcmVrZWVwZXIudjEuR2l0SHViU2VydmljZUdldFJlc3BvbnNlEmIKB0Nvbm5lY3QSKi5maXJla2VlcGVyLnYxLkdpdEh1YlNlcnZpY2VDb25uZWN0UmVxdWVzdBorLmZpcmVrZWVwZXIudjEuR2l0SHViU2VydmljZUNvbm5lY3RSZXNwb25zZRJrCgpEaXNjb25uZWN0Ei0uZmlyZWtlZXBlci52MS5HaXRIdWJTZXJ2aWNlRGlzY29ubmVjdFJlcXVlc3QaLi5maXJla2VlcGVyLnYxLkdpdEh1YlNlcnZpY2VEaXNjb25uZWN0UmVzcG9uc2USZgoRU2V0Q29tbWl0U3RhdHVzZXMSJy5maXJla2VlcGVyLnYxLlNldENvbW1pdFN0YXR1c2VzUmVxdWVzdBooLmZpcmVrZWVwZXIudjEuU2V0Q29tbWl0U3RhdHVzZXNSZXNwb25zZRJICgdJbnNwZWN0Eh0uZmlyZWtlZXBlci52MS5JbnNwZWN0UmVxdWVzdBoeLmZpcmVrZWVwZXIudjEuSW5zcGVjdFJlc3BvbnNlQklaR2dpdGh1Yi5jb20va29keWtlYmFiL2ZpcmVrZWVwZXIvaW50ZXJuYWwvZ2VuL2ZpcmVrZWVwZXIvdjE7ZmlyZWtlZXBlcnYxYgZwcm90bzM", [file_firekeeper_v1_stack]);
 
 /**
  * @generated from message firekeeper.v1.GitHubServiceGetRequest
@@ -35,6 +35,20 @@ export type GitHubServiceGetResponse = Message<"firekeeper.v1.GitHubServiceGetRe
    * @generated from field: bool connected = 1;
    */
   connected: boolean;
+
+  /**
+   * GitHub shows the result of each deploy next to its commit.
+   *
+   * @generated from field: bool commit_statuses = 2;
+   */
+  commitStatuses: boolean;
+
+  /**
+   * Why GitHub does not take the statuses, for each repository with a problem.
+   *
+   * @generated from field: repeated string status_problems = 3;
+   */
+  statusProblems: string[];
 };
 
 /**
@@ -101,6 +115,36 @@ export const GitHubServiceDisconnectResponseSchema: GenMessage<GitHubServiceDisc
   messageDesc(file_firekeeper_v1_github, 5);
 
 /**
+ * @generated from message firekeeper.v1.SetCommitStatusesRequest
+ */
+export type SetCommitStatusesRequest = Message<"firekeeper.v1.SetCommitStatusesRequest"> & {
+  /**
+   * @generated from field: bool enabled = 1;
+   */
+  enabled: boolean;
+};
+
+/**
+ * Describes the message firekeeper.v1.SetCommitStatusesRequest.
+ * Use `create(SetCommitStatusesRequestSchema)` to create a new message.
+ */
+export const SetCommitStatusesRequestSchema: GenMessage<SetCommitStatusesRequest> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_github, 6);
+
+/**
+ * @generated from message firekeeper.v1.SetCommitStatusesResponse
+ */
+export type SetCommitStatusesResponse = Message<"firekeeper.v1.SetCommitStatusesResponse"> & {
+};
+
+/**
+ * Describes the message firekeeper.v1.SetCommitStatusesResponse.
+ * Use `create(SetCommitStatusesResponseSchema)` to create a new message.
+ */
+export const SetCommitStatusesResponseSchema: GenMessage<SetCommitStatusesResponse> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_github, 7);
+
+/**
  * @generated from message firekeeper.v1.InspectRequest
  */
 export type InspectRequest = Message<"firekeeper.v1.InspectRequest"> & {
@@ -131,7 +175,7 @@ export type InspectRequest = Message<"firekeeper.v1.InspectRequest"> & {
  * Use `create(InspectRequestSchema)` to create a new message.
  */
 export const InspectRequestSchema: GenMessage<InspectRequest> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_github, 6);
+  messageDesc(file_firekeeper_v1_github, 8);
 
 /**
  * @generated from message firekeeper.v1.InspectResponse
@@ -186,7 +230,7 @@ export type InspectResponse = Message<"firekeeper.v1.InspectResponse"> & {
  * Use `create(InspectResponseSchema)` to create a new message.
  */
 export const InspectResponseSchema: GenMessage<InspectResponse> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_github, 7);
+  messageDesc(file_firekeeper_v1_github, 9);
 
 /**
  * DatabaseNeed says which file mentions a client of a database.
@@ -210,7 +254,7 @@ export type DatabaseNeed = Message<"firekeeper.v1.DatabaseNeed"> & {
  * Use `create(DatabaseNeedSchema)` to create a new message.
  */
 export const DatabaseNeedSchema: GenMessage<DatabaseNeed> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_github, 8);
+  messageDesc(file_firekeeper_v1_github, 10);
 
 /**
  * @generated from message firekeeper.v1.ComposeFile
@@ -232,7 +276,7 @@ export type ComposeFile = Message<"firekeeper.v1.ComposeFile"> & {
  * Use `create(ComposeFileSchema)` to create a new message.
  */
 export const ComposeFileSchema: GenMessage<ComposeFile> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_github, 9);
+  messageDesc(file_firekeeper_v1_github, 11);
 
 /**
  * GitHubService holds the token that reads the repositories of the apps.
@@ -267,6 +311,16 @@ export const GitHubService: GenService<{
     methodKind: "unary";
     input: typeof GitHubServiceDisconnectRequestSchema;
     output: typeof GitHubServiceDisconnectResponseSchema;
+  },
+  /**
+   * Turns the status of each deployed commit on or off. It needs a token that can write them.
+   *
+   * @generated from rpc firekeeper.v1.GitHubService.SetCommitStatuses
+   */
+  setCommitStatuses: {
+    methodKind: "unary";
+    input: typeof SetCommitStatusesRequestSchema;
+    output: typeof SetCommitStatusesResponseSchema;
   },
   /**
    * Reads the newest commit and suggests how to build the app. It saves nothing.

@@ -309,4 +309,12 @@ INSERT INTO deploys (sequence, id, workload_id, actor, created_at, image, conten
 DROP TABLE old_deploys;
 CREATE INDEX deploys_of_workload ON deploys (workload_id, sequence);
 ALTER TABLE commits DROP COLUMN log;
+`, `
+ALTER TABLE github ADD COLUMN commit_statuses INTEGER NOT NULL DEFAULT 0;
+
+-- the last status that GitHub got for each workload. It stays after the workload, because the status can still need an end
+CREATE TABLE commit_statuses (
+	workload_id TEXT PRIMARY KEY,
+	content TEXT NOT NULL
+) STRICT;
 `}

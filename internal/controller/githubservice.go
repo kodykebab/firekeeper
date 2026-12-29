@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -20,8 +21,46 @@ import (
 type gitHubService struct{ *Controller }
 
 func (s gitHubService) Get(ctx context.Context, _ *connect.Request[pb.GitHubServiceGetRequest]) (*connect.Response[pb.GitHubServiceGetResponse], error) {
-	account, err := s.gitHubAccount(ctx)
-	return connect.NewResponse(&pb.GitHubServiceGetResponse{Connected: account.Token != ""}), err
+	response := &pb.GitHubServiceGetResponse{}
+	err := s.store.Read(ctx, func(tx *store.Tx) error {
+		token, err := tx.GitHubToken()
+		if err != nil {
+			return err
+		}
+		response.Connected = token != nil
+		response.CommitStatuses, err = tx.SendsCommitStatuses()
+		return err
+	})
+	if response.CommitStatuses {
+		s.commits.statusProblems.Range(func(_, problem any) bool {
+			response.StatusProblems = append(response.StatusProblems, problem.(string))
+			return true
+		})
+		slices.Sort(response.StatusProblems)
+	}
+	return connect.NewResponse(response), err
+}
+
+// SetCommitStatuses may run twice without harm, so it needs no request record.
+func (s gitHubService) SetCommitStatuses(ctx context.Context, request *connect.Request[pb.SetCommitStatusesRequest]) (*connect.Response[pb.SetCommitStatusesResponse], error) {
+	enabled := request.Msg.GetEnabled()
+	err := s.store.Write(ctx, callerOf(ctx).Name, func(tx *store.Tx) error {
+		before, err := tx.SendsCommitStatuses()
+		if err != nil || before == enabled {
+			return err
+		}
+		event := store.Event{Kind: "github.statuses", Message: "GitHub gets no result of a deploy any more"}
+		if enabled {
+			event.Message = "GitHub shows the result of each deploy next to its commit"
+		}
+		if err := tx.SetCommitStatuses(enabled); errors.Is(err, store.ErrNotFound) {
+			return invalid("the commit statuses need a token for GitHub")
+		} else if err != nil {
+			return err
+		}
+		return tx.AddEvent(event)
+	})
+	return connect.NewResponse(&pb.SetCommitStatusesResponse{}), err
 }
 
 // Connect may run twice without harm, so it needs no request record. The same holds for Disconnect.

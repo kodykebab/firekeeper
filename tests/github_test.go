@@ -41,6 +41,16 @@ type fakeGitHub struct {
 	down  bool
 	// downloads counts the archives.
 	downloads int
+	// statuses holds every status that arrived. readOnly refuses them.
+	statuses []status
+	readOnly bool
+	isPublic bool
+}
+
+// status is a commit status in the form of the API.
+type status struct {
+	Commit, State, Context, Description string
+	TargetURL                           string `json:"target_url"`
 }
 
 // pull is a pull request in the form of the API.
@@ -92,6 +102,23 @@ func (g *fakeGitHub) ServeHTTP(writer http.ResponseWriter, request *http.Request
 	case path == "/rate_limit":
 	case token == "":
 		writer.WriteHeader(http.StatusNotFound)
+	case request.Method == http.MethodPost && strings.HasPrefix(path, "/repos/owner/shop/statuses/"):
+		one := status{Commit: filepath.Base(path)[:1]}
+		if err := json.NewDecoder(request.Body).Decode(&one); err != nil || len(one.Description) > 140 {
+			writer.WriteHeader(http.StatusUnprocessableEntity)
+			return
+		}
+		if g.readOnly {
+			writer.WriteHeader(http.StatusForbidden)
+			writer.Write([]byte(`{"message":"Resource not accessible by personal access token"}`))
+			return
+		}
+		g.statuses = append(g.statuses, one)
+		writer.WriteHeader(http.StatusCreated)
+	case request.Method != http.MethodGet:
+		writer.WriteHeader(http.StatusMethodNotAllowed)
+	case path == "/repos/owner/shop":
+		json.NewEncoder(writer).Encode(map[string]string{"visibility": map[bool]string{true: "public", false: "private"}[g.isPublic]})
 	case path == "/repos/owner/shop/commits/heads%2Fmain", path == "/repos/owner/shop/commits/HEAD":
 		writer.Write([]byte(g.commit))
 	case strings.HasPrefix(path, "/repos/owner/shop/commits/"):

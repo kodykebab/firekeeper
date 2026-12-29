@@ -58,10 +58,14 @@ func (*GitHubServiceGetRequest) Descriptor() ([]byte, []int) {
 }
 
 type GitHubServiceGetResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Connected     bool                   `protobuf:"varint,1,opt,name=connected,proto3" json:"connected,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Connected bool                   `protobuf:"varint,1,opt,name=connected,proto3" json:"connected,omitempty"`
+	// GitHub shows the result of each deploy next to its commit.
+	CommitStatuses bool `protobuf:"varint,2,opt,name=commit_statuses,json=commitStatuses,proto3" json:"commit_statuses,omitempty"`
+	// Why GitHub does not take the statuses, for each repository with a problem.
+	StatusProblems []string `protobuf:"bytes,3,rep,name=status_problems,json=statusProblems,proto3" json:"status_problems,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GitHubServiceGetResponse) Reset() {
@@ -99,6 +103,20 @@ func (x *GitHubServiceGetResponse) GetConnected() bool {
 		return x.Connected
 	}
 	return false
+}
+
+func (x *GitHubServiceGetResponse) GetCommitStatuses() bool {
+	if x != nil {
+		return x.CommitStatuses
+	}
+	return false
+}
+
+func (x *GitHubServiceGetResponse) GetStatusProblems() []string {
+	if x != nil {
+		return x.StatusProblems
+	}
+	return nil
 }
 
 type GitHubServiceConnectRequest struct {
@@ -253,6 +271,86 @@ func (*GitHubServiceDisconnectResponse) Descriptor() ([]byte, []int) {
 	return file_firekeeper_v1_github_proto_rawDescGZIP(), []int{5}
 }
 
+type SetCommitStatusesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetCommitStatusesRequest) Reset() {
+	*x = SetCommitStatusesRequest{}
+	mi := &file_firekeeper_v1_github_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetCommitStatusesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetCommitStatusesRequest) ProtoMessage() {}
+
+func (x *SetCommitStatusesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_github_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetCommitStatusesRequest.ProtoReflect.Descriptor instead.
+func (*SetCommitStatusesRequest) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_github_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *SetCommitStatusesRequest) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+type SetCommitStatusesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetCommitStatusesResponse) Reset() {
+	*x = SetCommitStatusesResponse{}
+	mi := &file_firekeeper_v1_github_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetCommitStatusesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetCommitStatusesResponse) ProtoMessage() {}
+
+func (x *SetCommitStatusesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_github_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetCommitStatusesResponse.ProtoReflect.Descriptor instead.
+func (*SetCommitStatusesResponse) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_github_proto_rawDescGZIP(), []int{7}
+}
+
 type InspectRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Such as owner/name.
@@ -267,7 +365,7 @@ type InspectRequest struct {
 
 func (x *InspectRequest) Reset() {
 	*x = InspectRequest{}
-	mi := &file_firekeeper_v1_github_proto_msgTypes[6]
+	mi := &file_firekeeper_v1_github_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -279,7 +377,7 @@ func (x *InspectRequest) String() string {
 func (*InspectRequest) ProtoMessage() {}
 
 func (x *InspectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_github_proto_msgTypes[6]
+	mi := &file_firekeeper_v1_github_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -292,7 +390,7 @@ func (x *InspectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InspectRequest.ProtoReflect.Descriptor instead.
 func (*InspectRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_github_proto_rawDescGZIP(), []int{6}
+	return file_firekeeper_v1_github_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *InspectRequest) GetRepository() string {
@@ -335,7 +433,7 @@ type InspectResponse struct {
 
 func (x *InspectResponse) Reset() {
 	*x = InspectResponse{}
-	mi := &file_firekeeper_v1_github_proto_msgTypes[7]
+	mi := &file_firekeeper_v1_github_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -347,7 +445,7 @@ func (x *InspectResponse) String() string {
 func (*InspectResponse) ProtoMessage() {}
 
 func (x *InspectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_github_proto_msgTypes[7]
+	mi := &file_firekeeper_v1_github_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -360,7 +458,7 @@ func (x *InspectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InspectResponse.ProtoReflect.Descriptor instead.
 func (*InspectResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_github_proto_rawDescGZIP(), []int{7}
+	return file_firekeeper_v1_github_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *InspectResponse) GetHasDockerfile() bool {
@@ -423,7 +521,7 @@ type DatabaseNeed struct {
 
 func (x *DatabaseNeed) Reset() {
 	*x = DatabaseNeed{}
-	mi := &file_firekeeper_v1_github_proto_msgTypes[8]
+	mi := &file_firekeeper_v1_github_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -435,7 +533,7 @@ func (x *DatabaseNeed) String() string {
 func (*DatabaseNeed) ProtoMessage() {}
 
 func (x *DatabaseNeed) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_github_proto_msgTypes[8]
+	mi := &file_firekeeper_v1_github_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -448,7 +546,7 @@ func (x *DatabaseNeed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DatabaseNeed.ProtoReflect.Descriptor instead.
 func (*DatabaseNeed) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_github_proto_rawDescGZIP(), []int{8}
+	return file_firekeeper_v1_github_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DatabaseNeed) GetDatabase() Database {
@@ -475,7 +573,7 @@ type ComposeFile struct {
 
 func (x *ComposeFile) Reset() {
 	*x = ComposeFile{}
-	mi := &file_firekeeper_v1_github_proto_msgTypes[9]
+	mi := &file_firekeeper_v1_github_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -487,7 +585,7 @@ func (x *ComposeFile) String() string {
 func (*ComposeFile) ProtoMessage() {}
 
 func (x *ComposeFile) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_github_proto_msgTypes[9]
+	mi := &file_firekeeper_v1_github_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -500,7 +598,7 @@ func (x *ComposeFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComposeFile.ProtoReflect.Descriptor instead.
 func (*ComposeFile) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_github_proto_rawDescGZIP(), []int{9}
+	return file_firekeeper_v1_github_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ComposeFile) GetName() string {
@@ -522,14 +620,19 @@ var File_firekeeper_v1_github_proto protoreflect.FileDescriptor
 const file_firekeeper_v1_github_proto_rawDesc = "" +
 	"\n" +
 	"\x1afirekeeper/v1/github.proto\x12\rfirekeeper.v1\x1a\x19firekeeper/v1/stack.proto\"\x19\n" +
-	"\x17GitHubServiceGetRequest\"8\n" +
+	"\x17GitHubServiceGetRequest\"\x8a\x01\n" +
 	"\x18GitHubServiceGetResponse\x12\x1c\n" +
-	"\tconnected\x18\x01 \x01(\bR\tconnected\"8\n" +
+	"\tconnected\x18\x01 \x01(\bR\tconnected\x12'\n" +
+	"\x0fcommit_statuses\x18\x02 \x01(\bR\x0ecommitStatuses\x12'\n" +
+	"\x0fstatus_problems\x18\x03 \x03(\tR\x0estatusProblems\"8\n" +
 	"\x1bGitHubServiceConnectRequest\x12\x19\n" +
 	"\x05token\x18\x01 \x01(\tB\x03\x80\x01\x01R\x05token\"\x1e\n" +
 	"\x1cGitHubServiceConnectResponse\" \n" +
 	"\x1eGitHubServiceDisconnectRequest\"!\n" +
-	"\x1fGitHubServiceDisconnectResponse\"f\n" +
+	"\x1fGitHubServiceDisconnectResponse\"4\n" +
+	"\x18SetCommitStatusesRequest\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\"\x1b\n" +
+	"\x19SetCommitStatusesResponse\"f\n" +
 	"\x0eInspectRequest\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -550,12 +653,13 @@ const file_firekeeper_v1_github_proto_rawDesc = "" +
 	"\x04file\x18\x02 \x01(\tR\x04file\";\n" +
 	"\vComposeFile\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
-	"\acontent\x18\x02 \x01(\tR\acontent2\x82\x03\n" +
+	"\acontent\x18\x02 \x01(\tR\acontent2\xea\x03\n" +
 	"\rGitHubService\x12V\n" +
 	"\x03Get\x12&.firekeeper.v1.GitHubServiceGetRequest\x1a'.firekeeper.v1.GitHubServiceGetResponse\x12b\n" +
 	"\aConnect\x12*.firekeeper.v1.GitHubServiceConnectRequest\x1a+.firekeeper.v1.GitHubServiceConnectResponse\x12k\n" +
 	"\n" +
-	"Disconnect\x12-.firekeeper.v1.GitHubServiceDisconnectRequest\x1a..firekeeper.v1.GitHubServiceDisconnectResponse\x12H\n" +
+	"Disconnect\x12-.firekeeper.v1.GitHubServiceDisconnectRequest\x1a..firekeeper.v1.GitHubServiceDisconnectResponse\x12f\n" +
+	"\x11SetCommitStatuses\x12'.firekeeper.v1.SetCommitStatusesRequest\x1a(.firekeeper.v1.SetCommitStatusesResponse\x12H\n" +
 	"\aInspect\x12\x1d.firekeeper.v1.InspectRequest\x1a\x1e.firekeeper.v1.InspectResponseBIZGgithub.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1b\x06proto3"
 
 var (
@@ -570,7 +674,7 @@ func file_firekeeper_v1_github_proto_rawDescGZIP() []byte {
 	return file_firekeeper_v1_github_proto_rawDescData
 }
 
-var file_firekeeper_v1_github_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_firekeeper_v1_github_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_firekeeper_v1_github_proto_goTypes = []any{
 	(*GitHubServiceGetRequest)(nil),         // 0: firekeeper.v1.GitHubServiceGetRequest
 	(*GitHubServiceGetResponse)(nil),        // 1: firekeeper.v1.GitHubServiceGetResponse
@@ -578,26 +682,30 @@ var file_firekeeper_v1_github_proto_goTypes = []any{
 	(*GitHubServiceConnectResponse)(nil),    // 3: firekeeper.v1.GitHubServiceConnectResponse
 	(*GitHubServiceDisconnectRequest)(nil),  // 4: firekeeper.v1.GitHubServiceDisconnectRequest
 	(*GitHubServiceDisconnectResponse)(nil), // 5: firekeeper.v1.GitHubServiceDisconnectResponse
-	(*InspectRequest)(nil),                  // 6: firekeeper.v1.InspectRequest
-	(*InspectResponse)(nil),                 // 7: firekeeper.v1.InspectResponse
-	(*DatabaseNeed)(nil),                    // 8: firekeeper.v1.DatabaseNeed
-	(*ComposeFile)(nil),                     // 9: firekeeper.v1.ComposeFile
-	(Database)(0),                           // 10: firekeeper.v1.Database
+	(*SetCommitStatusesRequest)(nil),        // 6: firekeeper.v1.SetCommitStatusesRequest
+	(*SetCommitStatusesResponse)(nil),       // 7: firekeeper.v1.SetCommitStatusesResponse
+	(*InspectRequest)(nil),                  // 8: firekeeper.v1.InspectRequest
+	(*InspectResponse)(nil),                 // 9: firekeeper.v1.InspectResponse
+	(*DatabaseNeed)(nil),                    // 10: firekeeper.v1.DatabaseNeed
+	(*ComposeFile)(nil),                     // 11: firekeeper.v1.ComposeFile
+	(Database)(0),                           // 12: firekeeper.v1.Database
 }
 var file_firekeeper_v1_github_proto_depIdxs = []int32{
-	8,  // 0: firekeeper.v1.InspectResponse.needs:type_name -> firekeeper.v1.DatabaseNeed
-	9,  // 1: firekeeper.v1.InspectResponse.compose:type_name -> firekeeper.v1.ComposeFile
-	10, // 2: firekeeper.v1.DatabaseNeed.database:type_name -> firekeeper.v1.Database
+	10, // 0: firekeeper.v1.InspectResponse.needs:type_name -> firekeeper.v1.DatabaseNeed
+	11, // 1: firekeeper.v1.InspectResponse.compose:type_name -> firekeeper.v1.ComposeFile
+	12, // 2: firekeeper.v1.DatabaseNeed.database:type_name -> firekeeper.v1.Database
 	0,  // 3: firekeeper.v1.GitHubService.Get:input_type -> firekeeper.v1.GitHubServiceGetRequest
 	2,  // 4: firekeeper.v1.GitHubService.Connect:input_type -> firekeeper.v1.GitHubServiceConnectRequest
 	4,  // 5: firekeeper.v1.GitHubService.Disconnect:input_type -> firekeeper.v1.GitHubServiceDisconnectRequest
-	6,  // 6: firekeeper.v1.GitHubService.Inspect:input_type -> firekeeper.v1.InspectRequest
-	1,  // 7: firekeeper.v1.GitHubService.Get:output_type -> firekeeper.v1.GitHubServiceGetResponse
-	3,  // 8: firekeeper.v1.GitHubService.Connect:output_type -> firekeeper.v1.GitHubServiceConnectResponse
-	5,  // 9: firekeeper.v1.GitHubService.Disconnect:output_type -> firekeeper.v1.GitHubServiceDisconnectResponse
-	7,  // 10: firekeeper.v1.GitHubService.Inspect:output_type -> firekeeper.v1.InspectResponse
-	7,  // [7:11] is the sub-list for method output_type
-	3,  // [3:7] is the sub-list for method input_type
+	6,  // 6: firekeeper.v1.GitHubService.SetCommitStatuses:input_type -> firekeeper.v1.SetCommitStatusesRequest
+	8,  // 7: firekeeper.v1.GitHubService.Inspect:input_type -> firekeeper.v1.InspectRequest
+	1,  // 8: firekeeper.v1.GitHubService.Get:output_type -> firekeeper.v1.GitHubServiceGetResponse
+	3,  // 9: firekeeper.v1.GitHubService.Connect:output_type -> firekeeper.v1.GitHubServiceConnectResponse
+	5,  // 10: firekeeper.v1.GitHubService.Disconnect:output_type -> firekeeper.v1.GitHubServiceDisconnectResponse
+	7,  // 11: firekeeper.v1.GitHubService.SetCommitStatuses:output_type -> firekeeper.v1.SetCommitStatusesResponse
+	9,  // 12: firekeeper.v1.GitHubService.Inspect:output_type -> firekeeper.v1.InspectResponse
+	8,  // [8:13] is the sub-list for method output_type
+	3,  // [3:8] is the sub-list for method input_type
 	3,  // [3:3] is the sub-list for extension type_name
 	3,  // [3:3] is the sub-list for extension extendee
 	0,  // [0:3] is the sub-list for field type_name
@@ -615,7 +723,7 @@ func file_firekeeper_v1_github_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_firekeeper_v1_github_proto_rawDesc), len(file_firekeeper_v1_github_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

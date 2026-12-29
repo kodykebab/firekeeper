@@ -64,10 +64,11 @@ var rules = map[string]rule{
 	pbconnect.CloudflareServiceConnectProcedure:    {role: store.RoleAdmin},
 	pbconnect.CloudflareServiceDisconnectProcedure: {role: store.RoleAdmin},
 
-	pbconnect.GitHubServiceGetProcedure:        {role: store.RoleAdmin},
-	pbconnect.GitHubServiceConnectProcedure:    {role: store.RoleAdmin},
-	pbconnect.GitHubServiceDisconnectProcedure: {role: store.RoleAdmin},
-	pbconnect.GitHubServiceInspectProcedure:    {role: store.RoleAdmin}, // the token can read more than the caller
+	pbconnect.GitHubServiceGetProcedure:               {role: store.RoleAdmin},
+	pbconnect.GitHubServiceConnectProcedure:           {role: store.RoleAdmin},
+	pbconnect.GitHubServiceDisconnectProcedure:        {role: store.RoleAdmin},
+	pbconnect.GitHubServiceSetCommitStatusesProcedure: {role: store.RoleAdmin},
+	pbconnect.GitHubServiceInspectProcedure:           {role: store.RoleAdmin}, // the token can read more than the caller
 
 	pbconnect.ChannelServiceListChannelsProcedure:  {role: store.RoleAdmin},
 	pbconnect.ChannelServiceSetChannelProcedure:    {role: store.RoleAdmin},

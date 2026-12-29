@@ -1,7 +1,8 @@
-// Package github reads repositories through the API of GitHub. It changes nothing there.
+// Package github reads repositories through the API of GitHub. The only thing that it writes is the status of a commit.
 package github
 
 import (
+	"bytes"
 	"compress/gzip"
 	"context"
 	"encoding/json"
@@ -183,9 +184,54 @@ func (a Account) Directory(ctx context.Context, repository, commit, directory st
 	return entries, json.Unmarshal(content, &entries)
 }
 
+// Status is the mark that GitHub shows next to a commit. A newer one with the same context replaces it.
+type Status struct {
+	State       string `json:"state"`
+	Context     string `json:"context"`
+	Description string `json:"description"`
+	TargetURL   string `json:"target_url,omitempty"`
+}
+
+// ErrStatus means that GitHub takes no status for this commit, such as after too many of them.
+var ErrStatus = errors.New("GitHub takes no status for this commit")
+
+// SetStatus may run twice without harm.
+func (a Account) SetStatus(ctx context.Context, repository, commit string, status Status) error {
+	body, err := json.Marshal(status)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+	response, err := a.send(ctx, http.MethodPost, "/repos/"+repository+"/statuses/"+commit, "application/vnd.github+json", body)
+	const permission = "The token needs the permission Commit statuses with Read and write"
+	code, refusal := statusError(0), Refusal("")
+	switch {
+	case errors.As(err, &code) && code == http.StatusUnprocessableEntity:
+		return ErrStatus
+	case errors.As(err, &code) && code == http.StatusNotFound:
+		return Refusal("GitHub takes no status for " + repository + ". " + permission)
+	case errors.As(err, &refusal):
+		return Refusal(string(refusal) + ". " + permission)
+	case err != nil:
+		return err
+	}
+	return response.Body.Close()
+}
+
+// IsPrivate reports whether only invited people can see the repository.
+func (a Account) IsPrivate(ctx context.Context, repository string) (bool, error) {
+	content, err := a.read(ctx, "/repos/"+repository, "application/vnd.github+json")
+	if err != nil {
+		return false, err
+	}
+	var answer struct{ Visibility string }
+	return json.Unmarshal(content, &answer) == nil && answer.Visibility == "private", nil
+}
+
 // Archive returns the files of a commit as a tar archive with one top directory. The context limits the whole download.
 func (a Account) Archive(ctx context.Context, repository, commit string) (io.ReadCloser, error) {
-	response, err := a.send(ctx, "/repos/"+repository+"/tarball/"+commit, "application/vnd.github+json")
+	response, err := a.send(ctx, http.MethodGet, "/repos/"+repository+"/tarball/"+commit, "application/vnd.github+json", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +248,7 @@ func (a Account) Archive(ctx context.Context, repository, commit string) (io.Rea
 func (a Account) read(ctx context.Context, path, accept string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
-	response, err := a.send(ctx, path, accept)
+	response, err := a.send(ctx, http.MethodGet, path, accept, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -214,8 +260,8 @@ type statusError int
 
 func (s statusError) Error() string { return fmt.Sprintf("GitHub answered with the status %d", int(s)) }
 
-func (a Account) send(ctx context.Context, path, accept string) (*http.Response, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, a.URL+path, nil)
+func (a Account) send(ctx context.Context, method, path, accept string, body []byte) (*http.Response, error) {
+	request, err := http.NewRequestWithContext(ctx, method, a.URL+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, errors.New("the name of the repository is not valid")
 	}
@@ -233,7 +279,7 @@ func (a Account) send(ctx context.Context, path, accept string) (*http.Response,
 		}
 		return nil, fmt.Errorf("cannot reach GitHub: %w", err)
 	}
-	if response.StatusCode == http.StatusOK {
+	if response.StatusCode == http.StatusOK || response.StatusCode == http.StatusCreated {
 		return response, nil
 	}
 	defer response.Body.Close()

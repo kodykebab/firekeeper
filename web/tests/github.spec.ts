@@ -168,6 +168,31 @@ test("the settings save a token for GitHub", async ({ page }) => {
   expect(token).toBe("example-token");
 });
 
+test("the settings turn the commit statuses on and show why GitHub refuses them", async ({ page }) => {
+  const problem = "GitHub takes no status for mira/shop. The token needs the permission Commit statuses with Read and write";
+  let enabled = false;
+  const controller = clusterIn("fresh")
+    .on(GitHubService.method.get, () => ({ connected: true, commitStatuses: enabled, statusProblems: enabled ? [problem] : [] }))
+    .on(GitHubService.method.setCommitStatuses, (request) => {
+      enabled = request.enabled;
+      return {};
+    });
+  await controller.attach(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Turn commit statuses on" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Everybody who can see the repository sees the names")).toBeVisible();
+  await expectUsable(page);
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/${test.info().project.name}-statuses-dialog.png` });
+  await dialog.getByRole("button", { name: "Turn on", exact: true }).click();
+  await expect(page.getByText(problem)).toBeVisible();
+  await expectUsable(page);
+  if (process.env.SCREENSHOTS) await page.getByText(problem).scrollIntoViewIfNeeded().then(() => page.screenshot({ path: `${process.env.SCREENSHOTS}/${test.info().project.name}-statuses.png` }));
+  await page.getByRole("button", { name: "Turn commit statuses off" }).click();
+  await dialog.getByRole("button", { name: "Turn off", exact: true }).click();
+  await expect(page.getByText("Commit statuses are on.")).toHaveCount(0);
+});
+
 test("a stack lists the previews of its pull requests", async ({ page }) => {
   const preview = { repository: "mira/shop", url: "https://pr-12-shop.local" };
   await clusterIn("fresh")

@@ -121,7 +121,7 @@ Only an admin of the cluster can choose a repository, because the token below ca
 Firekeeper reads public repositories without an account, every 10 minutes and for up to 10 branches. For a private repository, or to look every minute, add a token:
 
 1. On GitHub, open **Settings > Developer settings > Fine-grained tokens** and create a token.
-2. Select only the repositories of your apps, and the permission **Contents** with **Read-only**. For [previews](#preview-a-pull-request), add **Pull requests** with **Read-only**.
+2. Select only the repositories of your apps, and the permission **Contents** with **Read-only**. For [previews](#preview-a-pull-request), add **Pull requests** with **Read-only**. For [marks next to the commits](#show-the-result-on-github), add **Commit statuses** with **Read and write**.
 3. Run `fk github connect` and paste the token, or use the page **Settings** of the web UI.
 
 `fk deploys shop/web` shows the commit, and why it does not run. It also lists [every build](#follow-a-build). These rules apply:
@@ -131,6 +131,26 @@ Firekeeper reads public repositories without an account, every 10 minutes and fo
 - After `fk rollback`, the old version stays until the next commit.
 - `fk deploy shop/web DIRECTORY` deploys a directory of your computer instead, until the next commit.
 - Submodules and files in Git LFS are not part of the source.
+
+### Show the result on GitHub
+
+GitHub can show the result of each deploy next to its commit, and in the checks of the pull request:
+
+1. Add a [token](#deploy-from-github) that has the permission **Commit statuses** with **Read and write**.
+2. Run `fk github commit-statuses on`, or use the page **Settings** of the web UI.
+
+| Mark | Meaning |
+| --- | --- |
+| Yellow | Firekeeper builds the commit, or the new version starts. It also stays yellow while the node is offline or the app is stopped. |
+| Green | The new version runs, and its health check passes. |
+| Red | The build failed or was stopped, the new version does not run, or another version replaced it before it ran. |
+
+- Each app has its own mark, such as `firekeeper/shop/web`, and its previews share the mark `firekeeper/shop/web (preview)`. A rule for your branch can require it.
+- In a private repository, the green mark links to the address of the app or its [preview](#preview-a-pull-request). The address works only where the app is reachable.
+- A public repository gets no link, because everybody could read the names in your network. Everybody still sees the names of the stack and the app.
+- GitHub gets no log and no reason of a failure. `fk deploys shop/web` shows both.
+- A green mark stays, also when the app fails later.
+- `fk github status` names each repository that refuses the marks. Firekeeper tries again after 10 minutes.
 
 ### Preview a pull request
 

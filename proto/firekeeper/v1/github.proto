@@ -13,6 +13,8 @@ service GitHubService {
   rpc Connect(GitHubServiceConnectRequest) returns (GitHubServiceConnectResponse);
   // Forgets the token. Public repositories continue to work.
   rpc Disconnect(GitHubServiceDisconnectRequest) returns (GitHubServiceDisconnectResponse);
+  // Turns the status of each deployed commit on or off. It needs a token that can write them.
+  rpc SetCommitStatuses(SetCommitStatusesRequest) returns (SetCommitStatusesResponse);
   // Reads the newest commit and suggests how to build the app. It saves nothing.
   rpc Inspect(InspectRequest) returns (InspectResponse);
 }
@@ -21,6 +23,10 @@ message GitHubServiceGetRequest {}
 
 message GitHubServiceGetResponse {
   bool connected = 1;
+  // GitHub shows the result of each deploy next to its commit.
+  bool commit_statuses = 2;
+  // Why GitHub does not take the statuses, for each repository with a problem.
+  repeated string status_problems = 3;
 }
 
 message GitHubServiceConnectRequest {
@@ -32,6 +38,12 @@ message GitHubServiceConnectResponse {}
 message GitHubServiceDisconnectRequest {}
 
 message GitHubServiceDisconnectResponse {}
+
+message SetCommitStatusesRequest {
+  bool enabled = 1;
+}
+
+message SetCommitStatusesResponse {}
 
 message InspectRequest {
   // Such as owner/name.

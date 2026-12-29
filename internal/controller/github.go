@@ -42,6 +42,8 @@ type commits struct {
 	building sync.Map // the IDs of the workloads
 	// previewProblems says for a stack why its pull requests are unknown.
 	previewProblems sync.Map
+	// statusProblems says for a repository why GitHub does not take a status.
+	statusProblems sync.Map
 	// now starts a look at the repositories at once.
 	now chan struct{}
 }
@@ -277,17 +279,22 @@ func (w archiveWriter) Write(data []byte) (int, error) {
 	return len(data), w.build.pass(bytes.Clone(data))
 }
 
-func (c *Controller) gitHubAccount(ctx context.Context) (github.Account, error) {
-	account := github.Account{URL: c.gitHubURL()}
-	err := c.store.Read(ctx, func(tx *store.Tx) error {
-		encrypted, err := tx.GitHubToken()
-		if err != nil || encrypted == nil {
-			return err
-		}
-		token, err := c.secrets.open(gitHubTokenName, encrypted)
-		account.Token = string(token)
+func (c *Controller) gitHubAccount(ctx context.Context) (account github.Account, err error) {
+	err = c.store.Read(ctx, func(tx *store.Tx) error {
+		account, err = c.savedGitHubAccount(tx)
 		return err
 	})
+	return account, err
+}
+
+func (c *Controller) savedGitHubAccount(tx *store.Tx) (github.Account, error) {
+	account := github.Account{URL: c.gitHubURL()}
+	encrypted, err := tx.GitHubToken()
+	if err != nil || encrypted == nil {
+		return account, err
+	}
+	token, err := c.secrets.open(gitHubTokenName, encrypted)
+	account.Token = string(token)
 	return account, err
 }
 

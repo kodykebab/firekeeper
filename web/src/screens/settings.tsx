@@ -58,7 +58,7 @@ function Groups({ data, refresh }: { data: Awaited<ReturnType<typeof load>>; ref
       sections: [
         data.channels && <Channels key="channels" channels={data.channels} refresh={refresh} />,
         data.cloudflare && <CloudflareAccount key="cloudflare" status={data.cloudflare} refresh={refresh} />,
-        data.github && <GitHubToken key="github" connected={data.github.connected} refresh={refresh} />,
+        data.github && <GitHubToken key="github" status={data.github} refresh={refresh} />,
         data.devices && <Prometheus key="prometheus" />,
       ],
     },
