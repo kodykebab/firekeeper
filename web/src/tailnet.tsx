@@ -13,7 +13,7 @@ export function RemoteAccess({ status, refresh }: { status: Tailnet; refresh: ()
   // The page would cut off its own connection.
   const action = off ? <Connect refresh={refresh} /> : !onTailnet && <Disconnect refresh={refresh} />;
   return (
-    <Section title="Remote access" action={action}>
+    <Section title="Remote access" grouped action={action}>
       <div className="stack">{describe(status)}</div>
     </Section>
   );

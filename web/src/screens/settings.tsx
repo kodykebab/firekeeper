@@ -1,14 +1,13 @@
-import { Button, PasswordInput, Select, SelectItem, TextInput } from "@carbon/react";
-import { useState } from "react";
+import { Button, PasswordInput, TextInput } from "@carbon/react";
+import { useEffect, useState } from "react";
 
-import { Role } from "../gen/firekeeper/v1/common_pb";
-import type { Device, GrantEntry, Secret } from "../gen/firekeeper/v1/identity_pb";
+import type { Secret, WhoAmIResponse } from "../gen/firekeeper/v1/identity_pb";
 import type { Node } from "../gen/firekeeper/v1/node_pb";
 import { access, change, channels, cloudflare, deadline, github, identities, ifAllowed, metrics, nodes, secrets, tailnet } from "../api";
 import { Channels } from "../channels";
 import { CloudflareAccount } from "../cloudflare";
+import { Devices } from "../devices";
 import { GitHubToken } from "../github";
-import { InviteDevice, RoleSelect } from "../invite";
 import { Loaded, useLive } from "../live";
 import { Command, Confirm, Facts, Rows, Screen, Section } from "../parts";
 import { onTailnet, signOut } from "../session";
@@ -16,7 +15,7 @@ import { Shells } from "../shells";
 import { State } from "../status";
 import { Suggestions } from "../suggestions";
 import { RemoteAccess } from "../tailnet";
-import { localTime, word } from "../words";
+import { localTime } from "../words";
 
 const load = async () => {
   const [me, deviceList, secretList, connection, account, repositories, channelList, shells, suggestions, nodeList] = await Promise.all([
@@ -38,39 +37,59 @@ export function SettingsScreen() {
   const live = useLive(load);
   return (
     <Screen title="Settings" live={live} action={onTailnet && <SignOut />}>
-      <Loaded live={live}>
-        {(data) => (
-          <>
-            {data.devices && <Devices devices={data.devices} mine={data.me.device?.id ?? ""} refresh={live.refresh} />}
-            {data.channels && <Channels channels={data.channels} refresh={live.refresh} />}
-            {data.tailnet && <RemoteAccess status={data.tailnet} refresh={live.refresh} />}
-            {data.cloudflare && <CloudflareAccount status={data.cloudflare} refresh={live.refresh} />}
-            {data.github && <GitHubToken connected={data.github.connected} refresh={live.refresh} />}
-            {data.secrets && <Secrets secrets={data.secrets} refresh={live.refresh} />}
-            {data.shells && <Shells allowed={data.shells.allowed} refresh={live.refresh} />}
-            {data.suggestions && <Suggestions memory={data.suggestions.suggestions} refresh={live.refresh} />}
-            <Snapshots nodes={data.nodes} />
-            {data.devices && (
-              <Section title="Prometheus">
-                <p>This command gives Prometheus its own key for the metrics and prints the lines for its configuration. Prometheus then appears under Devices, where you can revoke it.</p>
-                <Command text="fk prometheus DIRECTORY" />
-              </Section>
-            )}
-            <Section title="Versions">
-              <Facts
-                facts={[
-                  ["Controller", data.me.controllerVersion],
-                  ["Agents", [...new Set(data.nodes.map((node) => node.agentVersion).filter(Boolean))].join(", ")],
-                  ["Cluster", <code>{data.me.authorityId}</code>],
-                ]}
-              />
-              <p>To upgrade the controller and all agents, install the new version of fk on your computer and run this command there.</p>
-              <Command text="fk upgrade" />
-            </Section>
-          </>
-        )}
-      </Loaded>
+      <Loaded live={live}>{(data) => <Groups data={data} refresh={live.refresh} />}</Loaded>
     </Screen>
+  );
+}
+
+function Groups({ data, refresh }: { data: Awaited<ReturnType<typeof load>>; refresh: () => void }) {
+  // The browser looks for the group in the address before the data is here.
+  useEffect(() => document.getElementById(location.hash.slice(1))?.scrollIntoView(), []);
+  const groups = [
+    {
+      title: "Access",
+      sections: [
+        data.devices && <Devices key="devices" devices={data.devices} mine={data.me.device?.id ?? ""} refresh={refresh} />,
+        data.tailnet && <RemoteAccess key="tailnet" status={data.tailnet} refresh={refresh} />,
+      ],
+    },
+    {
+      title: "Connections",
+      sections: [
+        data.channels && <Channels key="channels" channels={data.channels} refresh={refresh} />,
+        data.cloudflare && <CloudflareAccount key="cloudflare" status={data.cloudflare} refresh={refresh} />,
+        data.github && <GitHubToken key="github" connected={data.github.connected} refresh={refresh} />,
+        data.devices && <Prometheus key="prometheus" />,
+      ],
+    },
+    {
+      title: "Workloads",
+      sections: [
+        data.secrets && <Secrets key="secrets" secrets={data.secrets} refresh={refresh} />,
+        data.shells && <Shells key="shells" allowed={data.shells.allowed} refresh={refresh} />,
+        data.suggestions && <Suggestions key="suggestions" memory={data.suggestions.suggestions} refresh={refresh} />,
+      ],
+    },
+    { title: "Controller", sections: [<Snapshots key="snapshots" nodes={data.nodes} />, <Versions key="versions" me={data.me} nodes={data.nodes} />] },
+  ].filter(({ sections }) => sections.some(Boolean));
+  return (
+    <>
+      {groups.length > 1 && (
+        <nav className="jumps" aria-label="Groups of settings">
+          {groups.map(({ title }) => (
+            <a key={title} href={`#${title.toLowerCase()}`}>
+              {title}
+            </a>
+          ))}
+        </nav>
+      )}
+      {groups.map(({ title, sections }) => (
+        <section key={title} id={title.toLowerCase()} className="group">
+          <h2>{title}</h2>
+          {sections}
+        </section>
+      ))}
+    </>
   );
 }
 
@@ -82,114 +101,9 @@ function SignOut() {
   );
 }
 
-const scopeOf = (grant: GrantEntry) => (grant.node ? ` on node ${grant.node}` : grant.stack ? ` on stack ${grant.stack}` : "");
-const roleText = (grant: GrantEntry) => word(Role, grant.role) + scopeOf(grant);
-
-function Devices({ devices, mine, refresh }: { devices: Device[]; mine: string; refresh: () => void }) {
-  return (
-    <Section title="Devices" action={<InviteDevice refresh={refresh} />}>
-      <Rows
-        label="Devices"
-        rows={devices}
-        id={(device) => device.id}
-        empty="No devices."
-        columns={[
-          { title: "Name", cell: (device) => (device.id === mine ? `${device.name} (this device)` : device.name) },
-          { title: "State", cell: (device) => (device.approved ? <State tone="good" text="Approved" /> : <State tone="warning" text="Waits for approval" />) },
-          { title: "Roles", cell: (device) => <Roles device={device} refresh={refresh} /> },
-          { title: "Since", cell: (device) => localTime(device.createdAt) },
-          { title: "Actions", cell: (device) => <DeviceActions device={device} refresh={refresh} /> },
-        ]}
-      />
-    </Section>
-  );
-}
-
-function Roles({ device, refresh }: { device: Device; refresh: () => void }) {
-  if (device.grants.length === 0) return "none";
-  return (
-    <ul className="roles">
-      {device.grants.map((grant) => (
-        <li key={roleText(grant)}>
-          {roleText(grant)}
-          <Confirm
-            label="Take away"
-            title={`Take ${roleText(grant)} from ${device.name}?`}
-            confirm="Take away"
-            danger
-            action={() => change((id) => identities.revokeGrant({ change: id, deviceId: device.id, grant }, deadline()))}
-            done={refresh}
-          >
-            <p>The device keeps its other roles.</p>
-          </Confirm>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function DeviceActions({ device, refresh }: { device: Device; refresh: () => void }) {
-  return (
-    <div className="actions actions--start">
-      {device.approved ? (
-        <GrantRole device={device} refresh={refresh} />
-      ) : (
-        <Confirm
-          label="Approve"
-          title={`Approve ${device.name}?`}
-          confirm="They are the same"
-          action={() => change((id) => identities.approve({ change: id, id: device.id, fingerprint: device.fingerprint }, deadline()))}
-          done={refresh}
-        >
-          <p>Compare this fingerprint with the one that the device shows.</p>
-          <code className="fingerprint">{device.fingerprint}</code>
-        </Confirm>
-      )}
-      <Confirm
-        label="Revoke"
-        title={`Revoke ${device.name}?`}
-        confirm="Revoke"
-        danger
-        kind="danger--ghost"
-        action={() => change((id) => identities.revoke({ change: id, id: device.id }, deadline()))}
-        done={refresh}
-      >
-        <p>The device loses its access at once. It needs a new invitation to come back.</p>
-      </Confirm>
-    </div>
-  );
-}
-
-function GrantRole({ device, refresh }: { device: Device; refresh: () => void }) {
-  const [role, setRole] = useState(Role.VIEWER);
-  const [scope, setScope] = useState("");
-  const [name, setName] = useState("");
-  const grant = () => ({ role, node: scope === "node" ? name : "", stack: scope === "stack" ? name : "" });
-  return (
-    <Confirm
-      label="Give role"
-      title={`Give ${device.name} a role`}
-      confirm="Give role"
-      action={() => {
-        if (scope && !name) throw new Error(`Enter the name of the ${scope}.`);
-        return change((id) => identities.grant({ change: id, deviceId: device.id, grant: grant() }, deadline()));
-      }}
-      done={refresh}
-    >
-      <RoleSelect role={role} choose={setRole} />
-      <Select id="scope" labelText="Where" value={scope} onChange={(event) => setScope(event.target.value)}>
-        <SelectItem value="" text="Everywhere" />
-        <SelectItem value="node" text="On one node" />
-        <SelectItem value="stack" text="On one stack" />
-      </Select>
-      {scope && <TextInput id="scope-name" labelText={`Name of the ${scope}`} value={name} onChange={(event) => setName(event.target.value)} />}
-    </Confirm>
-  );
-}
-
 function Secrets({ secrets: list, refresh }: { secrets: Secret[]; refresh: () => void }) {
   return (
-    <Section title="Secrets" action={<SetSecret refresh={refresh} />}>
+    <Section title="Secrets" grouped action={<SetSecret refresh={refresh} />}>
       <Rows
         label="Secrets"
         rows={list}
@@ -251,7 +165,7 @@ function SetSecret({ name: fixed, refresh }: { name?: string; refresh: () => voi
 
 function Snapshots({ nodes }: { nodes: Node[] }) {
   return (
-    <Section title="Controller snapshots">
+    <Section title="Snapshots" grouped>
       <Rows
         label="Controller snapshots"
         rows={nodes.filter((node) => node.approved)}
@@ -265,6 +179,31 @@ function Snapshots({ nodes }: { nodes: Node[] }) {
       <p>To bring back a lost controller, run these commands in a terminal. The second one asks for the recovery key.</p>
       <Command text="sudo firekeeper-agent snapshot export controller.age" />
       <Command text="sudo fk controller restore controller.age" />
+    </Section>
+  );
+}
+
+function Prometheus() {
+  return (
+    <Section title="Prometheus" grouped>
+      <p>This command gives Prometheus its own key for the metrics and prints the lines for its configuration. Prometheus then appears under Devices, where you can revoke it.</p>
+      <Command text="fk prometheus DIRECTORY" />
+    </Section>
+  );
+}
+
+function Versions({ me, nodes }: { me: WhoAmIResponse; nodes: Node[] }) {
+  return (
+    <Section title="Versions" grouped>
+      <Facts
+        facts={[
+          ["Controller", me.controllerVersion],
+          ["Agents", [...new Set(nodes.map((node) => node.agentVersion).filter(Boolean))].join(", ")],
+          ["Cluster", <code>{me.authorityId}</code>],
+        ]}
+      />
+      <p>To upgrade the controller and all agents, install the new version of fk on your computer and run this command there.</p>
+      <Command text="fk upgrade" />
     </Section>
   );
 }

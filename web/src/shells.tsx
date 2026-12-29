@@ -14,7 +14,7 @@ export function Shells({ allowed, refresh }: { allowed: boolean; refresh: () => 
     </Confirm>
   );
   return (
-    <Section title="Shells" action={action}>
+    <Section title="Shells" grouped action={action}>
       <p>{allowed ? "Shells are on. Admins can open a terminal in the containers of their stacks." : "Shells are off. Nobody can open a terminal in a container."}</p>
     </Section>
   );

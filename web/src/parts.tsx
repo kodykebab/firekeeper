@@ -30,11 +30,13 @@ export function Screen({ title, live, action, children }: { title: string; live?
   );
 }
 
-export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+/** A part of a screen, or with `grouped` a part of a group that has its own heading. */
+export function Section({ title, grouped, action, children }: { title: string; grouped?: boolean; action?: ReactNode; children: ReactNode }) {
+  const Heading = grouped ? "h3" : "h2";
   return (
     <section className="section">
       <div className="section__header">
-        <h2>{title}</h2>
+        <Heading>{title}</Heading>
         {action && <div className="actions">{action}</div>}
       </div>
       {children}

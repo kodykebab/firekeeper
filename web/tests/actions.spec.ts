@@ -306,6 +306,29 @@ test("a limited role hides only what it cannot see", async ({ page }) => {
   await expect(page.getByText("does not include the events")).toBeVisible();
 });
 
+test("the settings show no group that the role cannot see", async ({ page }) => {
+  const controller = clusterIn("fresh");
+  await controller.attach(page);
+  await page.goto("/settings");
+  const jumps = page.getByRole("navigation", { name: "Groups of settings" }).getByRole("link");
+  await expect(jumps).toHaveText(["Access", "Connections", "Workloads", "Controller"]);
+  const no = () => new Refusal("permission_denied", "this needs the role admin", 403);
+  controller.on(SecretService.method.list, no).on(AccessService.method.getShellsAllowed, no).on(MetricsService.method.getMemorySuggestions, no);
+  await page.reload();
+  await expect(jumps).toHaveText(["Access", "Connections", "Controller"]);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Access", "Connections", "Controller"]);
+});
+
+test("the address of a group of settings leads to the group", async ({ page }) => {
+  await clusterIn("fresh").attach(page);
+  await page.goto("/settings");
+  await page.getByRole("link", { name: "Workloads" }).click();
+  await expect(page.getByRole("heading", { name: "Workloads" })).toBeInViewport();
+  await page.goto("/nodes");
+  await page.goto("/settings#workloads");
+  await expect(page.getByRole("heading", { name: "Workloads" })).toBeInViewport();
+});
+
 test("a secret goes to the controller and never into the page", async ({ page }) => {
   const controller = clusterIn("fresh").on(SecretService.method.set, () => ({ version: 1n }));
   await controller.attach(page);

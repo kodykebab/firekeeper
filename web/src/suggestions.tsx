@@ -16,7 +16,7 @@ export function Suggestions({ memory, refresh }: { memory: MemorySuggestions; re
     </Confirm>
   );
   return (
-    <Section title="Memory suggestions" action={action}>
+    <Section title="Memory suggestions" grouped action={action}>
       <p>{saving ? "Saving. Suggestions count the average use of memory." : "Careful. Suggestions count the highest use of memory."}</p>
     </Section>
   );

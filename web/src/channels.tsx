@@ -10,7 +10,7 @@ import { localTime, word } from "./words";
 /** The places that get a message when something fails. */
 export function Channels({ channels: list, refresh }: { channels: Channel[]; refresh: () => void }) {
   return (
-    <Section title="Messages" action={<AddChannel refresh={refresh} />}>
+    <Section title="Messages" grouped action={<AddChannel refresh={refresh} />}>
       <Rows
         label="Channels for messages"
         rows={list}

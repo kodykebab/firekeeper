@@ -153,6 +153,22 @@ pre {
   gap: 16px;
 }
 
+.group {
+  border-block-start: 1px solid var(--cds-border-strong-01);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-block-start: 24px;
+  // The header of the page covers the first 48px.
+  scroll-margin-block-start: 48px;
+}
+
+.jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
 .section__header {
   align-items: center;
   min-height: 40px;

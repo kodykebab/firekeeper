@@ -11,7 +11,7 @@ import { State } from "./status";
 export function CloudflareAccount({ status, refresh }: { status: Cloudflare; refresh: () => void }) {
   const action = status.connected && !status.leaving ? <Disconnect refresh={refresh} /> : <Connect refresh={refresh} />;
   return (
-    <Section title="Cloudflare" action={action}>
+    <Section title="Cloudflare" grouped action={action}>
       <div className="stack">
         {status.problem && <Notice kind="warning" title="The last look at your Cloudflare account failed" text={status.problem} />}
         {describe(status)}

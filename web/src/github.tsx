@@ -7,7 +7,7 @@ import { Confirm, Section } from "./parts";
 /** The token that reads the private repositories of the apps. */
 export function GitHubToken({ connected, refresh }: { connected: boolean; refresh: () => void }) {
   return (
-    <Section title="GitHub" action={connected ? <Forget refresh={refresh} /> : <Connect refresh={refresh} />}>
+    <Section title="GitHub" grouped action={connected ? <Forget refresh={refresh} /> : <Connect refresh={refresh} />}>
       <p>
         {connected
           ? "Firekeeper has a token and looks for new commits every minute."
