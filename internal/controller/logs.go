@@ -38,10 +38,10 @@ func (c *Controller) readStream(ctx context.Context, nodeID string, request *pb.
 	c.fleet.addLogs(request.StreamId, open)
 	defer c.fleet.removeLogs(request.StreamId)
 	defer close(open.ended)
+	disconnected := c.fleet.disconnected(nodeID) // before the request, or a new session could hide the end of the old one
 	if err := c.fleet.send(nodeID, &pb.SessionResponse{Message: &pb.SessionResponse_OpenStream{OpenStream: request}}); err != nil {
 		return connect.NewError(connect.CodeUnavailable, err)
 	}
-	disconnected := c.fleet.disconnected(nodeID)
 	for {
 		select {
 		case <-ctx.Done():
