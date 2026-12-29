@@ -51,7 +51,7 @@ The controller leaves your Tailscale network and forgets its login. The passkeys
 
 ## Use NetBird instead
 
-[NetBird](https://netbird.io) also connects your nodes and your computers with `fk`, and you can host it yourself. Install it on the host of the controller, on each node and on each computer, and connect them to one network.
+[NetBird](https://netbird.io) also connects your nodes and your computers with `fk`, and you can host it yourself. Install it on the host of the controller, on each node and on each computer, and connect them to one network. This way was tested only without a real NetBird account, so check that a node connects before you rely on it.
 
 Firekeeper needs no setting. It uses the NetBird interface `wt0` of a Linux host by itself, within a few seconds. Nodes and computers that you added before learn the new address at home. The rules of your NetBird network must let in TCP port 7443 on the controller and TCP port 7444 on the nodes.
 
