@@ -441,6 +441,25 @@ func TestSwapWithoutContent(t *testing.T) {
 	}
 }
 
+// zeros never ends, like a snapshot that is too large.
+type zeros struct{}
+
+func (zeros) Read(to []byte) (int, error) { clear(to); return len(to), nil }
+
+func TestSnapshotTooLarge(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	b.write("file", "text")
+	b.agent.Snapshot = func() (io.ReadCloser, error) { return io.NopCloser(io.LimitReader(zeros{}, maximumBlobBytes+1)), nil }
+	result, err := b.do(b.create("one"))
+	if err == nil || !strings.Contains(err.Error(), "larger than 128 MiB") || len(result.Backups) != 1 {
+		t.Errorf("got %+v, %v", result.Backups, err)
+	}
+	if _, err := os.Stat(filepath.Join(b.target, "notes-1", snapshotName+".f")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a part of the snapshot is there: %v", err)
+	}
+}
+
 func TestStore(t *testing.T) {
 	t.Parallel()
 	directory := t.TempDir()

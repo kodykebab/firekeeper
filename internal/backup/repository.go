@@ -3,6 +3,7 @@ package backup
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -166,9 +167,12 @@ func (h *Helper) saveSnapshot(ctx context.Context, repository repo.DirectReposit
 		return err
 	}
 	defer response.Body.Close()
-	content, err := io.ReadAll(io.LimitReader(response.Body, maximumBlobBytes))
+	content, err := io.ReadAll(io.LimitReader(response.Body, maximumBlobBytes+1))
 	if err != nil {
 		return err
+	}
+	if len(content) > maximumBlobBytes {
+		return fmt.Errorf("it is larger than %d MiB", maximumBlobBytes>>20)
 	}
 	return repo.DirectWriteSession(ctx, repository, repo.WriteSessionOptions{Purpose: "snapshot"}, func(ctx context.Context, writer repo.DirectRepositoryWriter) error {
 		return writer.BlobStorage().PutBlob(ctx, snapshotName, blobBytes(content), blob.PutOptions{})
