@@ -57,10 +57,12 @@ func (c *Controller) deliver(ctx context.Context, retryAt map[string]time.Time) 
 	if err != nil {
 		return err
 	}
-	for _, message := range waiting[:min(len(waiting), deliveriesPerPass*len(channels))] {
-		if time.Now().Before(retryAt[message.Channel]) {
+	tried := map[string]int{}
+	for _, message := range waiting {
+		if tried[message.Channel] == deliveriesPerPass || time.Now().Before(retryAt[message.Channel]) {
 			continue
 		}
+		tried[message.Channel]++
 		index := slices.IndexFunc(channels, func(channel store.Channel) bool { return channel.Name == message.Channel })
 		problem := ""
 		channel, err := c.openChannel(channels[index])

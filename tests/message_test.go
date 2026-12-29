@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"database/sql"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -101,4 +102,36 @@ func TestMessages(t *testing.T) {
 	}
 	run("", "", "channel", "rm", "phone")
 	run("", "not found", "channel", "rm", "phone")
+}
+
+// TestBrokenChannelDelaysNoOther gives one channel more old messages than a pass can send.
+func TestBrokenChannelDelaysNoOther(t *testing.T) {
+	c := newCluster(t)
+	c.stop()
+	c.configuration.MessageDelay = 400 * time.Millisecond
+	c.startController()
+	broken, working := &inbox{}, &inbox{}
+	for name, service := range map[string]*inbox{"broken": broken, "working": working} {
+		server := httptest.NewServer(service)
+		defer server.Close()
+		_, err := c.admin.channels().SetChannel(t.Context(), connect.NewRequest(&pb.SetChannelRequest{
+			Change: change(), Name: name, Kind: pb.ChannelKind_CHANNEL_KIND_WEBHOOK, Url: server.URL + "/?key=hidden",
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	broken.close(true)
+	c.stop()
+	c.changeDatabase("firekeeper.db", func(database *sql.DB) error {
+		for range 30 {
+			if _, err := database.Exec(`INSERT INTO messages (channel, content, created_at) VALUES ('broken', '{"title":"old"}', 1)`); err != nil {
+				return err
+			}
+		}
+		_, err := database.Exec(`INSERT INTO messages (channel, content, created_at) VALUES ('working', '{"title":"new"}', 2)`)
+		return err
+	})
+	c.startController()
+	c.waitFor("the message of the channel that works", func() bool { return strings.HasSuffix(working.got(), "new") })
 }
