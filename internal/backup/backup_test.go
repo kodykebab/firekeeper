@@ -425,6 +425,22 @@ func TestInterruptedSwap(t *testing.T) {
 	}
 }
 
+// TestSwapWithoutContent must not look like a restore that worked. A second run after a complete one does nothing.
+func TestSwapWithoutContent(t *testing.T) {
+	volume := t.TempDir()
+	if err := swapVolume(volume, "r"); err == nil {
+		t.Error("the swap of nothing worked")
+	}
+	if err := os.Mkdir(filepath.Join(volume, newPrefix+"r"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := swapVolume(volume, "r"); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
 func TestStore(t *testing.T) {
 	t.Parallel()
 	directory := t.TempDir()

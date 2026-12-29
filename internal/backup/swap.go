@@ -57,8 +57,15 @@ func swapVolume(volume, id string) error {
 		}
 	}
 	exists, err := isThere(ready)
-	if err != nil || !exists {
+	if err != nil {
 		return err
+	}
+	if !exists {
+		// Only a complete run leaves the old content without the new one next to it.
+		if complete, err := isThere(before); err != nil || complete {
+			return err
+		}
+		return errors.New("the volume does not have the content from the backup any more")
 	}
 	if err := moveContent(ready, volume); err != nil {
 		return err
