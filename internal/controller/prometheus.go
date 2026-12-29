@@ -73,11 +73,14 @@ func (g guard) scrape(ctx context.Context) (scrape, error) {
 		}
 	}
 	workloads, err := workloadService{Controller: g.Controller}.List(ctx, connect.NewRequest(&pb.WorkloadServiceListRequest{}))
+	if err != nil {
+		return nil, err
+	}
 	for _, workload := range workloads.Msg.GetWorkloads() {
 		state := strings.ToLower(strings.TrimPrefix(workload.GetSummary().String(), "SUMMARY_"))
 		result.add("firekeeper_workload_state", 1, "node", workload.GetNode(), "workload", workload.GetStack()+"/"+workload.GetName(), "id", workload.GetId(), "state", state)
 	}
-	return result, err
+	return result, nil
 }
 
 // scrape holds the lines of each metric, because the format wants them together.
