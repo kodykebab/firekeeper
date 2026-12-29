@@ -48,6 +48,12 @@ const (
 	// BackupServiceExtractBackupProcedure is the fully-qualified name of the BackupService's
 	// ExtractBackup RPC.
 	BackupServiceExtractBackupProcedure = "/firekeeper.v1.BackupService/ExtractBackup"
+	// BackupServiceListBackupFilesProcedure is the fully-qualified name of the BackupService's
+	// ListBackupFiles RPC.
+	BackupServiceListBackupFilesProcedure = "/firekeeper.v1.BackupService/ListBackupFiles"
+	// BackupServiceDownloadBackupFileProcedure is the fully-qualified name of the BackupService's
+	// DownloadBackupFile RPC.
+	BackupServiceDownloadBackupFileProcedure = "/firekeeper.v1.BackupService/DownloadBackupFile"
 	// BackupServiceDiscardReplacedProcedure is the fully-qualified name of the BackupService's
 	// DiscardReplaced RPC.
 	BackupServiceDiscardReplacedProcedure = "/firekeeper.v1.BackupService/DiscardReplaced"
@@ -72,6 +78,9 @@ type BackupServiceClient interface {
 	RestoreBackup(context.Context, *connect.Request[v1.RestoreBackupRequest]) (*connect.Response[v1.RestoreBackupResponse], error)
 	// Writes a backup and a changed manifest into an empty directory.
 	ExtractBackup(context.Context, *connect.Request[v1.ExtractBackupRequest]) (*connect.Response[v1.ExtractBackupResponse], error)
+	// Lists a directory in a backup. Works while the stack exists and still uses the target of the backup.
+	ListBackupFiles(context.Context, *connect.Request[v1.ListBackupFilesRequest]) (*connect.Response[v1.ListBackupFilesResponse], error)
+	DownloadBackupFile(context.Context, *connect.Request[v1.DownloadBackupFileRequest]) (*connect.ServerStreamForClient[v1.DownloadBackupFileResponse], error)
 	// Deletes the data that restores replaced.
 	DiscardReplaced(context.Context, *connect.Request[v1.DiscardReplacedRequest]) (*connect.Response[v1.DiscardReplacedResponse], error)
 	ListBackupTargets(context.Context, *connect.Request[v1.ListBackupTargetsRequest]) (*connect.Response[v1.ListBackupTargetsResponse], error)
@@ -122,6 +131,18 @@ func NewBackupServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(backupServiceMethods.ByName("ExtractBackup")),
 			connect.WithClientOptions(opts...),
 		),
+		listBackupFiles: connect.NewClient[v1.ListBackupFilesRequest, v1.ListBackupFilesResponse](
+			httpClient,
+			baseURL+BackupServiceListBackupFilesProcedure,
+			connect.WithSchema(backupServiceMethods.ByName("ListBackupFiles")),
+			connect.WithClientOptions(opts...),
+		),
+		downloadBackupFile: connect.NewClient[v1.DownloadBackupFileRequest, v1.DownloadBackupFileResponse](
+			httpClient,
+			baseURL+BackupServiceDownloadBackupFileProcedure,
+			connect.WithSchema(backupServiceMethods.ByName("DownloadBackupFile")),
+			connect.WithClientOptions(opts...),
+		),
 		discardReplaced: connect.NewClient[v1.DiscardReplacedRequest, v1.DiscardReplacedResponse](
 			httpClient,
 			baseURL+BackupServiceDiscardReplacedProcedure,
@@ -156,6 +177,8 @@ type backupServiceClient struct {
 	checkBackup        *connect.Client[v1.CheckBackupRequest, v1.CheckBackupResponse]
 	restoreBackup      *connect.Client[v1.RestoreBackupRequest, v1.RestoreBackupResponse]
 	extractBackup      *connect.Client[v1.ExtractBackupRequest, v1.ExtractBackupResponse]
+	listBackupFiles    *connect.Client[v1.ListBackupFilesRequest, v1.ListBackupFilesResponse]
+	downloadBackupFile *connect.Client[v1.DownloadBackupFileRequest, v1.DownloadBackupFileResponse]
 	discardReplaced    *connect.Client[v1.DiscardReplacedRequest, v1.DiscardReplacedResponse]
 	listBackupTargets  *connect.Client[v1.ListBackupTargetsRequest, v1.ListBackupTargetsResponse]
 	setBackupTarget    *connect.Client[v1.SetBackupTargetRequest, v1.SetBackupTargetResponse]
@@ -185,6 +208,16 @@ func (c *backupServiceClient) RestoreBackup(ctx context.Context, req *connect.Re
 // ExtractBackup calls firekeeper.v1.BackupService.ExtractBackup.
 func (c *backupServiceClient) ExtractBackup(ctx context.Context, req *connect.Request[v1.ExtractBackupRequest]) (*connect.Response[v1.ExtractBackupResponse], error) {
 	return c.extractBackup.CallUnary(ctx, req)
+}
+
+// ListBackupFiles calls firekeeper.v1.BackupService.ListBackupFiles.
+func (c *backupServiceClient) ListBackupFiles(ctx context.Context, req *connect.Request[v1.ListBackupFilesRequest]) (*connect.Response[v1.ListBackupFilesResponse], error) {
+	return c.listBackupFiles.CallUnary(ctx, req)
+}
+
+// DownloadBackupFile calls firekeeper.v1.BackupService.DownloadBackupFile.
+func (c *backupServiceClient) DownloadBackupFile(ctx context.Context, req *connect.Request[v1.DownloadBackupFileRequest]) (*connect.ServerStreamForClient[v1.DownloadBackupFileResponse], error) {
+	return c.downloadBackupFile.CallServerStream(ctx, req)
 }
 
 // DiscardReplaced calls firekeeper.v1.BackupService.DiscardReplaced.
@@ -217,6 +250,9 @@ type BackupServiceHandler interface {
 	RestoreBackup(context.Context, *connect.Request[v1.RestoreBackupRequest]) (*connect.Response[v1.RestoreBackupResponse], error)
 	// Writes a backup and a changed manifest into an empty directory.
 	ExtractBackup(context.Context, *connect.Request[v1.ExtractBackupRequest]) (*connect.Response[v1.ExtractBackupResponse], error)
+	// Lists a directory in a backup. Works while the stack exists and still uses the target of the backup.
+	ListBackupFiles(context.Context, *connect.Request[v1.ListBackupFilesRequest]) (*connect.Response[v1.ListBackupFilesResponse], error)
+	DownloadBackupFile(context.Context, *connect.Request[v1.DownloadBackupFileRequest], *connect.ServerStream[v1.DownloadBackupFileResponse]) error
 	// Deletes the data that restores replaced.
 	DiscardReplaced(context.Context, *connect.Request[v1.DiscardReplacedRequest]) (*connect.Response[v1.DiscardReplacedResponse], error)
 	ListBackupTargets(context.Context, *connect.Request[v1.ListBackupTargetsRequest]) (*connect.Response[v1.ListBackupTargetsResponse], error)
@@ -263,6 +299,18 @@ func NewBackupServiceHandler(svc BackupServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(backupServiceMethods.ByName("ExtractBackup")),
 		connect.WithHandlerOptions(opts...),
 	)
+	backupServiceListBackupFilesHandler := connect.NewUnaryHandler(
+		BackupServiceListBackupFilesProcedure,
+		svc.ListBackupFiles,
+		connect.WithSchema(backupServiceMethods.ByName("ListBackupFiles")),
+		connect.WithHandlerOptions(opts...),
+	)
+	backupServiceDownloadBackupFileHandler := connect.NewServerStreamHandler(
+		BackupServiceDownloadBackupFileProcedure,
+		svc.DownloadBackupFile,
+		connect.WithSchema(backupServiceMethods.ByName("DownloadBackupFile")),
+		connect.WithHandlerOptions(opts...),
+	)
 	backupServiceDiscardReplacedHandler := connect.NewUnaryHandler(
 		BackupServiceDiscardReplacedProcedure,
 		svc.DiscardReplaced,
@@ -299,6 +347,10 @@ func NewBackupServiceHandler(svc BackupServiceHandler, opts ...connect.HandlerOp
 			backupServiceRestoreBackupHandler.ServeHTTP(w, r)
 		case BackupServiceExtractBackupProcedure:
 			backupServiceExtractBackupHandler.ServeHTTP(w, r)
+		case BackupServiceListBackupFilesProcedure:
+			backupServiceListBackupFilesHandler.ServeHTTP(w, r)
+		case BackupServiceDownloadBackupFileProcedure:
+			backupServiceDownloadBackupFileHandler.ServeHTTP(w, r)
 		case BackupServiceDiscardReplacedProcedure:
 			backupServiceDiscardReplacedHandler.ServeHTTP(w, r)
 		case BackupServiceListBackupTargetsProcedure:
@@ -334,6 +386,14 @@ func (UnimplementedBackupServiceHandler) RestoreBackup(context.Context, *connect
 
 func (UnimplementedBackupServiceHandler) ExtractBackup(context.Context, *connect.Request[v1.ExtractBackupRequest]) (*connect.Response[v1.ExtractBackupResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.BackupService.ExtractBackup is not implemented"))
+}
+
+func (UnimplementedBackupServiceHandler) ListBackupFiles(context.Context, *connect.Request[v1.ListBackupFilesRequest]) (*connect.Response[v1.ListBackupFilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.BackupService.ListBackupFiles is not implemented"))
+}
+
+func (UnimplementedBackupServiceHandler) DownloadBackupFile(context.Context, *connect.Request[v1.DownloadBackupFileRequest], *connect.ServerStream[v1.DownloadBackupFileResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.BackupService.DownloadBackupFile is not implemented"))
 }
 
 func (UnimplementedBackupServiceHandler) DiscardReplaced(context.Context, *connect.Request[v1.DiscardReplacedRequest]) (*connect.Response[v1.DiscardReplacedResponse], error) {

@@ -17,6 +17,9 @@ service BackupService {
   rpc RestoreBackup(RestoreBackupRequest) returns (RestoreBackupResponse);
   // Writes a backup and a changed manifest into an empty directory.
   rpc ExtractBackup(ExtractBackupRequest) returns (ExtractBackupResponse);
+  // Lists a directory in a backup. Works while the stack exists and still uses the target of the backup.
+  rpc ListBackupFiles(ListBackupFilesRequest) returns (ListBackupFilesResponse);
+  rpc DownloadBackupFile(DownloadBackupFileRequest) returns (stream DownloadBackupFileResponse);
   // Deletes the data that restores replaced.
   rpc DiscardReplaced(DiscardReplacedRequest) returns (DiscardReplacedResponse);
   rpc ListBackupTargets(ListBackupTargetsRequest) returns (ListBackupTargetsResponse);
@@ -186,6 +189,45 @@ message ExtractBackupRequest {
 
 message ExtractBackupResponse {
   string request_id = 1;
+}
+
+enum BackupFileKind {
+  BACKUP_FILE_KIND_UNSPECIFIED = 0;
+  BACKUP_FILE_KIND_DIRECTORY = 1;
+  BACKUP_FILE_KIND_FILE = 2;
+  // A symbolic link or a special file, which has no content to download.
+  BACKUP_FILE_KIND_OTHER = 3;
+}
+
+message BackupFile {
+  string name = 1;
+  BackupFileKind kind = 2;
+  int64 size_bytes = 3;
+  google.protobuf.Timestamp modified_at = 4;
+}
+
+message ListBackupFilesRequest {
+  string stack = 1;
+  string backup_id = 2;
+  // Such as "data/photos". Empty lists the volumes, the dumps and the manifest.
+  string path = 3;
+}
+
+message ListBackupFilesResponse {
+  // Directories first.
+  repeated BackupFile files = 1;
+  // The directory has more files than the list.
+  bool truncated = 2;
+}
+
+message DownloadBackupFileRequest {
+  string stack = 1;
+  string backup_id = 2;
+  string path = 3;
+}
+
+message DownloadBackupFileResponse {
+  bytes data = 1;
 }
 
 message DiscardReplacedRequest {

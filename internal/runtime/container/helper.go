@@ -31,9 +31,9 @@ const (
 // certificateFiles are the places where distributions keep the certificates that they trust.
 var certificateFiles = []string{"/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem"}
 
-// RunHelper implements runtime.Containers. The name of the container is the same for each helper, so two never run at once.
+// RunHelper implements runtime.Containers.
 func (d *Driver) RunHelper(ctx context.Context, request runtime.HelperRequest) (err error) {
-	name := d.helperName()
+	name := d.helperName(request.Name)
 	if err := d.ensureHelperImage(ctx); err != nil {
 		return fmt.Errorf("prepare the image of the helper: %w", err)
 	}
@@ -74,10 +74,12 @@ func (d *Driver) runAttached(ctx context.Context, id string, output io.Writer) e
 	return err
 }
 
-func (d *Driver) helperName() string { return "fk-helper-" + d.authority }
+func (d *Driver) helperName(name string) string { return "fk-" + name + "-" + d.authority }
 
-// RemoveHelper implements runtime.Containers.
-func (d *Driver) RemoveHelper(ctx context.Context) error { return d.removeHelper(ctx, d.helperName()) }
+// RemoveHelpers implements runtime.Containers.
+func (d *Driver) RemoveHelpers(ctx context.Context) error {
+	return errors.Join(d.removeHelper(ctx, d.helperName(runtime.HelperWorker)), d.removeHelper(ctx, d.helperName(runtime.HelperReader)))
+}
 
 // createHelper ends the previous helper first. An agent that just died can have asked for one that appears only now.
 func (d *Driver) createHelper(ctx context.Context, name string, options client.ContainerCreateOptions) (client.ContainerCreateResult, error) {

@@ -25,6 +25,8 @@ type Agent struct {
 	Thaw   func(ctx context.Context) error
 	// Snapshot opens the newest encrypted snapshot of the controller. It returns nil when there is none.
 	Snapshot func() (io.ReadCloser, error)
+	// File receives the content of the file of a ReadJob.
+	File io.Writer
 	// Blobs keeps the repository, when it is in a directory of a node.
 	Blobs http.Handler
 }
@@ -81,6 +83,7 @@ func (w *work) routes() http.Handler {
 	routes.HandleFunc("POST /freeze", w.step(w.Freeze))
 	routes.HandleFunc("POST /thaw", w.step(w.Thaw))
 	routes.HandleFunc("GET /snapshot", w.sendSnapshot)
+	routes.HandleFunc("POST /file", w.takeFile)
 	routes.HandleFunc("POST /result", w.takeResult)
 	if w.Blobs != nil {
 		routes.Handle(blobsPath, w.Blobs)
@@ -125,6 +128,12 @@ func (w *work) sendSnapshot(writer http.ResponseWriter, request *http.Request) {
 	if _, err := io.Copy(writer, snapshot); err != nil {
 		w.fail(err)
 		panic(http.ErrAbortHandler)
+	}
+}
+
+func (w *work) takeFile(writer http.ResponseWriter, request *http.Request) {
+	if _, err := io.Copy(w.File, request.Body); err != nil {
+		http.Error(writer, err.Error(), http.StatusInternalServerError)
 	}
 }
 

@@ -45,6 +45,30 @@ type Backup struct {
 	Dumps     []string  `json:"dumps,omitempty"`
 }
 
+// BackupFiles is the list of a directory in a backup, directories first.
+type BackupFiles struct {
+	Files     []BackupFile `json:"files"`
+	Truncated bool         `json:"truncated,omitempty"`
+}
+
+// BackupFile is an entry of a directory in a backup.
+type BackupFile struct {
+	Name       string         `json:"name"`
+	Kind       BackupFileKind `json:"kind"`
+	SizeBytes  int64          `json:"size_bytes"`
+	ModifiedAt time.Time      `json:"modified_at"`
+}
+
+// BackupFileKind says what a user can do with an entry.
+type BackupFileKind string
+
+const (
+	BackupFileDirectory BackupFileKind = "DIRECTORY"
+	BackupFileFile      BackupFileKind = "FILE"
+	// BackupFileOther has no content to download, such as a symbolic link.
+	BackupFileOther BackupFileKind = "OTHER"
+)
+
 // BackupTarget is a place for backups. One of its parts is set.
 type BackupTarget struct {
 	Directory *DirectoryTarget `json:"directory,omitempty"`

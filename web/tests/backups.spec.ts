@@ -1,8 +1,10 @@
+import { readFile } from "node:fs/promises";
+
 import { expect, test } from "@playwright/test";
 
 import { BackupService } from "../src/gen/firekeeper/v1/backup_pb";
 import { StackService } from "../src/gen/firekeeper/v1/stack_pb";
-import { clusterIn } from "./controller";
+import { clusterIn, Refusal } from "./controller";
 import { expectUsable } from "./usable";
 
 test("a restore goes into the volumes or into a directory", async ({ page }) => {
@@ -101,4 +103,40 @@ test("a manifest that changes only the backups can be applied", async ({ page })
   await expect(page.getByText("The backups of the stack change")).toBeVisible();
   await page.getByRole("button", { name: "Apply this plan" }).click();
   await expect(page.getByText("The change needs no job.")).toBeVisible();
+});
+
+test("one file comes out of a backup", async ({ page }) => {
+  const controller = clusterIn("fresh").onStream(BackupService.method.downloadBackupFile, () => ["first ", "second"].map((text) => ({ data: new TextEncoder().encode(text) })));
+  await controller.attach(page);
+  await page.goto("/backups/notes");
+  await page.getByRole("link", { name: /files of/ }).first().click();
+  await expect(page.getByRole("button", { name: "Download manifest.yaml" })).toBeVisible();
+  await expectUsable(page);
+  await page.getByRole("link", { name: "notes-db/" }).click();
+  await expect(page.getByText("A file above 1 GiB")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download archive-2025.tar" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Download latest" })).toBeHidden();
+  await expectUsable(page);
+  const saved = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download notes.db" }).click();
+  const file = await saved;
+  expect(file.suggestedFilename()).toBe("notes.db");
+  expect(await readFile(await file.path(), "utf8")).toBe("first second");
+  expect(controller.sent("DownloadBackupFile")).toMatchObject([{ stack: "notes", path: "notes-db/notes.db" }]);
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Download manifest.yaml" })).toBeVisible();
+});
+
+test("a download that fails saves nothing", async ({ page }) => {
+  const controller = clusterIn("fresh").onStream(BackupService.method.downloadBackupFile, () => new Refusal("unavailable", "the agent ended the stream"));
+  await controller.attach(page);
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  await page.goto("/backups/notes/backup-3?path=notes-db");
+  await page.getByRole("button", { name: "Download notes.db" }).click();
+  await expect(page.getByText("the agent ended the stream")).toBeVisible();
+  expect(downloads).toBe(0);
+  await page.goto("/backups/notes/backup-3?path=gone");
+  await expect(page.getByText('the backup has no "gone"')).toBeVisible();
+  await expectUsable(page);
 });

@@ -24,7 +24,7 @@ func backupCommand() *cobra.Command {
 			return show(command, response, func() { printBackups(response.GetStacks()) })
 		}),
 	}
-	command.AddCommand(backupShowCommand(), backupNowCommand(), backupCheckCommand(), backupRestoreCommand(), backupDiscardCommand(), backupTargetCommand())
+	command.AddCommand(backupShowCommand(), backupNowCommand(), backupCheckCommand(), backupRestoreCommand(), backupFilesCommand(), backupDownloadCommand(), backupDiscardCommand(), backupTargetCommand())
 	return command
 }
 

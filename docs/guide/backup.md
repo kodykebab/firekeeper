@@ -73,7 +73,7 @@ A copy of a [task](tasks.md) or a VM does not start. A volume that the backup le
 
 The check needs free memory for all containers of the stack and free disk space for the whole backup. When the node has too little, it says so and tries again after the next backup. A target in the internet sends the whole backup each time, which can cost money.
 
-When a check fails, restore the backup [into a directory](#get-files-or-a-second-copy) and start a second copy of the app to read its logs. An app that needs the internet to start cannot pass. Switch the check off for its stack with `backup: { target: cloud, check: false }`.
+When a check fails, restore the backup [into a directory](#get-all-files-or-a-second-copy) and start a second copy of the app to read its logs. An app that needs the internet to start cannot pass. Switch the check off for its stack with `backup: { target: cloud, check: false }`.
 
 ## 4. Restore
 
@@ -93,7 +93,18 @@ The replaced data stays in a hidden directory of each volume. When the app is fi
 fk backup discard notes
 ```
 
-### Get files or a second copy
+### Get one file
+
+```sh
+fk backup files notes data/photos
+fk backup download notes data/photos/cat.jpg
+```
+
+Without a path, `fk backup files notes` shows the volumes, the dumps and the manifest. Both commands use the newest backup. `--backup ID` names another one. In the web UI, open the backups of the stack and click the number of files. The browser downloads files up to 1 GiB, and `fk` has no limit.
+
+Only an admin of the stack can do this. The app does not stop, and the activity log shows each download. The node of the stack must be online, and the stack must still use this target. If not, restore the backup into a directory.
+
+### Get all files or a second copy
 
 Create an empty directory on any node:
 
@@ -125,7 +136,7 @@ For a second copy of the app, change `name` and the `route` in `manifest.yaml`, 
    fk node remove homelab --lost
    ```
 
-4. Restore the stack [into a directory](#get-files-or-a-second-copy) of another node.
+4. Restore the stack [into a directory](#get-all-files-or-a-second-copy) of another node.
 5. Copy `manifest.yaml` to your computer, check it and run `fk apply -f manifest.yaml`.
 
 ## After the loss of everything

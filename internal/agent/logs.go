@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"io"
 
 	"connectrpc.com/connect"
 	"golang.org/x/time/rate"
@@ -34,6 +35,8 @@ func (s *session) openLogs(ctx context.Context, request *pb.OpenStream) {
 		refusal = "the workload is no existing container"
 	case len(s.logs) >= maximumLogStreams:
 		refusal = "the agent already sends four log streams"
+	case request.GetReadBackup() != nil:
+		s.logs[request.GetStreamId()] = cancel
 	case container == "" && !s.observer.Observes(request.GetWorkloadId()):
 		refusal = "the workload has no container"
 	default:
@@ -42,7 +45,7 @@ func (s *session) openLogs(ctx context.Context, request *pb.OpenStream) {
 	go func() {
 		defer cancel()
 		if err := s.sendLogs(ctx, request, cmp.Or(existing, container), refusal); err != nil && ctx.Err() == nil {
-			s.log.Warn("a log stream ended", "error", err)
+			s.log.Warn("a stream ended", "error", err)
 		}
 		if refusal == "" {
 			select {
@@ -62,6 +65,11 @@ func (s *session) sendLogs(ctx context.Context, request *pb.OpenStream, containe
 		switch {
 		case request.GetSettings():
 			read = s.settings
+		case request.GetReadBackup() != nil:
+			output.limit = rate.NewLimiter(rate.Inf, 0)
+			read = func(ctx context.Context, _ string, _ bool, _ int, stdout, _ io.Writer) error {
+				return s.backups.read(ctx, request.GetReadBackup(), stdout)
+			}
 		case container == "":
 			container, read = request.GetWorkloadId(), s.observer.Logs
 		}

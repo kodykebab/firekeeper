@@ -39,6 +39,7 @@ type Job struct {
 	Discard    *DiscardJob            `json:"discard,omitempty"`
 	Extract    *ExtractJob            `json:"extract,omitempty"`
 	Clear      *ClearJob              `json:"clear,omitempty"`
+	Read       *ReadJob               `json:"read,omitempty"`
 }
 
 // CreateJob makes one backup.
@@ -58,6 +59,8 @@ type Result struct {
 	Error string `json:"error,omitempty"`
 	// Backups are all backups in the repository, the newest first.
 	Backups []model.Backup `json:"backups,omitempty"`
+	// Listed answers a ReadJob for a directory.
+	Listed *model.BackupFiles `json:"listed,omitempty"`
 }
 
 // Helper does one job for the agent.
@@ -114,6 +117,8 @@ func (h *Helper) do(ctx context.Context, job Job) (Result, error) {
 		return Result{}, h.extract(ctx, job.Repository, *job.Extract)
 	case job.Clear != nil:
 		return Result{}, h.clear()
+	case job.Read != nil:
+		return h.read(ctx, job.Repository, *job.Read)
 	}
 	return Result{}, errors.New("the helper does not know this job")
 }

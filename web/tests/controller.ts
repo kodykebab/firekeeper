@@ -1,6 +1,6 @@
-import { create, type DescMethodUnary, fromBinary, type MessageInitShape, type MessageShape, toBinary } from "@bufbuild/protobuf";
+import { create, type DescMethodServerStreaming, type DescMethodUnary, fromBinary, type MessageInitShape, type MessageShape, toBinary } from "@bufbuild/protobuf";
 import { durationFromMs, timestampFromMs } from "@bufbuild/protobuf/wkt";
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 
 import { CatalogService, UpdateState } from "../src/gen/firekeeper/v1/catalog_pb";
 import { Connectivity, DesiredState, ObservedState, Role, Summary, WorkloadKind } from "../src/gen/firekeeper/v1/common_pb";
@@ -8,7 +8,7 @@ import { DeployService } from "../src/gen/firekeeper/v1/deploy_pb";
 import { AccessService, IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
 import { DiscoveryService, InsightKind, MemorySuggestions, MetricsService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
 import { MoveState, PlannedChange, StackService } from "../src/gen/firekeeper/v1/stack_pb";
-import { BackupAction, BackupService } from "../src/gen/firekeeper/v1/backup_pb";
+import { BackupAction, BackupFileKind, BackupService } from "../src/gen/firekeeper/v1/backup_pb";
 import { ChannelKind, ChannelService } from "../src/gen/firekeeper/v1/channel_pb";
 import { CloudflareService } from "../src/gen/firekeeper/v1/cloudflare_pb";
 import { GitHubService } from "../src/gen/firekeeper/v1/github_pb";
@@ -45,6 +45,12 @@ export class FakeController {
     return this;
   }
 
+  /** Answers with all messages of a stream. */
+  onStream<Method extends DescMethodServerStreaming<any, any>>(method: Method, answer: (request: MessageShape<Method["input"]>) => MessageInitShape<Method["output"]>[] | Refusal) {
+    this.answers.set(`${method.parent.typeName}/${method.name}`, answer as Answer);
+    return this;
+  }
+
   sent(name: string) {
     return this.requests.filter(({ method }) => method === name).map(({ request }) => request);
   }
@@ -55,6 +61,7 @@ export class FakeController {
       const [service, name] = new URL(route.request().url()).pathname.slice(1).split("/");
       const method = services.find(({ typeName }) => typeName === service)!.methods.find((method) => method.name === name)!;
       const answer = this.answers.get(`${service}/${name}`);
+      if (method.methodKind === "server_streaming") return this.stream(route, method, answer);
       if (!answer) return route.fulfill({ status: 501, json: { code: "unimplemented", message: `no answer for ${name}` } });
       const request = fromBinary(method.input, new Uint8Array(route.request().postDataBuffer() ?? []));
       this.requests.push({ method: name, request });
@@ -64,6 +71,23 @@ export class FakeController {
       const body = Buffer.from(toBinary(method.output, create(method.output, reply as never)));
       return route.fulfill({ status: 200, contentType: "application/proto", body });
     });
+  }
+
+  /** The answer to a stream is the list of its messages. Each part has a flag and its length in front. */
+  private stream(route: Route, method: any, answer?: Answer) {
+    const envelope = (flag: number, content: Uint8Array) => {
+      const head = Buffer.alloc(5);
+      head.writeUInt8(flag);
+      head.writeUInt32BE(content.length, 1);
+      return Buffer.concat([head, content]);
+    };
+    const request = fromBinary(method.input, new Uint8Array(route.request().postDataBuffer() ?? []).slice(5));
+    this.requests.push({ method: method.name, request });
+    const reply = answer?.(request) ?? new Refusal("unimplemented", `no answer for ${method.name}`);
+    const messages = reply instanceof Refusal ? [] : (reply as object[]);
+    const end = reply instanceof Refusal ? { error: { code: reply.code, message: reply.message } } : {};
+    const parts = [...messages.map((message) => envelope(0, toBinary(method.output, create(method.output, message)))), envelope(2, Buffer.from(JSON.stringify(end)))];
+    return route.fulfill({ status: 200, contentType: "application/connect+proto", body: Buffer.concat(parts) });
   }
 }
 
@@ -161,6 +185,19 @@ export function clusterIn(condition: Condition): FakeController {
   };
   const photos = { stack: "photos", node: "arch", volumes: ["library"] };
   const usb = { name: "usb", place: { case: "directory" as const, value: { node: "arch", directory: "/mnt/usb/backups", filesystemUuid: "3f1c0b52" } }, stacks: ["notes"], repositories: 1 };
+  const filesOfBackup = {
+    top: [
+      { name: "dump_files", kind: BackupFileKind.DIRECTORY, modifiedAt: ago(9 * 60 * minute) },
+      { name: "notes-db", kind: BackupFileKind.DIRECTORY, modifiedAt: ago(9 * 60 * minute) },
+      { name: "manifest.yaml", kind: BackupFileKind.FILE, sizeBytes: 812n, modifiedAt: ago(9 * 60 * minute) },
+    ],
+    volume: [
+      { name: "attachments", kind: BackupFileKind.DIRECTORY, modifiedAt: ago(30 * 60 * minute) },
+      { name: "archive-2025.tar", kind: BackupFileKind.FILE, sizeBytes: 3n << 30n, modifiedAt: ago(90 * 24 * 60 * minute) },
+      { name: "latest", kind: BackupFileKind.OTHER, modifiedAt: ago(30 * 60 * minute) },
+      { name: "notes.db", kind: BackupFileKind.FILE, sizeBytes: 48n << 20n, modifiedAt: ago(9 * 60 * minute) },
+    ],
+  };
   const missing = (name: string) => new Refusal("not_found", `${name} does not exist`, 404);
   return new FakeController()
     .on(NodeService.method.list, () => ({ nodes }))
@@ -283,6 +320,10 @@ export function clusterIn(condition: Condition): FakeController {
       channels: empty ? [] : [{ name: "phone", kind: ChannelKind.NTFY, host: "ntfy.sh", sentAt: ago(90 * minute), problem: blocked ? "ntfy.sh refused the message: 403 Forbidden" : "" }],
     }))
     .on(BackupService.method.listBackups, () => ({ stacks: empty ? [] : [stackBackups, photos] }))
+    .on(BackupService.method.listBackupFiles, ({ path }) => {
+      const files = { "": filesOfBackup.top, "notes-db": filesOfBackup.volume }[path];
+      return files ? { files } : new Refusal("failed_precondition", `the backup has no "${path}"`);
+    })
     .on(BackupService.method.listBackupTargets, () => ({ targets: empty ? [] : [usb] }))
     .on(IdentityService.method.whoAmI, () => ({ device: { id: "d-laptop", name: "laptop" }, authorityId: "1f0c", controllerVersion: "0.1.0" }))
     .on(IdentityService.method.list, () => ({

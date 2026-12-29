@@ -23,6 +23,7 @@ import { NodeScreen } from "./screens/node";
 import { NodesScreen } from "./screens/nodes";
 import { OverviewScreen } from "./screens/overview";
 import { SettingsScreen } from "./screens/settings";
+import { BackupFilesScreen } from "./screens/backupfiles";
 import { StackBackupsScreen } from "./screens/stackbackups";
 import { StackScreen } from "./screens/stack";
 import { StacksScreen } from "./screens/stacks";
@@ -83,6 +84,7 @@ export function App() {
               <Route path="workloads/:id" element={<WorkloadScreen />} />
               <Route path="backups" element={<BackupsScreen />} />
               <Route path="backups/:name" element={<StackBackupsScreen />} />
+              <Route path="backups/:name/:id" element={<BackupFilesScreen />} />
               <Route path="idle" element={<IdleScreen />} />
               <Route path="discovered" element={<DiscoveredScreen />} />
               <Route path="activity" element={<ActivityScreen />} />

@@ -59,7 +59,7 @@ func TestHelper(t *testing.T) {
 	do := func(ctx context.Context, readOnly bool, job backup.Job) error {
 		job.Repository = model.BackupRepository{Path: "notes", Password: "a key"}
 		_, err := backup.Do(ctx, socket, job, agent, func(ctx context.Context) error {
-			return driver.RunHelper(ctx, runtime.HelperRequest{Command: backup.Command, MemoryBytes: backup.MemoryBytes, Directories: []runtime.HelperDirectory{
+			return driver.RunHelper(ctx, runtime.HelperRequest{Name: runtime.HelperWorker, Command: backup.Command, MemoryBytes: backup.MemoryBytes, Directories: []runtime.HelperDirectory{
 				{Source: socket, Path: backup.SocketDirectory},
 				{Source: volume, Path: filepath.Join(backup.VolumeDirectory, "data"), ReadOnly: readOnly},
 			}})
@@ -109,8 +109,8 @@ func TestRemoveHelper(t *testing.T) {
 	if _, err := driver.Pull(t.Context(), image); err != nil {
 		t.Fatal(err)
 	}
-	created, err := driver.createHelper(t.Context(), driver.helperName(), client.ContainerCreateOptions{
-		Name: driver.helperName(), Config: &container.Config{Image: image, Entrypoint: []string{"sleep", "9999"}},
+	created, err := driver.createHelper(t.Context(), driver.helperName(runtime.HelperWorker), client.ContainerCreateOptions{
+		Name: driver.helperName(runtime.HelperWorker), Config: &container.Config{Image: image, Entrypoint: []string{"sleep", "9999"}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -120,7 +120,7 @@ func TestRemoveHelper(t *testing.T) {
 	}
 	// The second call finds nothing.
 	for range 2 {
-		if err := driver.RemoveHelper(t.Context()); err != nil {
+		if err := driver.RemoveHelpers(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 	}

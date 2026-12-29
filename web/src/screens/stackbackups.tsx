@@ -1,6 +1,6 @@
 import { Button, RadioButton, RadioButtonGroup, Select, SelectItem, TextInput } from "@carbon/react";
 import { useState } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 
 import { type Backup, BackupAction, type BackupRequest, type StackBackups } from "../gen/firekeeper/v1/backup_pb";
 import type { Node } from "../gen/firekeeper/v1/node_pb";
@@ -72,7 +72,7 @@ export function StackBackupsScreen() {
                 columns={[
                   { title: "Time", cell: (backup) => localTime(backup.at) },
                   { title: "Size", cell: (backup) => bytes(backup.sizeBytes) },
-                  { title: "Files", cell: (backup) => backup.files.toLocaleString() },
+                  { title: "Files", cell: (backup) => <FilesLink stack={stack} backup={backup} /> },
                   { title: "Volumes", cell: (backup) => backup.volumes.join(", ") || "-" },
                   { title: "Dumps", cell: (backup) => backup.dumps.join(", ") || "-" },
                   { title: "Actions", cell: (backup) => <Restore stack={stack} backup={backup} nodes={nodes} refresh={live.refresh} /> },
@@ -84,6 +84,13 @@ export function StackBackupsScreen() {
       </Loaded>
     </Screen>
   );
+}
+
+/** Only the node of the stack has the key, and only for the target that the stack uses now. */
+function FilesLink({ stack, backup }: { stack: StackBackups; backup: Backup }) {
+  const count = backup.files.toLocaleString();
+  if (!stack.node || backup.target !== stack.target) return count;
+  return <Link to={`/backups/${stack.stack}/${backup.id}`} aria-label={`${count} files of ${localTime(backup.at)}`}>{count}</Link>;
 }
 
 const isOpen = (request?: BackupRequest) => request !== undefined && request.finishedAt === undefined;

@@ -288,7 +288,11 @@ func (b *backups) work(ctx context.Context, job backup.Job, agent backup.Agent, 
 func (b *backups) help(ctx context.Context, job backup.Job, agent backup.Agent, directories []runtime.HelperDirectory) (result backup.Result, err error) {
 	ctx, cancel := context.WithTimeout(ctx, helperTimeout)
 	defer cancel()
-	socket := filepath.Join(b.directory, "helper")
+	name := runtime.HelperWorker
+	if job.Read != nil {
+		name = runtime.HelperReader
+	}
+	socket := filepath.Join(b.directory, name)
 	if err := os.MkdirAll(socket, 0o700); err != nil {
 		return backup.Result{}, err
 	}
@@ -314,7 +318,7 @@ func (b *backups) help(ctx context.Context, job backup.Job, agent backup.Agent, 
 	}
 	directories = append(directories, runtime.HelperDirectory{Source: socket, Path: backup.SocketDirectory})
 	result, err = backup.Do(ctx, socket, job, agent, func(ctx context.Context) error {
-		return b.containers.RunHelper(ctx, runtime.HelperRequest{Command: backup.Command, Directories: directories, MemoryBytes: backup.MemoryBytes})
+		return b.containers.RunHelper(ctx, runtime.HelperRequest{Name: name, Command: backup.Command, Directories: directories, MemoryBytes: backup.MemoryBytes})
 	})
 	if err != nil && ctx.Err() != nil {
 		err = context.Cause(ctx)

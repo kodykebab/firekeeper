@@ -80,6 +80,59 @@ func (BackupAction) EnumDescriptor() ([]byte, []int) {
 	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{0}
 }
 
+type BackupFileKind int32
+
+const (
+	BackupFileKind_BACKUP_FILE_KIND_UNSPECIFIED BackupFileKind = 0
+	BackupFileKind_BACKUP_FILE_KIND_DIRECTORY   BackupFileKind = 1
+	BackupFileKind_BACKUP_FILE_KIND_FILE        BackupFileKind = 2
+	// A symbolic link or a special file, which has no content to download.
+	BackupFileKind_BACKUP_FILE_KIND_OTHER BackupFileKind = 3
+)
+
+// Enum value maps for BackupFileKind.
+var (
+	BackupFileKind_name = map[int32]string{
+		0: "BACKUP_FILE_KIND_UNSPECIFIED",
+		1: "BACKUP_FILE_KIND_DIRECTORY",
+		2: "BACKUP_FILE_KIND_FILE",
+		3: "BACKUP_FILE_KIND_OTHER",
+	}
+	BackupFileKind_value = map[string]int32{
+		"BACKUP_FILE_KIND_UNSPECIFIED": 0,
+		"BACKUP_FILE_KIND_DIRECTORY":   1,
+		"BACKUP_FILE_KIND_FILE":        2,
+		"BACKUP_FILE_KIND_OTHER":       3,
+	}
+)
+
+func (x BackupFileKind) Enum() *BackupFileKind {
+	p := new(BackupFileKind)
+	*p = x
+	return p
+}
+
+func (x BackupFileKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (BackupFileKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_firekeeper_v1_backup_proto_enumTypes[1].Descriptor()
+}
+
+func (BackupFileKind) Type() protoreflect.EnumType {
+	return &file_firekeeper_v1_backup_proto_enumTypes[1]
+}
+
+func (x BackupFileKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use BackupFileKind.Descriptor instead.
+func (BackupFileKind) EnumDescriptor() ([]byte, []int) {
+	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{1}
+}
+
 type Backup struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1382,6 +1435,293 @@ func (x *ExtractBackupResponse) GetRequestId() string {
 	return ""
 }
 
+type BackupFile struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Kind          BackupFileKind         `protobuf:"varint,2,opt,name=kind,proto3,enum=firekeeper.v1.BackupFileKind" json:"kind,omitempty"`
+	SizeBytes     int64                  `protobuf:"varint,3,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	ModifiedAt    *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=modified_at,json=modifiedAt,proto3" json:"modified_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BackupFile) Reset() {
+	*x = BackupFile{}
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BackupFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BackupFile) ProtoMessage() {}
+
+func (x *BackupFile) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BackupFile.ProtoReflect.Descriptor instead.
+func (*BackupFile) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *BackupFile) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *BackupFile) GetKind() BackupFileKind {
+	if x != nil {
+		return x.Kind
+	}
+	return BackupFileKind_BACKUP_FILE_KIND_UNSPECIFIED
+}
+
+func (x *BackupFile) GetSizeBytes() int64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *BackupFile) GetModifiedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ModifiedAt
+	}
+	return nil
+}
+
+type ListBackupFilesRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Stack    string                 `protobuf:"bytes,1,opt,name=stack,proto3" json:"stack,omitempty"`
+	BackupId string                 `protobuf:"bytes,2,opt,name=backup_id,json=backupId,proto3" json:"backup_id,omitempty"`
+	// Such as "data/photos". Empty lists the volumes, the dumps and the manifest.
+	Path          string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBackupFilesRequest) Reset() {
+	*x = ListBackupFilesRequest{}
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBackupFilesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBackupFilesRequest) ProtoMessage() {}
+
+func (x *ListBackupFilesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBackupFilesRequest.ProtoReflect.Descriptor instead.
+func (*ListBackupFilesRequest) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ListBackupFilesRequest) GetStack() string {
+	if x != nil {
+		return x.Stack
+	}
+	return ""
+}
+
+func (x *ListBackupFilesRequest) GetBackupId() string {
+	if x != nil {
+		return x.BackupId
+	}
+	return ""
+}
+
+func (x *ListBackupFilesRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type ListBackupFilesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Directories first.
+	Files []*BackupFile `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`
+	// The directory has more files than the list.
+	Truncated     bool `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBackupFilesResponse) Reset() {
+	*x = ListBackupFilesResponse{}
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBackupFilesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBackupFilesResponse) ProtoMessage() {}
+
+func (x *ListBackupFilesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBackupFilesResponse.ProtoReflect.Descriptor instead.
+func (*ListBackupFilesResponse) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ListBackupFilesResponse) GetFiles() []*BackupFile {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+func (x *ListBackupFilesResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+type DownloadBackupFileRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Stack         string                 `protobuf:"bytes,1,opt,name=stack,proto3" json:"stack,omitempty"`
+	BackupId      string                 `protobuf:"bytes,2,opt,name=backup_id,json=backupId,proto3" json:"backup_id,omitempty"`
+	Path          string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DownloadBackupFileRequest) Reset() {
+	*x = DownloadBackupFileRequest{}
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DownloadBackupFileRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DownloadBackupFileRequest) ProtoMessage() {}
+
+func (x *DownloadBackupFileRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DownloadBackupFileRequest.ProtoReflect.Descriptor instead.
+func (*DownloadBackupFileRequest) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *DownloadBackupFileRequest) GetStack() string {
+	if x != nil {
+		return x.Stack
+	}
+	return ""
+}
+
+func (x *DownloadBackupFileRequest) GetBackupId() string {
+	if x != nil {
+		return x.BackupId
+	}
+	return ""
+}
+
+func (x *DownloadBackupFileRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type DownloadBackupFileResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Data          []byte                 `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DownloadBackupFileResponse) Reset() {
+	*x = DownloadBackupFileResponse{}
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DownloadBackupFileResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DownloadBackupFileResponse) ProtoMessage() {}
+
+func (x *DownloadBackupFileResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DownloadBackupFileResponse.ProtoReflect.Descriptor instead.
+func (*DownloadBackupFileResponse) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *DownloadBackupFileResponse) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
 type DiscardReplacedRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Change        *Change                `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
@@ -1392,7 +1732,7 @@ type DiscardReplacedRequest struct {
 
 func (x *DiscardReplacedRequest) Reset() {
 	*x = DiscardReplacedRequest{}
-	mi := &file_firekeeper_v1_backup_proto_msgTypes[18]
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1404,7 +1744,7 @@ func (x *DiscardReplacedRequest) String() string {
 func (*DiscardReplacedRequest) ProtoMessage() {}
 
 func (x *DiscardReplacedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_backup_proto_msgTypes[18]
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1417,7 +1757,7 @@ func (x *DiscardReplacedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscardReplacedRequest.ProtoReflect.Descriptor instead.
 func (*DiscardReplacedRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{18}
+	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *DiscardReplacedRequest) GetChange() *Change {
@@ -1443,7 +1783,7 @@ type DiscardReplacedResponse struct {
 
 func (x *DiscardReplacedResponse) Reset() {
 	*x = DiscardReplacedResponse{}
-	mi := &file_firekeeper_v1_backup_proto_msgTypes[19]
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1455,7 +1795,7 @@ func (x *DiscardReplacedResponse) String() string {
 func (*DiscardReplacedResponse) ProtoMessage() {}
 
 func (x *DiscardReplacedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_backup_proto_msgTypes[19]
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1468,7 +1808,7 @@ func (x *DiscardReplacedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscardReplacedResponse.ProtoReflect.Descriptor instead.
 func (*DiscardReplacedResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{19}
+	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *DiscardReplacedResponse) GetRequestId() string {
@@ -1486,7 +1826,7 @@ type ListBackupTargetsRequest struct {
 
 func (x *ListBackupTargetsRequest) Reset() {
 	*x = ListBackupTargetsRequest{}
-	mi := &file_firekeeper_v1_backup_proto_msgTypes[20]
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1498,7 +1838,7 @@ func (x *ListBackupTargetsRequest) String() string {
 func (*ListBackupTargetsRequest) ProtoMessage() {}
 
 func (x *ListBackupTargetsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_backup_proto_msgTypes[20]
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1511,7 +1851,7 @@ func (x *ListBackupTargetsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBackupTargetsRequest.ProtoReflect.Descriptor instead.
 func (*ListBackupTargetsRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{20}
+	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{25}
 }
 
 type ListBackupTargetsResponse struct {
@@ -1523,7 +1863,7 @@ type ListBackupTargetsResponse struct {
 
 func (x *ListBackupTargetsResponse) Reset() {
 	*x = ListBackupTargetsResponse{}
-	mi := &file_firekeeper_v1_backup_proto_msgTypes[21]
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1535,7 +1875,7 @@ func (x *ListBackupTargetsResponse) String() string {
 func (*ListBackupTargetsResponse) ProtoMessage() {}
 
 func (x *ListBackupTargetsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_backup_proto_msgTypes[21]
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1548,7 +1888,7 @@ func (x *ListBackupTargetsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBackupTargetsResponse.ProtoReflect.Descriptor instead.
 func (*ListBackupTargetsResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{21}
+	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListBackupTargetsResponse) GetTargets() []*BackupTarget {
@@ -1568,7 +1908,7 @@ type SetBackupTargetRequest struct {
 
 func (x *SetBackupTargetRequest) Reset() {
 	*x = SetBackupTargetRequest{}
-	mi := &file_firekeeper_v1_backup_proto_msgTypes[22]
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1580,7 +1920,7 @@ func (x *SetBackupTargetRequest) String() string {
 func (*SetBackupTargetRequest) ProtoMessage() {}
 
 func (x *SetBackupTargetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_backup_proto_msgTypes[22]
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1593,7 +1933,7 @@ func (x *SetBackupTargetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBackupTargetRequest.ProtoReflect.Descriptor instead.
 func (*SetBackupTargetRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{22}
+	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SetBackupTargetRequest) GetChange() *Change {
@@ -1618,7 +1958,7 @@ type SetBackupTargetResponse struct {
 
 func (x *SetBackupTargetResponse) Reset() {
 	*x = SetBackupTargetResponse{}
-	mi := &file_firekeeper_v1_backup_proto_msgTypes[23]
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1630,7 +1970,7 @@ func (x *SetBackupTargetResponse) String() string {
 func (*SetBackupTargetResponse) ProtoMessage() {}
 
 func (x *SetBackupTargetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_backup_proto_msgTypes[23]
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1643,7 +1983,7 @@ func (x *SetBackupTargetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBackupTargetResponse.ProtoReflect.Descriptor instead.
 func (*SetBackupTargetResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{23}
+	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{28}
 }
 
 type RemoveBackupTargetRequest struct {
@@ -1658,7 +1998,7 @@ type RemoveBackupTargetRequest struct {
 
 func (x *RemoveBackupTargetRequest) Reset() {
 	*x = RemoveBackupTargetRequest{}
-	mi := &file_firekeeper_v1_backup_proto_msgTypes[24]
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1670,7 +2010,7 @@ func (x *RemoveBackupTargetRequest) String() string {
 func (*RemoveBackupTargetRequest) ProtoMessage() {}
 
 func (x *RemoveBackupTargetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_backup_proto_msgTypes[24]
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1683,7 +2023,7 @@ func (x *RemoveBackupTargetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveBackupTargetRequest.ProtoReflect.Descriptor instead.
 func (*RemoveBackupTargetRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{24}
+	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *RemoveBackupTargetRequest) GetChange() *Change {
@@ -1715,7 +2055,7 @@ type RemoveBackupTargetResponse struct {
 
 func (x *RemoveBackupTargetResponse) Reset() {
 	*x = RemoveBackupTargetResponse{}
-	mi := &file_firekeeper_v1_backup_proto_msgTypes[25]
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1727,7 +2067,7 @@ func (x *RemoveBackupTargetResponse) String() string {
 func (*RemoveBackupTargetResponse) ProtoMessage() {}
 
 func (x *RemoveBackupTargetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_backup_proto_msgTypes[25]
+	mi := &file_firekeeper_v1_backup_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1740,7 +2080,7 @@ func (x *RemoveBackupTargetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveBackupTargetResponse.ProtoReflect.Descriptor instead.
 func (*RemoveBackupTargetResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{25}
+	return file_firekeeper_v1_backup_proto_rawDescGZIP(), []int{30}
 }
 
 var File_firekeeper_v1_backup_proto protoreflect.FileDescriptor
@@ -1854,7 +2194,28 @@ const file_firekeeper_v1_backup_proto_rawDesc = "" +
 	"\tdirectory\x18\x05 \x01(\tR\tdirectory\"6\n" +
 	"\x15ExtractBackupResponse\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x01 \x01(\tR\trequestId\"]\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\"\xaf\x01\n" +
+	"\n" +
+	"BackupFile\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x121\n" +
+	"\x04kind\x18\x02 \x01(\x0e2\x1d.firekeeper.v1.BackupFileKindR\x04kind\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x03 \x01(\x03R\tsizeBytes\x12;\n" +
+	"\vmodified_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"modifiedAt\"_\n" +
+	"\x16ListBackupFilesRequest\x12\x14\n" +
+	"\x05stack\x18\x01 \x01(\tR\x05stack\x12\x1b\n" +
+	"\tbackup_id\x18\x02 \x01(\tR\bbackupId\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\"h\n" +
+	"\x17ListBackupFilesResponse\x12/\n" +
+	"\x05files\x18\x01 \x03(\v2\x19.firekeeper.v1.BackupFileR\x05files\x12\x1c\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated\"b\n" +
+	"\x19DownloadBackupFileRequest\x12\x14\n" +
+	"\x05stack\x18\x01 \x01(\tR\x05stack\x12\x1b\n" +
+	"\tbackup_id\x18\x02 \x01(\tR\bbackupId\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\"0\n" +
+	"\x1aDownloadBackupFileResponse\x12\x12\n" +
+	"\x04data\x18\x01 \x01(\fR\x04data\"]\n" +
 	"\x16DiscardReplacedRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x14\n" +
 	"\x05stack\x18\x02 \x01(\tR\x05stack\"8\n" +
@@ -1879,13 +2240,20 @@ const file_firekeeper_v1_backup_proto_rawDesc = "" +
 	"\x15BACKUP_ACTION_RESTORE\x10\x02\x12\x19\n" +
 	"\x15BACKUP_ACTION_EXTRACT\x10\x03\x12\x19\n" +
 	"\x15BACKUP_ACTION_DISCARD\x10\x04\x12\x17\n" +
-	"\x13BACKUP_ACTION_CHECK\x10\x052\xe0\x06\n" +
+	"\x13BACKUP_ACTION_CHECK\x10\x05*\x89\x01\n" +
+	"\x0eBackupFileKind\x12 \n" +
+	"\x1cBACKUP_FILE_KIND_UNSPECIFIED\x10\x00\x12\x1e\n" +
+	"\x1aBACKUP_FILE_KIND_DIRECTORY\x10\x01\x12\x19\n" +
+	"\x15BACKUP_FILE_KIND_FILE\x10\x02\x12\x1a\n" +
+	"\x16BACKUP_FILE_KIND_OTHER\x10\x032\xaf\b\n" +
 	"\rBackupService\x12T\n" +
 	"\vListBackups\x12!.firekeeper.v1.ListBackupsRequest\x1a\".firekeeper.v1.ListBackupsResponse\x12T\n" +
 	"\vStartBackup\x12!.firekeeper.v1.StartBackupRequest\x1a\".firekeeper.v1.StartBackupResponse\x12T\n" +
 	"\vCheckBackup\x12!.firekeeper.v1.CheckBackupRequest\x1a\".firekeeper.v1.CheckBackupResponse\x12Z\n" +
 	"\rRestoreBackup\x12#.firekeeper.v1.RestoreBackupRequest\x1a$.firekeeper.v1.RestoreBackupResponse\x12Z\n" +
 	"\rExtractBackup\x12#.firekeeper.v1.ExtractBackupRequest\x1a$.firekeeper.v1.ExtractBackupResponse\x12`\n" +
+	"\x0fListBackupFiles\x12%.firekeeper.v1.ListBackupFilesRequest\x1a&.firekeeper.v1.ListBackupFilesResponse\x12k\n" +
+	"\x12DownloadBackupFile\x12(.firekeeper.v1.DownloadBackupFileRequest\x1a).firekeeper.v1.DownloadBackupFileResponse0\x01\x12`\n" +
 	"\x0fDiscardReplaced\x12%.firekeeper.v1.DiscardReplacedRequest\x1a&.firekeeper.v1.DiscardReplacedResponse\x12f\n" +
 	"\x11ListBackupTargets\x12'.firekeeper.v1.ListBackupTargetsRequest\x1a(.firekeeper.v1.ListBackupTargetsResponse\x12`\n" +
 	"\x0fSetBackupTarget\x12%.firekeeper.v1.SetBackupTargetRequest\x1a&.firekeeper.v1.SetBackupTargetResponse\x12i\n" +
@@ -1903,89 +2271,102 @@ func file_firekeeper_v1_backup_proto_rawDescGZIP() []byte {
 	return file_firekeeper_v1_backup_proto_rawDescData
 }
 
-var file_firekeeper_v1_backup_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_firekeeper_v1_backup_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_firekeeper_v1_backup_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_firekeeper_v1_backup_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_firekeeper_v1_backup_proto_goTypes = []any{
 	(BackupAction)(0),                  // 0: firekeeper.v1.BackupAction
-	(*Backup)(nil),                     // 1: firekeeper.v1.Backup
-	(*StackBackups)(nil),               // 2: firekeeper.v1.StackBackups
-	(*BackupCheck)(nil),                // 3: firekeeper.v1.BackupCheck
-	(*BackupRequest)(nil),              // 4: firekeeper.v1.BackupRequest
-	(*BackupTarget)(nil),               // 5: firekeeper.v1.BackupTarget
-	(*DirectoryTarget)(nil),            // 6: firekeeper.v1.DirectoryTarget
-	(*S3Target)(nil),                   // 7: firekeeper.v1.S3Target
-	(*SftpTarget)(nil),                 // 8: firekeeper.v1.SftpTarget
-	(*ListBackupsRequest)(nil),         // 9: firekeeper.v1.ListBackupsRequest
-	(*ListBackupsResponse)(nil),        // 10: firekeeper.v1.ListBackupsResponse
-	(*StartBackupRequest)(nil),         // 11: firekeeper.v1.StartBackupRequest
-	(*StartBackupResponse)(nil),        // 12: firekeeper.v1.StartBackupResponse
-	(*CheckBackupRequest)(nil),         // 13: firekeeper.v1.CheckBackupRequest
-	(*CheckBackupResponse)(nil),        // 14: firekeeper.v1.CheckBackupResponse
-	(*RestoreBackupRequest)(nil),       // 15: firekeeper.v1.RestoreBackupRequest
-	(*RestoreBackupResponse)(nil),      // 16: firekeeper.v1.RestoreBackupResponse
-	(*ExtractBackupRequest)(nil),       // 17: firekeeper.v1.ExtractBackupRequest
-	(*ExtractBackupResponse)(nil),      // 18: firekeeper.v1.ExtractBackupResponse
-	(*DiscardReplacedRequest)(nil),     // 19: firekeeper.v1.DiscardReplacedRequest
-	(*DiscardReplacedResponse)(nil),    // 20: firekeeper.v1.DiscardReplacedResponse
-	(*ListBackupTargetsRequest)(nil),   // 21: firekeeper.v1.ListBackupTargetsRequest
-	(*ListBackupTargetsResponse)(nil),  // 22: firekeeper.v1.ListBackupTargetsResponse
-	(*SetBackupTargetRequest)(nil),     // 23: firekeeper.v1.SetBackupTargetRequest
-	(*SetBackupTargetResponse)(nil),    // 24: firekeeper.v1.SetBackupTargetResponse
-	(*RemoveBackupTargetRequest)(nil),  // 25: firekeeper.v1.RemoveBackupTargetRequest
-	(*RemoveBackupTargetResponse)(nil), // 26: firekeeper.v1.RemoveBackupTargetResponse
-	(*timestamppb.Timestamp)(nil),      // 27: google.protobuf.Timestamp
-	(*Change)(nil),                     // 28: firekeeper.v1.Change
+	(BackupFileKind)(0),                // 1: firekeeper.v1.BackupFileKind
+	(*Backup)(nil),                     // 2: firekeeper.v1.Backup
+	(*StackBackups)(nil),               // 3: firekeeper.v1.StackBackups
+	(*BackupCheck)(nil),                // 4: firekeeper.v1.BackupCheck
+	(*BackupRequest)(nil),              // 5: firekeeper.v1.BackupRequest
+	(*BackupTarget)(nil),               // 6: firekeeper.v1.BackupTarget
+	(*DirectoryTarget)(nil),            // 7: firekeeper.v1.DirectoryTarget
+	(*S3Target)(nil),                   // 8: firekeeper.v1.S3Target
+	(*SftpTarget)(nil),                 // 9: firekeeper.v1.SftpTarget
+	(*ListBackupsRequest)(nil),         // 10: firekeeper.v1.ListBackupsRequest
+	(*ListBackupsResponse)(nil),        // 11: firekeeper.v1.ListBackupsResponse
+	(*StartBackupRequest)(nil),         // 12: firekeeper.v1.StartBackupRequest
+	(*StartBackupResponse)(nil),        // 13: firekeeper.v1.StartBackupResponse
+	(*CheckBackupRequest)(nil),         // 14: firekeeper.v1.CheckBackupRequest
+	(*CheckBackupResponse)(nil),        // 15: firekeeper.v1.CheckBackupResponse
+	(*RestoreBackupRequest)(nil),       // 16: firekeeper.v1.RestoreBackupRequest
+	(*RestoreBackupResponse)(nil),      // 17: firekeeper.v1.RestoreBackupResponse
+	(*ExtractBackupRequest)(nil),       // 18: firekeeper.v1.ExtractBackupRequest
+	(*ExtractBackupResponse)(nil),      // 19: firekeeper.v1.ExtractBackupResponse
+	(*BackupFile)(nil),                 // 20: firekeeper.v1.BackupFile
+	(*ListBackupFilesRequest)(nil),     // 21: firekeeper.v1.ListBackupFilesRequest
+	(*ListBackupFilesResponse)(nil),    // 22: firekeeper.v1.ListBackupFilesResponse
+	(*DownloadBackupFileRequest)(nil),  // 23: firekeeper.v1.DownloadBackupFileRequest
+	(*DownloadBackupFileResponse)(nil), // 24: firekeeper.v1.DownloadBackupFileResponse
+	(*DiscardReplacedRequest)(nil),     // 25: firekeeper.v1.DiscardReplacedRequest
+	(*DiscardReplacedResponse)(nil),    // 26: firekeeper.v1.DiscardReplacedResponse
+	(*ListBackupTargetsRequest)(nil),   // 27: firekeeper.v1.ListBackupTargetsRequest
+	(*ListBackupTargetsResponse)(nil),  // 28: firekeeper.v1.ListBackupTargetsResponse
+	(*SetBackupTargetRequest)(nil),     // 29: firekeeper.v1.SetBackupTargetRequest
+	(*SetBackupTargetResponse)(nil),    // 30: firekeeper.v1.SetBackupTargetResponse
+	(*RemoveBackupTargetRequest)(nil),  // 31: firekeeper.v1.RemoveBackupTargetRequest
+	(*RemoveBackupTargetResponse)(nil), // 32: firekeeper.v1.RemoveBackupTargetResponse
+	(*timestamppb.Timestamp)(nil),      // 33: google.protobuf.Timestamp
+	(*Change)(nil),                     // 34: firekeeper.v1.Change
 }
 var file_firekeeper_v1_backup_proto_depIdxs = []int32{
-	27, // 0: firekeeper.v1.Backup.at:type_name -> google.protobuf.Timestamp
+	33, // 0: firekeeper.v1.Backup.at:type_name -> google.protobuf.Timestamp
 	0,  // 1: firekeeper.v1.StackBackups.running:type_name -> firekeeper.v1.BackupAction
-	27, // 2: firekeeper.v1.StackBackups.running_since:type_name -> google.protobuf.Timestamp
-	27, // 3: firekeeper.v1.StackBackups.failed_at:type_name -> google.protobuf.Timestamp
-	27, // 4: firekeeper.v1.StackBackups.next_at:type_name -> google.protobuf.Timestamp
-	27, // 5: firekeeper.v1.StackBackups.replaced_at:type_name -> google.protobuf.Timestamp
-	1,  // 6: firekeeper.v1.StackBackups.backups:type_name -> firekeeper.v1.Backup
-	4,  // 7: firekeeper.v1.StackBackups.request:type_name -> firekeeper.v1.BackupRequest
-	3,  // 8: firekeeper.v1.StackBackups.check:type_name -> firekeeper.v1.BackupCheck
-	27, // 9: firekeeper.v1.BackupCheck.at:type_name -> google.protobuf.Timestamp
+	33, // 2: firekeeper.v1.StackBackups.running_since:type_name -> google.protobuf.Timestamp
+	33, // 3: firekeeper.v1.StackBackups.failed_at:type_name -> google.protobuf.Timestamp
+	33, // 4: firekeeper.v1.StackBackups.next_at:type_name -> google.protobuf.Timestamp
+	33, // 5: firekeeper.v1.StackBackups.replaced_at:type_name -> google.protobuf.Timestamp
+	2,  // 6: firekeeper.v1.StackBackups.backups:type_name -> firekeeper.v1.Backup
+	5,  // 7: firekeeper.v1.StackBackups.request:type_name -> firekeeper.v1.BackupRequest
+	4,  // 8: firekeeper.v1.StackBackups.check:type_name -> firekeeper.v1.BackupCheck
+	33, // 9: firekeeper.v1.BackupCheck.at:type_name -> google.protobuf.Timestamp
 	0,  // 10: firekeeper.v1.BackupRequest.action:type_name -> firekeeper.v1.BackupAction
-	27, // 11: firekeeper.v1.BackupRequest.created_at:type_name -> google.protobuf.Timestamp
-	27, // 12: firekeeper.v1.BackupRequest.finished_at:type_name -> google.protobuf.Timestamp
-	6,  // 13: firekeeper.v1.BackupTarget.directory:type_name -> firekeeper.v1.DirectoryTarget
-	7,  // 14: firekeeper.v1.BackupTarget.s3:type_name -> firekeeper.v1.S3Target
-	8,  // 15: firekeeper.v1.BackupTarget.sftp:type_name -> firekeeper.v1.SftpTarget
-	2,  // 16: firekeeper.v1.ListBackupsResponse.stacks:type_name -> firekeeper.v1.StackBackups
-	28, // 17: firekeeper.v1.StartBackupRequest.change:type_name -> firekeeper.v1.Change
-	28, // 18: firekeeper.v1.CheckBackupRequest.change:type_name -> firekeeper.v1.Change
-	28, // 19: firekeeper.v1.RestoreBackupRequest.change:type_name -> firekeeper.v1.Change
-	28, // 20: firekeeper.v1.ExtractBackupRequest.change:type_name -> firekeeper.v1.Change
-	28, // 21: firekeeper.v1.DiscardReplacedRequest.change:type_name -> firekeeper.v1.Change
-	5,  // 22: firekeeper.v1.ListBackupTargetsResponse.targets:type_name -> firekeeper.v1.BackupTarget
-	28, // 23: firekeeper.v1.SetBackupTargetRequest.change:type_name -> firekeeper.v1.Change
-	5,  // 24: firekeeper.v1.SetBackupTargetRequest.target:type_name -> firekeeper.v1.BackupTarget
-	28, // 25: firekeeper.v1.RemoveBackupTargetRequest.change:type_name -> firekeeper.v1.Change
-	9,  // 26: firekeeper.v1.BackupService.ListBackups:input_type -> firekeeper.v1.ListBackupsRequest
-	11, // 27: firekeeper.v1.BackupService.StartBackup:input_type -> firekeeper.v1.StartBackupRequest
-	13, // 28: firekeeper.v1.BackupService.CheckBackup:input_type -> firekeeper.v1.CheckBackupRequest
-	15, // 29: firekeeper.v1.BackupService.RestoreBackup:input_type -> firekeeper.v1.RestoreBackupRequest
-	17, // 30: firekeeper.v1.BackupService.ExtractBackup:input_type -> firekeeper.v1.ExtractBackupRequest
-	19, // 31: firekeeper.v1.BackupService.DiscardReplaced:input_type -> firekeeper.v1.DiscardReplacedRequest
-	21, // 32: firekeeper.v1.BackupService.ListBackupTargets:input_type -> firekeeper.v1.ListBackupTargetsRequest
-	23, // 33: firekeeper.v1.BackupService.SetBackupTarget:input_type -> firekeeper.v1.SetBackupTargetRequest
-	25, // 34: firekeeper.v1.BackupService.RemoveBackupTarget:input_type -> firekeeper.v1.RemoveBackupTargetRequest
-	10, // 35: firekeeper.v1.BackupService.ListBackups:output_type -> firekeeper.v1.ListBackupsResponse
-	12, // 36: firekeeper.v1.BackupService.StartBackup:output_type -> firekeeper.v1.StartBackupResponse
-	14, // 37: firekeeper.v1.BackupService.CheckBackup:output_type -> firekeeper.v1.CheckBackupResponse
-	16, // 38: firekeeper.v1.BackupService.RestoreBackup:output_type -> firekeeper.v1.RestoreBackupResponse
-	18, // 39: firekeeper.v1.BackupService.ExtractBackup:output_type -> firekeeper.v1.ExtractBackupResponse
-	20, // 40: firekeeper.v1.BackupService.DiscardReplaced:output_type -> firekeeper.v1.DiscardReplacedResponse
-	22, // 41: firekeeper.v1.BackupService.ListBackupTargets:output_type -> firekeeper.v1.ListBackupTargetsResponse
-	24, // 42: firekeeper.v1.BackupService.SetBackupTarget:output_type -> firekeeper.v1.SetBackupTargetResponse
-	26, // 43: firekeeper.v1.BackupService.RemoveBackupTarget:output_type -> firekeeper.v1.RemoveBackupTargetResponse
-	35, // [35:44] is the sub-list for method output_type
-	26, // [26:35] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	33, // 11: firekeeper.v1.BackupRequest.created_at:type_name -> google.protobuf.Timestamp
+	33, // 12: firekeeper.v1.BackupRequest.finished_at:type_name -> google.protobuf.Timestamp
+	7,  // 13: firekeeper.v1.BackupTarget.directory:type_name -> firekeeper.v1.DirectoryTarget
+	8,  // 14: firekeeper.v1.BackupTarget.s3:type_name -> firekeeper.v1.S3Target
+	9,  // 15: firekeeper.v1.BackupTarget.sftp:type_name -> firekeeper.v1.SftpTarget
+	3,  // 16: firekeeper.v1.ListBackupsResponse.stacks:type_name -> firekeeper.v1.StackBackups
+	34, // 17: firekeeper.v1.StartBackupRequest.change:type_name -> firekeeper.v1.Change
+	34, // 18: firekeeper.v1.CheckBackupRequest.change:type_name -> firekeeper.v1.Change
+	34, // 19: firekeeper.v1.RestoreBackupRequest.change:type_name -> firekeeper.v1.Change
+	34, // 20: firekeeper.v1.ExtractBackupRequest.change:type_name -> firekeeper.v1.Change
+	1,  // 21: firekeeper.v1.BackupFile.kind:type_name -> firekeeper.v1.BackupFileKind
+	33, // 22: firekeeper.v1.BackupFile.modified_at:type_name -> google.protobuf.Timestamp
+	20, // 23: firekeeper.v1.ListBackupFilesResponse.files:type_name -> firekeeper.v1.BackupFile
+	34, // 24: firekeeper.v1.DiscardReplacedRequest.change:type_name -> firekeeper.v1.Change
+	6,  // 25: firekeeper.v1.ListBackupTargetsResponse.targets:type_name -> firekeeper.v1.BackupTarget
+	34, // 26: firekeeper.v1.SetBackupTargetRequest.change:type_name -> firekeeper.v1.Change
+	6,  // 27: firekeeper.v1.SetBackupTargetRequest.target:type_name -> firekeeper.v1.BackupTarget
+	34, // 28: firekeeper.v1.RemoveBackupTargetRequest.change:type_name -> firekeeper.v1.Change
+	10, // 29: firekeeper.v1.BackupService.ListBackups:input_type -> firekeeper.v1.ListBackupsRequest
+	12, // 30: firekeeper.v1.BackupService.StartBackup:input_type -> firekeeper.v1.StartBackupRequest
+	14, // 31: firekeeper.v1.BackupService.CheckBackup:input_type -> firekeeper.v1.CheckBackupRequest
+	16, // 32: firekeeper.v1.BackupService.RestoreBackup:input_type -> firekeeper.v1.RestoreBackupRequest
+	18, // 33: firekeeper.v1.BackupService.ExtractBackup:input_type -> firekeeper.v1.ExtractBackupRequest
+	21, // 34: firekeeper.v1.BackupService.ListBackupFiles:input_type -> firekeeper.v1.ListBackupFilesRequest
+	23, // 35: firekeeper.v1.BackupService.DownloadBackupFile:input_type -> firekeeper.v1.DownloadBackupFileRequest
+	25, // 36: firekeeper.v1.BackupService.DiscardReplaced:input_type -> firekeeper.v1.DiscardReplacedRequest
+	27, // 37: firekeeper.v1.BackupService.ListBackupTargets:input_type -> firekeeper.v1.ListBackupTargetsRequest
+	29, // 38: firekeeper.v1.BackupService.SetBackupTarget:input_type -> firekeeper.v1.SetBackupTargetRequest
+	31, // 39: firekeeper.v1.BackupService.RemoveBackupTarget:input_type -> firekeeper.v1.RemoveBackupTargetRequest
+	11, // 40: firekeeper.v1.BackupService.ListBackups:output_type -> firekeeper.v1.ListBackupsResponse
+	13, // 41: firekeeper.v1.BackupService.StartBackup:output_type -> firekeeper.v1.StartBackupResponse
+	15, // 42: firekeeper.v1.BackupService.CheckBackup:output_type -> firekeeper.v1.CheckBackupResponse
+	17, // 43: firekeeper.v1.BackupService.RestoreBackup:output_type -> firekeeper.v1.RestoreBackupResponse
+	19, // 44: firekeeper.v1.BackupService.ExtractBackup:output_type -> firekeeper.v1.ExtractBackupResponse
+	22, // 45: firekeeper.v1.BackupService.ListBackupFiles:output_type -> firekeeper.v1.ListBackupFilesResponse
+	24, // 46: firekeeper.v1.BackupService.DownloadBackupFile:output_type -> firekeeper.v1.DownloadBackupFileResponse
+	26, // 47: firekeeper.v1.BackupService.DiscardReplaced:output_type -> firekeeper.v1.DiscardReplacedResponse
+	28, // 48: firekeeper.v1.BackupService.ListBackupTargets:output_type -> firekeeper.v1.ListBackupTargetsResponse
+	30, // 49: firekeeper.v1.BackupService.SetBackupTarget:output_type -> firekeeper.v1.SetBackupTargetResponse
+	32, // 50: firekeeper.v1.BackupService.RemoveBackupTarget:output_type -> firekeeper.v1.RemoveBackupTargetResponse
+	40, // [40:51] is the sub-list for method output_type
+	29, // [29:40] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_backup_proto_init() }
@@ -2004,8 +2385,8 @@ func file_firekeeper_v1_backup_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_firekeeper_v1_backup_proto_rawDesc), len(file_firekeeper_v1_backup_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   26,
+			NumEnums:      2,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

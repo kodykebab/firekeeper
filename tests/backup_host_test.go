@@ -1,6 +1,8 @@
 package tests
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -103,6 +105,73 @@ func TestHostBackup(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(data, ".firekeeper-new-*")); len(left) > 0 {
 		t.Errorf("copies are left over: %v", left)
+	}
+}
+
+// TestHostBackupFiles reads files with real helper containers, next to a backup and after the end of an agent.
+func TestHostBackupFiles(t *testing.T) {
+	h := newHost(t)
+	volumes, _ := h.volume()
+	target := h.directoryFor("target")
+	uuid, err := volume.Create(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.admin.backups().SetBackupTarget(t.Context(), connect.NewRequest(&pb.SetBackupTargetRequest{Change: change(), Target: &pb.BackupTarget{
+		Name: "disk", Place: &pb.BackupTarget_Directory{Directory: &pb.DirectoryTarget{Node: "arch", Directory: target, FilesystemUuid: uuid}},
+	}})); err != nil {
+		t.Fatal(err)
+	}
+	write := "umask 077; head -c 60000000 /dev/urandom > /data/big; sha256sum < /data/big > /data/sum; exec sleep 9999"
+	h.applyWorkloads("backup: { target: disk }\n"+volumes, shell("app", write, ", mounts: [{ volume: data, path: /data }]"))
+	h.waitForSummary(h.name, pb.Summary_SUMMARY_RUNNING)
+	time.Sleep(3 * time.Second) // the first backup can miss the files, the second one cannot
+	c := &backupCluster{cluster: h.cluster}
+	request, err := h.admin.backups().StartBackup(t.Context(), connect.NewRequest(&pb.StartBackupRequest{Change: change(), Stack: h.name}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if problem := h.requestEnd(request.Msg.GetRequestId()); problem != "" {
+		t.Fatal(problem)
+	}
+	id := h.backupState().GetBackups()[0].GetId()
+
+	started := time.Now()
+	if found, err := c.listFiles(h.admin, h.name, id, "data"); err != nil || found != "big FILE, sum FILE" {
+		t.Fatalf("the volume: %s, %v", found, err)
+	}
+	t.Logf("a list took %s", time.Since(started).Round(time.Millisecond))
+	if _, err := h.admin.backups().StartBackup(t.Context(), connect.NewRequest(&pb.StartBackupRequest{Change: change(), Stack: h.name})); err != nil {
+		t.Fatal(err)
+	}
+	started = time.Now()
+	content, err := c.download(t.Context(), h.admin, h.name, id, "data/big")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%d bytes took %s", len(content), time.Since(started).Round(time.Millisecond))
+	sum, err := c.download(t.Context(), h.admin, h.name, id, "data/sum")
+	if want := fmt.Sprintf("%x  -\n", sha256.Sum256(content)); err != nil || string(sum) != want {
+		t.Errorf("the checksum is %q, want %q, %v", sum, want, err)
+	}
+
+	stream, err := h.admin.backups().DownloadBackupFile(t.Context(), connect.NewRequest(&pb.DownloadBackupFileRequest{Stack: h.name, BackupId: id, Path: "data/big"}))
+	if err != nil || !stream.Receive() {
+		t.Fatalf("the start of a download: %v, %v", err, stream.Err())
+	}
+	h.kill()
+	for stream.Receive() {
+	}
+	if stream.Err() == nil {
+		t.Error("the end of the agent looks like the end of the file")
+	}
+	h.start()
+	h.waitFor("the agent reads again", func() bool {
+		sum, err = c.download(t.Context(), h.admin, h.name, id, "data/sum")
+		return err == nil
+	})
+	if want := fmt.Sprintf("%x  -\n", sha256.Sum256(content)); string(sum) != want {
+		t.Errorf("after a new start, the checksum is %q", sum)
 	}
 }
 

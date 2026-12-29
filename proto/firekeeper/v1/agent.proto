@@ -279,6 +279,16 @@ message OpenStream {
   // Sends the settings of an existing container as JSON instead of its output. They contain the values of its
   // environment, so the agent sends them only for a container that a person took over.
   bool settings = 5;
+  // Sends a part of a backup instead.
+  ReadBackup read_backup = 6;
+}
+
+// ReadBackup names a file, or a directory whose list the agent sends as JSON. The agent has the key in its plan.
+message ReadBackup {
+  string stack = 1;
+  string backup_id = 2;
+  string path = 3;
+  bool list = 4;
 }
 
 // SetMaintenance changes the maintenance hold, which the agent owns. The next report confirms it.

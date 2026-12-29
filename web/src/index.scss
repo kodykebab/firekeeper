@@ -9,6 +9,7 @@
 @use "@carbon/react/scss/layer";
 @use "@carbon/react/scss/layout";
 @use "@carbon/react/scss/zone";
+@use "@carbon/react/scss/components/breadcrumb";
 @use "@carbon/react/scss/components/button";
 @use "@carbon/react/scss/components/checkbox";
 @use "@carbon/react/scss/components/code-snippet";
@@ -148,6 +149,12 @@ pre {
 
 .section .cds--content-switcher {
   inline-size: 300px;
+}
+
+// Room for a finger, also when the path needs several lines.
+.cds--breadcrumb .cds--link {
+  min-block-size: 1.5rem;
+  align-items: center;
 }
 
 .actions {

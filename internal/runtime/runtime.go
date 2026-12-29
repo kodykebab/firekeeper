@@ -47,8 +47,8 @@ type Containers interface {
 	Exec(ctx context.Context, id string, request ExecRequest) (exitCode int, err error)
 	// Build makes an image from a tar archive, saves it in the registry and returns its digest.
 	Build(ctx context.Context, request BuildRequest) (digest string, err error)
-	// RemoveHelper ends and deletes the helper of an agent that died.
-	RemoveHelper(ctx context.Context) error
+	// RemoveHelpers ends and deletes the helpers of an agent that died.
+	RemoveHelpers(ctx context.Context) error
 	// CleanBuilds ends and deletes what a build left. It must not run during a build.
 	CleanBuilds(ctx context.Context) error
 	// HasVolume reports whether the runtime has a volume with this name. The start of a container would create it empty.
@@ -81,8 +81,16 @@ type Link struct {
 	Directory string
 }
 
+// The two helpers can run at the same time.
+const (
+	HelperWorker = "helper"
+	HelperReader = "reader"
+)
+
 // HelperRequest is a command of the agent that needs the rights of the runtime on some directories.
 type HelperRequest struct {
+	// Name is HelperWorker or HelperReader. A new helper ends an older one with the same name.
+	Name        string
 	Command     string
 	Directories []HelperDirectory
 	MemoryBytes int64
