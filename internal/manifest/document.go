@@ -19,6 +19,7 @@ type document struct {
 	Volumes    map[string]volume   `yaml:"volumes,omitempty"`
 	Backup     *backup             `yaml:"backup,omitempty"`
 	Links      map[string]link     `yaml:"links,omitempty"`
+	Previews   int                 `yaml:"previews,omitempty"`
 	Workloads  map[string]workload `yaml:"workloads"`
 }
 
@@ -81,11 +82,12 @@ type container struct {
 }
 
 type build struct {
-	Dockerfile string `yaml:"dockerfile,omitempty"`
-	Buildpacks bool   `yaml:"buildpacks,omitempty"`
-	GitHub     string `yaml:"github,omitempty"`
-	Branch     string `yaml:"branch,omitempty"`
-	Directory  string `yaml:"directory,omitempty"`
+	Dockerfile  string `yaml:"dockerfile,omitempty"`
+	Buildpacks  bool   `yaml:"buildpacks,omitempty"`
+	GitHub      string `yaml:"github,omitempty"`
+	Branch      string `yaml:"branch,omitempty"`
+	PullRequest int    `yaml:"pull_request,omitempty"`
+	Directory   string `yaml:"directory,omitempty"`
 }
 
 type mount struct {

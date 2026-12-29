@@ -9,6 +9,7 @@ import { Confirm, Facts, RouteLink, Rows, Screen, Section, useAction } from "../
 import { WorkloadState } from "../status";
 import { backupsPath } from "./backups";
 import { MoveNotice, MoveStack } from "./move";
+import { Previews } from "./previews";
 import { targetOf, workloadPath } from "./workload";
 
 export function StackScreen() {
@@ -57,6 +58,7 @@ export function StackScreen() {
                 />
               </Section>
             )}
+            <Previews stack={stack} />
             <Section
               title="Details"
               action={
@@ -70,6 +72,7 @@ export function StackScreen() {
                 facts={[
                   ["Node", <Link to={`/nodes/${stack.node}`}>{stack.node}</Link>],
                   ["Revision", String(stack.revision)],
+                  ["Preview of", stack.previewOf && <Link to={`/stacks/${stack.previewOf}`}>{stack.previewOf}</Link>],
                   ["Old data", !!stack.move?.oldDirectories.length && `${stack.move.oldDirectories.join(", ")} on ${stack.move.from}`],
                 ]}
               />

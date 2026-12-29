@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { DeployService } from "../src/gen/firekeeper/v1/deploy_pb";
 import { GitHubService } from "../src/gen/firekeeper/v1/github_pb";
+import { StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { clusterIn } from "./controller";
 import { expectUsable } from "./usable";
 
@@ -64,4 +65,26 @@ test("the settings save a token for GitHub", async ({ page }) => {
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("button", { name: "Remove token" })).toBeVisible();
   expect(token).toBe("example-token");
+});
+
+test("a stack lists the previews of its pull requests", async ({ page }) => {
+  const preview = { repository: "mira/shop", url: "https://pr-12-shop.local" };
+  await clusterIn("fresh")
+    .on(StackService.method.get, () => ({
+      stack: {
+        name: "shop", node: "arch", revision: 4n, maximumPreviews: 2,
+        previews: [
+          { ...preview, stack: "shop-pr-13", pullRequest: 13, title: "Pay by card", problem: "shop-pr-13/db needs the secret preview-db-password, which does not exist" },
+          { ...preview, stack: "shop-pr-12", pullRequest: 12, title: "Faster search" },
+          { ...preview, stack: "shop-pr-9", pullRequest: 9, title: "New footer", closed: true },
+        ],
+      },
+    }))
+    .attach(page);
+  await page.goto("/stacks/shop");
+  await expect(page.getByRole("link", { name: "#12 Faster search" })).toHaveAttribute("href", "https://github.com/mira/shop/pull/12");
+  await expect(page.getByText("needs the secret preview-db-password")).toBeVisible();
+  await expect(page.getByText("Stopped", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "pr-12-shop.local" })).toHaveCount(2);
+  await expectUsable(page);
 });

@@ -20,7 +20,8 @@ export function Repository({ workload, commit, refresh }: { workload: Workload; 
       <Facts
         facts={[
           ["Repository", <a href={address} target="_blank" rel="noreferrer">{commit.repository}</a>],
-          ["Branch", commit.branch || "The default one"],
+          ["Branch", !commit.pullRequest && (commit.branch || "The default one")],
+          ["Pull request", !!commit.pullRequest && <a href={`${address}/pull/${commit.pullRequest}`} target="_blank" rel="noreferrer">{`#${commit.pullRequest}`}</a>],
           ["Directory", commit.directory],
           ["Commit", commit.id && <a href={`${address}/commit/${commit.id}`} target="_blank" rel="noreferrer">{commit.id.slice(0, 7)}</a>],
           ["State", <CommitState commit={commit} />],

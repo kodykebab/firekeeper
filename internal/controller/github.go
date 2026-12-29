@@ -7,11 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"path"
-	"strings"
 	"sync"
 	"time"
 
-	"connectrpc.com/connect"
 	"github.com/google/uuid"
 
 	"github.com/kodykebab/firekeeper/internal/controller/store"
@@ -26,7 +24,7 @@ const (
 	commitInterval  = time.Minute
 	// publicInterval keeps ten apps below the 60 calls an hour that GitHub allows without a token.
 	publicInterval = 10 * time.Minute
-	// commitRetry is for problems that can go away, such as a node that is offline.
+	// commitRetry is for a build that ended early, because the next one downloads the source again.
 	commitRetry = 10 * time.Minute
 	archivePart = 256 << 10
 	keptLog     = 64 << 10
@@ -43,6 +41,8 @@ type GitHubAPI struct {
 // commits are the builds of new commits that run now.
 type commits struct {
 	building sync.Map // the IDs of the workloads
+	// previewProblems says for a stack why its pull requests are unknown.
+	previewProblems sync.Map
 	// now starts a look at the repositories at once.
 	now chan struct{}
 }
@@ -89,23 +89,22 @@ func (c *Controller) checkRepositories(ctx context.Context, builds *sync.WaitGro
 	} else if account.Token == "" {
 		interval = publicInterval
 	}
+	problems := []error{c.keepPreviews(ctx, account)}
 	apps, err := c.followedApps(ctx)
 	if err != nil {
 		return interval, err
 	}
-	type branch struct{ repository, name string }
 	type answer struct {
 		commit string
 		err    error
 	}
-	answers := map[branch]answer{}
-	var problems []error
+	answers := map[model.Repository]answer{}
 	for _, app := range apps {
-		repository := app.intent.Container.Build.GitHub
-		wanted := branch{repository.Name, repository.Branch}
+		wanted := *app.intent.Container.Build.GitHub
+		wanted.Directory = ""
 		found, known := answers[wanted]
 		if !known {
-			found.commit, found.err = account.Commit(ctx, repository.Name, repository.Branch)
+			found.commit, found.err = newestCommit(ctx, account, wanted)
 			answers[wanted] = found
 			if found.err != nil && !isRefusal(found.err) {
 				problems = append(problems, found.err)
@@ -114,6 +113,24 @@ func (c *Controller) checkRepositories(ctx context.Context, builds *sync.WaitGro
 		problems = append(problems, c.followCommit(ctx, builds, account, app, found.commit, found.err))
 	}
 	return interval, errors.Join(problems...)
+}
+
+// newestCommit returns nothing for a pull request that is closed.
+func newestCommit(ctx context.Context, account github.Account, repository model.Repository) (string, error) {
+	if repository.PullRequest == 0 {
+		return account.Commit(ctx, repository.Name, repository.Branch)
+	}
+	request, err := account.PullRequest(ctx, repository.Name, repository.PullRequest)
+	switch {
+	case err != nil:
+		return "", err
+	case !request.IsFrom(repository.Name):
+		// Its author could be anybody, and the build runs their code.
+		return "", github.Refusal("the pull request comes from another repository")
+	case !request.IsOpen():
+		return "", nil
+	}
+	return request.Head.SHA, nil
 }
 
 func isRefusal(err error) bool {
@@ -140,7 +157,7 @@ func (c *Controller) followCommit(ctx context.Context, builds *sync.WaitGroup, a
 	}
 	saved, wanted := app.commit, sourceOf(app.intent)
 	retry := !saved.RetryAt.IsZero() && time.Now().After(saved.RetryAt)
-	if refusal != "" || saved.Source == wanted && saved.ID == commit && !retry {
+	if refusal != "" || commit == "" || saved.Source == wanted && saved.ID == commit && !retry {
 		return nil
 	}
 	c.commits.building.Store(id, true)
@@ -170,14 +187,13 @@ func (c *Controller) saveRefusal(ctx context.Context, workloadID, refusal string
 // deployCommit builds and deploys a commit, and saves the result. A controller that stops here builds it again.
 func (c *Controller) deployCommit(ctx context.Context, account github.Account, intent model.Intent, id string) error {
 	repository := intent.Container.Build.GitHub
-	ctx = context.WithValue(ctx, callerContext{}, caller{store.Device{
-		ID: "github", Name: repository.Name + "@" + id[:7], Approved: true, Grants: []store.Grant{{Role: store.RoleAdmin}},
-	}})
+	ctx = asGitHub(ctx, repository.Name+"@"+id[:7])
 	commit := store.Commit{WorkloadID: intent.WorkloadID, Source: sourceOf(intent), ID: id, TriedAt: time.Now(), Log: []byte{}}
 	start := &pb.DeployStart{Change: &pb.Change{RequestId: uuid.NewString()}, WorkloadId: intent.WorkloadID}
-	deploys := deployService{c}
+	deploys, retry := deployService{c}, time.Duration(0) // the next look can try again when no node could build
 	image, err := deploys.build(ctx, start, func(ctx context.Context, open *build, _ *pb.DeployAccepted) error {
 		c.fleet.ring()
+		retry = commitRetry
 		go open.sendCommit(ctx, account, *intent.Container.Build, id)
 		return nil
 	}, func(part []byte) error {
@@ -191,17 +207,14 @@ func (c *Controller) deployCommit(ctx context.Context, account github.Account, i
 	if err == nil || ctx.Err() != nil || errors.Is(err, errBusy) || errors.Is(err, errNewSource) || errors.Is(err, store.ErrNotFound) {
 		return ctx.Err() // the next look starts what is still necessary
 	}
+	if _, failed := errors.AsType[failedBuild](err); !failed && !errors.Is(err, errTooLarge) && !errors.Is(err, source.ErrNoDirectory) {
+		commit.RetryAt = time.Now().Add(retry)
+	}
 	return c.saveFailedCommit(ctx, intent, commit, err)
 }
 
 func (c *Controller) saveFailedCommit(ctx context.Context, intent model.Intent, commit store.Commit, problem error) error {
-	commit.Problem = strings.TrimPrefix(problem.Error(), store.ErrInvalid.Error()+": ")
-	if public, ok := errors.AsType[*connect.Error](problem); ok {
-		commit.Problem = public.Message()
-	}
-	if _, failed := errors.AsType[failedBuild](problem); !failed && !errors.Is(problem, errTooLarge) && !errors.Is(problem, source.ErrNoDirectory) {
-		commit.RetryAt = time.Now().Add(commitRetry)
-	}
+	commit.Problem = textOf(problem)
 	return c.store.Write(ctx, actorController, func(tx *store.Tx) error {
 		workload, err := tx.Workload(intent.WorkloadID)
 		if errors.Is(err, store.ErrNotFound) {
@@ -293,7 +306,9 @@ func (c *Controller) followedApps(ctx context.Context) (apps []followed, err err
 		}
 		workloads, err := tx.Workloads("")
 		for _, workload := range workloads {
-			if repositoryOf(workload.Intent) != nil && workload.Intent.Desired != model.DesiredRemoved {
+			repository, desired := repositoryOf(workload.Intent), workload.Intent.Desired
+			// Nobody looks at a preview that is stopped.
+			if repository != nil && desired != model.DesiredRemoved && (repository.PullRequest == 0 || desired == model.DesiredRunning) {
 				commit := saved[workload.Intent.WorkloadID]
 				commit.WorkloadID = workload.Intent.WorkloadID
 				apps = append(apps, followed{intent: workload.Intent, commit: commit})

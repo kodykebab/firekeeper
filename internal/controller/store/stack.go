@@ -19,6 +19,8 @@ type Stack struct {
 	// Backup is nil for a stack without backups.
 	Backup *model.BackupPolicy
 	Links  []model.Link
+	// Previews is how many open pull requests get a copy of the stack.
+	Previews int
 }
 
 // Workload is one saved intent with the last observation.
@@ -34,7 +36,7 @@ type Workload struct {
 // Stack returns one stack, or ErrNotFound.
 func (t *Tx) Stack(name string) (Stack, error) {
 	stack := Stack{Name: name}
-	err := t.tx.QueryRow("SELECT node_id, revision FROM stacks WHERE name = ?", name).Scan(&stack.NodeID, &stack.Revision)
+	err := t.tx.QueryRow("SELECT node_id, revision, previews FROM stacks WHERE name = ?", name).Scan(&stack.NodeID, &stack.Revision, &stack.Previews)
 	if err != nil {
 		return Stack{}, found(err)
 	}
@@ -67,11 +69,11 @@ func (t *Tx) StackNames() ([]string, error) {
 // which is zero for a new stack.
 func (t *Tx) SaveStack(stack Stack, expected uint64) error {
 	if expected == 0 {
-		err := t.exec(ErrVersion, "INSERT INTO stacks (name, node_id, revision) VALUES (?, ?, 1) ON CONFLICT DO NOTHING", stack.Name, stack.NodeID)
+		err := t.exec(ErrVersion, "INSERT INTO stacks (name, node_id, revision, previews) VALUES (?, ?, 1, ?) ON CONFLICT DO NOTHING", stack.Name, stack.NodeID, stack.Previews)
 		if err != nil {
 			return err
 		}
-	} else if err := t.exec(ErrVersion, "UPDATE stacks SET revision = revision + 1, node_id = ? WHERE name = ? AND revision = ?", stack.NodeID, stack.Name, expected); err != nil {
+	} else if err := t.exec(ErrVersion, "UPDATE stacks SET revision = revision + 1, node_id = ?, previews = ? WHERE name = ? AND revision = ?", stack.NodeID, stack.Previews, stack.Name, expected); err != nil {
 		return err
 	}
 	if err := errors.Join(t.saveBackupPolicy(stack.Name, stack.Backup), t.saveLinks(stack.Name, stack.Links)); err != nil {

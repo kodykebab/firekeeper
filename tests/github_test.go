@@ -3,8 +3,12 @@ package tests
 import (
 	"archive/tar"
 	"compress/gzip"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -12,6 +16,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/kodykebab/firekeeper/internal/agent"
 	"github.com/kodykebab/firekeeper/internal/controller"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	pbconnect "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1/firekeeperv1connect"
@@ -28,18 +33,45 @@ const gitHubToken = "github_pat_secret"
 // fakeGitHub has the private repository owner/shop.
 type fakeGitHub struct {
 	mutex sync.Mutex
-	// files are the content of the newest commit.
+	// commit is the newest one of the branch main.
 	commit string
-	files  map[string]string
-	down   bool
+	// files has the content of each commit.
+	files map[string]map[string]string
+	pulls []pull
+	down  bool
 	// downloads counts the archives.
 	downloads int
+}
+
+// pull is a pull request in the form of the API.
+type pull struct {
+	Number int      `json:"number"`
+	Title  string   `json:"title"`
+	State  string   `json:"state"`
+	Head   pullHead `json:"head"`
+}
+
+type pullHead struct {
+	SHA  string            `json:"sha"`
+	Repo map[string]string `json:"repo"`
 }
 
 func (g *fakeGitHub) push(commit string, files map[string]string) {
 	g.mutex.Lock()
 	defer g.mutex.Unlock()
-	g.commit, g.files = strings.Repeat(commit, 40), files
+	g.commit = strings.Repeat(commit, 40)
+	g.files[g.commit] = files
+}
+
+// propose opens or changes a pull request.
+func (g *fakeGitHub) propose(number int, state, repository, commit string) {
+	g.mutex.Lock()
+	defer g.mutex.Unlock()
+	head := pullHead{SHA: strings.Repeat(commit, 40), Repo: map[string]string{"full_name": repository}}
+	g.files[head.SHA] = map[string]string{"app/Dockerfile": "change " + commit}
+	g.pulls = slices.DeleteFunc(g.pulls, func(old pull) bool { return old.Number == number })
+	g.pulls = append(g.pulls, pull{Number: number, Title: "Change " + commit, State: state, Head: head})
+	slices.SortFunc(g.pulls, func(a, b pull) int { return b.Number - a.Number })
 }
 
 func (g *fakeGitHub) set(change func()) {
@@ -64,25 +96,33 @@ func (g *fakeGitHub) ServeHTTP(writer http.ResponseWriter, request *http.Request
 		writer.Write([]byte(g.commit))
 	case strings.HasPrefix(path, "/repos/owner/shop/commits/"):
 		writer.WriteHeader(http.StatusUnprocessableEntity)
-	case path == "/repos/owner/shop/contents/app/.dockerignore" && request.URL.RawQuery == "ref="+g.commit:
+	case path == "/repos/owner/shop/contents/app/.dockerignore" && g.files[request.URL.Query().Get("ref")] != nil:
 		writer.Write([]byte("notes\n"))
-	case path == "/repos/owner/shop/tarball/"+g.commit:
+	case strings.HasPrefix(path, "/repos/owner/shop/tarball/") && g.files[filepath.Base(path)] != nil:
 		g.downloads++
-		// The real API sends the client to another server, which must not get the token.
-		http.Redirect(writer, request, "/download?token=one-time", http.StatusFound)
-	case path == "/download":
-		g.archive(writer)
+		http.Redirect(writer, request, "/download/"+filepath.Base(path)+"?token=one-time", http.StatusFound)
+	case strings.HasPrefix(path, "/download/"):
+		archive(writer, g.files[filepath.Base(path)])
+	case path == "/repos/owner/shop/pulls" && request.URL.Query().Get("base") == "main" && request.URL.Query().Get("state") == "open":
+		json.NewEncoder(writer).Encode(slices.DeleteFunc(slices.Clone(g.pulls), func(one pull) bool { return one.State != "open" }))
+	case strings.HasPrefix(path, "/repos/owner/shop/pulls/"):
+		index := slices.IndexFunc(g.pulls, func(one pull) bool { return strconv.Itoa(one.Number) == filepath.Base(path) })
+		if index < 0 {
+			writer.WriteHeader(http.StatusNotFound)
+			return
+		}
+		json.NewEncoder(writer).Encode(g.pulls[index])
 	default:
 		writer.WriteHeader(http.StatusNotFound)
 	}
 }
 
-func (g *fakeGitHub) archive(writer http.ResponseWriter) {
+func archive(writer http.ResponseWriter, files map[string]string) {
 	packed := gzip.NewWriter(writer)
 	archive := tar.NewWriter(packed)
-	archive.WriteHeader(&tar.Header{Typeflag: tar.TypeXGlobalHeader, Name: "pax_global_header", PAXRecords: map[string]string{"comment": g.commit}})
+	archive.WriteHeader(&tar.Header{Typeflag: tar.TypeXGlobalHeader, Name: "pax_global_header", PAXRecords: map[string]string{"comment": "a commit"}})
 	archive.WriteHeader(&tar.Header{Typeflag: tar.TypeDir, Name: "owner-shop-1234567/", Mode: 0o755})
-	for name, content := range g.files {
+	for name, content := range files {
 		archive.WriteHeader(&tar.Header{Typeflag: tar.TypeReg, Name: "owner-shop-1234567/" + name, Size: int64(len(content)), Mode: 0o644})
 		archive.Write([]byte(content))
 	}
@@ -95,7 +135,7 @@ func repositoryManifest(branch string) string {
 }
 
 func newGitHub(t *testing.T) (*cluster, *fakeGitHub, *fake.Containers) {
-	hub := &fakeGitHub{}
+	hub := &fakeGitHub{files: map[string]map[string]string{}}
 	hub.push("a", map[string]string{"app/Dockerfile": "one", "app/notes": "x", "other": "x"})
 	server := httptest.NewServer(hub)
 	t.Cleanup(server.Close)
@@ -103,7 +143,10 @@ func newGitHub(t *testing.T) (*cluster, *fakeGitHub, *fake.Containers) {
 	c.stop()
 	c.configuration.GitHub = controller.GitHubAPI{URL: server.URL, Interval: 100 * time.Millisecond}
 	c.startController()
-	containers, _ := c.addNode("arch", keepsImages(t.TempDir()))
+	containers, _ := c.addNode("arch", func(options *agent.Options) {
+		options.ImageDirectory, options.VolumeDirectory = t.TempDir(), t.TempDir()
+		options.Filesystem = func(string) (string, error) { return testFilesystem, nil }
+	})
 	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
 	return c, hub, containers
 }

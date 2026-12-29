@@ -43,7 +43,7 @@ func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.App
 		return nil, err
 	}
 	response := &pb.ApplyResponse{}
-	everyNode, newRepository := false, false
+	everyNode, newSource := false, false
 	err = s.change(ctx, request.Msg, response, func(tx *store.Tx) (nodeIDs []string, err error) {
 		for _, stack := range stacks {
 			if stack.Node == "" {
@@ -64,7 +64,7 @@ func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.App
 				return nil, err
 			}
 			everyNode = everyNode || plan.linksChanged || plan.backupChanged
-			newRepository = newRepository || slices.ContainsFunc(plan.changes, plannedChange.changesRepository)
+			newSource = newSource || plan.previewsChanged || slices.ContainsFunc(plan.changes, plannedChange.changesRepository)
 			if plan.backupChanged {
 				if plan.backup != nil {
 					if err := s.addBackupRepository(tx, plan.name, plan.backup.Target); err != nil {
@@ -82,7 +82,7 @@ func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.App
 		}
 		return nodeIDs, nil
 	})
-	if newRepository {
+	if newSource {
 		s.commits.lookNow()
 	}
 	if err == nil && everyNode {
@@ -95,7 +95,7 @@ func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.App
 func (s stackService) allowApply(ctx context.Context, tx *store.Tx, plan stackPlan) error {
 	stack := plan.name
 	// A person with rights on one stack must not reach the other containers of the node.
-	if plan.revision == 0 || slices.ContainsFunc(plan.changes, plannedChange.takesOver) {
+	if plan.revision == 0 || plan.previewsChanged && plan.previews > 0 || slices.ContainsFunc(plan.changes, plannedChange.takesOver) {
 		stack = ""
 	}
 	if err := callerOf(ctx).require(store.RoleAdmin, plan.node.ID, stack); err != nil {
@@ -198,7 +198,10 @@ func (s stackService) view(ctx context.Context, tx *store.Tx, name string) (*pb.
 	if err != nil {
 		return nil, err
 	}
-	view := &pb.Stack{Name: stack.Name, Node: node.Name, Revision: stack.Revision}
+	view := &pb.Stack{Name: stack.Name, Node: node.Name, Revision: stack.Revision, MaximumPreviews: int32(stack.Previews)}
+	if problem, found := s.commits.previewProblems.Load(name); found && stack.Previews > 0 {
+		view.PreviewsProblem = problem.(string)
+	}
 	for _, volume := range stack.Volumes {
 		view.Volumes = append(view.Volumes, &pb.Volume{Name: volume.Name, Directory: volume.Directory, FilesystemUuid: volume.FilesystemUUID})
 	}
@@ -206,6 +209,9 @@ func (s stackService) view(ctx context.Context, tx *store.Tx, name string) (*pb.
 		view.Workloads = append(view.Workloads, s.workloadView(node, workload, facts))
 	}
 	if view.Links, err = linkViews(tx, stack.Links); err != nil {
+		return nil, err
+	}
+	if view.Previews, view.PreviewOf, err = s.previewViews(tx, name, facts); err != nil {
 		return nil, err
 	}
 	view.Move, err = moveView(tx, name)

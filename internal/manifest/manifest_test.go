@@ -133,6 +133,8 @@ func TestRejected(t *testing.T) {
 		{"repository with a URL", "image: docker.io/library/postgres:17", "build: { github: https://github.com/mira/shop }", "a name such as owner/repository", false},
 		{"branch without a repository", "image: docker.io/library/postgres:17", "build: { branch: main }", "need github", false},
 		{"directory outside the repository", "image: docker.io/library/postgres:17", "build: { github: mira/shop, directory: ../a }", "clean path", onlyParser},
+		{"branch and pull request", "image: docker.io/library/postgres:17", "build: { github: mira/shop, branch: main, pull_request: 3 }", "either branch or", false},
+		{"previews without a repository", "node: arch\n", "node: arch\npreviews: 2\n", "previews need an app with build and github", onlyParser},
 		{"healthy without a check", "    health: { tcp: 5432 }\n", "", "db has no health check", onlyParser},
 		{"cycle", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    depends_on: { web: started }\n", "cycle: db -> web -> db", onlyParser},
 		{"container and vm", "    vm:\n", "    container: { image: a, memory: 1Mi }\n    vm:\n", "set either container or vm", false},
@@ -208,4 +210,32 @@ func FuzzParse(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestPreviewsNeedOneRepository(t *testing.T) {
+	const shop = "apiVersion: firekeeper/v1\nkind: Stack\nname: shop\npreviews: 3\nworkloads:\n  web:\n    container: { build: { github: mira/shop }, memory: 64Mi }\n  other:\n    "
+	for _, test := range []struct{ workload, problem string }{
+		{"container: { build: { github: mira/shop, directory: jobs }, memory: 64Mi }", ""},
+		{"container: { image: redis, memory: 64Mi }", ""},
+		{"container: { build: {}, memory: 64Mi }", "the same github"},
+		{"container: { build: { github: mira/api }, memory: 64Mi }", "the same github"},
+		{"container: { build: { github: mira/shop, pull_request: 4 }, memory: 64Mi }", "the same github"},
+		{"vm: { image: debian-13, memory: 1Gi, disk: 8Gi, keys: [\"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPnFGdxqDiLJgyxCmtnsiHSRGBV2pN1XX35EYnXaI15J me@laptop\"] }\n    ssh: { user: me }", "cannot run twice"},
+	} {
+		stacks, err := Parse(strings.NewReader(shop + test.workload + "\n"))
+		if test.problem != "" {
+			if err == nil || !strings.Contains(err.Error(), test.problem) {
+				t.Errorf("%s: %v", test.workload, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("%s: %v", test.workload, err)
+			continue
+		}
+		exported, err := Export(stacks[0])
+		if err != nil || !strings.Contains(string(exported), "previews: 3") {
+			t.Errorf("export: %v\n%s", err, exported)
+		}
+	}
 }

@@ -101,7 +101,7 @@ func (s deployService) commitView(tx *store.Tx, intent model.Intent) (*pb.Commit
 	}
 	commit := saved[intent.WorkloadID]
 	view := &pb.Commit{
-		Repository: repository.Name, Branch: repository.Branch, Directory: repository.Directory, Id: commit.ID, Problem: commit.Problem,
+		Repository: repository.Name, Branch: repository.Branch, Directory: repository.Directory, PullRequest: int32(repository.PullRequest), Id: commit.ID, Problem: commit.Problem,
 		TriedAt: wire.FromTime(commit.TriedAt), RetryAt: wire.FromTime(commit.RetryAt),
 	}
 	if commit.Refusal != "" {

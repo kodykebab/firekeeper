@@ -53,6 +53,8 @@ message StackPlan {
   string placement = 7;
   // The manifest changes the links of the stack. This needs no job.
   bool changes_links = 8;
+  // The manifest changes the number of previews. This needs no job.
+  bool changes_previews = 9;
 }
 
 message PlanRequest {
@@ -102,6 +104,28 @@ message Stack {
   // The last move to another node. Not set when the stack never moved.
   Move move = 6;
   repeated Link links = 7;
+  // The copies of this stack for pull requests, the newest first.
+  repeated Preview previews = 8;
+  // The stack that this one is a preview of, or empty.
+  string preview_of = 9;
+  // How many open pull requests get a preview. Zero for a stack without previews.
+  int32 maximum_previews = 10;
+  // Why Firekeeper cannot see the pull requests, or empty.
+  string previews_problem = 11;
+}
+
+// Preview is a copy of a stack that runs the code of a pull request.
+message Preview {
+  string stack = 1;
+  int32 pull_request = 2;
+  string title = 3;
+  string repository = 4;
+  // The pull request is not open any more, or there are newer ones. The preview is stopped.
+  bool closed = 5;
+  // Why Firekeeper cannot create or change the preview.
+  string problem = 6;
+  // Empty for an app without a route.
+  string url = 7;
 }
 
 // Link gives a workload of another stack a name in the network of this stack.

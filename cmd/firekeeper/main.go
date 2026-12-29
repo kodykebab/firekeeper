@@ -56,7 +56,7 @@ func newRoot() *cobra.Command {
 	root.AddCommand(
 		initCommand(), statusCommand(), diffCommand(), applyCommand(), exportCommand(), removeCommand(),
 		listCommand(), showCommand(), startCommand(), stopCommand(), restartCommand(), runCommand(), keepAwakeCommand(), retryCommand(), resolveCommand(),
-		eventsCommand(), jobCommand(), nodeCommand(), controllerCommand(), uiCommand(), upgradeCommand(), tailnetCommand(), cloudflareCommand(), gitHubCommand(), deviceCommand(), grantCommand(), revokeGrantCommand(), secretCommand(), volumeCommand(), backupCommand(), channelCommand(), logsCommand(),
+		eventsCommand(), jobCommand(), nodeCommand(), controllerCommand(), uiCommand(), upgradeCommand(), tailnetCommand(), cloudflareCommand(), gitHubCommand(), previewsCommand(), deviceCommand(), grantCommand(), revokeGrantCommand(), secretCommand(), volumeCommand(), backupCommand(), channelCommand(), logsCommand(),
 		deployCommand(), rollbackCommand(), deploysCommand(),
 		sshCommand(), shellCommand(), shellAccessCommand(), forwardCommand(), tunnelCommand(),
 		appCommand(), moveCommand(), discoverCommand(), adoptCommand(), importCommand(), observeCommand(), unobserveCommand(), topCommand(), idleCommand(), insightsCommand(),

@@ -32,6 +32,8 @@ type Stack struct {
 	// Backup is nil for a stack without backups.
 	Backup *model.BackupPolicy
 	Links  []model.Link
+	// Previews is how many open pull requests get a copy of the stack.
+	Previews int
 }
 
 // Workload is one workload of a stack. Its intent has no identity and no generation yet.

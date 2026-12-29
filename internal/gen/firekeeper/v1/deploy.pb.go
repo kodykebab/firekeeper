@@ -546,7 +546,9 @@ type Commit struct {
 	// Why the build failed, or why Firekeeper cannot read the repository.
 	Problem string `protobuf:"bytes,7,opt,name=problem,proto3" json:"problem,omitempty"`
 	// Absent when only a new commit or a request starts the next build.
-	RetryAt       *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=retry_at,json=retryAt,proto3" json:"retry_at,omitempty"`
+	RetryAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=retry_at,json=retryAt,proto3" json:"retry_at,omitempty"`
+	// Set when the source is a pull request instead of a branch.
+	PullRequest   int32 `protobuf:"varint,9,opt,name=pull_request,json=pullRequest,proto3" json:"pull_request,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -635,6 +637,13 @@ func (x *Commit) GetRetryAt() *timestamppb.Timestamp {
 		return x.RetryAt
 	}
 	return nil
+}
+
+func (x *Commit) GetPullRequest() int32 {
+	if x != nil {
+		return x.PullRequest
+	}
+	return 0
 }
 
 type BuildCommitRequest struct {
@@ -923,7 +932,7 @@ const file_firekeeper_v1_deploy_proto_rawDesc = "" +
 	"workloadId\"{\n" +
 	"\x19DeployServiceListResponse\x12/\n" +
 	"\adeploys\x18\x01 \x03(\v2\x15.firekeeper.v1.DeployR\adeploys\x12-\n" +
-	"\x06commit\x18\x02 \x01(\v2\x15.firekeeper.v1.CommitR\x06commit\"\x92\x02\n" +
+	"\x06commit\x18\x02 \x01(\v2\x15.firekeeper.v1.CommitR\x06commit\"\xb5\x02\n" +
 	"\x06Commit\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -934,7 +943,8 @@ const file_firekeeper_v1_deploy_proto_rawDesc = "" +
 	"\btried_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\atriedAt\x12\x1a\n" +
 	"\bbuilding\x18\x06 \x01(\bR\bbuilding\x12\x18\n" +
 	"\aproblem\x18\a \x01(\tR\aproblem\x125\n" +
-	"\bretry_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\aretryAt\"d\n" +
+	"\bretry_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\aretryAt\x12!\n" +
+	"\fpull_request\x18\t \x01(\x05R\vpullRequest\"d\n" +
 	"\x12BuildCommitRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x1f\n" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +

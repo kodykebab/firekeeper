@@ -113,16 +113,52 @@ The page **Apply manifest** of the web UI writes this manifest with **App from G
 Firekeeper reads public repositories without an account, every 10 minutes and for up to 10 branches. For a private repository, or to look every minute, add a token:
 
 1. On GitHub, open **Settings > Developer settings > Fine-grained tokens** and create a token.
-2. Select only the repositories of your apps, and the permission **Contents** with **Read-only**.
+2. Select only the repositories of your apps, and the permission **Contents** with **Read-only**. For [previews](#preview-a-pull-request), add **Pull requests** with **Read-only**.
 3. Run `fk github connect` and paste the token, or use the page **Settings** of the web UI.
 
 `fk deploys shop/web` shows the commit, and why it does not run. `--log` prints the end of the last build. These rules apply:
 
 - A failed build changes nothing, and you get a [message](messages.md). The next commit starts a new build. `fk deploy shop/web` builds the newest commit again.
-- When no node can build, Firekeeper tries again after 10 minutes.
+- When no node can build, Firekeeper tries again at its next look. After a build that a node could not finish, it waits 10 minutes.
 - After `fk rollback`, the old version stays until the next commit.
 - `fk deploy shop/web DIRECTORY` deploys a directory of your computer instead, until the next commit.
 - Submodules and files in Git LFS are not part of the source.
+
+### Preview a pull request
+
+A stack can get a copy for each open pull request, so that you try a change before you merge it. Add the number of copies to the manifest:
+
+```yaml
+name: shop
+previews: 3
+workloads:
+  web:
+    container:
+      build: { github: mira/shop }
+      memory: 256Mi
+    route: { host: shop.local, port: 8080 }
+```
+
+Pull request 12 then runs in the stack `shop-pr-12` with the address `pr-12-shop.local`, and each new commit updates it. `fk previews shop` and the page of the stack list the copies.
+
+A preview runs code that nobody has reviewed yet, so it is separate from the stack:
+
+| Part of the stack | In the preview |
+| --- | --- |
+| Volumes | None. The data is in the container and goes away with it, also at each new version. |
+| Secrets | Another secret with `preview-` before its name, such as `preview-db-password`. Set it yourself with `fk secret set`. |
+| `links`, `ports`, `lan: true` | None |
+| Public addresses | None. The preview has only the address in your local network. |
+| Tasks and backups | None |
+
+These rules apply:
+
+- Only a pull request from a branch of the same repository gets a preview. A fork gets none, because its author can be anybody.
+- With more pull requests than previews, the newest ones run.
+- When a pull request closes, its preview stops. `fk rm shop-pr-12` removes it. Firekeeper does not create it again while the pull request is open.
+- A change of the stack also changes its previews. A workload that you remove from the stack stays in them.
+- Each preview needs the memory of the whole stack. Add [`idle`](manifest.md#idle-workloads) to stop the apps that nobody uses.
+- Every app of the stack with `build` needs the same `github` and `branch`. The stack can have no VM and no existing container.
 
 ## Roll back
 

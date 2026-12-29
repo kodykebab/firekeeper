@@ -111,6 +111,8 @@ type Repository struct {
 	Name      string `json:"name"`                // owner/name
 	Branch    string `json:"branch,omitempty"`    // empty means the default branch
 	Directory string `json:"directory,omitempty"` // empty means the whole repository
+	// PullRequest is the number of a pull request that replaces the branch, or zero.
+	PullRequest int `json:"pull_request,omitempty"`
 }
 
 // Value is a plain text value or a reference to a secret.

@@ -11,7 +11,7 @@ import (
 
 // Export writes a stack as a manifest. Secrets stay references, so the text holds no secret value.
 func Export(stack Stack) ([]byte, error) {
-	file := document{APIVersion: APIVersion, Kind: Kind, Name: stack.Name, Node: stack.Node, Workloads: map[string]workload{}}
+	file := document{APIVersion: APIVersion, Kind: Kind, Name: stack.Name, Node: stack.Node, Previews: stack.Previews, Workloads: map[string]workload{}}
 	for _, entry := range stack.Volumes {
 		if file.Volumes == nil {
 			file.Volumes = map[string]volume{}
@@ -100,7 +100,7 @@ func exportContainer(source model.Container) *container {
 	if source.Build != nil {
 		result.Image, result.Build = "", &build{Dockerfile: source.Build.Dockerfile, Buildpacks: source.Build.Buildpacks}
 		if repository := source.Build.GitHub; repository != nil {
-			result.Build.GitHub, result.Build.Branch, result.Build.Directory = repository.Name, repository.Branch, repository.Directory
+			result.Build.GitHub, result.Build.Branch, result.Build.PullRequest, result.Build.Directory = repository.Name, repository.Branch, repository.PullRequest, repository.Directory
 		}
 	}
 	for name, entry := range source.Environment {

@@ -67,6 +67,54 @@ func (a Account) Commit(ctx context.Context, repository, branch string) (string,
 	return "", errors.New("GitHub sent no commit")
 }
 
+// PullRequest is a change that somebody proposes.
+type PullRequest struct {
+	Number int
+	Title  string
+	State  string
+	Head   struct {
+		SHA  string
+		Repo *struct {
+			FullName string `json:"full_name"`
+		}
+	}
+}
+
+// IsOpen reports whether nobody merged or closed it.
+func (p PullRequest) IsOpen() bool { return p.State == "open" }
+
+// IsFrom reports whether the change is in the repository itself, so its author may push there.
+func (p PullRequest) IsFrom(repository string) bool {
+	return p.Head.Repo != nil && strings.EqualFold(p.Head.Repo.FullName, repository)
+}
+
+// PullRequests returns the newest open ones that go into a branch. An empty name means every branch.
+func (a Account) PullRequests(ctx context.Context, repository, branch string) (requests []PullRequest, err error) {
+	query := url.Values{"state": {"open"}, "sort": {"created"}, "direction": {"desc"}, "per_page": {"50"}}
+	if branch != "" {
+		query.Set("base", branch)
+	}
+	err = a.readObject(ctx, "/repos/"+repository+"/pulls?"+query.Encode(), &requests)
+	return requests, err
+}
+
+// PullRequest returns one pull request.
+func (a Account) PullRequest(ctx context.Context, repository string, number int) (request PullRequest, err error) {
+	err = a.readObject(ctx, fmt.Sprintf("/repos/%s/pulls/%d", repository, number), &request)
+	return request, err
+}
+
+func (a Account) readObject(ctx context.Context, path string, target any) error {
+	content, err := a.read(ctx, path, "application/vnd.github+json")
+	if status := statusError(0); errors.As(err, &status) && status == http.StatusNotFound {
+		return Refusal("GitHub shows no such pull request. A private repository needs a token with the permission to read pull requests")
+	}
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(content, target)
+}
+
 // File returns the content of a small file at a commit, or nil when there is none.
 func (a Account) File(ctx context.Context, repository, commit, name string) ([]byte, error) {
 	path := (&url.URL{Path: "/repos/" + repository + "/contents/" + name}).EscapedPath()

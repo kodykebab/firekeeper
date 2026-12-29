@@ -150,14 +150,18 @@ func (c *Controller) stackBackup(tx *store.Tx, stack store.Stack, node store.Nod
 }
 
 func exportStack(stack store.Stack, node store.Node, workloads []store.Workload) (string, error) {
-	exported := manifest.Stack{Name: stack.Name, Node: node.Name, Volumes: stack.Volumes, Backup: stack.Backup, Links: stack.Links}
+	text, err := manifest.Export(manifestOf(stack, node, workloads))
+	return string(text), err
+}
+
+func manifestOf(stack store.Stack, node store.Node, workloads []store.Workload) manifest.Stack {
+	exported := manifest.Stack{Name: stack.Name, Node: node.Name, Volumes: stack.Volumes, Backup: stack.Backup, Links: stack.Links, Previews: stack.Previews}
 	for _, workload := range workloads {
 		if workload.Intent.Desired != model.DesiredRemoved {
 			exported.Workloads = append(exported.Workloads, manifest.Workload{Intent: workload.Intent, StateSet: workload.Intent.Desired == model.DesiredStopped})
 		}
 	}
-	text, err := manifest.Export(exported)
-	return string(text), err
+	return exported
 }
 
 // takeBackupReport saves the state of the backups of a node and notes what the user should know.

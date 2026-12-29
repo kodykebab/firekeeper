@@ -85,6 +85,10 @@ func printPlan(plan *pb.PlanResponse) (changes bool) {
 			changes = true
 			fmt.Println("  update   the links of the stack")
 		}
+		if stack.GetChangesPreviews() {
+			changes = true
+			fmt.Println("  update   the previews of the stack")
+		}
 		for _, warning := range stack.GetWarnings() {
 			fmt.Println("  warning:", warning)
 		}

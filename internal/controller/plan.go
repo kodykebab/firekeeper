@@ -32,6 +32,9 @@ type stackPlan struct {
 	backupChanged bool
 	links         []model.Link
 	linksChanged  bool
+	// previews is how many open pull requests get a copy of the stack.
+	previews        int
+	previewsChanged bool
 	// placement says why Firekeeper chose the node. It is empty when a person did.
 	placement string
 	// freeBytes is the memory that is left on the node after the plan.
@@ -75,7 +78,7 @@ func (c *Controller) planOn(ctx context.Context, tx *store.Tx, wanted manifest.S
 	if !node.Approved {
 		return stackPlan{}, invalid("the node %s is not approved", node.Name)
 	}
-	plan := stackPlan{name: wanted.Name, node: node, links: wanted.Links, cloudflare: c.publicNames.status.Load()}
+	plan := stackPlan{name: wanted.Name, node: node, links: wanted.Links, previews: wanted.Previews, cloudflare: c.publicNames.status.Load()}
 	saved, err := tx.Stack(wanted.Name)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return stackPlan{}, err
@@ -137,7 +140,8 @@ func (c *Controller) planOn(ctx context.Context, tx *store.Tx, wanted manifest.S
 	if err := plan.planLinks(tx, saved.Links); err != nil {
 		return stackPlan{}, err
 	}
-	plan.changed = plan.changed || plan.linksChanged
+	plan.previewsChanged = saved.Previews != plan.previews
+	plan.changed = plan.changed || plan.linksChanged || plan.previewsChanged
 	if err := plan.check(tx); err != nil {
 		return stackPlan{}, err
 	}
@@ -387,7 +391,7 @@ func (p stackPlan) save(tx *store.Tx) ([]string, error) {
 	if !p.changed {
 		return nil, nil
 	}
-	if err := tx.SaveStack(store.Stack{Name: p.name, NodeID: p.node.ID, Volumes: p.volumes, Backup: p.backup, Links: p.links}, p.revision); err != nil {
+	if err := tx.SaveStack(store.Stack{Name: p.name, NodeID: p.node.ID, Volumes: p.volumes, Backup: p.backup, Links: p.links, Previews: p.previews}, p.revision); err != nil {
 		return nil, err
 	}
 	var jobs []string
@@ -410,7 +414,7 @@ func (p stackPlan) save(tx *store.Tx) ([]string, error) {
 }
 
 func (p stackPlan) message() *pb.StackPlan {
-	message := &pb.StackPlan{Stack: p.name, Node: p.node.Name, Revision: p.revision, Warnings: p.warnings, ChangesBackup: p.backupChanged, Placement: p.placement, ChangesLinks: p.linksChanged}
+	message := &pb.StackPlan{Stack: p.name, Node: p.node.Name, Revision: p.revision, Warnings: p.warnings, ChangesBackup: p.backupChanged, Placement: p.placement, ChangesLinks: p.linksChanged, ChangesPreviews: p.previewsChanged}
 	for _, change := range p.changes {
 		message.Workloads = append(message.Workloads, &pb.PlannedWorkload{
 			Name: change.intent.Name, Change: change.kind, Fields: change.fields, Desired: desiredState(change.intent.Desired),

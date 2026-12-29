@@ -39,7 +39,7 @@ func (d document) stack() (Stack, error) {
 	case len(d.Workloads) == 0:
 		return Stack{}, errors.New("workloads is empty")
 	}
-	stack := Stack{Name: d.Name, Node: d.Node}
+	stack := Stack{Name: d.Name, Node: d.Node, Previews: d.Previews}
 	for _, name := range slices.Sorted(maps.Keys(d.Volumes)) {
 		volume, err := d.Volumes[name].model(name)
 		if err != nil {
@@ -67,6 +67,9 @@ func (d document) stack() (Stack, error) {
 		return Stack{}, err
 	}
 	if err := d.checkCycles(); err != nil {
+		return Stack{}, err
+	}
+	if err := stack.checkPreviews(); err != nil {
 		return Stack{}, err
 	}
 	if stack.Node == "" {
@@ -309,8 +312,10 @@ func (b build) model() (*model.Build, error) {
 		}
 	}
 	switch {
-	case b.GitHub == "" && (b.Branch != "" || b.Directory != ""):
-		return nil, errors.New("container.build: branch and directory need github")
+	case b.GitHub == "" && (b.Branch != "" || b.Directory != "" || b.PullRequest != 0):
+		return nil, errors.New("container.build: branch, pull_request and directory need github")
+	case b.PullRequest < 0 || b.PullRequest != 0 && b.Branch != "":
+		return nil, errors.New("container.build: set either branch or the number of a pull_request")
 	case b.GitHub == "":
 		return result, nil
 	case !repositoryName.MatchString(b.GitHub) || strings.HasSuffix(b.GitHub, "/.") || strings.HasSuffix(b.GitHub, "/.."):
@@ -322,7 +327,7 @@ func (b build) model() (*model.Build, error) {
 	if directory == "." {
 		directory = ""
 	}
-	result.GitHub = &model.Repository{Name: b.GitHub, Branch: b.Branch, Directory: directory}
+	result.GitHub = &model.Repository{Name: b.GitHub, Branch: b.Branch, Directory: directory, PullRequest: b.PullRequest}
 	return result, nil
 }
 

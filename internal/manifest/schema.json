@@ -20,6 +20,7 @@
       "propertyNames": { "$ref": "#/$defs/name" },
       "additionalProperties": { "$ref": "#/$defs/link" }
     },
+    "previews": { "type": "integer", "minimum": 0, "maximum": 10, "description": "How many open pull requests get a copy of the stack. Each app with build needs the same repository in github." },
     "backup": {
       "type": "object",
       "additionalProperties": false,
@@ -166,12 +167,14 @@
           "type": "object",
           "additionalProperties": false,
           "description": "fk deploy builds the image from the source of the app. With github, Firekeeper builds each new commit.",
-          "dependentRequired": { "branch": ["github"], "directory": ["github"] },
+          "dependentRequired": { "branch": ["github"], "directory": ["github"], "pull_request": ["github"] },
+          "not": { "required": ["branch", "pull_request"] },
           "properties": {
             "dockerfile": { "type": "string", "minLength": 1, "default": "Dockerfile" },
             "buildpacks": { "type": "boolean", "default": false, "description": "Builds an app without a Dockerfile. Cloud Native Buildpacks find out its language." },
             "github": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$", "description": "A repository such as owner/name." },
             "branch": { "type": "string", "minLength": 1, "description": "Without it, the default branch of the repository." },
+            "pull_request": { "type": "integer", "minimum": 1, "description": "The number of a pull request, instead of a branch." },
             "directory": { "type": "string", "minLength": 1, "description": "The directory of the app in the repository." }
           }
         },

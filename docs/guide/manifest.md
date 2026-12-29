@@ -15,6 +15,7 @@ The [JSON Schema](../../internal/manifest/schema.json) covers the same format. A
 | `volumes` | No | Directories on the node, by name |
 | `backup` | No | [A copy of the volumes](#backups) every night |
 | `links` | No | [Names for workloads of other stacks](#links) |
+| `previews` | No | How many open pull requests get [a copy of the stack](deploy.md#preview-a-pull-request) |
 | `workloads` | Yes | Containers and VMs, by name |
 
 ### Automatic choice of the node
@@ -93,7 +94,7 @@ A dependency only controls the order of the start. When it fails later, the work
 | --- | --- | --- |
 | `existing` | | [A container of another tool](#existing-containers), instead of all other keys |
 | `image` | | An image with a tag or a digest. A short name means `docker.io`. |
-| `build` | | `{ dockerfile: Dockerfile }` runs the image that [`fk deploy`](deploy.md) builds. The path is relative to the directory of the app. `{ buildpacks: true }` builds an app [without a Dockerfile](deploy.md#deploy-without-a-dockerfile). `github`, `branch` and `directory` name a [repository](deploy.md#deploy-from-github) whose new commits Firekeeper deploys. |
+| `build` | | `{ dockerfile: Dockerfile }` runs the image that [`fk deploy`](deploy.md) builds. The path is relative to the directory of the app. `{ buildpacks: true }` builds an app [without a Dockerfile](deploy.md#deploy-without-a-dockerfile). `github`, `branch` and `directory` name a [repository](deploy.md#deploy-from-github) whose new commits Firekeeper deploys. `pull_request` replaces `branch` with the number of a pull request. |
 | `memory` | Required | A hard limit with a unit: `Ki`, `Mi`, `Gi` or `Ti`. Swap is off. |
 | `cpus` | No limit | CPU cores, such as `1.5` |
 | `command` | From the image | The program, as a list. It replaces the entry point of the image. |

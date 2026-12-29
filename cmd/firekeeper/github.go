@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -88,9 +89,9 @@ func (c *client) showCommitLog(ctx context.Context, workloadID string) error {
 }
 
 func showCommit(commit *pb.Commit) {
-	branch := commit.GetBranch()
-	if branch == "" {
-		branch = "the default branch"
+	branch := cmp.Or(commit.GetBranch(), "the default branch")
+	if commit.GetPullRequest() != 0 {
+		branch = fmt.Sprintf("pull request #%d", commit.GetPullRequest())
 	}
 	state := "deployed"
 	switch {

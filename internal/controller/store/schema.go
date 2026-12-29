@@ -257,4 +257,13 @@ CREATE TABLE commits (
 	content TEXT NOT NULL,
 	log BLOB NOT NULL DEFAULT ''
 ) STRICT;
+
+ALTER TABLE stacks ADD COLUMN previews INTEGER NOT NULL DEFAULT 0;
+
+-- the copies of stacks for pull requests. A row stays when the user removes the copy, so that it does not come back.
+CREATE TABLE previews (
+	stack TEXT PRIMARY KEY,
+	parent TEXT NOT NULL,
+	content TEXT NOT NULL
+) STRICT;
 `}
