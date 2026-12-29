@@ -189,7 +189,11 @@ func (e *Engine) finish(ctx context.Context, finished result) {
 	switch {
 	case finished.err != nil:
 		e.log.Warn("the change failed", "workload", intent.Stack+"/"+intent.Name, "action", finished.action, "error", finished.err)
-		record = record.Fail(finished.err.Error(), errors.Is(finished.err, runtime.ErrRefused), time.Now())
+		if errors.Is(finished.err, runtime.ErrImageUnavailable) {
+			record = record.FailDownload(finished.err.Error(), time.Now())
+		} else {
+			record = record.Fail(finished.err.Error(), errors.Is(finished.err, runtime.ErrRefused), time.Now())
+		}
 		err = e.store.SaveRecord(ctx, intent, record)
 		if errors.Is(finished.err, runtime.ErrImageMissing) {
 			err = errors.Join(err, e.store.ForgetImage(ctx, intent))

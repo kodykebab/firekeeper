@@ -200,7 +200,7 @@ func startState(workload store.Workload) (steady bool, failure string) {
 		return true, ""
 	case status.ObservedGeneration != intent.Generation:
 		return false, ""
-	case status.Blocked:
+	case status.Blocked, status.Reason == model.ReasonImageUnavailable:
 		return false, string(status.Reason) + " " + status.Detail
 	case !status.Converged:
 		return false, ""

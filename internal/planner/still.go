@@ -28,7 +28,7 @@ func (in Input) keepStopped() Decision {
 	}
 	decision := wait(model.ReasonRestore, "")
 	// The app starts with other data, so its earlier failures prove nothing.
-	decision.ResetCounters = len(in.Record.Starts) > 0 || in.Record.Attempts > 0 || in.Record.CrashLoop
+	decision.ResetCounters = len(in.Record.Starts) > 0 || in.Record.hasFailures()
 	return decision
 }
 

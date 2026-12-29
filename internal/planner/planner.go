@@ -13,6 +13,8 @@ const (
 	CrashWindow     = 10 * time.Minute
 	MaximumAttempts = 5
 	MaximumDelay    = 30 * time.Second
+	// maximumDownloadDelay is longer, because a download has no last attempt.
+	maximumDownloadDelay = 5 * time.Minute
 )
 
 // ShutdownInterval is the pause between two shutdown requests to one VM.
@@ -162,6 +164,9 @@ func (in Input) attempt(action Action, target string) Decision {
 		return block(model.ReasonActionFailed, in.Record.LastError)
 	}
 	if in.Now.Before(in.Record.NextAttempt) {
+		if action == ActionPull && in.Record.Outages >= MaximumAttempts {
+			return wait(model.ReasonImageUnavailable, in.Record.LastError)
+		}
 		return wait(model.ReasonRetryLater, in.Record.LastError)
 	}
 	return Decision{Action: action, Target: target}
@@ -206,8 +211,7 @@ func (in Input) waitForStop(since time.Time) Decision {
 // running returns the decision for an instance that already matches the intent.
 func (in Input) running(instance model.Instance) Decision {
 	longRun := !instance.StartedAt.IsZero() && in.Now.Sub(instance.StartedAt) >= CrashWindow && in.Health != model.HealthUnhealthy
-	used := in.Record.Attempts > 0 || in.Record.CrashLoop
-	return Decision{Action: ActionNone, Converged: true, ResetCounters: longRun && used}
+	return Decision{Action: ActionNone, Converged: true, ResetCounters: longRun && in.Record.hasFailures()}
 }
 
 func wait(reason model.Reason, detail string) Decision {

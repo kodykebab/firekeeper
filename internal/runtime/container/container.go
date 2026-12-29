@@ -182,24 +182,40 @@ func (d *Driver) Pull(ctx context.Context, image string) (string, error) {
 		image = d.registry.Address + "/" + path
 	}
 	if d.isBuilt(image) {
-		return image, d.pullBuilt(ctx, image)
+		return image, unavailable(d.pullBuilt(ctx, image))
 	}
 	if d.hasExact(ctx, image) {
 		return image, nil
 	}
 	response, err := d.client.ImagePull(ctx, image, client.ImagePullOptions{})
 	if err != nil {
-		return "", refused(err)
+		return "", unavailable(refused(err))
 	}
 	defer response.Close()
 	if err := response.Wait(ctx); err != nil {
-		return "", err
+		return "", unavailable(err)
 	}
 	details, err := d.client.ImageInspect(ctx, image)
 	if err != nil {
 		return "", err
 	}
 	return digest(image, details.RepoDigests)
+}
+
+// finalAnswers are the words of registries and runtimes for a wrong name, a missing right or the wrong processor. Most of
+// these errors reach the client only as text.
+var finalAnswers = []string{"not found", "manifest unknown", "name unknown", "unauthorized", "denied", "forbidden", "no matching manifest", "no image found", "invalid reference"}
+
+// unavailable marks the error of a pull, unless the registry gave a final answer.
+func unavailable(err error) error {
+	if err == nil || errors.Is(err, runtime.ErrRefused) {
+		return err
+	}
+	text := strings.ToLower(err.Error())
+	if slices.ContainsFunc(finalAnswers, func(answer string) bool { return strings.Contains(text, answer) }) {
+		return err
+	}
+	return fmt.Errorf("%w: %w", runtime.ErrImageUnavailable, err)
 }
 
 // hasExact reports whether the host already has the image with this digest. No registry can have a newer one.

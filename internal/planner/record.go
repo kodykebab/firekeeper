@@ -21,6 +21,8 @@ type Record struct {
 	Attempts    int         `json:"attempts,omitempty"`
 	NextAttempt time.Time   `json:"next_attempt,omitzero"`
 	LastError   string      `json:"last_error,omitempty"`
+	// Outages counts the downloads that failed because of the network or the registry. They use no attempt.
+	Outages int `json:"outages,omitempty"`
 	// CrashLoop stays set until a new generation or a long healthy run.
 	CrashLoop bool `json:"crash_loop,omitempty"`
 	// StopSentTo and StopSentAt describe the first request of the current stop. Its deadline counts from there.
@@ -178,11 +180,24 @@ func (r Record) Fail(message string, resolved bool, now time.Time) Record {
 		r.Operation = nil
 	}
 	r.Attempts++
+	return r.pause(message, r.Attempts, MaximumDelay, now)
+}
+
+// FailDownload notes that the image is not available now.
+func (r Record) FailDownload(message string, now time.Time) Record {
+	r.Outages++
+	return r.pause(message, r.Outages, maximumDownloadDelay, now)
+}
+
+func (r Record) pause(message string, failures int, maximum time.Duration, now time.Time) Record {
 	r.LastError = message
-	delay := min(time.Second<<min(r.Attempts, 10), MaximumDelay)
+	delay := min(time.Second<<min(failures, 10), maximum)
 	r.NextAttempt = now.Add(delay/2 + rand.N(delay/2))
 	return r
 }
+
+// hasFailures reports whether earlier failures still limit the next actions.
+func (r Record) hasFailures() bool { return r.Attempts > 0 || r.Outages > 0 || r.CrashLoop }
 
 // Clear ends an operation after the agent observed the workload again.
 func (r Record) Clear(reached bool, intent model.Intent) Record {
@@ -211,7 +226,7 @@ func (r Record) SeenHealthy(health model.Health, instances []model.Instance, gen
 
 // ResetCounters clears the limits after a long healthy run.
 func (r Record) ResetCounters() Record {
-	r.Starts, r.Attempts, r.NextAttempt, r.LastError, r.CrashLoop = nil, 0, time.Time{}, "", false
+	r.Starts, r.Attempts, r.Outages, r.NextAttempt, r.LastError, r.CrashLoop = nil, 0, 0, time.Time{}, "", false
 	return r
 }
 

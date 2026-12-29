@@ -16,6 +16,9 @@ import (
 // error, the call may still have run.
 var ErrRefused = errors.New("the runtime refused the call")
 
+// ErrImageUnavailable means that a later download of the image can work without a change by a person.
+var ErrImageUnavailable = errors.New("the image is not available now")
+
 // ErrImageMissing means that the host no longer has the image. It implies ErrRefused.
 var ErrImageMissing = fmt.Errorf("%w: the image is missing", ErrRefused)
 

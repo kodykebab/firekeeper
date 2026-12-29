@@ -16,6 +16,8 @@ type Outcome struct {
 	Delay time.Duration
 	// Refuse makes the call fail without an effect.
 	Refuse bool
+	// Unavailable makes a pull fail as during an outage of the registry.
+	Unavailable bool
 	// LoseReply makes the call fail after its effect.
 	LoseReply bool
 }
@@ -69,6 +71,9 @@ func (r *recorder) call(ctx context.Context, name, workload string, effect func(
 	}
 	if outcome.Refuse {
 		return fmt.Errorf("%w: planned failure", runtime.ErrRefused)
+	}
+	if outcome.Unavailable {
+		return fmt.Errorf("%w: planned outage", runtime.ErrImageUnavailable)
 	}
 	r.mutex.Lock()
 	err := effect()

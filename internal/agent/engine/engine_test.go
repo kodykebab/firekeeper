@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -224,6 +225,26 @@ func TestAgentStopsDuringPull(t *testing.T) {
 		time.Sleep(6 * time.Minute)
 		n.checkRunning("web")
 		n.stop()
+	})
+}
+
+// TestOutageOfRegistry also restarts the agent, which must not forget the outage.
+func TestOutageOfRegistry(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := newNode(t)
+		defer func() { n.stop() }()
+		n.runtime.SetPlan(func(call string) fake.Outcome { return fake.Outcome{Unavailable: call == "pull"} })
+		n.want("web", keep)
+		time.Sleep(3 * time.Hour)
+		if status := n.status("web"); status.Blocked || status.Reason != model.ReasonImageUnavailable || !strings.Contains(status.Detail, "planned outage") {
+			t.Fatalf("%+v", status)
+		}
+		n.kill()
+		n.start()
+		time.Sleep(time.Second)
+		n.runtime.SetPlan(nil)
+		time.Sleep(6 * time.Minute)
+		n.checkRunning("web")
 	})
 }
 

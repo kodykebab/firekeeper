@@ -59,6 +59,7 @@ func TestWorkloadFinding(t *testing.T) {
 		{view(pb.Summary_SUMMARY_BLOCKED, model.ReasonRecoveryHold), conditionUnknown},
 		{view(pb.Summary_SUMMARY_UNHEALTHY, ""), conditionBad},
 		{view(pb.Summary_SUMMARY_WAITING, model.ReasonVolumeNotReady), conditionBad},
+		{view(pb.Summary_SUMMARY_WAITING, model.ReasonImageUnavailable), conditionBad},
 		{view(pb.Summary_SUMMARY_WAITING, model.ReasonDependency), conditionUnknown},
 		{view(pb.Summary_SUMMARY_WORKING, model.ReasonRetryLater), conditionUnknown},
 		{view(pb.Summary_SUMMARY_UNKNOWN, ""), conditionUnknown},

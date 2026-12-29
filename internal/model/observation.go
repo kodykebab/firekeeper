@@ -77,6 +77,7 @@ const (
 	ReasonDependency         Reason = "DEPENDENCY"
 	ReasonVolumeNotReady     Reason = "VOLUME_NOT_READY"
 	ReasonRetryLater         Reason = "RETRY_LATER"
+	ReasonImageUnavailable   Reason = "IMAGE_UNAVAILABLE"
 	ReasonStopping           Reason = "STOPPING"
 	ReasonSwitching          Reason = "SWITCHING"
 	ReasonVersionFailed      Reason = "VERSION_FAILED"

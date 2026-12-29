@@ -222,7 +222,7 @@ func peer(input planner.Input) planner.Peer {
 func untilNext(input planner.Input, decision planner.Decision) time.Duration {
 	var at time.Time
 	switch decision.Reason {
-	case model.ReasonRetryLater:
+	case model.ReasonRetryLater, model.ReasonImageUnavailable:
 		at = input.Record.NextAttempt
 	case model.ReasonStopping:
 		at = input.NextStop()

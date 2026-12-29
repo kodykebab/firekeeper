@@ -338,6 +338,38 @@ func TestRetryLimit(t *testing.T) {
 	}
 }
 
+// TestOutageHasNoLastAttempt checks that a long outage ends without a person, and that it leaves all attempts for later.
+func TestOutageHasNoLastAttempt(t *testing.T) {
+	record, at := Record{}, now
+	missing := func(in *Input) { in.Now, in.Record, in.ImageReady = at, record, false }
+	for outage := range 100 {
+		if decision := Decide(with(input(model.DesiredRunning), missing)); decision.Action != ActionPull {
+			t.Fatalf("outage %d: %+v", outage+1, decision)
+		}
+		record = record.FailDownload("429", at)
+		if delay := record.NextAttempt.Sub(at); delay <= 0 || delay > maximumDownloadDelay {
+			t.Fatalf("outage %d: delay %s", outage+1, delay)
+		}
+		want := model.ReasonRetryLater
+		if outage+1 >= MaximumAttempts {
+			want = model.ReasonImageUnavailable
+		}
+		if got := Decide(with(input(model.DesiredRunning), missing)); got.Action != ActionWait || got.Reason != want || got.Detail != "429" {
+			t.Fatalf("outage %d: %+v", outage+1, got)
+		}
+		at = record.NextAttempt
+	}
+	if got := Decide(with(input(model.DesiredRunning), func(in *Input) { in.Now, in.Record = at, record })); got.Action != ActionCreate {
+		t.Errorf("after the outage: %+v", got)
+	}
+	for range MaximumAttempts {
+		record = record.Fail("unauthorized", false, at)
+	}
+	if got := Decide(with(input(model.DesiredRunning), missing)); got.Reason != model.ReasonActionFailed {
+		t.Errorf("after a refusal: %+v", got)
+	}
+}
+
 // TestFailedStartIsNoCrash checks that the user sees the error of the runtime.
 func TestFailedStartIsNoCrash(t *testing.T) {
 	record, at := Record{}, now

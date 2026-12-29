@@ -89,7 +89,7 @@ func (d *Driver) CreateBase(ctx context.Context, request runtime.BaseRequest) (d
 	image := bufio.NewReader(response.Body)
 	header, err := image.Peek(imageHeaderBytes)
 	if err != nil {
-		return "", fmt.Errorf("the download of the image: %w", err)
+		return "", fmt.Errorf("%w: %w", runtime.ErrImageUnavailable, err)
 	}
 	if problem := imageProblem(header); problem != "" {
 		return "", errors.New(problem)
@@ -100,7 +100,7 @@ func (d *Driver) CreateBase(ctx context.Context, request runtime.BaseRequest) (d
 	}
 	hash := sha256.New()
 	if err := client.StorageVolUpload(volume, io.TeeReader(image, hash), 0, uint64(response.ContentLength), 0); err != nil {
-		return "", fmt.Errorf("the download of the image: %w", err)
+		return "", fmt.Errorf("%w: %w", runtime.ErrImageUnavailable, err)
 	}
 	digest = hex.EncodeToString(hash.Sum(nil))
 	if request.SHA256 != "" && request.SHA256 != digest {
@@ -203,10 +203,10 @@ func grow(client *libvirt.Libvirt, volume libvirt.StorageVol, wanted int64) erro
 func download(ctx context.Context, request runtime.BaseRequest) (*http.Response, error) {
 	client := &http.Client{CheckRedirect: func(next *http.Request, via []*http.Request) error {
 		if next.URL.Scheme != "https" && request.SHA256 == "" {
-			return errors.New("the server redirects to a connection without TLS. Set the checksum `sha256`")
+			return fmt.Errorf("%w: the server redirects to a connection without TLS. Set the checksum `sha256`", runtime.ErrRefused)
 		}
 		if len(via) >= 10 {
-			return errors.New("too many redirects")
+			return fmt.Errorf("%w: too many redirects", runtime.ErrRefused)
 		}
 		return nil
 	}}
@@ -216,8 +216,15 @@ func download(ctx context.Context, request runtime.BaseRequest) (*http.Response,
 	}
 	question.Header.Set("User-Agent", "firekeeper")
 	response, err := client.Do(question)
+	if errors.Is(err, runtime.ErrRefused) {
+		return nil, err
+	}
 	if err != nil {
-		return nil, fmt.Errorf("the download of the image: %w", err)
+		return nil, fmt.Errorf("%w: %w", runtime.ErrImageUnavailable, err)
+	}
+	if response.StatusCode == http.StatusTooManyRequests || response.StatusCode >= http.StatusInternalServerError {
+		response.Body.Close()
+		return nil, fmt.Errorf("%w: the server answered %s", runtime.ErrImageUnavailable, response.Status)
 	}
 	if response.StatusCode != http.StatusOK || response.ContentLength < imageHeaderBytes {
 		response.Body.Close()

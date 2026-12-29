@@ -106,12 +106,12 @@ func (in Input) replace(older []model.Instance) Decision {
 	if in.Intent.Container.Image == "" {
 		return block(model.ReasonNotDeployed, "nobody deployed this app yet")
 	}
+	if !in.ImageReady {
+		return in.start(ActionPull, "")
+	}
 	creation := in.start(ActionCreate, "")
 	if creation.Action != ActionCreate {
 		return creation
-	}
-	if !in.ImageReady {
-		return in.attempt(ActionPull, "")
 	}
 	if running := active(older); running != nil {
 		return in.stopActive(*running)

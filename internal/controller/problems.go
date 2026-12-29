@@ -190,7 +190,7 @@ func workloadFinding(view *pb.Workload) finding {
 	case pb.Summary_SUMMARY_FAILED:
 		found.condition, found.problem.Text = conditionBad, "failed in its last run"
 	case pb.Summary_SUMMARY_WAITING:
-		if view.GetFresh() && reason == model.ReasonVolumeNotReady {
+		if view.GetFresh() && (reason == model.ReasonVolumeNotReady || reason == model.ReasonImageUnavailable) {
 			found.condition, found.problem.Text = conditionBad, "has the problem "+string(reason)
 		}
 	case pb.Summary_SUMMARY_RUNNING, pb.Summary_SUMMARY_ASLEEP, pb.Summary_SUMMARY_READY, pb.Summary_SUMMARY_STOPPED:
