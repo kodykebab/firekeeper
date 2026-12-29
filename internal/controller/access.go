@@ -131,7 +131,10 @@ var rules = map[string]rule{
 	pbconnect.WorkloadServiceRetryProcedure:     {role: store.RoleOperator, scoped: true},
 	pbconnect.WorkloadServiceResolveProcedure:   {role: store.RoleAdmin, scoped: true},
 
-	pbconnect.WorkloadServiceStreamLogsProcedure: {role: store.RoleOperator, scoped: true},
+	pbconnect.WorkloadServiceStreamLogsProcedure:     {role: store.RoleOperator, scoped: true},
+	pbconnect.WorkloadServiceListVariablesProcedure:  {role: store.RoleViewer, scoped: true},
+	pbconnect.WorkloadServiceSetVariablesProcedure:   {role: store.RoleAdmin, scoped: true},
+	pbconnect.WorkloadServiceDraftVariablesProcedure: {role: store.RoleViewer, scoped: true},
 
 	pbconnect.DeployServiceDeployProcedure:          {role: store.RoleAdmin, scoped: true},
 	pbconnect.DeployServiceRollbackProcedure:        {role: store.RoleOperator, scoped: true},

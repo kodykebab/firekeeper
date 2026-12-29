@@ -14,6 +14,7 @@ import { bytes, forButtons, localTime, sentence, short, word } from "../words";
 import { EventRows } from "./activity";
 import { Deployments } from "./deploys";
 import { Logs } from "./logs";
+import { type Edits, Variables } from "./variables";
 
 const Terminal = lazy(() => import("./terminal"));
 
@@ -30,7 +31,13 @@ const load = async (id: string) => {
 
 export function WorkloadScreen() {
   const { id = "" } = useParams();
+  return <WorkloadPage key={id} id={id} />;
+}
+
+function WorkloadPage({ id }: { id: string }) {
   const live = useLive(() => load(id), id);
+  // Another tab must not throw the changes away.
+  const [edits, setEdits] = useState<Edits>({});
   const workload = live.data?.workload;
   return (
     <Screen title={workload ? `${workload.stack}/${workload.name}` : "Workload"} live={live}>
@@ -38,7 +45,7 @@ export function WorkloadScreen() {
         {(data) => (
           <>
             <Status workload={data.workload} receivedAt={live.receivedAt} refresh={live.refresh} />
-            <Panels label="Parts of the workload" start={data.workload.status?.reason === "NOT_DEPLOYED" ? "Deployments" : logsExplain(data.workload) ? "Logs" : undefined} panels={panelsOf(data, live.refresh)} />
+            <Panels label="Parts of the workload" start={data.workload.status?.reason === "NOT_DEPLOYED" ? "Deployments" : logsExplain(data.workload) ? "Logs" : undefined} panels={panelsOf(data, { edits, setEdits, refresh: live.refresh })} />
           </>
         )}
       </Loaded>
@@ -46,7 +53,13 @@ export function WorkloadScreen() {
   );
 }
 
-function panelsOf({ workload, configuration, events, deploys, commit, switchWarning }: Awaited<ReturnType<typeof load>>, refresh: () => void): Panel[] {
+interface Page {
+  edits: Edits;
+  setEdits: (edits: Edits) => void;
+  refresh: () => void;
+}
+
+function panelsOf({ workload, configuration, events, deploys, commit, switchWarning }: Awaited<ReturnType<typeof load>>, { edits, setEdits, refresh }: Page): Panel[] {
   const container = workload.kind === WorkloadKind.CONTAINER;
   return [
     {
@@ -65,6 +78,7 @@ function panelsOf({ workload, configuration, events, deploys, commit, switchWarn
     ...(container && (deploys.length > 0 || commit || !workload.image)
       ? [{ title: "Deployments", content: <Deployments workload={workload} deploys={deploys} commit={commit} warning={switchWarning} refresh={refresh} /> }]
       : []),
+    ...(container && !workload.existing ? [{ title: "Variables", content: <Variables workload={workload} edits={edits} setEdits={setEdits} refresh={refresh} /> }] : []),
     ...(container ? [{ title: "Logs", content: <Section title="Logs"><Logs workloadId={workload.id} /></Section> }] : []),
     { title: "Metrics", content: <Metrics node={workload.node} workloadId={workload.id} /> },
     {

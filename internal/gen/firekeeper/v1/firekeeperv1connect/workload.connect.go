@@ -59,6 +59,15 @@ const (
 	// WorkloadServiceStreamLogsProcedure is the fully-qualified name of the WorkloadService's
 	// StreamLogs RPC.
 	WorkloadServiceStreamLogsProcedure = "/firekeeper.v1.WorkloadService/StreamLogs"
+	// WorkloadServiceListVariablesProcedure is the fully-qualified name of the WorkloadService's
+	// ListVariables RPC.
+	WorkloadServiceListVariablesProcedure = "/firekeeper.v1.WorkloadService/ListVariables"
+	// WorkloadServiceSetVariablesProcedure is the fully-qualified name of the WorkloadService's
+	// SetVariables RPC.
+	WorkloadServiceSetVariablesProcedure = "/firekeeper.v1.WorkloadService/SetVariables"
+	// WorkloadServiceDraftVariablesProcedure is the fully-qualified name of the WorkloadService's
+	// DraftVariables RPC.
+	WorkloadServiceDraftVariablesProcedure = "/firekeeper.v1.WorkloadService/DraftVariables"
 	// JobServiceGetProcedure is the fully-qualified name of the JobService's Get RPC.
 	JobServiceGetProcedure = "/firekeeper.v1.JobService/Get"
 	// JobServiceListProcedure is the fully-qualified name of the JobService's List RPC.
@@ -85,6 +94,12 @@ type WorkloadServiceClient interface {
 	// Keeps an idle workload awake. The agent saves this, so it also holds without the controller.
 	KeepAwake(context.Context, *connect.Request[v1.KeepAwakeRequest]) (*connect.Response[v1.KeepAwakeResponse], error)
 	StreamLogs(context.Context, *connect.Request[v1.StreamLogsRequest]) (*connect.ServerStreamForClient[v1.StreamLogsResponse], error)
+	// Lists the environment variables of a container. It never returns the value of a secret.
+	ListVariables(context.Context, *connect.Request[v1.ListVariablesRequest]) (*connect.Response[v1.ListVariablesResponse], error)
+	// Changes several variables together. The workload gets one new container for all of them.
+	SetVariables(context.Context, *connect.Request[v1.SetVariablesRequest]) (*connect.Response[v1.SetVariablesResponse], error)
+	// Reads the text of a .env file and saves nothing.
+	DraftVariables(context.Context, *connect.Request[v1.DraftVariablesRequest]) (*connect.Response[v1.DraftVariablesResponse], error)
 }
 
 // NewWorkloadServiceClient constructs a client for the firekeeper.v1.WorkloadService service. By
@@ -158,21 +173,42 @@ func NewWorkloadServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(workloadServiceMethods.ByName("StreamLogs")),
 			connect.WithClientOptions(opts...),
 		),
+		listVariables: connect.NewClient[v1.ListVariablesRequest, v1.ListVariablesResponse](
+			httpClient,
+			baseURL+WorkloadServiceListVariablesProcedure,
+			connect.WithSchema(workloadServiceMethods.ByName("ListVariables")),
+			connect.WithClientOptions(opts...),
+		),
+		setVariables: connect.NewClient[v1.SetVariablesRequest, v1.SetVariablesResponse](
+			httpClient,
+			baseURL+WorkloadServiceSetVariablesProcedure,
+			connect.WithSchema(workloadServiceMethods.ByName("SetVariables")),
+			connect.WithClientOptions(opts...),
+		),
+		draftVariables: connect.NewClient[v1.DraftVariablesRequest, v1.DraftVariablesResponse](
+			httpClient,
+			baseURL+WorkloadServiceDraftVariablesProcedure,
+			connect.WithSchema(workloadServiceMethods.ByName("DraftVariables")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // workloadServiceClient implements WorkloadServiceClient.
 type workloadServiceClient struct {
-	get        *connect.Client[v1.WorkloadServiceGetRequest, v1.WorkloadServiceGetResponse]
-	list       *connect.Client[v1.WorkloadServiceListRequest, v1.WorkloadServiceListResponse]
-	start      *connect.Client[v1.StartRequest, v1.StartResponse]
-	stop       *connect.Client[v1.StopRequest, v1.StopResponse]
-	restart    *connect.Client[v1.RestartRequest, v1.RestartResponse]
-	run        *connect.Client[v1.RunRequest, v1.RunResponse]
-	retry      *connect.Client[v1.RetryRequest, v1.RetryResponse]
-	resolve    *connect.Client[v1.ResolveRequest, v1.ResolveResponse]
-	keepAwake  *connect.Client[v1.KeepAwakeRequest, v1.KeepAwakeResponse]
-	streamLogs *connect.Client[v1.StreamLogsRequest, v1.StreamLogsResponse]
+	get            *connect.Client[v1.WorkloadServiceGetRequest, v1.WorkloadServiceGetResponse]
+	list           *connect.Client[v1.WorkloadServiceListRequest, v1.WorkloadServiceListResponse]
+	start          *connect.Client[v1.StartRequest, v1.StartResponse]
+	stop           *connect.Client[v1.StopRequest, v1.StopResponse]
+	restart        *connect.Client[v1.RestartRequest, v1.RestartResponse]
+	run            *connect.Client[v1.RunRequest, v1.RunResponse]
+	retry          *connect.Client[v1.RetryRequest, v1.RetryResponse]
+	resolve        *connect.Client[v1.ResolveRequest, v1.ResolveResponse]
+	keepAwake      *connect.Client[v1.KeepAwakeRequest, v1.KeepAwakeResponse]
+	streamLogs     *connect.Client[v1.StreamLogsRequest, v1.StreamLogsResponse]
+	listVariables  *connect.Client[v1.ListVariablesRequest, v1.ListVariablesResponse]
+	setVariables   *connect.Client[v1.SetVariablesRequest, v1.SetVariablesResponse]
+	draftVariables *connect.Client[v1.DraftVariablesRequest, v1.DraftVariablesResponse]
 }
 
 // Get calls firekeeper.v1.WorkloadService.Get.
@@ -225,6 +261,21 @@ func (c *workloadServiceClient) StreamLogs(ctx context.Context, req *connect.Req
 	return c.streamLogs.CallServerStream(ctx, req)
 }
 
+// ListVariables calls firekeeper.v1.WorkloadService.ListVariables.
+func (c *workloadServiceClient) ListVariables(ctx context.Context, req *connect.Request[v1.ListVariablesRequest]) (*connect.Response[v1.ListVariablesResponse], error) {
+	return c.listVariables.CallUnary(ctx, req)
+}
+
+// SetVariables calls firekeeper.v1.WorkloadService.SetVariables.
+func (c *workloadServiceClient) SetVariables(ctx context.Context, req *connect.Request[v1.SetVariablesRequest]) (*connect.Response[v1.SetVariablesResponse], error) {
+	return c.setVariables.CallUnary(ctx, req)
+}
+
+// DraftVariables calls firekeeper.v1.WorkloadService.DraftVariables.
+func (c *workloadServiceClient) DraftVariables(ctx context.Context, req *connect.Request[v1.DraftVariablesRequest]) (*connect.Response[v1.DraftVariablesResponse], error) {
+	return c.draftVariables.CallUnary(ctx, req)
+}
+
 // WorkloadServiceHandler is an implementation of the firekeeper.v1.WorkloadService service.
 type WorkloadServiceHandler interface {
 	Get(context.Context, *connect.Request[v1.WorkloadServiceGetRequest]) (*connect.Response[v1.WorkloadServiceGetResponse], error)
@@ -239,6 +290,12 @@ type WorkloadServiceHandler interface {
 	// Keeps an idle workload awake. The agent saves this, so it also holds without the controller.
 	KeepAwake(context.Context, *connect.Request[v1.KeepAwakeRequest]) (*connect.Response[v1.KeepAwakeResponse], error)
 	StreamLogs(context.Context, *connect.Request[v1.StreamLogsRequest], *connect.ServerStream[v1.StreamLogsResponse]) error
+	// Lists the environment variables of a container. It never returns the value of a secret.
+	ListVariables(context.Context, *connect.Request[v1.ListVariablesRequest]) (*connect.Response[v1.ListVariablesResponse], error)
+	// Changes several variables together. The workload gets one new container for all of them.
+	SetVariables(context.Context, *connect.Request[v1.SetVariablesRequest]) (*connect.Response[v1.SetVariablesResponse], error)
+	// Reads the text of a .env file and saves nothing.
+	DraftVariables(context.Context, *connect.Request[v1.DraftVariablesRequest]) (*connect.Response[v1.DraftVariablesResponse], error)
 }
 
 // NewWorkloadServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -308,6 +365,24 @@ func NewWorkloadServiceHandler(svc WorkloadServiceHandler, opts ...connect.Handl
 		connect.WithSchema(workloadServiceMethods.ByName("StreamLogs")),
 		connect.WithHandlerOptions(opts...),
 	)
+	workloadServiceListVariablesHandler := connect.NewUnaryHandler(
+		WorkloadServiceListVariablesProcedure,
+		svc.ListVariables,
+		connect.WithSchema(workloadServiceMethods.ByName("ListVariables")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workloadServiceSetVariablesHandler := connect.NewUnaryHandler(
+		WorkloadServiceSetVariablesProcedure,
+		svc.SetVariables,
+		connect.WithSchema(workloadServiceMethods.ByName("SetVariables")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workloadServiceDraftVariablesHandler := connect.NewUnaryHandler(
+		WorkloadServiceDraftVariablesProcedure,
+		svc.DraftVariables,
+		connect.WithSchema(workloadServiceMethods.ByName("DraftVariables")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/firekeeper.v1.WorkloadService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case WorkloadServiceGetProcedure:
@@ -330,6 +405,12 @@ func NewWorkloadServiceHandler(svc WorkloadServiceHandler, opts ...connect.Handl
 			workloadServiceKeepAwakeHandler.ServeHTTP(w, r)
 		case WorkloadServiceStreamLogsProcedure:
 			workloadServiceStreamLogsHandler.ServeHTTP(w, r)
+		case WorkloadServiceListVariablesProcedure:
+			workloadServiceListVariablesHandler.ServeHTTP(w, r)
+		case WorkloadServiceSetVariablesProcedure:
+			workloadServiceSetVariablesHandler.ServeHTTP(w, r)
+		case WorkloadServiceDraftVariablesProcedure:
+			workloadServiceDraftVariablesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -377,6 +458,18 @@ func (UnimplementedWorkloadServiceHandler) KeepAwake(context.Context, *connect.R
 
 func (UnimplementedWorkloadServiceHandler) StreamLogs(context.Context, *connect.Request[v1.StreamLogsRequest], *connect.ServerStream[v1.StreamLogsResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.WorkloadService.StreamLogs is not implemented"))
+}
+
+func (UnimplementedWorkloadServiceHandler) ListVariables(context.Context, *connect.Request[v1.ListVariablesRequest]) (*connect.Response[v1.ListVariablesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.WorkloadService.ListVariables is not implemented"))
+}
+
+func (UnimplementedWorkloadServiceHandler) SetVariables(context.Context, *connect.Request[v1.SetVariablesRequest]) (*connect.Response[v1.SetVariablesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.WorkloadService.SetVariables is not implemented"))
+}
+
+func (UnimplementedWorkloadServiceHandler) DraftVariables(context.Context, *connect.Request[v1.DraftVariablesRequest]) (*connect.Response[v1.DraftVariablesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.WorkloadService.DraftVariables is not implemented"))
 }
 
 // JobServiceClient is a client for the firekeeper.v1.JobService service.

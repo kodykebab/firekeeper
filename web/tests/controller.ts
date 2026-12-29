@@ -225,7 +225,7 @@ export function clusterIn(condition: Condition): FakeController {
           stack: "notes", node: "arch", revision: 3n, warnings: ["web uses a tag, so a later apply with --pull can change it"],
           workloads: [
             { name: "db", change: PlannedChange.NONE },
-            { name: "web", change: PlannedChange.UPDATE, replacesContainer: true, fields: ["image"] },
+            { name: "web", change: PlannedChange.UPDATE, replacesContainer: true, fields: ["container.environment", "container.image"], changedVariables: ["LOG_LEVEL"], removedVariables: ["SENTRY_DSN"] },
             { name: "devbox", change: PlannedChange.NOT_IN_MANIFEST },
           ],
         },
@@ -263,6 +263,17 @@ export function clusterIn(condition: Condition): FakeController {
       const workload = workloads.find((workload) => workload.id === id);
       return workload ? { workload, configuration: "container:\n  image: ghcr.io/example/notes:1.4\n  memory: 256Mi\n" } : missing(id);
     })
+    .on(WorkloadService.method.listVariables, ({ workloadId }) => ({
+      variables: workloadId === "w-cleanup"
+        ? []
+        : [
+            { name: "DATABASE_PASSWORD", secret: "notes-db-password", secretUsers: ["notes/db"] },
+            { name: "LOG_LEVEL", value: "info" },
+            { name: "PUBLIC_URL", value: "https://notes.example.com" },
+          ],
+      locked: blocked ? "a preview gets its variables from the stack notes" : "",
+    }))
+    .on(WorkloadService.method.setVariables, () => ({ jobIds: ["j-6"] }))
     .on(DeployService.method.list, ({ workloadId }) => ({ deploys: (workloadId === "w-shop" || !workloadId) && !blocked && !empty ? versions : [], switchWarning: "the old and the new version run together during the switch" }))
     .onStream(DeployService.method.streamDeployLog, () => [{ log: new TextEncoder().encode("Step 4/6 : RUN npm run build\nerror TS2304\n") }])
     .on(DeployService.method.stopDeploy, () => ({}))

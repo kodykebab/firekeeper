@@ -105,7 +105,7 @@ A dependency only controls the order of the start. When it fails later, the work
 | `args` | From the image | The arguments, as a list |
 | `user` | From the image | The user in the container |
 | `init` | `false` | Adds a small init process. Use it for a program that does not handle the stop signal as process 1. |
-| `env` | None | Values, or secrets such as `{ secret: db-password }` |
+| `env` | None | [Variables](#variables) with their values, or secrets such as `{ secret: db-password }` |
 | `mounts` | None | See below |
 | `ports` | None | See below |
 | `lan` | | `true` lets an [isolated container](#network) connect to your local network. `false` isolates any other container. |
@@ -250,6 +250,26 @@ A stop by `stop_after` is a normal stop. These rules apply to it:
 - A workload that others depend on stops only after them. If one of them has no `stop_after`, it stays frozen.
 
 A frozen container stays frozen when the agent stops. `docker unpause` or `podman unpause` wakes it by hand.
+
+## Variables
+
+You can change the environment variables of a container without its manifest, in **Variables** on the page of the workload or with `fk env`:
+
+```sh
+fk env list shop/web
+fk env set shop/web LOG_LEVEL=debug REGION=eu
+fk env set shop/web STRIPE_KEY       # asks for the value and saves it as a secret
+fk env rm shop/web REGION
+fk env import shop/web .env
+```
+
+The web UI collects your changes, and **Save and restart** applies all of them with one restart. `fk env import` and **Paste .env** read the format of Compose. A name such as `DB_PASSWORD` becomes a secret, and `--plain NAME` keeps it readable.
+
+- **The manifest wins.** A file does not know what you changed here, so the next `fk apply` takes it back. `fk diff` and **Show plan** name each variable that the file adds, changes or removes. `fk export` writes a manifest with the present variables.
+- An admin of the stack can change plain variables. Only an admin of the cluster can save a secret.
+- A new value for a variable that is a secret already goes into the same secret. Other workloads that use this secret get the value at their next restart.
+- A removed variable leaves its secret behind. `fk secret rm NAME` deletes it.
+- A [preview](deploy.md#preview-a-pull-request) gets its variables from its stack. An [existing container](#existing-containers) keeps its own.
 
 ## Secrets
 

@@ -1875,6 +1875,547 @@ func (x *WatchResponse) GetEvent() *Event {
 	return nil
 }
 
+type ListVariablesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkloadId    string                 `protobuf:"bytes,1,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListVariablesRequest) Reset() {
+	*x = ListVariablesRequest{}
+	mi := &file_firekeeper_v1_workload_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListVariablesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListVariablesRequest) ProtoMessage() {}
+
+func (x *ListVariablesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_workload_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListVariablesRequest.ProtoReflect.Descriptor instead.
+func (*ListVariablesRequest) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_workload_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *ListVariablesRequest) GetWorkloadId() string {
+	if x != nil {
+		return x.WorkloadId
+	}
+	return ""
+}
+
+type ListVariablesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Sorted by name.
+	Variables []*Variable `protobuf:"bytes,1,rep,name=variables,proto3" json:"variables,omitempty"`
+	// Says why nobody can change them here. Empty when an admin can.
+	Locked        string `protobuf:"bytes,2,opt,name=locked,proto3" json:"locked,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListVariablesResponse) Reset() {
+	*x = ListVariablesResponse{}
+	mi := &file_firekeeper_v1_workload_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListVariablesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListVariablesResponse) ProtoMessage() {}
+
+func (x *ListVariablesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_workload_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListVariablesResponse.ProtoReflect.Descriptor instead.
+func (*ListVariablesResponse) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_workload_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *ListVariablesResponse) GetVariables() []*Variable {
+	if x != nil {
+		return x.Variables
+	}
+	return nil
+}
+
+func (x *ListVariablesResponse) GetLocked() string {
+	if x != nil {
+		return x.Locked
+	}
+	return ""
+}
+
+type Variable struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Empty for a secret.
+	Value string `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	// The name of the secret that has the value.
+	Secret string `protobuf:"bytes,3,opt,name=secret,proto3" json:"secret,omitempty"`
+	// The other workloads that use the same secret, as STACK/WORKLOAD.
+	SecretUsers   []string `protobuf:"bytes,4,rep,name=secret_users,json=secretUsers,proto3" json:"secret_users,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Variable) Reset() {
+	*x = Variable{}
+	mi := &file_firekeeper_v1_workload_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Variable) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Variable) ProtoMessage() {}
+
+func (x *Variable) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_workload_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Variable.ProtoReflect.Descriptor instead.
+func (*Variable) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_workload_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *Variable) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Variable) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+func (x *Variable) GetSecret() string {
+	if x != nil {
+		return x.Secret
+	}
+	return ""
+}
+
+func (x *Variable) GetSecretUsers() []string {
+	if x != nil {
+		return x.SecretUsers
+	}
+	return nil
+}
+
+type SetVariablesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Change        *Change                `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
+	Target        *Target                `protobuf:"bytes,2,opt,name=target,proto3" json:"target,omitempty"`
+	Changes       []*VariableChange      `protobuf:"bytes,3,rep,name=changes,proto3" json:"changes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetVariablesRequest) Reset() {
+	*x = SetVariablesRequest{}
+	mi := &file_firekeeper_v1_workload_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetVariablesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetVariablesRequest) ProtoMessage() {}
+
+func (x *SetVariablesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_workload_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetVariablesRequest.ProtoReflect.Descriptor instead.
+func (*SetVariablesRequest) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_workload_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *SetVariablesRequest) GetChange() *Change {
+	if x != nil {
+		return x.Change
+	}
+	return nil
+}
+
+func (x *SetVariablesRequest) GetTarget() *Target {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
+func (x *SetVariablesRequest) GetChanges() []*VariableChange {
+	if x != nil {
+		return x.Changes
+	}
+	return nil
+}
+
+type VariableChange struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Types that are valid to be assigned to To:
+	//
+	//	*VariableChange_Value
+	//	*VariableChange_SecretValue
+	//	*VariableChange_Remove
+	To            isVariableChange_To `protobuf_oneof:"to"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VariableChange) Reset() {
+	*x = VariableChange{}
+	mi := &file_firekeeper_v1_workload_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VariableChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VariableChange) ProtoMessage() {}
+
+func (x *VariableChange) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_workload_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VariableChange.ProtoReflect.Descriptor instead.
+func (*VariableChange) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_workload_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *VariableChange) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *VariableChange) GetTo() isVariableChange_To {
+	if x != nil {
+		return x.To
+	}
+	return nil
+}
+
+func (x *VariableChange) GetValue() string {
+	if x != nil {
+		if x, ok := x.To.(*VariableChange_Value); ok {
+			return x.Value
+		}
+	}
+	return ""
+}
+
+func (x *VariableChange) GetSecretValue() []byte {
+	if x != nil {
+		if x, ok := x.To.(*VariableChange_SecretValue); ok {
+			return x.SecretValue
+		}
+	}
+	return nil
+}
+
+func (x *VariableChange) GetRemove() bool {
+	if x != nil {
+		if x, ok := x.To.(*VariableChange_Remove); ok {
+			return x.Remove
+		}
+	}
+	return false
+}
+
+type isVariableChange_To interface {
+	isVariableChange_To()
+}
+
+type VariableChange_Value struct {
+	Value string `protobuf:"bytes,2,opt,name=value,proto3,oneof"`
+}
+
+type VariableChange_SecretValue struct {
+	// Saves the value as a secret. Needs an admin of the cluster. A variable that is a secret already keeps its name, and
+	// the other workloads with this secret get the value at their next start.
+	SecretValue []byte `protobuf:"bytes,3,opt,name=secret_value,json=secretValue,proto3,oneof"`
+}
+
+type VariableChange_Remove struct {
+	// Removes the variable. A secret stays.
+	Remove bool `protobuf:"varint,4,opt,name=remove,proto3,oneof"`
+}
+
+func (*VariableChange_Value) isVariableChange_To() {}
+
+func (*VariableChange_SecretValue) isVariableChange_To() {}
+
+func (*VariableChange_Remove) isVariableChange_To() {}
+
+type SetVariablesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty when nothing changed.
+	JobIds        []string `protobuf:"bytes,1,rep,name=job_ids,json=jobIds,proto3" json:"job_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetVariablesResponse) Reset() {
+	*x = SetVariablesResponse{}
+	mi := &file_firekeeper_v1_workload_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetVariablesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetVariablesResponse) ProtoMessage() {}
+
+func (x *SetVariablesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_workload_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetVariablesResponse.ProtoReflect.Descriptor instead.
+func (*SetVariablesResponse) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_workload_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *SetVariablesResponse) GetJobIds() []string {
+	if x != nil {
+		return x.JobIds
+	}
+	return nil
+}
+
+type DraftVariablesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DotEnv        string                 `protobuf:"bytes,1,opt,name=dot_env,json=dotEnv,proto3" json:"dot_env,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DraftVariablesRequest) Reset() {
+	*x = DraftVariablesRequest{}
+	mi := &file_firekeeper_v1_workload_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DraftVariablesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DraftVariablesRequest) ProtoMessage() {}
+
+func (x *DraftVariablesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_workload_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DraftVariablesRequest.ProtoReflect.Descriptor instead.
+func (*DraftVariablesRequest) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_workload_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *DraftVariablesRequest) GetDotEnv() string {
+	if x != nil {
+		return x.DotEnv
+	}
+	return ""
+}
+
+type DraftVariablesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Sorted by name.
+	Variables     []*DraftVariable `protobuf:"bytes,1,rep,name=variables,proto3" json:"variables,omitempty"`
+	Warnings      []string         `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DraftVariablesResponse) Reset() {
+	*x = DraftVariablesResponse{}
+	mi := &file_firekeeper_v1_workload_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DraftVariablesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DraftVariablesResponse) ProtoMessage() {}
+
+func (x *DraftVariablesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_workload_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DraftVariablesResponse.ProtoReflect.Descriptor instead.
+func (*DraftVariablesResponse) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_workload_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *DraftVariablesResponse) GetVariables() []*DraftVariable {
+	if x != nil {
+		return x.Variables
+	}
+	return nil
+}
+
+func (x *DraftVariablesResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
+	}
+	return nil
+}
+
+type DraftVariable struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Value string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	// The name or the value looks like a secret.
+	IsSecret      bool `protobuf:"varint,3,opt,name=is_secret,json=isSecret,proto3" json:"is_secret,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DraftVariable) Reset() {
+	*x = DraftVariable{}
+	mi := &file_firekeeper_v1_workload_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DraftVariable) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DraftVariable) ProtoMessage() {}
+
+func (x *DraftVariable) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_workload_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DraftVariable.ProtoReflect.Descriptor instead.
+func (*DraftVariable) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_workload_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *DraftVariable) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DraftVariable) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+func (x *DraftVariable) GetIsSecret() bool {
+	if x != nil {
+		return x.IsSecret
+	}
+	return false
+}
+
 var File_firekeeper_v1_workload_proto protoreflect.FileDescriptor
 
 const file_firekeeper_v1_workload_proto_rawDesc = "" +
@@ -1998,7 +2539,39 @@ const file_firekeeper_v1_workload_proto_rawDesc = "" +
 	"\fWatchRequest\x12\x14\n" +
 	"\x05after\x18\x01 \x01(\x04R\x05after\";\n" +
 	"\rWatchResponse\x12*\n" +
-	"\x05event\x18\x01 \x01(\v2\x14.firekeeper.v1.EventR\x05event*\xb3\x01\n" +
+	"\x05event\x18\x01 \x01(\v2\x14.firekeeper.v1.EventR\x05event\"7\n" +
+	"\x14ListVariablesRequest\x12\x1f\n" +
+	"\vworkload_id\x18\x01 \x01(\tR\n" +
+	"workloadId\"f\n" +
+	"\x15ListVariablesResponse\x125\n" +
+	"\tvariables\x18\x01 \x03(\v2\x17.firekeeper.v1.VariableR\tvariables\x12\x16\n" +
+	"\x06locked\x18\x02 \x01(\tR\x06locked\"o\n" +
+	"\bVariable\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\x12\x16\n" +
+	"\x06secret\x18\x03 \x01(\tR\x06secret\x12!\n" +
+	"\fsecret_users\x18\x04 \x03(\tR\vsecretUsers\"\xac\x01\n" +
+	"\x13SetVariablesRequest\x12-\n" +
+	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12-\n" +
+	"\x06target\x18\x02 \x01(\v2\x15.firekeeper.v1.TargetR\x06target\x127\n" +
+	"\achanges\x18\x03 \x03(\v2\x1d.firekeeper.v1.VariableChangeR\achanges\"\x86\x01\n" +
+	"\x0eVariableChange\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
+	"\x05value\x18\x02 \x01(\tH\x00R\x05value\x12(\n" +
+	"\fsecret_value\x18\x03 \x01(\fB\x03\x80\x01\x01H\x00R\vsecretValue\x12\x18\n" +
+	"\x06remove\x18\x04 \x01(\bH\x00R\x06removeB\x04\n" +
+	"\x02to\"/\n" +
+	"\x14SetVariablesResponse\x12\x17\n" +
+	"\ajob_ids\x18\x01 \x03(\tR\x06jobIds\"5\n" +
+	"\x15DraftVariablesRequest\x12\x1c\n" +
+	"\adot_env\x18\x01 \x01(\tB\x03\x80\x01\x01R\x06dotEnv\"p\n" +
+	"\x16DraftVariablesResponse\x12:\n" +
+	"\tvariables\x18\x01 \x03(\v2\x1c.firekeeper.v1.DraftVariableR\tvariables\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"[\n" +
+	"\rDraftVariable\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x19\n" +
+	"\x05value\x18\x02 \x01(\tB\x03\x80\x01\x01R\x05value\x12\x1b\n" +
+	"\tis_secret\x18\x03 \x01(\bR\bisSecret*\xb3\x01\n" +
 	"\bJobState\x12\x19\n" +
 	"\x15JOB_STATE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11JOB_STATE_WAITING\x10\x01\x12\x15\n" +
@@ -2006,7 +2579,7 @@ const file_firekeeper_v1_workload_proto_rawDesc = "" +
 	"\x11JOB_STATE_BLOCKED\x10\x03\x12\x17\n" +
 	"\x13JOB_STATE_SUCCEEDED\x10\x04\x12\x14\n" +
 	"\x10JOB_STATE_FAILED\x10\x05\x12\x18\n" +
-	"\x14JOB_STATE_SUPERSEDED\x10\x062\x8c\x06\n" +
+	"\x14JOB_STATE_SUPERSEDED\x10\x062\xa0\b\n" +
 	"\x0fWorkloadService\x12Z\n" +
 	"\x03Get\x12(.firekeeper.v1.WorkloadServiceGetRequest\x1a).firekeeper.v1.WorkloadServiceGetResponse\x12]\n" +
 	"\x04List\x12).firekeeper.v1.WorkloadServiceListRequest\x1a*.firekeeper.v1.WorkloadServiceListResponse\x12B\n" +
@@ -2018,7 +2591,10 @@ const file_firekeeper_v1_workload_proto_rawDesc = "" +
 	"\aResolve\x12\x1d.firekeeper.v1.ResolveRequest\x1a\x1e.firekeeper.v1.ResolveResponse\x12N\n" +
 	"\tKeepAwake\x12\x1f.firekeeper.v1.KeepAwakeRequest\x1a .firekeeper.v1.KeepAwakeResponse\x12S\n" +
 	"\n" +
-	"StreamLogs\x12 .firekeeper.v1.StreamLogsRequest\x1a!.firekeeper.v1.StreamLogsResponse0\x012\x86\x02\n" +
+	"StreamLogs\x12 .firekeeper.v1.StreamLogsRequest\x1a!.firekeeper.v1.StreamLogsResponse0\x01\x12Z\n" +
+	"\rListVariables\x12#.firekeeper.v1.ListVariablesRequest\x1a$.firekeeper.v1.ListVariablesResponse\x12W\n" +
+	"\fSetVariables\x12\".firekeeper.v1.SetVariablesRequest\x1a#.firekeeper.v1.SetVariablesResponse\x12]\n" +
+	"\x0eDraftVariables\x12$.firekeeper.v1.DraftVariablesRequest\x1a%.firekeeper.v1.DraftVariablesResponse2\x86\x02\n" +
 	"\n" +
 	"JobService\x12P\n" +
 	"\x03Get\x12#.firekeeper.v1.JobServiceGetRequest\x1a$.firekeeper.v1.JobServiceGetResponse\x12S\n" +
@@ -2042,7 +2618,7 @@ func file_firekeeper_v1_workload_proto_rawDescGZIP() []byte {
 }
 
 var file_firekeeper_v1_workload_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_firekeeper_v1_workload_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
+var file_firekeeper_v1_workload_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_firekeeper_v1_workload_proto_goTypes = []any{
 	(JobState)(0),                       // 0: firekeeper.v1.JobState
 	(*Target)(nil),                      // 1: firekeeper.v1.Target
@@ -2078,75 +2654,95 @@ var file_firekeeper_v1_workload_proto_goTypes = []any{
 	(*EventServiceListResponse)(nil),    // 31: firekeeper.v1.EventServiceListResponse
 	(*WatchRequest)(nil),                // 32: firekeeper.v1.WatchRequest
 	(*WatchResponse)(nil),               // 33: firekeeper.v1.WatchResponse
-	(*Workload)(nil),                    // 34: firekeeper.v1.Workload
-	(*Change)(nil),                      // 35: firekeeper.v1.Change
-	(*durationpb.Duration)(nil),         // 36: google.protobuf.Duration
-	(*timestamppb.Timestamp)(nil),       // 37: google.protobuf.Timestamp
-	(*Page)(nil),                        // 38: firekeeper.v1.Page
+	(*ListVariablesRequest)(nil),        // 34: firekeeper.v1.ListVariablesRequest
+	(*ListVariablesResponse)(nil),       // 35: firekeeper.v1.ListVariablesResponse
+	(*Variable)(nil),                    // 36: firekeeper.v1.Variable
+	(*SetVariablesRequest)(nil),         // 37: firekeeper.v1.SetVariablesRequest
+	(*VariableChange)(nil),              // 38: firekeeper.v1.VariableChange
+	(*SetVariablesResponse)(nil),        // 39: firekeeper.v1.SetVariablesResponse
+	(*DraftVariablesRequest)(nil),       // 40: firekeeper.v1.DraftVariablesRequest
+	(*DraftVariablesResponse)(nil),      // 41: firekeeper.v1.DraftVariablesResponse
+	(*DraftVariable)(nil),               // 42: firekeeper.v1.DraftVariable
+	(*Workload)(nil),                    // 43: firekeeper.v1.Workload
+	(*Change)(nil),                      // 44: firekeeper.v1.Change
+	(*durationpb.Duration)(nil),         // 45: google.protobuf.Duration
+	(*timestamppb.Timestamp)(nil),       // 46: google.protobuf.Timestamp
+	(*Page)(nil),                        // 47: firekeeper.v1.Page
 }
 var file_firekeeper_v1_workload_proto_depIdxs = []int32{
-	34, // 0: firekeeper.v1.WorkloadServiceGetResponse.workload:type_name -> firekeeper.v1.Workload
-	34, // 1: firekeeper.v1.WorkloadServiceListResponse.workloads:type_name -> firekeeper.v1.Workload
-	35, // 2: firekeeper.v1.StartRequest.change:type_name -> firekeeper.v1.Change
+	43, // 0: firekeeper.v1.WorkloadServiceGetResponse.workload:type_name -> firekeeper.v1.Workload
+	43, // 1: firekeeper.v1.WorkloadServiceListResponse.workloads:type_name -> firekeeper.v1.Workload
+	44, // 2: firekeeper.v1.StartRequest.change:type_name -> firekeeper.v1.Change
 	1,  // 3: firekeeper.v1.StartRequest.targets:type_name -> firekeeper.v1.Target
-	35, // 4: firekeeper.v1.StopRequest.change:type_name -> firekeeper.v1.Change
+	44, // 4: firekeeper.v1.StopRequest.change:type_name -> firekeeper.v1.Change
 	1,  // 5: firekeeper.v1.StopRequest.targets:type_name -> firekeeper.v1.Target
-	35, // 6: firekeeper.v1.RestartRequest.change:type_name -> firekeeper.v1.Change
+	44, // 6: firekeeper.v1.RestartRequest.change:type_name -> firekeeper.v1.Change
 	1,  // 7: firekeeper.v1.RestartRequest.targets:type_name -> firekeeper.v1.Target
-	35, // 8: firekeeper.v1.RunRequest.change:type_name -> firekeeper.v1.Change
+	44, // 8: firekeeper.v1.RunRequest.change:type_name -> firekeeper.v1.Change
 	1,  // 9: firekeeper.v1.RunRequest.target:type_name -> firekeeper.v1.Target
-	35, // 10: firekeeper.v1.RetryRequest.change:type_name -> firekeeper.v1.Change
+	44, // 10: firekeeper.v1.RetryRequest.change:type_name -> firekeeper.v1.Change
 	1,  // 11: firekeeper.v1.RetryRequest.targets:type_name -> firekeeper.v1.Target
-	35, // 12: firekeeper.v1.ResolveRequest.change:type_name -> firekeeper.v1.Change
+	44, // 12: firekeeper.v1.ResolveRequest.change:type_name -> firekeeper.v1.Change
 	1,  // 13: firekeeper.v1.ResolveRequest.target:type_name -> firekeeper.v1.Target
-	35, // 14: firekeeper.v1.KeepAwakeRequest.change:type_name -> firekeeper.v1.Change
-	36, // 15: firekeeper.v1.KeepAwakeRequest.duration:type_name -> google.protobuf.Duration
-	37, // 16: firekeeper.v1.KeepAwakeResponse.until:type_name -> google.protobuf.Timestamp
+	44, // 14: firekeeper.v1.KeepAwakeRequest.change:type_name -> firekeeper.v1.Change
+	45, // 15: firekeeper.v1.KeepAwakeRequest.duration:type_name -> google.protobuf.Duration
+	46, // 16: firekeeper.v1.KeepAwakeResponse.until:type_name -> google.protobuf.Timestamp
 	0,  // 17: firekeeper.v1.Job.state:type_name -> firekeeper.v1.JobState
-	37, // 18: firekeeper.v1.Job.created_at:type_name -> google.protobuf.Timestamp
-	37, // 19: firekeeper.v1.Job.finished_at:type_name -> google.protobuf.Timestamp
+	46, // 18: firekeeper.v1.Job.created_at:type_name -> google.protobuf.Timestamp
+	46, // 19: firekeeper.v1.Job.finished_at:type_name -> google.protobuf.Timestamp
 	22, // 20: firekeeper.v1.JobServiceGetResponse.job:type_name -> firekeeper.v1.Job
-	38, // 21: firekeeper.v1.JobServiceListRequest.page:type_name -> firekeeper.v1.Page
+	47, // 21: firekeeper.v1.JobServiceListRequest.page:type_name -> firekeeper.v1.Page
 	22, // 22: firekeeper.v1.JobServiceListResponse.jobs:type_name -> firekeeper.v1.Job
-	37, // 23: firekeeper.v1.Event.time:type_name -> google.protobuf.Timestamp
-	38, // 24: firekeeper.v1.EventServiceListRequest.page:type_name -> firekeeper.v1.Page
+	46, // 23: firekeeper.v1.Event.time:type_name -> google.protobuf.Timestamp
+	47, // 24: firekeeper.v1.EventServiceListRequest.page:type_name -> firekeeper.v1.Page
 	29, // 25: firekeeper.v1.EventServiceListResponse.events:type_name -> firekeeper.v1.Event
 	29, // 26: firekeeper.v1.WatchResponse.event:type_name -> firekeeper.v1.Event
-	2,  // 27: firekeeper.v1.WorkloadService.Get:input_type -> firekeeper.v1.WorkloadServiceGetRequest
-	4,  // 28: firekeeper.v1.WorkloadService.List:input_type -> firekeeper.v1.WorkloadServiceListRequest
-	6,  // 29: firekeeper.v1.WorkloadService.Start:input_type -> firekeeper.v1.StartRequest
-	8,  // 30: firekeeper.v1.WorkloadService.Stop:input_type -> firekeeper.v1.StopRequest
-	10, // 31: firekeeper.v1.WorkloadService.Restart:input_type -> firekeeper.v1.RestartRequest
-	12, // 32: firekeeper.v1.WorkloadService.Run:input_type -> firekeeper.v1.RunRequest
-	14, // 33: firekeeper.v1.WorkloadService.Retry:input_type -> firekeeper.v1.RetryRequest
-	16, // 34: firekeeper.v1.WorkloadService.Resolve:input_type -> firekeeper.v1.ResolveRequest
-	18, // 35: firekeeper.v1.WorkloadService.KeepAwake:input_type -> firekeeper.v1.KeepAwakeRequest
-	20, // 36: firekeeper.v1.WorkloadService.StreamLogs:input_type -> firekeeper.v1.StreamLogsRequest
-	23, // 37: firekeeper.v1.JobService.Get:input_type -> firekeeper.v1.JobServiceGetRequest
-	25, // 38: firekeeper.v1.JobService.List:input_type -> firekeeper.v1.JobServiceListRequest
-	27, // 39: firekeeper.v1.JobService.GetRequest:input_type -> firekeeper.v1.GetRequestRequest
-	30, // 40: firekeeper.v1.EventService.List:input_type -> firekeeper.v1.EventServiceListRequest
-	32, // 41: firekeeper.v1.EventService.Watch:input_type -> firekeeper.v1.WatchRequest
-	3,  // 42: firekeeper.v1.WorkloadService.Get:output_type -> firekeeper.v1.WorkloadServiceGetResponse
-	5,  // 43: firekeeper.v1.WorkloadService.List:output_type -> firekeeper.v1.WorkloadServiceListResponse
-	7,  // 44: firekeeper.v1.WorkloadService.Start:output_type -> firekeeper.v1.StartResponse
-	9,  // 45: firekeeper.v1.WorkloadService.Stop:output_type -> firekeeper.v1.StopResponse
-	11, // 46: firekeeper.v1.WorkloadService.Restart:output_type -> firekeeper.v1.RestartResponse
-	13, // 47: firekeeper.v1.WorkloadService.Run:output_type -> firekeeper.v1.RunResponse
-	15, // 48: firekeeper.v1.WorkloadService.Retry:output_type -> firekeeper.v1.RetryResponse
-	17, // 49: firekeeper.v1.WorkloadService.Resolve:output_type -> firekeeper.v1.ResolveResponse
-	19, // 50: firekeeper.v1.WorkloadService.KeepAwake:output_type -> firekeeper.v1.KeepAwakeResponse
-	21, // 51: firekeeper.v1.WorkloadService.StreamLogs:output_type -> firekeeper.v1.StreamLogsResponse
-	24, // 52: firekeeper.v1.JobService.Get:output_type -> firekeeper.v1.JobServiceGetResponse
-	26, // 53: firekeeper.v1.JobService.List:output_type -> firekeeper.v1.JobServiceListResponse
-	28, // 54: firekeeper.v1.JobService.GetRequest:output_type -> firekeeper.v1.GetRequestResponse
-	31, // 55: firekeeper.v1.EventService.List:output_type -> firekeeper.v1.EventServiceListResponse
-	33, // 56: firekeeper.v1.EventService.Watch:output_type -> firekeeper.v1.WatchResponse
-	42, // [42:57] is the sub-list for method output_type
-	27, // [27:42] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	36, // 27: firekeeper.v1.ListVariablesResponse.variables:type_name -> firekeeper.v1.Variable
+	44, // 28: firekeeper.v1.SetVariablesRequest.change:type_name -> firekeeper.v1.Change
+	1,  // 29: firekeeper.v1.SetVariablesRequest.target:type_name -> firekeeper.v1.Target
+	38, // 30: firekeeper.v1.SetVariablesRequest.changes:type_name -> firekeeper.v1.VariableChange
+	42, // 31: firekeeper.v1.DraftVariablesResponse.variables:type_name -> firekeeper.v1.DraftVariable
+	2,  // 32: firekeeper.v1.WorkloadService.Get:input_type -> firekeeper.v1.WorkloadServiceGetRequest
+	4,  // 33: firekeeper.v1.WorkloadService.List:input_type -> firekeeper.v1.WorkloadServiceListRequest
+	6,  // 34: firekeeper.v1.WorkloadService.Start:input_type -> firekeeper.v1.StartRequest
+	8,  // 35: firekeeper.v1.WorkloadService.Stop:input_type -> firekeeper.v1.StopRequest
+	10, // 36: firekeeper.v1.WorkloadService.Restart:input_type -> firekeeper.v1.RestartRequest
+	12, // 37: firekeeper.v1.WorkloadService.Run:input_type -> firekeeper.v1.RunRequest
+	14, // 38: firekeeper.v1.WorkloadService.Retry:input_type -> firekeeper.v1.RetryRequest
+	16, // 39: firekeeper.v1.WorkloadService.Resolve:input_type -> firekeeper.v1.ResolveRequest
+	18, // 40: firekeeper.v1.WorkloadService.KeepAwake:input_type -> firekeeper.v1.KeepAwakeRequest
+	20, // 41: firekeeper.v1.WorkloadService.StreamLogs:input_type -> firekeeper.v1.StreamLogsRequest
+	34, // 42: firekeeper.v1.WorkloadService.ListVariables:input_type -> firekeeper.v1.ListVariablesRequest
+	37, // 43: firekeeper.v1.WorkloadService.SetVariables:input_type -> firekeeper.v1.SetVariablesRequest
+	40, // 44: firekeeper.v1.WorkloadService.DraftVariables:input_type -> firekeeper.v1.DraftVariablesRequest
+	23, // 45: firekeeper.v1.JobService.Get:input_type -> firekeeper.v1.JobServiceGetRequest
+	25, // 46: firekeeper.v1.JobService.List:input_type -> firekeeper.v1.JobServiceListRequest
+	27, // 47: firekeeper.v1.JobService.GetRequest:input_type -> firekeeper.v1.GetRequestRequest
+	30, // 48: firekeeper.v1.EventService.List:input_type -> firekeeper.v1.EventServiceListRequest
+	32, // 49: firekeeper.v1.EventService.Watch:input_type -> firekeeper.v1.WatchRequest
+	3,  // 50: firekeeper.v1.WorkloadService.Get:output_type -> firekeeper.v1.WorkloadServiceGetResponse
+	5,  // 51: firekeeper.v1.WorkloadService.List:output_type -> firekeeper.v1.WorkloadServiceListResponse
+	7,  // 52: firekeeper.v1.WorkloadService.Start:output_type -> firekeeper.v1.StartResponse
+	9,  // 53: firekeeper.v1.WorkloadService.Stop:output_type -> firekeeper.v1.StopResponse
+	11, // 54: firekeeper.v1.WorkloadService.Restart:output_type -> firekeeper.v1.RestartResponse
+	13, // 55: firekeeper.v1.WorkloadService.Run:output_type -> firekeeper.v1.RunResponse
+	15, // 56: firekeeper.v1.WorkloadService.Retry:output_type -> firekeeper.v1.RetryResponse
+	17, // 57: firekeeper.v1.WorkloadService.Resolve:output_type -> firekeeper.v1.ResolveResponse
+	19, // 58: firekeeper.v1.WorkloadService.KeepAwake:output_type -> firekeeper.v1.KeepAwakeResponse
+	21, // 59: firekeeper.v1.WorkloadService.StreamLogs:output_type -> firekeeper.v1.StreamLogsResponse
+	35, // 60: firekeeper.v1.WorkloadService.ListVariables:output_type -> firekeeper.v1.ListVariablesResponse
+	39, // 61: firekeeper.v1.WorkloadService.SetVariables:output_type -> firekeeper.v1.SetVariablesResponse
+	41, // 62: firekeeper.v1.WorkloadService.DraftVariables:output_type -> firekeeper.v1.DraftVariablesResponse
+	24, // 63: firekeeper.v1.JobService.Get:output_type -> firekeeper.v1.JobServiceGetResponse
+	26, // 64: firekeeper.v1.JobService.List:output_type -> firekeeper.v1.JobServiceListResponse
+	28, // 65: firekeeper.v1.JobService.GetRequest:output_type -> firekeeper.v1.GetRequestResponse
+	31, // 66: firekeeper.v1.EventService.List:output_type -> firekeeper.v1.EventServiceListResponse
+	33, // 67: firekeeper.v1.EventService.Watch:output_type -> firekeeper.v1.WatchResponse
+	50, // [50:68] is the sub-list for method output_type
+	32, // [32:50] is the sub-list for method input_type
+	32, // [32:32] is the sub-list for extension type_name
+	32, // [32:32] is the sub-list for extension extendee
+	0,  // [0:32] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_workload_proto_init() }
@@ -2155,13 +2751,18 @@ func file_firekeeper_v1_workload_proto_init() {
 		return
 	}
 	file_firekeeper_v1_common_proto_init()
+	file_firekeeper_v1_workload_proto_msgTypes[37].OneofWrappers = []any{
+		(*VariableChange_Value)(nil),
+		(*VariableChange_SecretValue)(nil),
+		(*VariableChange_Remove)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_firekeeper_v1_workload_proto_rawDesc), len(file_firekeeper_v1_workload_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   33,
+			NumMessages:   42,
 			NumExtensions: 0,
 			NumServices:   3,
 		},

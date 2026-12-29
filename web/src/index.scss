@@ -204,6 +204,17 @@ pre {
   gap: 8px;
 }
 
+.changes {
+  align-items: center;
+  background: var(--cds-layer-01);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  inset-block-end: 0;
+  padding: 16px;
+  position: sticky;
+}
+
 .data-age,
 .empty,
 .state__detail {

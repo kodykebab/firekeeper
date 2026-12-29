@@ -122,6 +122,8 @@ func TestPreviews(t *testing.T) {
 	})
 	c.setSecret("preview-db-password")
 	c.previewRuns("shop-pr-12", "cccc")
+	_, _, err := c.setVariables(c.admin, "shop-pr-12", plainVariable("LEVEL", "debug"))
+	wantCode(t, "a variable of a preview", err, connect.CodeInvalidArgument)
 	real, copied := c.onlyVolume("shop"), c.onlyVolume("shop-pr-12")
 	if real == copied {
 		t.Fatalf("the preview uses the data in %s", real)

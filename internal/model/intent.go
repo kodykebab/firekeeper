@@ -128,6 +128,9 @@ type Value struct {
 	Secret string `json:"secret,omitempty"`
 }
 
+// IsVariable reports whether an environment variable can have the name.
+func IsVariable(name string) bool { return name != "" && !strings.ContainsAny(name, "=\x00") }
+
 // Mount puts a volume or a secret file into a container.
 type Mount struct {
 	Volume   string `json:"volume,omitempty"`

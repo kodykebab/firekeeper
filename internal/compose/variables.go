@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -18,6 +19,13 @@ type variables struct {
 	values  map[string]string
 	used    map[string]bool
 	missing map[string]bool
+}
+
+// ReadVariables reads the text of an .env file. Missing are the names of references without a value.
+func ReadVariables(text string) (values map[string]string, missing []string, err error) {
+	reader := variables{used: map[string]bool{}, missing: map[string]bool{}}
+	values, err = reader.parse(text)
+	return values, slices.Sorted(maps.Keys(reader.missing)), err
 }
 
 // fill replaces the references in all values below the node. Keys have none.

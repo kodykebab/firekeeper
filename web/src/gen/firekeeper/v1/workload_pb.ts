@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file firekeeper/v1/workload.proto.
  */
 export const file_firekeeper_v1_workload: GenFile = /*@__PURE__*/
-  fileDesc("ChxmaXJla2VlcGVyL3YxL3dvcmtsb2FkLnByb3RvEg1maXJla2VlcGVyLnYxIjoKBlRhcmdldBITCgt3b3JrbG9hZF9pZBgBIAEoCRIbChNleHBlY3RlZF9nZW5lcmF0aW9uGAIgASgEIicKGVdvcmtsb2FkU2VydmljZUdldFJlcXVlc3QSCgoCaWQYASABKAkiXgoaV29ya2xvYWRTZXJ2aWNlR2V0UmVzcG9uc2USKQoId29ya2xvYWQYASABKAsyFy5maXJla2VlcGVyLnYxLldvcmtsb2FkEhUKDWNvbmZpZ3VyYXRpb24YAiABKAkiKwoaV29ya2xvYWRTZXJ2aWNlTGlzdFJlcXVlc3QSDQoFc3RhY2sYASABKAkiSQobV29ya2xvYWRTZXJ2aWNlTGlzdFJlc3BvbnNlEioKCXdvcmtsb2FkcxgBIAMoCzIXLmZpcmVrZWVwZXIudjEuV29ya2xvYWQiXQoMU3RhcnRSZXF1ZXN0EiUKBmNoYW5nZRgBIAEoCzIVLmZpcmVrZWVwZXIudjEuQ2hhbmdlEiYKB3RhcmdldHMYAiADKAsyFS5maXJla2VlcGVyLnYxLlRhcmdldCIgCg1TdGFydFJlc3BvbnNlEg8KB2pvYl9pZHMYASADKAkiawoLU3RvcFJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USJgoHdGFyZ2V0cxgCIAMoCzIVLmZpcmVrZWVwZXIudjEuVGFyZ2V0Eg0KBWZvcmNlGAMgASgIIh8KDFN0b3BSZXNwb25zZRIPCgdqb2JfaWRzGAEgAygJIl8KDlJlc3RhcnRSZXF1ZXN0EiUKBmNoYW5nZRgBIAEoCzIVLmZpcmVrZWVwZXIudjEuQ2hhbmdlEiYKB3RhcmdldHMYAiADKAsyFS5maXJla2VlcGVyLnYxLlRhcmdldCIiCg9SZXN0YXJ0UmVzcG9uc2USDwoHam9iX2lkcxgBIAMoCSJaCgpSdW5SZXF1ZXN0EiUKBmNoYW5nZRgBIAEoCzIVLmZpcmVrZWVwZXIudjEuQ2hhbmdlEiUKBnRhcmdldBgCIAEoCzIVLmZpcmVrZWVwZXIudjEuVGFyZ2V0Ih4KC1J1blJlc3BvbnNlEg8KB2pvYl9pZHMYASADKAkiXQoMUmV0cnlSZXF1ZXN0EiUKBmNoYW5nZRgBIAEoCzIVLmZpcmVrZWVwZXIudjEuQ2hhbmdlEiYKB3RhcmdldHMYAiADKAsyFS5maXJla2VlcGVyLnYxLlRhcmdldCIgCg1SZXRyeVJlc3BvbnNlEg8KB2pvYl9pZHMYASADKAkidAoOUmVzb2x2ZVJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USJQoGdGFyZ2V0GAIgASgLMhUuZmlyZWtlZXBlci52MS5UYXJnZXQSFAoMb3BlcmF0aW9uX2lkGAMgASgJIiIKD1Jlc29sdmVSZXNwb25zZRIPCgdqb2JfaWRzGAEgAygJInsKEEtlZXBBd2FrZVJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USEwoLd29ya2xvYWRfaWQYAiABKAkSKwoIZHVyYXRpb24YAyABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24iPgoRS2VlcEF3YWtlUmVzcG9uc2USKQoFdW50aWwYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkYKEVN0cmVhbUxvZ3NSZXF1ZXN0EhMKC3dvcmtsb2FkX2lkGAEgASgJEg4KBmZvbGxvdxgCIAEoCBIMCgR0YWlsGAMgASgFIjIKElN0cmVhbUxvZ3NSZXNwb25zZRIMCgRkYXRhGAEgASgMEg4KBnN0ZGVychgCIAEoCCKzAgoDSm9iEgoKAmlkGAEgASgJEhMKC3dvcmtsb2FkX2lkGAIgASgJEg0KBXN0YWNrGAMgASgJEhAKCHdvcmtsb2FkGAQgASgJEhIKCmdlbmVyYXRpb24YBSABKAQSDAoEa2luZBgGIAEoCRImCgVzdGF0ZRgHIAEoDjIXLmZpcmVrZWVwZXIudjEuSm9iU3RhdGUSDgoGcmVhc29uGAggASgJEg4KBmRldGFpbBgJIAEoCRINCgVhY3RvchgKIAEoCRIuCgpjcmVhdGVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtmaW5pc2hlZF9hdBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIc2VxdWVuY2UYDSABKAQiIgoUSm9iU2VydmljZUdldFJlcXVlc3QSCgoCaWQYASABKAkiOAoVSm9iU2VydmljZUdldFJlc3BvbnNlEh8KA2pvYhgBIAEoCzISLmZpcmVrZWVwZXIudjEuSm9iImgKFUpvYlNlcnZpY2VMaXN0UmVxdWVzdBIhCgRwYWdlGAEgASgLMhMuZmlyZWtlZXBlci52MS5QYWdlEhMKC3dvcmtsb2FkX2lkGAIgASgJEhcKD3VuZmluaXNoZWRfb25seRgDIAEoCCI6ChZKb2JTZXJ2aWNlTGlzdFJlc3BvbnNlEiAKBGpvYnMYASADKAsyEi5maXJla2VlcGVyLnYxLkpvYiInChFHZXRSZXF1ZXN0UmVxdWVzdBISCgpyZXF1ZXN0X2lkGAEgASgJIjQKEkdldFJlcXVlc3RSZXNwb25zZRINCgVmb3VuZBgBIAEoCBIPCgdqb2JfaWRzGAIgAygJIqwBCgVFdmVudBIKCgJpZBgBIAEoBBIoCgR0aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRraW5kGAMgASgJEg8KB21lc3NhZ2UYBCABKAkSDQoFYWN0b3IYBSABKAkSDAoEbm9kZRgGIAEoCRINCgVzdGFjaxgHIAEoCRIQCgh3b3JrbG9hZBgIIAEoCRIQCghzZXZlcml0eRgJIAEoCSJrChdFdmVudFNlcnZpY2VMaXN0UmVxdWVzdBIhCgRwYWdlGAEgASgLMhMuZmlyZWtlZXBlci52MS5QYWdlEgwKBG5vZGUYAiABKAkSDQoFc3RhY2sYAyABKAkSEAoId29ya2xvYWQYBCABKAkiQAoYRXZlbnRTZXJ2aWNlTGlzdFJlc3BvbnNlEiQKBmV2ZW50cxgBIAMoCzIULmZpcmVrZWVwZXIudjEuRXZlbnQiHQoMV2F0Y2hSZXF1ZXN0Eg0KBWFmdGVyGAEgASgEIjQKDVdhdGNoUmVzcG9uc2USIwoFZXZlbnQYASABKAsyFC5maXJla2VlcGVyLnYxLkV2ZW50KrMBCghKb2JTdGF0ZRIZChVKT0JfU1RBVEVfVU5TUEVDSUZJRUQQABIVChFKT0JfU1RBVEVfV0FJVElORxABEhUKEUpPQl9TVEFURV9SVU5OSU5HEAISFQoRSk9CX1NUQVRFX0JMT0NLRUQQAxIXChNKT0JfU1RBVEVfU1VDQ0VFREVEEAQSFAoQSk9CX1NUQVRFX0ZBSUxFRBAFEhgKFEpPQl9TVEFURV9TVVBFUlNFREVEEAYyjAYKD1dvcmtsb2FkU2VydmljZRJaCgNHZXQSKC5maXJla2VlcGVyLnYxLldvcmtsb2FkU2VydmljZUdldFJlcXVlc3QaKS5maXJla2VlcGVyLnYxLldvcmtsb2FkU2VydmljZUdldFJlc3BvbnNlEl0KBExpc3QSKS5maXJla2VlcGVyLnYxLldvcmtsb2FkU2VydmljZUxpc3RSZXF1ZXN0GiouZmlyZWtlZXBlci52MS5Xb3JrbG9hZFNlcnZpY2VMaXN0UmVzcG9uc2USQgoFU3RhcnQSGy5maXJla2VlcGVyLnYxLlN0YXJ0UmVxdWVzdBocLmZpcmVrZWVwZXIudjEuU3RhcnRSZXNwb25zZRI/CgRTdG9wEhouZmlyZWtlZXBlci52MS5TdG9wUmVxdWVzdBobLmZpcmVrZWVwZXIudjEuU3RvcFJlc3BvbnNlEkgKB1Jlc3RhcnQSHS5maXJla2VlcGVyLnYxLlJlc3RhcnRSZXF1ZXN0Gh4uZmlyZWtlZXBlci52MS5SZXN0YXJ0UmVzcG9uc2USPAoDUnVuEhkuZmlyZWtlZXBlci52MS5SdW5SZXF1ZXN0GhouZmlyZWtlZXBlci52MS5SdW5SZXNwb25zZRJCCgVSZXRyeRIbLmZpcmVrZWVwZXIudjEuUmV0cnlSZXF1ZXN0GhwuZmlyZWtlZXBlci52MS5SZXRyeVJlc3BvbnNlEkgKB1Jlc29sdmUSHS5maXJla2VlcGVyLnYxLlJlc29sdmVSZXF1ZXN0Gh4uZmlyZWtlZXBlci52MS5SZXNvbHZlUmVzcG9uc2USTgoJS2VlcEF3YWtlEh8uZmlyZWtlZXBlci52MS5LZWVwQXdha2VSZXF1ZXN0GiAuZmlyZWtlZXBlci52MS5LZWVwQXdha2VSZXNwb25zZRJTCgpTdHJlYW1Mb2dzEiAuZmlyZWtlZXBlci52MS5TdHJlYW1Mb2dzUmVxdWVzdBohLmZpcmVrZWVwZXIudjEuU3RyZWFtTG9nc1Jlc3BvbnNlMAEyhgIKCkpvYlNlcnZpY2USUAoDR2V0EiMuZmlyZWtlZXBlci52MS5Kb2JTZXJ2aWNlR2V0UmVxdWVzdBokLmZpcmVrZWVwZXIudjEuSm9iU2VydmljZUdldFJlc3BvbnNlElMKBExpc3QSJC5maXJla2VlcGVyLnYxLkpvYlNlcnZpY2VMaXN0UmVxdWVzdBolLmZpcmVrZWVwZXIudjEuSm9iU2VydmljZUxpc3RSZXNwb25zZRJRCgpHZXRSZXF1ZXN0EiAuZmlyZWtlZXBlci52MS5HZXRSZXF1ZXN0UmVxdWVzdBohLmZpcmVrZWVwZXIudjEuR2V0UmVxdWVzdFJlc3BvbnNlMq0BCgxFdmVudFNlcnZpY2USVwoETGlzdBImLmZpcmVrZWVwZXIudjEuRXZlbnRTZXJ2aWNlTGlzdFJlcXVlc3QaJy5maXJla2VlcGVyLnYxLkV2ZW50U2VydmljZUxpc3RSZXNwb25zZRJECgVXYXRjaBIbLmZpcmVrZWVwZXIudjEuV2F0Y2hSZXF1ZXN0GhwuZmlyZWtlZXBlci52MS5XYXRjaFJlc3BvbnNlMAFCSVpHZ2l0aHViLmNvbS9rb2R5a2ViYWIvZmlyZWtlZXBlci9pbnRlcm5hbC9nZW4vZmlyZWtlZXBlci92MTtmaXJla2VlcGVydjFiBnByb3RvMw", [file_firekeeper_v1_common, file_google_protobuf_duration, file_google_protobuf_timestamp]);
+  fileDesc("ChxmaXJla2VlcGVyL3YxL3dvcmtsb2FkLnByb3RvEg1maXJla2VlcGVyLnYxIjoKBlRhcmdldBITCgt3b3JrbG9hZF9pZBgBIAEoCRIbChNleHBlY3RlZF9nZW5lcmF0aW9uGAIgASgEIicKGVdvcmtsb2FkU2VydmljZUdldFJlcXVlc3QSCgoCaWQYASABKAkiXgoaV29ya2xvYWRTZXJ2aWNlR2V0UmVzcG9uc2USKQoId29ya2xvYWQYASABKAsyFy5maXJla2VlcGVyLnYxLldvcmtsb2FkEhUKDWNvbmZpZ3VyYXRpb24YAiABKAkiKwoaV29ya2xvYWRTZXJ2aWNlTGlzdFJlcXVlc3QSDQoFc3RhY2sYASABKAkiSQobV29ya2xvYWRTZXJ2aWNlTGlzdFJlc3BvbnNlEioKCXdvcmtsb2FkcxgBIAMoCzIXLmZpcmVrZWVwZXIudjEuV29ya2xvYWQiXQoMU3RhcnRSZXF1ZXN0EiUKBmNoYW5nZRgBIAEoCzIVLmZpcmVrZWVwZXIudjEuQ2hhbmdlEiYKB3RhcmdldHMYAiADKAsyFS5maXJla2VlcGVyLnYxLlRhcmdldCIgCg1TdGFydFJlc3BvbnNlEg8KB2pvYl9pZHMYASADKAkiawoLU3RvcFJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USJgoHdGFyZ2V0cxgCIAMoCzIVLmZpcmVrZWVwZXIudjEuVGFyZ2V0Eg0KBWZvcmNlGAMgASgIIh8KDFN0b3BSZXNwb25zZRIPCgdqb2JfaWRzGAEgAygJIl8KDlJlc3RhcnRSZXF1ZXN0EiUKBmNoYW5nZRgBIAEoCzIVLmZpcmVrZWVwZXIudjEuQ2hhbmdlEiYKB3RhcmdldHMYAiADKAsyFS5maXJla2VlcGVyLnYxLlRhcmdldCIiCg9SZXN0YXJ0UmVzcG9uc2USDwoHam9iX2lkcxgBIAMoCSJaCgpSdW5SZXF1ZXN0EiUKBmNoYW5nZRgBIAEoCzIVLmZpcmVrZWVwZXIudjEuQ2hhbmdlEiUKBnRhcmdldBgCIAEoCzIVLmZpcmVrZWVwZXIudjEuVGFyZ2V0Ih4KC1J1blJlc3BvbnNlEg8KB2pvYl9pZHMYASADKAkiXQoMUmV0cnlSZXF1ZXN0EiUKBmNoYW5nZRgBIAEoCzIVLmZpcmVrZWVwZXIudjEuQ2hhbmdlEiYKB3RhcmdldHMYAiADKAsyFS5maXJla2VlcGVyLnYxLlRhcmdldCIgCg1SZXRyeVJlc3BvbnNlEg8KB2pvYl9pZHMYASADKAkidAoOUmVzb2x2ZVJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USJQoGdGFyZ2V0GAIgASgLMhUuZmlyZWtlZXBlci52MS5UYXJnZXQSFAoMb3BlcmF0aW9uX2lkGAMgASgJIiIKD1Jlc29sdmVSZXNwb25zZRIPCgdqb2JfaWRzGAEgAygJInsKEEtlZXBBd2FrZVJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USEwoLd29ya2xvYWRfaWQYAiABKAkSKwoIZHVyYXRpb24YAyABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24iPgoRS2VlcEF3YWtlUmVzcG9uc2USKQoFdW50aWwYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkYKEVN0cmVhbUxvZ3NSZXF1ZXN0EhMKC3dvcmtsb2FkX2lkGAEgASgJEg4KBmZvbGxvdxgCIAEoCBIMCgR0YWlsGAMgASgFIjIKElN0cmVhbUxvZ3NSZXNwb25zZRIMCgRkYXRhGAEgASgMEg4KBnN0ZGVychgCIAEoCCKzAgoDSm9iEgoKAmlkGAEgASgJEhMKC3dvcmtsb2FkX2lkGAIgASgJEg0KBXN0YWNrGAMgASgJEhAKCHdvcmtsb2FkGAQgASgJEhIKCmdlbmVyYXRpb24YBSABKAQSDAoEa2luZBgGIAEoCRImCgVzdGF0ZRgHIAEoDjIXLmZpcmVrZWVwZXIudjEuSm9iU3RhdGUSDgoGcmVhc29uGAggASgJEg4KBmRldGFpbBgJIAEoCRINCgVhY3RvchgKIAEoCRIuCgpjcmVhdGVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtmaW5pc2hlZF9hdBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIc2VxdWVuY2UYDSABKAQiIgoUSm9iU2VydmljZUdldFJlcXVlc3QSCgoCaWQYASABKAkiOAoVSm9iU2VydmljZUdldFJlc3BvbnNlEh8KA2pvYhgBIAEoCzISLmZpcmVrZWVwZXIudjEuSm9iImgKFUpvYlNlcnZpY2VMaXN0UmVxdWVzdBIhCgRwYWdlGAEgASgLMhMuZmlyZWtlZXBlci52MS5QYWdlEhMKC3dvcmtsb2FkX2lkGAIgASgJEhcKD3VuZmluaXNoZWRfb25seRgDIAEoCCI6ChZKb2JTZXJ2aWNlTGlzdFJlc3BvbnNlEiAKBGpvYnMYASADKAsyEi5maXJla2VlcGVyLnYxLkpvYiInChFHZXRSZXF1ZXN0UmVxdWVzdBISCgpyZXF1ZXN0X2lkGAEgASgJIjQKEkdldFJlcXVlc3RSZXNwb25zZRINCgVmb3VuZBgBIAEoCBIPCgdqb2JfaWRzGAIgAygJIqwBCgVFdmVudBIKCgJpZBgBIAEoBBIoCgR0aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRraW5kGAMgASgJEg8KB21lc3NhZ2UYBCABKAkSDQoFYWN0b3IYBSABKAkSDAoEbm9kZRgGIAEoCRINCgVzdGFjaxgHIAEoCRIQCgh3b3JrbG9hZBgIIAEoCRIQCghzZXZlcml0eRgJIAEoCSJrChdFdmVudFNlcnZpY2VMaXN0UmVxdWVzdBIhCgRwYWdlGAEgASgLMhMuZmlyZWtlZXBlci52MS5QYWdlEgwKBG5vZGUYAiABKAkSDQoFc3RhY2sYAyABKAkSEAoId29ya2xvYWQYBCABKAkiQAoYRXZlbnRTZXJ2aWNlTGlzdFJlc3BvbnNlEiQKBmV2ZW50cxgBIAMoCzIULmZpcmVrZWVwZXIudjEuRXZlbnQiHQoMV2F0Y2hSZXF1ZXN0Eg0KBWFmdGVyGAEgASgEIjQKDVdhdGNoUmVzcG9uc2USIwoFZXZlbnQYASABKAsyFC5maXJla2VlcGVyLnYxLkV2ZW50IisKFExpc3RWYXJpYWJsZXNSZXF1ZXN0EhMKC3dvcmtsb2FkX2lkGAEgASgJIlMKFUxpc3RWYXJpYWJsZXNSZXNwb25zZRIqCgl2YXJpYWJsZXMYASADKAsyFy5maXJla2VlcGVyLnYxLlZhcmlhYmxlEg4KBmxvY2tlZBgCIAEoCSJNCghWYXJpYWJsZRIMCgRuYW1lGAEgASgJEg0KBXZhbHVlGAIgASgJEg4KBnNlY3JldBgDIAEoCRIUCgxzZWNyZXRfdXNlcnMYBCADKAkikwEKE1NldFZhcmlhYmxlc1JlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USJQoGdGFyZ2V0GAIgASgLMhUuZmlyZWtlZXBlci52MS5UYXJnZXQSLgoHY2hhbmdlcxgDIAMoCzIdLmZpcmVrZWVwZXIudjEuVmFyaWFibGVDaGFuZ2UiZAoOVmFyaWFibGVDaGFuZ2USDAoEbmFtZRgBIAEoCRIPCgV2YWx1ZRgCIAEoCUgAEhsKDHNlY3JldF92YWx1ZRgDIAEoDEIDgAEBSAASEAoGcmVtb3ZlGAQgASgISABCBAoCdG8iJwoUU2V0VmFyaWFibGVzUmVzcG9uc2USDwoHam9iX2lkcxgBIAMoCSItChVEcmFmdFZhcmlhYmxlc1JlcXVlc3QSFAoHZG90X2VudhgBIAEoCUIDgAEBIlsKFkRyYWZ0VmFyaWFibGVzUmVzcG9uc2USLwoJdmFyaWFibGVzGAEgAygLMhwuZmlyZWtlZXBlci52MS5EcmFmdFZhcmlhYmxlEhAKCHdhcm5pbmdzGAIgAygJIkQKDURyYWZ0VmFyaWFibGUSDAoEbmFtZRgBIAEoCRISCgV2YWx1ZRgCIAEoCUIDgAEBEhEKCWlzX3NlY3JldBgDIAEoCCqzAQoISm9iU3RhdGUSGQoVSk9CX1NUQVRFX1VOU1BFQ0lGSUVEEAASFQoRSk9CX1NUQVRFX1dBSVRJTkcQARIVChFKT0JfU1RBVEVfUlVOTklORxACEhUKEUpPQl9TVEFURV9CTE9DS0VEEAMSFwoTSk9CX1NUQVRFX1NVQ0NFRURFRBAEEhQKEEpPQl9TVEFURV9GQUlMRUQQBRIYChRKT0JfU1RBVEVfU1VQRVJTRURFRBAGMqAICg9Xb3JrbG9hZFNlcnZpY2USWgoDR2V0EiguZmlyZWtlZXBlci52MS5Xb3JrbG9hZFNlcnZpY2VHZXRSZXF1ZXN0GikuZmlyZWtlZXBlci52MS5Xb3JrbG9hZFNlcnZpY2VHZXRSZXNwb25zZRJdCgRMaXN0EikuZmlyZWtlZXBlci52MS5Xb3JrbG9hZFNlcnZpY2VMaXN0UmVxdWVzdBoqLmZpcmVrZWVwZXIudjEuV29ya2xvYWRTZXJ2aWNlTGlzdFJlc3BvbnNlEkIKBVN0YXJ0EhsuZmlyZWtlZXBlci52MS5TdGFydFJlcXVlc3QaHC5maXJla2VlcGVyLnYxLlN0YXJ0UmVzcG9uc2USPwoEU3RvcBIaLmZpcmVrZWVwZXIudjEuU3RvcFJlcXVlc3QaGy5maXJla2VlcGVyLnYxLlN0b3BSZXNwb25zZRJICgdSZXN0YXJ0Eh0uZmlyZWtlZXBlci52MS5SZXN0YXJ0UmVxdWVzdBoeLmZpcmVrZWVwZXIudjEuUmVzdGFydFJlc3BvbnNlEjwKA1J1bhIZLmZpcmVrZWVwZXIudjEuUnVuUmVxdWVzdBoaLmZpcmVrZWVwZXIudjEuUnVuUmVzcG9uc2USQgoFUmV0cnkSGy5maXJla2VlcGVyLnYxLlJldHJ5UmVxdWVzdBocLmZpcmVrZWVwZXIudjEuUmV0cnlSZXNwb25zZRJICgdSZXNvbHZlEh0uZmlyZWtlZXBlci52MS5SZXNvbHZlUmVxdWVzdBoeLmZpcmVrZWVwZXIudjEuUmVzb2x2ZVJlc3BvbnNlEk4KCUtlZXBBd2FrZRIfLmZpcmVrZWVwZXIudjEuS2VlcEF3YWtlUmVxdWVzdBogLmZpcmVrZWVwZXIudjEuS2VlcEF3YWtlUmVzcG9uc2USUwoKU3RyZWFtTG9ncxIgLmZpcmVrZWVwZXIudjEuU3RyZWFtTG9nc1JlcXVlc3QaIS5maXJla2VlcGVyLnYxLlN0cmVhbUxvZ3NSZXNwb25zZTABEloKDUxpc3RWYXJpYWJsZXMSIy5maXJla2VlcGVyLnYxLkxpc3RWYXJpYWJsZXNSZXF1ZXN0GiQuZmlyZWtlZXBlci52MS5MaXN0VmFyaWFibGVzUmVzcG9uc2USVwoMU2V0VmFyaWFibGVzEiIuZmlyZWtlZXBlci52MS5TZXRWYXJpYWJsZXNSZXF1ZXN0GiMuZmlyZWtlZXBlci52MS5TZXRWYXJpYWJsZXNSZXNwb25zZRJdCg5EcmFmdFZhcmlhYmxlcxIkLmZpcmVrZWVwZXIudjEuRHJhZnRWYXJpYWJsZXNSZXF1ZXN0GiUuZmlyZWtlZXBlci52MS5EcmFmdFZhcmlhYmxlc1Jlc3BvbnNlMoYCCgpKb2JTZXJ2aWNlElAKA0dldBIjLmZpcmVrZWVwZXIudjEuSm9iU2VydmljZUdldFJlcXVlc3QaJC5maXJla2VlcGVyLnYxLkpvYlNlcnZpY2VHZXRSZXNwb25zZRJTCgRMaXN0EiQuZmlyZWtlZXBlci52MS5Kb2JTZXJ2aWNlTGlzdFJlcXVlc3QaJS5maXJla2VlcGVyLnYxLkpvYlNlcnZpY2VMaXN0UmVzcG9uc2USUQoKR2V0UmVxdWVzdBIgLmZpcmVrZWVwZXIudjEuR2V0UmVxdWVzdFJlcXVlc3QaIS5maXJla2VlcGVyLnYxLkdldFJlcXVlc3RSZXNwb25zZTKtAQoMRXZlbnRTZXJ2aWNlElcKBExpc3QSJi5maXJla2VlcGVyLnYxLkV2ZW50U2VydmljZUxpc3RSZXF1ZXN0GicuZmlyZWtlZXBlci52MS5FdmVudFNlcnZpY2VMaXN0UmVzcG9uc2USRAoFV2F0Y2gSGy5maXJla2VlcGVyLnYxLldhdGNoUmVxdWVzdBocLmZpcmVrZWVwZXIudjEuV2F0Y2hSZXNwb25zZTABQklaR2dpdGh1Yi5jb20va29keWtlYmFiL2ZpcmVrZWVwZXIvaW50ZXJuYWwvZ2VuL2ZpcmVrZWVwZXIvdjE7ZmlyZWtlZXBlcnYxYgZwcm90bzM", [file_firekeeper_v1_common, file_google_protobuf_duration, file_google_protobuf_timestamp]);
 
 /**
  * Target names one workload and the generation that the user saw.
@@ -805,6 +805,248 @@ export const WatchResponseSchema: GenMessage<WatchResponse> = /*@__PURE__*/
   messageDesc(file_firekeeper_v1_workload, 32);
 
 /**
+ * @generated from message firekeeper.v1.ListVariablesRequest
+ */
+export type ListVariablesRequest = Message<"firekeeper.v1.ListVariablesRequest"> & {
+  /**
+   * @generated from field: string workload_id = 1;
+   */
+  workloadId: string;
+};
+
+/**
+ * Describes the message firekeeper.v1.ListVariablesRequest.
+ * Use `create(ListVariablesRequestSchema)` to create a new message.
+ */
+export const ListVariablesRequestSchema: GenMessage<ListVariablesRequest> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_workload, 33);
+
+/**
+ * @generated from message firekeeper.v1.ListVariablesResponse
+ */
+export type ListVariablesResponse = Message<"firekeeper.v1.ListVariablesResponse"> & {
+  /**
+   * Sorted by name.
+   *
+   * @generated from field: repeated firekeeper.v1.Variable variables = 1;
+   */
+  variables: Variable[];
+
+  /**
+   * Says why nobody can change them here. Empty when an admin can.
+   *
+   * @generated from field: string locked = 2;
+   */
+  locked: string;
+};
+
+/**
+ * Describes the message firekeeper.v1.ListVariablesResponse.
+ * Use `create(ListVariablesResponseSchema)` to create a new message.
+ */
+export const ListVariablesResponseSchema: GenMessage<ListVariablesResponse> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_workload, 34);
+
+/**
+ * @generated from message firekeeper.v1.Variable
+ */
+export type Variable = Message<"firekeeper.v1.Variable"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * Empty for a secret.
+   *
+   * @generated from field: string value = 2;
+   */
+  value: string;
+
+  /**
+   * The name of the secret that has the value.
+   *
+   * @generated from field: string secret = 3;
+   */
+  secret: string;
+
+  /**
+   * The other workloads that use the same secret, as STACK/WORKLOAD.
+   *
+   * @generated from field: repeated string secret_users = 4;
+   */
+  secretUsers: string[];
+};
+
+/**
+ * Describes the message firekeeper.v1.Variable.
+ * Use `create(VariableSchema)` to create a new message.
+ */
+export const VariableSchema: GenMessage<Variable> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_workload, 35);
+
+/**
+ * @generated from message firekeeper.v1.SetVariablesRequest
+ */
+export type SetVariablesRequest = Message<"firekeeper.v1.SetVariablesRequest"> & {
+  /**
+   * @generated from field: firekeeper.v1.Change change = 1;
+   */
+  change?: Change | undefined;
+
+  /**
+   * @generated from field: firekeeper.v1.Target target = 2;
+   */
+  target?: Target | undefined;
+
+  /**
+   * @generated from field: repeated firekeeper.v1.VariableChange changes = 3;
+   */
+  changes: VariableChange[];
+};
+
+/**
+ * Describes the message firekeeper.v1.SetVariablesRequest.
+ * Use `create(SetVariablesRequestSchema)` to create a new message.
+ */
+export const SetVariablesRequestSchema: GenMessage<SetVariablesRequest> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_workload, 36);
+
+/**
+ * @generated from message firekeeper.v1.VariableChange
+ */
+export type VariableChange = Message<"firekeeper.v1.VariableChange"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from oneof firekeeper.v1.VariableChange.to
+   */
+  to: {
+    /**
+     * @generated from field: string value = 2;
+     */
+    value: string;
+    case: "value";
+  } | {
+    /**
+     * Saves the value as a secret. Needs an admin of the cluster. A variable that is a secret already keeps its name, and
+     * the other workloads with this secret get the value at their next start.
+     *
+     * @generated from field: bytes secret_value = 3;
+     */
+    value: Uint8Array;
+    case: "secretValue";
+  } | {
+    /**
+     * Removes the variable. A secret stays.
+     *
+     * @generated from field: bool remove = 4;
+     */
+    value: boolean;
+    case: "remove";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message firekeeper.v1.VariableChange.
+ * Use `create(VariableChangeSchema)` to create a new message.
+ */
+export const VariableChangeSchema: GenMessage<VariableChange> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_workload, 37);
+
+/**
+ * @generated from message firekeeper.v1.SetVariablesResponse
+ */
+export type SetVariablesResponse = Message<"firekeeper.v1.SetVariablesResponse"> & {
+  /**
+   * Empty when nothing changed.
+   *
+   * @generated from field: repeated string job_ids = 1;
+   */
+  jobIds: string[];
+};
+
+/**
+ * Describes the message firekeeper.v1.SetVariablesResponse.
+ * Use `create(SetVariablesResponseSchema)` to create a new message.
+ */
+export const SetVariablesResponseSchema: GenMessage<SetVariablesResponse> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_workload, 38);
+
+/**
+ * @generated from message firekeeper.v1.DraftVariablesRequest
+ */
+export type DraftVariablesRequest = Message<"firekeeper.v1.DraftVariablesRequest"> & {
+  /**
+   * @generated from field: string dot_env = 1;
+   */
+  dotEnv: string;
+};
+
+/**
+ * Describes the message firekeeper.v1.DraftVariablesRequest.
+ * Use `create(DraftVariablesRequestSchema)` to create a new message.
+ */
+export const DraftVariablesRequestSchema: GenMessage<DraftVariablesRequest> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_workload, 39);
+
+/**
+ * @generated from message firekeeper.v1.DraftVariablesResponse
+ */
+export type DraftVariablesResponse = Message<"firekeeper.v1.DraftVariablesResponse"> & {
+  /**
+   * Sorted by name.
+   *
+   * @generated from field: repeated firekeeper.v1.DraftVariable variables = 1;
+   */
+  variables: DraftVariable[];
+
+  /**
+   * @generated from field: repeated string warnings = 2;
+   */
+  warnings: string[];
+};
+
+/**
+ * Describes the message firekeeper.v1.DraftVariablesResponse.
+ * Use `create(DraftVariablesResponseSchema)` to create a new message.
+ */
+export const DraftVariablesResponseSchema: GenMessage<DraftVariablesResponse> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_workload, 40);
+
+/**
+ * @generated from message firekeeper.v1.DraftVariable
+ */
+export type DraftVariable = Message<"firekeeper.v1.DraftVariable"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string value = 2;
+   */
+  value: string;
+
+  /**
+   * The name or the value looks like a secret.
+   *
+   * @generated from field: bool is_secret = 3;
+   */
+  isSecret: boolean;
+};
+
+/**
+ * Describes the message firekeeper.v1.DraftVariable.
+ * Use `create(DraftVariableSchema)` to create a new message.
+ */
+export const DraftVariableSchema: GenMessage<DraftVariable> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_workload, 41);
+
+/**
  * @generated from enum firekeeper.v1.JobState
  */
 export enum JobState {
@@ -937,6 +1179,36 @@ export const WorkloadService: GenService<{
     methodKind: "server_streaming";
     input: typeof StreamLogsRequestSchema;
     output: typeof StreamLogsResponseSchema;
+  },
+  /**
+   * Lists the environment variables of a container. It never returns the value of a secret.
+   *
+   * @generated from rpc firekeeper.v1.WorkloadService.ListVariables
+   */
+  listVariables: {
+    methodKind: "unary";
+    input: typeof ListVariablesRequestSchema;
+    output: typeof ListVariablesResponseSchema;
+  },
+  /**
+   * Changes several variables together. The workload gets one new container for all of them.
+   *
+   * @generated from rpc firekeeper.v1.WorkloadService.SetVariables
+   */
+  setVariables: {
+    methodKind: "unary";
+    input: typeof SetVariablesRequestSchema;
+    output: typeof SetVariablesResponseSchema;
+  },
+  /**
+   * Reads the text of a .env file and saves nothing.
+   *
+   * @generated from rpc firekeeper.v1.WorkloadService.DraftVariables
+   */
+  draftVariables: {
+    methodKind: "unary";
+    input: typeof DraftVariablesRequestSchema;
+    output: typeof DraftVariablesResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_firekeeper_v1_workload, 0);

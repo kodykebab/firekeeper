@@ -259,7 +259,7 @@ func (c container) model(d document) (*model.Container, error) {
 		User: c.User, MemoryBytes: int64(c.Memory), CPUs: c.CPUs, Init: c.Init, LAN: c.LAN != nil && *c.LAN, Isolate: c.LAN != nil && !*c.LAN,
 	}
 	for name, value := range c.Env {
-		if name == "" || strings.ContainsAny(name, "=\x00") {
+		if !model.IsVariable(name) {
 			return nil, fmt.Errorf("container.env: %q is not a valid name", name)
 		}
 		if result.Environment == nil {

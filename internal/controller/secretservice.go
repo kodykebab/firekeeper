@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"regexp"
+	"slices"
 
 	"connectrpc.com/connect"
 
@@ -30,23 +31,27 @@ func (s secretService) Set(ctx context.Context, request *connect.Request[pb.SetR
 	// A plain hash of the request would let a reader of the database guess a short value.
 	content := s.secrets.derive("secret", append([]byte(name+"\x00"), value...))
 	err := s.changeWithContent(ctx, request.Msg, content, response, func(tx *store.Tx) (nodeIDs []string, err error) {
-		if response.Version, err = tx.SaveSecret(name, s.secrets.seal(name, value)); err != nil {
-			return nil, err
-		}
-		workloads, err := tx.Workloads("")
-		if err != nil {
-			return nil, err
-		}
-		users := map[string]bool{}
-		for _, workload := range workloads {
-			if workload.Intent.UsesSecret(name) && !users[workload.NodeID] {
-				users[workload.NodeID] = true
-				nodeIDs = append(nodeIDs, workload.NodeID)
-			}
-		}
-		return nodeIDs, tx.AddEvent(store.Event{Kind: "secret.set", Message: "the secret " + name + " has a new version"})
+		response.Version, nodeIDs, err = s.saveSecret(tx, name, value)
+		return nodeIDs, err
 	})
 	return connect.NewResponse(response), err
+}
+
+// saveSecret returns the new version and the nodes that use the secret.
+func (c *Controller) saveSecret(tx *store.Tx, name string, value []byte) (version uint64, nodeIDs []string, err error) {
+	if version, err = tx.SaveSecret(name, c.secrets.seal(name, value)); err != nil {
+		return 0, nil, err
+	}
+	workloads, err := tx.Workloads("")
+	if err != nil {
+		return 0, nil, err
+	}
+	for _, workload := range workloads {
+		if workload.Intent.UsesSecret(name) && !slices.Contains(nodeIDs, workload.NodeID) {
+			nodeIDs = append(nodeIDs, workload.NodeID)
+		}
+	}
+	return version, nodeIDs, tx.AddEvent(store.Event{Kind: "secret.set", Message: "the secret " + name + " has a new version"})
 }
 
 func (s secretService) List(ctx context.Context, _ *connect.Request[pb.SecretServiceListRequest]) (*connect.Response[pb.SecretServiceListResponse], error) {

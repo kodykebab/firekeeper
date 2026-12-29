@@ -21,6 +21,12 @@ service WorkloadService {
   // Keeps an idle workload awake. The agent saves this, so it also holds without the controller.
   rpc KeepAwake(KeepAwakeRequest) returns (KeepAwakeResponse);
   rpc StreamLogs(StreamLogsRequest) returns (stream StreamLogsResponse);
+  // Lists the environment variables of a container. It never returns the value of a secret.
+  rpc ListVariables(ListVariablesRequest) returns (ListVariablesResponse);
+  // Changes several variables together. The workload gets one new container for all of them.
+  rpc SetVariables(SetVariablesRequest) returns (SetVariablesResponse);
+  // Reads the text of a .env file and saves nothing.
+  rpc DraftVariables(DraftVariablesRequest) returns (DraftVariablesResponse);
 }
 
 service JobService {
@@ -227,4 +233,65 @@ message WatchRequest {
 message WatchResponse {
   // An empty event means that a state changed and the view should load again.
   Event event = 1;
+}
+
+message ListVariablesRequest {
+  string workload_id = 1;
+}
+
+message ListVariablesResponse {
+  // Sorted by name.
+  repeated Variable variables = 1;
+  // Says why nobody can change them here. Empty when an admin can.
+  string locked = 2;
+}
+
+message Variable {
+  string name = 1;
+  // Empty for a secret.
+  string value = 2;
+  // The name of the secret that has the value.
+  string secret = 3;
+  // The other workloads that use the same secret, as STACK/WORKLOAD.
+  repeated string secret_users = 4;
+}
+
+message SetVariablesRequest {
+  Change change = 1;
+  Target target = 2;
+  repeated VariableChange changes = 3;
+}
+
+message VariableChange {
+  string name = 1;
+  oneof to {
+    string value = 2;
+    // Saves the value as a secret. Needs an admin of the cluster. A variable that is a secret already keeps its name, and
+    // the other workloads with this secret get the value at their next start.
+    bytes secret_value = 3 [debug_redact = true];
+    // Removes the variable. A secret stays.
+    bool remove = 4;
+  }
+}
+
+message SetVariablesResponse {
+  // Empty when nothing changed.
+  repeated string job_ids = 1;
+}
+
+message DraftVariablesRequest {
+  string dot_env = 1 [debug_redact = true];
+}
+
+message DraftVariablesResponse {
+  // Sorted by name.
+  repeated DraftVariable variables = 1;
+  repeated string warnings = 2;
+}
+
+message DraftVariable {
+  string name = 1;
+  string value = 2 [debug_redact = true];
+  // The name or the value looks like a secret.
+  bool is_secret = 3;
 }

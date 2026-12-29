@@ -26,6 +26,10 @@ const screens: { path: string; title: string; says: Record<Condition, string[]> 
   { path: "/workloads/w-web?tab=metrics", title: "notes/web", says: { fresh: ["Memory used"], stale: ["Memory used"], blocked: ["The container ended 5 times", "Memory used"], empty: ["w-web does not exist"] } },
   { path: "/workloads/w-web?tab=configuration", title: "notes/web", says: { fresh: ["Generation"], stale: ["Generation"], blocked: ["CRASH_LOOP", "The container ended 5 times"], empty: ["w-web does not exist"] } },
   {
+    path: "/workloads/w-web?tab=variables", title: "notes/web",
+    says: { fresh: ["LOG_LEVEL", "notes-db-password", "also in notes/db", "Add variable"], stale: ["LOG_LEVEL"], blocked: ["a preview gets its variables from the stack notes"], empty: ["w-web does not exist"] },
+  },
+  {
     path: "/workloads/w-shop?tab=deployments", title: "notes/shop",
     says: { fresh: ["9f2c41d07be3", "Current version", "Roll back", "fk deploy notes/shop"], stale: ["was running 47 min ago"], blocked: ["This app has no version yet", "Not deployed"], empty: ["w-shop does not exist"] },
   },
@@ -67,6 +71,7 @@ test("the apply screen", async ({ page }) => {
   await page.goto("/apply?stack=notes");
   await page.getByRole("button", { name: "Show plan" }).click();
   await expect(page.getByText("Update, needs a new container")).toBeVisible();
+  await expect(page.getByText("Removes the variables SENTRY_DSN")).toBeVisible();
   await expect(page.getByText("Not in the manifest, stays as it is")).toBeVisible();
   await expectUsable(page);
 });
