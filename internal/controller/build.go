@@ -148,10 +148,30 @@ func (s agentService) Build(ctx context.Context, stream *connect.BidiStream[pb.B
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	sender.Go(func() { sendArchive(ctx, stream, open) })
+	received, failed := make(chan *pb.BuildRequest), make(chan error, 1)
+	go func() {
+		for {
+			message, err := stream.Receive()
+			if err != nil {
+				failed <- err
+				return
+			}
+			select {
+			case received <- message:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	errGone := connect.NewError(connect.CodeCanceled, errors.New("the caller is gone"))
 	for {
-		message, err := stream.Receive()
-		if err != nil {
+		var message *pb.BuildRequest
+		select {
+		case message = <-received:
+		case err := <-failed:
 			return err
+		case <-open.ended:
+			return errGone // the agent can still wait for the source
 		}
 		if message.GetImage() != "" && message.GetImage() != model.BuiltImage(open.workloadID, model.ImageDigest(message.GetImage())) {
 			return connect.NewError(connect.CodeInvalidArgument, errors.New("the image belongs to another workload"))
@@ -159,7 +179,7 @@ func (s agentService) Build(ctx context.Context, stream *connect.BidiStream[pb.B
 		select {
 		case open.output <- message:
 		case <-open.ended:
-			return connect.NewError(connect.CodeCanceled, errors.New("the caller is gone"))
+			return errGone
 		case <-ctx.Done():
 			return ctx.Err()
 		}

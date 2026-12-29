@@ -16,8 +16,12 @@ import (
 	"github.com/kodykebab/firekeeper/internal/wire"
 )
 
-// reportTimeout is how long the stream of a build stays open after its time limit.
-const reportTimeout = time.Minute
+const (
+	// reportTimeout is how long the stream of a build stays open after its time limit.
+	reportTimeout = time.Minute
+	// slotTimeout lets a build end that nobody waits for any more.
+	slotTimeout = 10 * time.Second
+)
 
 func (s *session) saveImageRegistry(ctx context.Context, message *pb.ImageRegistry) error {
 	err := s.store.SaveImageRegistry(ctx, model.ImageRegistry{
@@ -62,7 +66,7 @@ func (s *session) build(ctx context.Context, request *pb.OpenBuild) {
 		default:
 			last.Image = model.BuiltImage(request.GetWorkloadId(), digest)
 		}
-	default:
+	case <-time.After(slotTimeout):
 		last.Error = "the node already builds another app"
 	}
 	s.log.Info("a build ended", "workload", request.GetWorkloadId(), "image", last.GetImage(), "error", last.GetError())
