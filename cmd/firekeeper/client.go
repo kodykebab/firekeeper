@@ -99,8 +99,11 @@ func giveToInvoker(home string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.Lchown(filepath.Dir(home), uid, gid); err != nil {
-		return err
+	// Another parent, such as /var/lib, does not belong to the person.
+	if parent := filepath.Dir(home); strings.HasPrefix(parent, person.HomeDir+"/") {
+		if err := os.Lchown(parent, uid, gid); err != nil {
+			return err
+		}
 	}
 	return filepath.WalkDir(home, func(path string, _ fs.DirEntry, err error) error {
 		return errors.Join(err, os.Lchown(path, uid, gid))
