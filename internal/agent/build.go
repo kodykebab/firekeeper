@@ -47,11 +47,13 @@ func (s *session) build(ctx context.Context, request *pb.OpenBuild) {
 		s.log.Warn("a build did not start", "error", err)
 		return
 	}
-	archive := &archiveReader{stream: stream}
+	wanted, unwanted := context.WithCancel(ctx)
+	defer unwanted()
+	archive := &archiveReader{stream: stream, unwanted: unwanted, ended: make(chan struct{})}
 	last := &pb.BuildRequest{}
 	select {
 	case s.building <- struct{}{}:
-		building, stop := context.WithTimeout(ctx, limits.Time)
+		building, stop := context.WithTimeout(wanted, limits.Time)
 		defer stop()
 		digest, err := s.containers.Build(building, runtime.BuildRequest{
 			WorkloadID: request.GetWorkloadId(), ID: request.GetBuildId(), Dockerfile: request.GetDockerfile(), Buildpacks: request.GetBuildpacks(), Environment: request.GetEnvironment(),
@@ -88,6 +90,9 @@ func (l buildLog) Write(data []byte) (int, error) {
 // archiveReader joins the parts of the archive.
 type archiveReader struct {
 	stream *buildStream
+	// unwanted cancels the build when the stream ends after the archive.
+	unwanted context.CancelFunc
+	ended    chan struct{}
 	// mutex is needed because the client of the runtime can still read after a build failed.
 	mutex    sync.Mutex
 	part     []byte
@@ -109,16 +114,34 @@ func (r *archiveReader) Read(to []byte) (int, error) {
 			return 0, err
 		}
 		r.part, r.complete = response.GetArchive(), response.GetComplete()
+		if r.complete {
+			go r.watch()
+		}
 	}
 	size := copy(to, r.part)
 	r.part = r.part[size:]
 	return size, nil
 }
 
+// watch cancels the build when the controller ends the stream. Otherwise a build that prints nothing would continue.
+func (r *archiveReader) watch() {
+	defer close(r.ended)
+	defer r.unwanted()
+	r.receiveRest()
+}
+
 // waitForEnd waits until the controller took the result. An earlier cancel could overtake it.
 func (r *archiveReader) waitForEnd() {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
+	if r.complete {
+		<-r.ended
+		return
+	}
+	r.receiveRest()
+}
+
+func (r *archiveReader) receiveRest() {
 	for {
 		if _, err := r.stream.Receive(); err != nil {
 			return
