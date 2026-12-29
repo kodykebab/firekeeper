@@ -29,7 +29,7 @@ const (
 	conditionBad
 )
 
-// finding is the present condition of a node, a workload or the backups of a stack.
+// finding is the present condition of a node, a disk, a workload or the backups of a stack.
 type finding struct {
 	id        string
 	condition condition
@@ -41,11 +41,16 @@ var nodeReasons = []string{string(model.ReasonRuntimeUnavailable), string(model.
 
 // updateProblems compares the findings with the known problems and lets one message wait for all changes.
 func (c *Controller) updateProblems(ctx context.Context, startedAt, now time.Time) error {
+	disks, err := c.diskFindings(ctx, now)
+	if err != nil {
+		return err
+	}
 	return c.store.Write(ctx, actorController, func(tx *store.Tx) error {
 		findings, err := c.findings(tx, startedAt, now)
 		if err != nil {
 			return err
 		}
+		findings = append(findings, disks...)
 		known, err := tx.Problems()
 		if err != nil {
 			return err
@@ -58,7 +63,7 @@ func (c *Controller) updateProblems(ctx context.Context, startedAt, now time.Tim
 			switch {
 			case keep && next.Reported && !saved.Reported:
 				message.Problems = append(message.Problems, next.Problem)
-			case !keep && saved.Reported:
+			case !keep && saved.Reported && !isForecast(found.id):
 				message.Solved = append(message.Solved, saved.Problem)
 			}
 			switch {

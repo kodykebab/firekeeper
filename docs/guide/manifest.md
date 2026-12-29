@@ -25,10 +25,11 @@ Leave out `node`, and Firekeeper chooses one for a new stack. `fk diff` and `fk 
 
 Only a node that is online, or that Firekeeper let sleep, can get the stack. It must have enough memory and free ports, and libvirt for a new VM. Among these, Firekeeper prefers in this order:
 
-1. A host that never sleeps, for a stack that runs all the time. The stack would keep a [sleeping host](host-sleep.md) awake.
-2. A node that does not keep the backups of the stack
-3. A host that is awake now
-4. The node with the most free memory after all limits
+1. A node with room on its disks. Less than 10% or 10 GB free is too little, and so is a disk that is full within a week. Only the disk of the system and the one of the volumes count.
+2. A host that never sleeps, for a stack that runs all the time. The stack would keep a [sleeping host](host-sleep.md) awake.
+3. A node that does not keep the backups of the stack
+4. A host that is awake now
+5. The node with the most free memory after all limits
 
 Firekeeper does not check which processors an image supports. It warns when your nodes have different ones.
 

@@ -19,14 +19,13 @@ import (
 const (
 	mebibyte = 1 << 20
 	// recordedHours is how much a suggestion needs to know. Fewer hours say nothing about a week.
-	recordedHours     = 72
-	memoryStepBytes   = 32 * mebibyte
-	smallestLimit     = 128 * mebibyte
-	throttledPercent  = 20.0
-	slowWake          = time.Second
-	manyWakesPerDay   = 24
-	forecastDays      = 30
-	smallestDiskShare = 0.01 // of the disk each week, because less is only noise
+	recordedHours    = 72
+	memoryStepBytes  = 32 * mebibyte
+	smallestLimit    = 128 * mebibyte
+	throttledPercent = 20.0
+	slowWake         = time.Second
+	manyWakesPerDay  = 24
+	forecastDays     = 30
 )
 
 // suggestion is a change that the user can make.
@@ -162,32 +161,13 @@ func minutes(period time.Duration) string {
 	return fmt.Sprintf("%dm", (period+time.Minute-1)/time.Minute)
 }
 
-// suggestDisks compares the first and the last day of the week.
 func suggestDisks(disks map[string][]freeSpace) []suggestion {
 	var found []suggestion
-	for directory, samples := range disks {
-		if len(samples) < recordedHours {
-			continue
-		}
-		first, last := averageFree(samples[:24]), averageFree(samples[len(samples)-24:])
-		days := last.at.Sub(first.at).Hours() / 24
-		lostPerDay := (first.free - last.free) / days
-		if lostPerDay*7 < smallestDiskShare*last.total {
-			continue
-		}
-		if left := samples[len(samples)-1].free / lostPerDay; left <= forecastDays {
+	for _, disk := range forecastDisks(disks) {
+		if disk.daysLeft <= forecastDays {
 			found = append(found, suggestion{kind: pb.InsightKind_INSIGHT_KIND_DISK_FULL,
-				text: fmt.Sprintf("The disk of %s is full in about %d days, if it goes on like this week.", directory, int(math.Ceil(left)))})
+				text: fmt.Sprintf("The disk of %s is full in about %d days, if it goes on like this week.", disk.directory, int(math.Ceil(disk.daysLeft)))})
 		}
 	}
-	slices.SortFunc(found, func(a, b suggestion) int { return cmp.Compare(a.text, b.text) })
 	return found
-}
-
-func averageFree(samples []freeSpace) freeSpace {
-	result := freeSpace{at: samples[0].at.Add(samples[len(samples)-1].at.Sub(samples[0].at) / 2), total: samples[0].total}
-	for _, sample := range samples {
-		result.free += sample.free / float64(len(samples))
-	}
-	return result
 }

@@ -56,6 +56,9 @@ func (c *Controller) placeStack(ctx context.Context, tx *store.Tx, wanted manife
 		return stackPlan{}, invalid("no node can run the stack %s. %s", wanted.Name, strings.Join(problems, ". "))
 	}
 	best.plan.placement = best.reason()
+	if best.diskProblem != "" {
+		best.plan.warnings = append(best.plan.warnings, best.diskProblem)
+	}
 	processor := best.plan.node.Information.Architecture
 	if slices.ContainsFunc(nodes, func(node store.Node) bool { return node.Approved && node.Information.Architecture != processor }) {
 		best.plan.warnings = append(best.plan.warnings, "your nodes have different processors. Check that each image supports "+processor)
@@ -66,6 +69,8 @@ func (c *Controller) placeStack(ctx context.Context, tx *store.Tx, wanted manife
 // candidate is a node that can run a new stack.
 type candidate struct {
 	plan stackPlan
+	// diskProblem says why the node has little room left, or nothing.
+	diskProblem string
 	// staysAwake is false when the stack would keep a host awake that sleeps otherwise.
 	staysAwake bool
 	// asleep means that the stack would wake the host now.
@@ -90,6 +95,9 @@ func (c *Controller) tryNode(ctx context.Context, tx *store.Tx, wanted manifest.
 		return candidate{}, err
 	}
 	option := candidate{plan: plan, asleep: asleep, staysAwake: node.Sleep.After == 0 || !slices.ContainsFunc(wanted.Workloads, func(workload manifest.Workload) bool { return needsAwakeHost(workload.Intent) })}
+	if option.diskProblem, err = c.diskProblem(ctx, node); err != nil {
+		return candidate{}, err
+	}
 	if plan.backup != nil {
 		targets, err := c.backupTargets(tx)
 		if err != nil {
@@ -116,7 +124,7 @@ func (o candidate) compare(other candidate) int {
 		}
 		return 1
 	}
-	return cmp.Or(better(o.staysAwake, other.staysAwake), better(!o.keepsBackups, !other.keepsBackups), better(!o.asleep, !other.asleep),
+	return cmp.Or(better(o.diskProblem == "", other.diskProblem == ""), better(o.staysAwake, other.staysAwake), better(!o.keepsBackups, !other.keepsBackups), better(!o.asleep, !other.asleep),
 		cmp.Compare(other.plan.freeBytes, o.plan.freeBytes), cmp.Compare(o.plan.node.Name, other.plan.node.Name))
 }
 
