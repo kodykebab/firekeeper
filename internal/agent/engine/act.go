@@ -93,6 +93,9 @@ func (e *Engine) launch(ctx context.Context, workload store.Workload, decision p
 		defer cancel()
 		finished := result{workload: workload, action: decision.Action}
 		finished.digest, finished.err = e.call(callContext, workload, decision)
+		if finished.err != nil && callContext.Err() == context.Canceled {
+			return // the stop of the agent cut off a pull, so this is no failed attempt
+		}
 		e.results <- finished
 	})
 }

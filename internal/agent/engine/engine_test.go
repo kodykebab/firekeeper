@@ -205,6 +205,28 @@ func TestCrashRestartsWithoutEvents(t *testing.T) {
 	})
 }
 
+// TestAgentStopsDuringPull ends the agent more often than a pull can fail.
+func TestAgentStopsDuringPull(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := newNode(t)
+		n.runtime.SetPlan(func(call string) fake.Outcome {
+			if call == "pull" {
+				return fake.Outcome{Delay: 5 * time.Minute}
+			}
+			return fake.Outcome{}
+		})
+		n.want("web", keep)
+		for range 4 * planner.MaximumAttempts {
+			time.Sleep(time.Minute)
+			n.stop()
+			n.start()
+		}
+		time.Sleep(6 * time.Minute)
+		n.checkRunning("web")
+		n.stop()
+	})
+}
+
 func TestCrashLoop(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		n := newNode(t)
