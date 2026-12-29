@@ -70,7 +70,7 @@ func TestExportGivesTheSameStack(t *testing.T) {
 	stacks, err := Parse(strings.NewReader(strings.NewReplacer(
 		"      memory: 512Mi\n", "      memory: 512Mi\n      lan: true\n",
 		"    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: { freeze_after: 10m }\n    route: { host: notes-db.local, port: 5432 }\n    backup: { dump: [pg_dump, app] }\n",
-		"workloads:\n", "workloads:\n  shop:\n    container: { build: { buildpacks: true, env: { BP_NODE_VERSION: \"22\" }, github: mira/shop, branch: main, directory: apps/web }, memory: 64Mi }\n  report:\n    container: { image: example/report, memory: 64Mi }\n    depends_on: { db: healthy }\n    task: { schedule: \"30 3 * * 1-5\", timeout: 10m }\n",
+		"workloads:\n", "workloads:\n  shop:\n    container: { build: { buildpacks: true, env: { BP_NODE_VERSION: \"22\" }, github: mira/shop, branch: main, directory: apps/web }, memory: 64Mi }\n  report:\n    container: { image: example/report, memory: 64Mi }\n    depends_on: { db: healthy }\n    task: { schedule: \"30 3 * * 1-5\", timeout: 10m }\n  tools:\n    container: { build: { functions: true }, memory: 64Mi }\n",
 		"  devbox:\n", "  lab:\n    vm: { image: debian-13, memory: 1Gi, disk: 8Gi, keys: [\"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPnFGdxqDiLJgyxCmtnsiHSRGBV2pN1XX35EYnXaI15J me@laptop\"] }\n    ssh: { user: me }\n  devbox:\n",
 		"node: arch\n", "node: arch\nlinks: { shop-db: { workload: shop/postgres, port: 5432 } }\nbackup: { target: nas, at: \"04:30\", exclude: [notes-db], keep: { daily: 2, weekly: 0, monthly: 1 }, freeze_limit: 5m, check: false }\n",
 	).Replace(readExample(t))))
@@ -129,7 +129,8 @@ func TestRejected(t *testing.T) {
 		{"link to the same stack", "node: arch\n", "node: arch\nlinks: { other: { workload: notes/db, port: 5432 } }\n", "without a link", onlyParser},
 		{"link without a port", "node: arch\n", "node: arch\nlinks: { other: { workload: shop/db } }\n", "port is required", false},
 		{"link without a stack", "node: arch\n", "node: arch\nlinks: { other: { workload: postgres, port: 5432 } }\n", "must be STACK/WORKLOAD", false},
-		{"both ways to build", "image: docker.io/library/postgres:17", "build: { dockerfile: a, buildpacks: true }", "either dockerfile or buildpacks", onlyParser},
+		{"both ways to build", "image: docker.io/library/postgres:17", "build: { dockerfile: a, buildpacks: true }", "only one of dockerfile, buildpacks and functions", onlyParser},
+		{"functions and buildpacks", "image: docker.io/library/postgres:17", "build: { functions: true, buildpacks: true }", "only one of", false},
 		{"build settings for a Dockerfile", "image: docker.io/library/postgres:17", "build: { env: { A: b } }", "needs buildpacks: true", false},
 		{"build setting with a path", "image: docker.io/library/postgres:17", "build: { buildpacks: true, env: { ../A: b } }", "not a valid name", false},
 		{"secret in a build", "image: docker.io/library/postgres:17", "build: { buildpacks: true, env: { A: { secret: b } } }", "cannot be a secret", false},

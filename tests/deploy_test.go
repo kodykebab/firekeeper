@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -33,10 +34,10 @@ func (c *cluster) deploy(ctx context.Context, from device, workloadID, node, sou
 	if err != nil {
 		return nil, "", err
 	}
-	if accepted := first.GetAccepted(); accepted == nil || accepted.GetDockerfile() != "Dockerfile" && accepted.GetDockerfile() != "" {
+	if accepted := first.GetAccepted(); accepted == nil || !slices.Contains([]string{"", "Dockerfile", ".firekeeper/Dockerfile"}, accepted.GetDockerfile()) {
 		c.Errorf("the first reply is %v", first)
 	}
-	for part := range strings.SplitSeq(source, "|") {
+	for part := range strings.SplitAfterSeq(source, "|") {
 		stream.Send(&pb.DeployRequest{Archive: []byte(part)})
 	}
 	stream.CloseRequest()

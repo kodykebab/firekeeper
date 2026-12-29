@@ -89,6 +89,33 @@ An app without volumes and `ports` runs twice for a short time, the old version 
 
 A later `fk apply` keeps the deployed image. A changed file in the directory needs a new `fk deploy`.
 
+## Deploy functions
+
+A function is one JavaScript or TypeScript file that answers at its own address. Firekeeper runs all functions of a directory in one small container, which [sleeps](manifest.md#idle-workloads) while nobody calls them.
+
+```ts
+// api/greet.ts answers at /api/greet
+export default async function (request: Request) {
+  const name = new URL(request.url).searchParams.get("name");
+  return { hello: name };
+}
+```
+
+```sh
+fk deploy tools/functions ./functions --memory 128Mi --host tools.local
+```
+
+- A function gets a [`Request`](https://developer.mozilla.org/docs/Web/API/Request) and returns a [`Response`](https://developer.mozilla.org/docs/Web/API/Response), a text, or an object that becomes JSON. Without a result, the answer is empty.
+- `index.js` answers at the address of its directory. Files and directories that start with `_` or `.` have no address, so put shared code there. Tests such as `greet.test.ts` have none either.
+- With a `package.json`, the build installs its packages. With a `package-lock.json`, it installs exactly these versions.
+- Node.js 26 runs the files. It removes the types of TypeScript and does not check them. An `import` needs the whole file name, such as `"../_lib/names.ts"`, and an `enum` does not work.
+- A mistake in the syntax fails the build. An error in a call gives the status 500, and `fk logs tools/functions` shows the reason.
+- All functions of the directory share the memory limit and the [variables](manifest.md#variables).
+- Everybody who reaches the address can call a function. Check a secret in the function before you make it [public](routes.md).
+- The node needs a 64-bit processor.
+
+`fk deploy` finds out by itself that a directory has functions when it has such files, no Dockerfile and no start command. `--functions` says so explicitly. In a manifest, use `build: { functions: true }`, also together with `github`.
+
 ## Deploy from GitHub
 
 With a repository, Firekeeper looks for new commits by itself. It needs no webhook and no public address.

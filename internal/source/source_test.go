@@ -36,6 +36,25 @@ func TestPackSource(t *testing.T) {
 	}
 }
 
+// TestPackFunctions checks that a directory cannot replace the server of the functions.
+func TestPackFunctions(t *testing.T) {
+	directory := t.TempDir()
+	if err := errors.Join(os.Mkdir(filepath.Join(directory, ".firekeeper"), 0o755), os.WriteFile(filepath.Join(directory, ".firekeeper", "server.mjs"), []byte("other"), 0o644),
+		os.WriteFile(filepath.Join(directory, "hello.js"), nil, 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	var packed bytes.Buffer
+	if err := Pack(&packed, directory, FunctionsDockerfile); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(packed.Bytes(), []byte("other")) {
+		t.Error("the archive has the file of the directory")
+	}
+	if names := entries(t, &packed); !slices.Equal(names, []string{".firekeeper/Dockerfile", ".firekeeper/server.mjs", "hello.js"}) {
+		t.Errorf("got %q", names)
+	}
+}
+
 // entries returns the sorted names in an archive.
 func entries(t *testing.T, packed io.Reader) (names []string) {
 	t.Helper()

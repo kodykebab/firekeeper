@@ -137,7 +137,7 @@ func inspect(ctx context.Context, account github.Account, repository, branch, di
 	if err != nil {
 		return nil, err
 	}
-	response := &pb.InspectResponse{HasDockerfile: found.Dockerfile, Language: found.Language, Port: uint32(found.Port), MemoryMib: int32(found.MemoryMiB)}
+	response := &pb.InspectResponse{HasDockerfile: found.Dockerfile, Language: found.Language, Functions: found.Functions, Port: uint32(found.Port), MemoryMib: int32(found.MemoryMiB)}
 	for _, need := range found.Needs {
 		response.Needs = append(response.Needs, &pb.DatabaseNeed{Database: pb.Database(pb.Database_value["DATABASE_"+strings.ToUpper(string(need.Database))]), File: need.File})
 	}

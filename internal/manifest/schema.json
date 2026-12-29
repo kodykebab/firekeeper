@@ -170,8 +170,9 @@
           "additionalProperties": false,
           "description": "fk deploy builds the image from the source of the app. With github, Firekeeper builds each new commit.",
           "dependentRequired": { "env": ["buildpacks"], "branch": ["github"], "directory": ["github"], "pull_request": ["github"] },
-          "not": { "required": ["branch", "pull_request"] },
+          "not": { "anyOf": [{ "required": ["branch", "pull_request"] }, { "required": ["dockerfile", "functions"] }, { "required": ["buildpacks", "functions"] }] },
           "properties": {
+            "functions": { "type": "boolean", "default": false, "description": "Each JavaScript or TypeScript file of the directory answers at an address of its own." },
             "dockerfile": { "type": "string", "minLength": 1, "default": "Dockerfile" },
             "buildpacks": { "type": "boolean", "default": false, "description": "Builds an app without a Dockerfile. Cloud Native Buildpacks find out its language." },
             "env": { "type": "object", "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$" }, "additionalProperties": { "type": ["string", "number", "boolean"] }, "description": "Settings for buildpacks, such as BP_NODE_VERSION. The app does not see them. Not for secrets." },

@@ -16,6 +16,7 @@ import (
 	"github.com/distribution/reference"
 
 	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/source"
 )
 
 const (
@@ -334,11 +335,15 @@ var repositoryName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-
 // buildVariable is a name that can also be the name of a file.
 var buildVariable = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 
+func hasFunctions(build model.Build) bool { return build.Dockerfile == source.FunctionsDockerfile }
+
 func (b build) model() (*model.Build, error) {
 	result := &model.Build{Buildpacks: b.Buildpacks}
 	switch {
-	case b.Buildpacks && b.Dockerfile != "":
-		return nil, errors.New("container.build: set either dockerfile or buildpacks")
+	case b.Buildpacks && b.Dockerfile != "", b.Functions && (b.Buildpacks || b.Dockerfile != ""):
+		return nil, errors.New("container.build: set only one of dockerfile, buildpacks and functions")
+	case b.Functions:
+		result.Dockerfile = source.FunctionsDockerfile
 	case !b.Buildpacks:
 		if result.Dockerfile = cmp.Or(b.Dockerfile, "Dockerfile"); !cleanPath(result.Dockerfile) {
 			return nil, errors.New("container.build.dockerfile must be a clean path inside the source")

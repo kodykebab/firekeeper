@@ -66,6 +66,8 @@ message InspectResponse {
   ComposeFile compose = 6;
   // The directories below, only when there is nothing to build here.
   repeated string directories = 7;
+  // Each file of the directory seems to be a function.
+  bool functions = 8;
 }
 
 // DatabaseNeed says which file mentions a client of a database.

@@ -426,7 +426,9 @@ type InspectResponse struct {
 	// Absent without a compose file.
 	Compose *ComposeFile `protobuf:"bytes,6,opt,name=compose,proto3" json:"compose,omitempty"`
 	// The directories below, only when there is nothing to build here.
-	Directories   []string `protobuf:"bytes,7,rep,name=directories,proto3" json:"directories,omitempty"`
+	Directories []string `protobuf:"bytes,7,rep,name=directories,proto3" json:"directories,omitempty"`
+	// Each file of the directory seems to be a function.
+	Functions     bool `protobuf:"varint,8,opt,name=functions,proto3" json:"functions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -508,6 +510,13 @@ func (x *InspectResponse) GetDirectories() []string {
 		return x.Directories
 	}
 	return nil
+}
+
+func (x *InspectResponse) GetFunctions() bool {
+	if x != nil {
+		return x.Functions
+	}
+	return false
 }
 
 // DatabaseNeed says which file mentions a client of a database.
@@ -638,7 +647,7 @@ const file_firekeeper_v1_github_proto_rawDesc = "" +
 	"repository\x18\x01 \x01(\tR\n" +
 	"repository\x12\x16\n" +
 	"\x06branch\x18\x02 \x01(\tR\x06branch\x12\x1c\n" +
-	"\tdirectory\x18\x03 \x01(\tR\tdirectory\"\x92\x02\n" +
+	"\tdirectory\x18\x03 \x01(\tR\tdirectory\"\xb0\x02\n" +
 	"\x0fInspectResponse\x12%\n" +
 	"\x0ehas_dockerfile\x18\x01 \x01(\bR\rhasDockerfile\x12\x1a\n" +
 	"\blanguage\x18\x02 \x01(\tR\blanguage\x12\x12\n" +
@@ -647,7 +656,8 @@ const file_firekeeper_v1_github_proto_rawDesc = "" +
 	"memory_mib\x18\x04 \x01(\x05R\tmemoryMib\x121\n" +
 	"\x05needs\x18\x05 \x03(\v2\x1b.firekeeper.v1.DatabaseNeedR\x05needs\x124\n" +
 	"\acompose\x18\x06 \x01(\v2\x1a.firekeeper.v1.ComposeFileR\acompose\x12 \n" +
-	"\vdirectories\x18\a \x03(\tR\vdirectories\"W\n" +
+	"\vdirectories\x18\a \x03(\tR\vdirectories\x12\x1c\n" +
+	"\tfunctions\x18\b \x01(\bR\tfunctions\"W\n" +
 	"\fDatabaseNeed\x123\n" +
 	"\bdatabase\x18\x01 \x01(\x0e2\x17.firekeeper.v1.DatabaseR\bdatabase\x12\x12\n" +
 	"\x04file\x18\x02 \x01(\tR\x04file\";\n" +

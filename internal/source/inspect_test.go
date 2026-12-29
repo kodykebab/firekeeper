@@ -42,11 +42,18 @@ func TestInspect(t *testing.T) {
 			map[string]string{"pom.xml": "<groupId>org.postgresql</groupId>"},
 			Findings{Language: "Java", Port: 8080, MemoryMiB: 1024, Needs: []Need{postgres("pom.xml")}},
 		},
-		".NET":                {map[string]string{"Shop.csproj": ""}, Findings{Language: ".NET", Port: 8080, MemoryMiB: 512}},
-		"other names":         {map[string]string{"package.json": `{"name": "pg-notes", "dependencies": {"redis-info": "1"}}`}, Findings{Language: "Node.js", Port: 8080, MemoryMiB: 512}},
-		"nothing to build":    {map[string]string{"README.md": "postgres"}, Findings{MemoryMiB: 512}},
-		"another Dockerfile":  {map[string]string{"Dockerfile.dev": "EXPOSE 1"}, Findings{MemoryMiB: 512}},
-		"the first file wins": {map[string]string{"compose.yaml": "", "docker-compose.yml": ""}, Findings{MemoryMiB: 512, ComposeFile: "compose.yaml"}},
+		"functions": {
+			map[string]string{"hello.js": "", "hello.test.js": "", "package.json": `{"dependencies": {"pg": "8"}}`},
+			Findings{Functions: true, Port: 8080, MemoryMiB: 128, Needs: []Need{postgres("package.json")}},
+		},
+		"functions without packages": {map[string]string{"hello.ts": ""}, Findings{Functions: true, Port: 8080, MemoryMiB: 128}},
+		"a package that starts":      {map[string]string{"hello.js": "", "package.json": `{"scripts": {"start": "node hello.js"}}`}, Findings{Language: "Node.js", Port: 8080, MemoryMiB: 512}},
+		"only shared code":           {map[string]string{"_lib.js": "", "types.d.ts": "", "vite.config.ts": ""}, Findings{MemoryMiB: 512}},
+		".NET":                       {map[string]string{"Shop.csproj": ""}, Findings{Language: ".NET", Port: 8080, MemoryMiB: 512}},
+		"other names":                {map[string]string{"package.json": `{"name": "pg-notes", "dependencies": {"redis-info": "1"}}`}, Findings{Language: "Node.js", Port: 8080, MemoryMiB: 512}},
+		"nothing to build":           {map[string]string{"README.md": "postgres"}, Findings{MemoryMiB: 512}},
+		"another Dockerfile":         {map[string]string{"Dockerfile.dev": "EXPOSE 1"}, Findings{MemoryMiB: 512}},
+		"the first file wins":        {map[string]string{"compose.yaml": "", "docker-compose.yml": ""}, Findings{MemoryMiB: 512, ComposeFile: "compose.yaml"}},
 	} {
 		found, err := Inspect(slices.Collect(maps.Keys(test.files)), func(name string) ([]byte, error) { return []byte(test.files[name]), nil })
 		if err != nil || !reflect.DeepEqual(found, test.want) {

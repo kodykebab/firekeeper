@@ -99,6 +99,9 @@ func exportContainer(source model.Container) *container {
 	}
 	if source.Build != nil {
 		result.Image, result.Build = "", &build{Dockerfile: source.Build.Dockerfile, Buildpacks: source.Build.Buildpacks}
+		if hasFunctions(*source.Build) {
+			result.Build.Dockerfile, result.Build.Functions = "", true
+		}
 		for name, text := range source.Build.Environment {
 			if result.Build.Env == nil {
 				result.Build.Env = map[string]value{}

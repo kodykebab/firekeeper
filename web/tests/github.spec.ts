@@ -138,6 +138,23 @@ test("a compose file of a repository opens the import", async ({ page }) => {
   expect(controller.sent("DraftImport")).toMatchObject([{ repository: "mira/shop" }]);
 });
 
+test("a directory of functions becomes an app that sleeps", async ({ page }) => {
+  const controller = clusterIn("fresh")
+    .on(GitHubService.method.inspect, () => ({ functions: true, port: 8080, memoryMib: 128 }))
+    .on(StackService.method.plan, () => ({ stacks: [{ stack: "tools", node: "arch", workloads: [{ name: "web", change: PlannedChange.CREATE }] }] }));
+  await controller.attach(page);
+  await page.goto("/new");
+  await page.getByLabel("Repository on GitHub").fill("mira/tools");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Firekeeper found functions.")).toBeVisible();
+  await expectUsable(page);
+  await page.getByRole("button", { name: "Deploy", exact: true }).click();
+  await expect.poll(() => controller.sent("Apply").length).toBe(1);
+  expect(JSON.parse(controller.sent("Apply")[0].manifest).workloads.web).toMatchObject({
+    container: { build: { github: "mira/tools", functions: true }, memory: "128Mi", env: { PORT: "8080" } }, idle: { freeze_after: "5m", stop_after: "1h" },
+  });
+});
+
 test("a private repository leads to the settings", async ({ page }) => {
   const problem = "GitHub shows no repository mira/secret. A private one needs a token that can read it";
   await clusterIn("fresh").on(GitHubService.method.inspect, () => new Refusal("invalid_argument", problem)).attach(page);

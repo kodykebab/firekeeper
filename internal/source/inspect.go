@@ -1,6 +1,7 @@
 package source
 
 import (
+	"encoding/json"
 	"path"
 	"regexp"
 	"slices"
@@ -21,6 +22,8 @@ type Findings struct {
 	Dockerfile bool
 	// Language is what the buildpacks find. It is empty when they cannot build the app.
 	Language string
+	// Functions means that each file seems to be a function.
+	Functions bool
 	// Port is zero when the source does not say it.
 	Port      uint16
 	MemoryMiB int
@@ -36,16 +39,20 @@ type Need struct {
 }
 
 // Buildable reports whether Firekeeper knows how to build the app.
-func (f Findings) Buildable() bool { return f.Dockerfile || f.Language != "" }
+func (f Findings) Buildable() bool { return f.Dockerfile || f.Language != "" || f.Functions }
 
 const (
-	// buildpackPort is what the app gets in PORT.
-	buildpackPort    = 8080
-	defaultMemoryMiB = 512
-	javaMemoryMiB    = 1024
+	// buildpackPort is what the app gets in PORT. Functions answer there too.
+	buildpackPort      = 8080
+	defaultMemoryMiB   = 512
+	functionsMemoryMiB = 128
+	javaMemoryMiB      = 1024
 )
 
-const java = "Java"
+const (
+	java        = "Java"
+	packageFile = "package.json"
+)
 
 // languages maps the files that the buildpacks look for, in the order of the builder. The first one builds the app.
 var languages = []struct{ file, language string }{
@@ -55,7 +62,7 @@ var languages = []struct{ file, language string }{
 	{"requirements.txt", "Python"}, {"pyproject.toml", "Python"}, {"Pipfile", "Python"},
 	{"composer.json", "PHP"},
 	{"pom.xml", java}, {"build.gradle", java}, {"build.gradle.kts", java},
-	{"package.json", "Node.js"},
+	{packageFile, "Node.js"},
 }
 
 // ComposeFiles are the names that compose looks for, in its order.
@@ -95,6 +102,9 @@ func Inspect(names []string, read func(name string) ([]byte, error)) (Findings, 
 			return Findings{}, err
 		}
 		found.addNeeds(names[index], content)
+		if known.file == packageFile && !found.Dockerfile && found.Language == "" && !startsApp(names, content) && hasFunction(names) {
+			continue
+		}
 		if !found.Dockerfile && found.Language == "" {
 			found.Language, found.Port = known.language, buildpackPort
 		}
@@ -102,7 +112,32 @@ func Inspect(names []string, read func(name string) ([]byte, error)) (Findings, 
 			found.MemoryMiB = javaMemoryMiB
 		}
 	}
+	if !found.Buildable() && hasFunction(names) {
+		found.Functions, found.Port, found.MemoryMiB = true, buildpackPort, functionsMemoryMiB
+	}
 	return found, nil
+}
+
+var (
+	functionFile = regexp.MustCompile(`^[^_.].*\.m?[jt]s$`)
+	// noFunctionFile has the same names as the server of the functions.
+	noFunctionFile = regexp.MustCompile(`\.(d|test|spec|config)\.m?[jt]s$`)
+)
+
+func hasFunction(names []string) bool {
+	return slices.ContainsFunc(names, func(name string) bool { return functionFile.MatchString(name) && !noFunctionFile.MatchString(name) })
+}
+
+// startsApp reports whether the buildpacks find a start command for the package.
+func startsApp(names []string, content []byte) bool {
+	var settings struct {
+		Main    string
+		Scripts struct{ Start string }
+	}
+	if json.Unmarshal(content, &settings) != nil || settings.Main != "" || settings.Scripts.Start != "" {
+		return true
+	}
+	return slices.ContainsFunc([]string{"Procfile", "server.js", "app.js", "main.js", "index.js"}, func(name string) bool { return slices.Contains(names, name) })
 }
 
 func (f *Findings) addNeeds(file string, content []byte) {

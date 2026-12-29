@@ -19,12 +19,17 @@ import (
 	"github.com/kodykebab/firekeeper/internal/source"
 )
 
+// functionsPort is where functions answer without --port.
+const functionsPort = 8080
+
 // newApp describes an app that has no manifest yet.
 type newApp struct {
 	memory, node, host string
 	port               uint16
 	// buildpacks replace a missing Dockerfile.
 	buildpacks bool
+	// functions means that each file answers at an address of its own.
+	functions bool
 	// repository is on GitHub. It is empty for a source on this computer.
 	repository, branch, directory string
 	databases                     databaseOptions
@@ -39,6 +44,7 @@ func (a *newApp) register(command *cobra.Command) {
 	command.Flags().StringVar(&a.branch, "branch", "", "branch of the repository (default: its default branch)")
 	command.Flags().StringVar(&a.directory, "directory", "", "directory of the app in the repository")
 	command.Flags().BoolVar(&a.buildpacks, "buildpacks", false, "build the repository without a Dockerfile, also when it has one")
+	command.Flags().BoolVar(&a.functions, "functions", false, "run each JavaScript or TypeScript file of the directory as a function")
 	command.Flags().StringSliceVar(&a.databases.names, "database", nil, "create a database for the app: postgres or redis")
 	a.databases.registerBackup(command)
 }
@@ -52,6 +58,8 @@ func (a *newApp) check(name string) error {
 		return usageError("a new app needs a name such as STACK/WORKLOAD")
 	case a.host != "" && a.port == 0:
 		return usageError("--host also needs --port")
+	case a.functions && a.buildpacks:
+		return usageError("set either --functions or --buildpacks")
 	case a.repository == "" && (a.branch != "" || a.directory != "" || a.buildpacks):
 		return usageError("--branch, --directory and --buildpacks need --github")
 	}
@@ -72,15 +80,22 @@ func (a *newApp) inspect(ctx context.Context, c *client, name, directory string)
 		if found, err = read(ctx, c.github.Inspect, &pb.InspectRequest{Repository: a.repository, Branch: a.branch, Directory: a.directory}); err != nil {
 			return err
 		}
-		if len(found.GetDirectories()) > 0 && !a.buildpacks {
+		if len(found.GetDirectories()) > 0 && !a.buildpacks && !a.functions {
 			return usageError("there is nothing to build here. Choose the directory of the app with --directory: %s", strings.Join(found.GetDirectories(), ", "))
 		}
 	}
-	if !found.GetHasDockerfile() && !a.buildpacks {
+	if found.GetFunctions() && !a.buildpacks && !a.functions {
+		a.functions = true
+		fmt.Println("There is no Dockerfile, so each JavaScript or TypeScript file becomes a function.")
+	}
+	if a.functions && a.port == 0 {
+		a.port = functionsPort
+	}
+	if !found.GetHasDockerfile() && !a.buildpacks && !a.functions {
 		a.buildpacks = true
 		fmt.Println("There is no Dockerfile, so buildpacks find out how to build the app.")
 	}
-	if !a.buildpacks && a.port == 0 && found.GetPort() != 0 {
+	if !a.buildpacks && !a.functions && a.port == 0 && found.GetPort() != 0 {
 		a.port = uint16(found.GetPort())
 		fmt.Printf("The Dockerfile names the port %d. The new version counts as healthy when this port answers.\n", a.port)
 	}
@@ -107,7 +122,7 @@ func inspectDirectory(directory string) (*pb.InspectResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	response := &pb.InspectResponse{HasDockerfile: found.Dockerfile, Port: uint32(found.Port)}
+	response := &pb.InspectResponse{HasDockerfile: found.Dockerfile, Functions: found.Functions, Port: uint32(found.Port)}
 	for _, need := range found.Needs {
 		response.Needs = append(response.Needs, &pb.DatabaseNeed{Database: databaseNamed(string(need.Database)), File: need.File})
 	}
@@ -119,18 +134,24 @@ func (a *newApp) workload() map[string]any {
 	if a.buildpacks {
 		build["buildpacks"] = true
 	}
+	if a.functions {
+		build["functions"] = true
+	}
 	for name, value := range map[string]string{"github": a.repository, "branch": a.branch, "directory": a.directory} {
 		if value != "" {
 			build[name] = value
 		}
 	}
 	container := map[string]any{"build": build, "memory": a.memory}
-	if a.buildpacks && a.port != 0 {
+	if (a.buildpacks || a.functions) && a.port != 0 {
 		container["env"] = map[string]any{"PORT": strconv.Itoa(int(a.port))} // most of these apps listen there
 	}
 	workload := map[string]any{"container": container}
 	if a.port != 0 {
 		workload["health"] = map[string]any{"tcp": a.port}
+	}
+	if a.functions {
+		workload["idle"] = map[string]any{"freeze_after": "5m", "stop_after": "1h"}
 	}
 	if a.host != "" {
 		workload["route"] = map[string]any{"host": a.host, "port": a.port}

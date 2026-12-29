@@ -43,7 +43,7 @@ export function NewAppScreen() {
       setFound(undefined);
     },
   });
-  const buildable = found && (found.app.hasDockerfile || found.app.language);
+  const buildable = found && (found.app.hasDockerfile || found.app.functions || found.app.language);
   return (
     <Screen title="New app">
       <form
@@ -122,7 +122,7 @@ function AppForm({ found }: { found: Found }) {
   const deploy = () =>
     run("Deploy", async () => {
       if (host && !port) throw new Error("An address needs the port of the app.");
-      const manifest = manifestOf({ name, port: Number(port), memory, node, host, source, buildpacks: !app.hasDockerfile });
+      const manifest = manifestOf({ name, port: Number(port), memory, node, host, source, build: app.hasDockerfile ? "dockerfile" : app.functions ? "functions" : "buildpacks" });
       await applyNow(manifest, databasesFor(choice, targets ?? [], name, workloadName), ({ revision, workloads }) => {
         if (revision > 0n || workloads.some(({ change }) => change !== PlannedChange.CREATE)) throw new Error(`The stack ${name} exists already. Choose another name.`);
       });
@@ -131,7 +131,7 @@ function AppForm({ found }: { found: Found }) {
     });
   return (
     <Section title="The app">
-      <p>{app.hasDockerfile ? "Firekeeper found a Dockerfile and builds the app with it." : `Firekeeper found ${app.language} and no Dockerfile, so buildpacks build the app. The first build downloads about 1.7 GB.`}</p>
+      <p>{howToBuild(app)}</p>
       <UseCompose found={found} />
       <form
         className="form"
@@ -170,6 +170,12 @@ function AppForm({ found }: { found: Found }) {
 
 const workloadName = "web";
 
+function howToBuild(app: InspectResponse): string {
+  if (app.hasDockerfile) return "Firekeeper found a Dockerfile and builds the app with it.";
+  if (app.functions) return "Firekeeper found functions. Each JavaScript or TypeScript file answers at its own address, such as /hello for hello.js. The container sleeps when nobody uses it.";
+  return `Firekeeper found ${app.language} and no Dockerfile, so buildpacks build the app. The first build downloads about 1.7 GB.`;
+}
+
 const stackName = (repository: string) => repository.slice(repository.indexOf("/") + 1).toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 32).replace(/^-+|-+$/g, "");
 
 interface NewApp {
@@ -179,11 +185,11 @@ interface NewApp {
   node: string;
   host: string;
   source: Source;
-  buildpacks: boolean;
+  build: "dockerfile" | "functions" | "buildpacks";
 }
 
 /** JSON is also YAML, and it needs no quotes by hand. */
-function manifestOf({ name, port, memory, node, host, source, buildpacks }: NewApp): string {
+function manifestOf({ name, port, memory, node, host, source, build }: NewApp): string {
   return JSON.stringify({
     apiVersion: "firekeeper/v1",
     kind: "Stack",
@@ -192,12 +198,13 @@ function manifestOf({ name, port, memory, node, host, source, buildpacks }: NewA
     workloads: {
       [workloadName]: {
         container: {
-          build: { github: source.repository, branch: source.branch || undefined, directory: source.directory || undefined, buildpacks: buildpacks || undefined },
+          build: { github: source.repository, branch: source.branch || undefined, directory: source.directory || undefined, ...(build !== "dockerfile" && { [build]: true }) },
           memory,
-          env: buildpacks && port ? { PORT: String(port) } : undefined,
+          env: build !== "dockerfile" && port ? { PORT: String(port) } : undefined,
         },
         health: port ? { tcp: port } : undefined,
         route: host ? { host, port } : undefined,
+        idle: build === "functions" ? { freeze_after: "5m", stop_after: "1h" } : undefined,
       },
     },
   });

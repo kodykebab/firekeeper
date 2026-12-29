@@ -38,6 +38,9 @@ func Pack(to io.Writer, directory, dockerfile string) error {
 			return err
 		}
 		name = filepath.ToSlash(name)
+		if isReserved(name, dockerfile) {
+			return nil
+		}
 		keep, err := files.keeps(name, entry.IsDir())
 		if err != nil {
 			return err
@@ -51,6 +54,9 @@ func Pack(to io.Writer, directory, dockerfile string) error {
 		}
 		return nil
 	})
+	if err == nil {
+		err = addFunctions(archive, dockerfile)
+	}
 	return errors.Join(err, archive.Close())
 }
 
@@ -78,7 +84,7 @@ func Repack(to io.Writer, from io.Reader, directory string, patterns []byte, doc
 		}
 		name, inside := within(header.Name, directory)
 		found = found || inside
-		if !inside || name == "" {
+		if !inside || name == "" || isReserved(name, dockerfile) {
 			continue
 		}
 		keep, err := files.keeps(name, header.Typeflag == tar.TypeDir)
@@ -102,6 +108,9 @@ func Repack(to io.Writer, from io.Reader, directory string, patterns []byte, doc
 	}
 	if !found {
 		return ErrNoDirectory
+	}
+	if err := addFunctions(archive, dockerfile); err != nil {
+		return err
 	}
 	return archive.Close()
 }
