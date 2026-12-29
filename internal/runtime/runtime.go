@@ -131,25 +131,37 @@ type TerminalSize struct {
 	Columns uint16 `json:"columns"`
 }
 
-// DiskRequest is a new disk that starts as a copy of an image.
-type DiskRequest struct {
+// BaseRequest is an image that several disks share.
+type BaseRequest struct {
 	Name string
 	// Image is a URL. SHA256 can be empty.
 	Image, SHA256 string
-	Bytes         int64
+}
+
+// DiskRequest is a new disk that starts with the content of a base and holds only its own changes.
+type DiskRequest struct {
+	Name  string
+	Base  string
+	Bytes int64
 }
 
 // VMRequest is everything that a new VM needs. Its disk exists.
 type VMRequest struct {
 	Intent model.Intent
 	Disk   string
+	// Base is empty for a disk that holds everything itself.
+	Base string
 }
 
 // VMs controls libvirt domains.
 type VMs interface {
 	HasDisk(ctx context.Context, name string) (bool, error)
-	// CreateDisk returns the checksum of the image. After an error, a part of the disk can remain.
-	CreateDisk(ctx context.Context, request DiskRequest) (sha256 string, err error)
+	// CreateBase downloads an image and returns its checksum. After an error, a part of it can remain.
+	CreateBase(ctx context.Context, request BaseRequest) (sha256 string, err error)
+	// UsedBases returns the names of the disks that another disk needs.
+	UsedBases(ctx context.Context) ([]string, error)
+	CreateDisk(ctx context.Context, request DiskRequest) error
+	// DeleteDisk deletes a disk or a base.
 	DeleteDisk(ctx context.Context, name string) error
 	// Define creates a domain or changes one that is shut off. It can be repeated.
 	Define(ctx context.Context, request VMRequest) error

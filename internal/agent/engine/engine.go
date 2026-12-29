@@ -39,6 +39,8 @@ type Engine struct {
 	busy          map[string]planner.Action
 	stoppingSince map[string]time.Time
 	monitors      map[string]*monitor
+	// baseTurn is full while a worker creates or deletes images that disks share.
+	baseTurn chan struct{}
 
 	mutex    sync.Mutex
 	statuses map[string]model.WorkloadStatus
@@ -78,7 +80,7 @@ func New(options Options) *Engine {
 		store: options.Store, containers: options.Containers, vms: options.VMs, log: options.Log,
 		checkVolume: options.CheckVolume, changed: options.Changed, removed: options.Removed,
 		wake: make(chan struct{}, 1), results: make(chan result, maximumChanges+maximumPulls),
-		busy: map[string]planner.Action{}, stoppingSince: map[string]time.Time{}, monitors: map[string]*monitor{}, statuses: map[string]model.WorkloadStatus{},
+		busy: map[string]planner.Action{}, stoppingSince: map[string]time.Time{}, monitors: map[string]*monitor{}, baseTurn: make(chan struct{}, 1), statuses: map[string]model.WorkloadStatus{},
 		uses: map[string]int{}, lastUse: map[string]time.Time{}, naps: map[string]*nap{}, stills: map[string]*stillness{},
 	}
 }
@@ -113,6 +115,7 @@ func (e *Engine) Run(ctx context.Context) error {
 	e.workers.Go(func() { e.watch(ctx, e.containers.Watch) })
 	if e.vms != nil {
 		e.workers.Go(func() { e.watch(ctx, e.vms.Watch) })
+		e.cleanBases(ctx)
 	}
 	for {
 		next := e.pass(ctx)

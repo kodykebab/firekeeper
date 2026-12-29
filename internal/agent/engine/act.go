@@ -192,7 +192,7 @@ func (e *Engine) finish(ctx context.Context, finished result) {
 			err = errors.Join(err, e.store.ForgetImage(ctx, intent))
 		}
 	case finished.action == planner.ActionPull && intent.IsVM():
-		err = e.store.SaveDisk(ctx, intent.DiskName(), store.Disk{WorkloadID: intent.WorkloadID, Image: intent.VM.New.Image, SHA256: finished.digest})
+		err = e.store.CompleteDisk(ctx, intent.DiskName(), intent.WorkloadID, finished.digest)
 	case finished.action == planner.ActionPull:
 		err = e.store.SaveDigest(ctx, intent, finished.digest)
 	default:

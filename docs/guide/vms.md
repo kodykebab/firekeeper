@@ -25,7 +25,7 @@ fk apply -f lab.yaml
 fk ssh lab/devbox
 ```
 
-The node downloads the image, gives the disk its size and starts the VM. The VM creates the user of `ssh.user`, who can log in only with one of the `keys` and can use `sudo` without a password.
+The node downloads the image, makes a disk from it and starts the VM. The VM creates the user of `ssh.user`, who can log in only with one of the `keys` and can use `sudo` without a password.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -56,6 +56,20 @@ sudo virsh vol-delete lab.devbox.qcow2 --pool firekeeper
 ```
 
 If the disk of a VM is gone, Firekeeper reports an error. It never replaces the disk with an empty one.
+
+## VMs with the same image
+
+VMs of a node with the same `image` and `sha256` share one download. The disk of each VM holds only what differs from it, so a second VM starts at once and needs little space.
+
+The shared image has a name such as `base-0123456789abcdef.qcow2` in the same storage pool. **Never change or delete it yourself**, because every disk that was made from it is then lost. Firekeeper keeps it as long as a disk in the pool needs it, also the disk of a removed VM. It deletes an image that no disk needs when the agent starts, or before it downloads another one. The next VM then gets the newest version of the image.
+
+To take a disk out of the pool, make a complete copy:
+
+```sh
+sudo qemu-img convert -O qcow2 /var/lib/libvirt/images/firekeeper/lab.devbox.qcow2 devbox.qcow2
+```
+
+A VM from an earlier version of Firekeeper keeps its complete disk.
 
 ## The place of the disks
 

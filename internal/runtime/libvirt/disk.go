@@ -7,11 +7,14 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"path/filepath"
 	goruntime "runtime"
+	"strings"
 
 	"github.com/digitalocean/go-libvirt"
 
@@ -59,8 +62,8 @@ func (d *Driver) DeleteDisk(ctx context.Context, name string) error {
 	return deleteVolume(client, pool, name)
 }
 
-// CreateDisk implements runtime.VMs.
-func (d *Driver) CreateDisk(ctx context.Context, request runtime.DiskRequest) (digest string, err error) {
+// CreateBase implements runtime.VMs.
+func (d *Driver) CreateBase(ctx context.Context, request runtime.BaseRequest) (digest string, err error) {
 	if goruntime.GOARCH != "amd64" {
 		return "", fmt.Errorf("%w: Firekeeper creates VMs only on x86-64", runtime.ErrRefused)
 	}
@@ -91,7 +94,7 @@ func (d *Driver) CreateDisk(ctx context.Context, request runtime.DiskRequest) (d
 	if problem := imageProblem(header); problem != "" {
 		return "", errors.New(problem)
 	}
-	volume, err := client.StorageVolCreateXML(pool, volumeXML(request.Name, "qcow2", response.ContentLength), 0)
+	volume, err := client.StorageVolCreateXML(pool, volumeXML(request.Name, "qcow2", response.ContentLength, "<permissions><mode>0644</mode></permissions>", ""), 0)
 	if err != nil {
 		return "", err
 	}
@@ -104,10 +107,83 @@ func (d *Driver) CreateDisk(ctx context.Context, request runtime.DiskRequest) (d
 		return "", fmt.Errorf("the image has the checksum %s, and the manifest wants another one", digest)
 	}
 	// libvirt reads the size of the image only now.
-	if err := client.StoragePoolRefresh(pool, 0); err != nil {
-		return "", err
+	return digest, client.StoragePoolRefresh(pool, 0)
+}
+
+// UsedBases implements runtime.VMs.
+func (d *Driver) UsedBases(ctx context.Context) (names []string, err error) {
+	client, disconnect, err := libvirtsocket.Connect(ctx, d.socket)
+	if err != nil {
+		return nil, err
 	}
-	return digest, grow(client, volume, request.Bytes)
+	defer disconnect()
+	pool, err := openPool(client)
+	if err != nil {
+		return nil, err
+	}
+	// An admin can add or delete files without libvirt.
+	if err := client.StoragePoolRefresh(pool, 0); err != nil {
+		return nil, err
+	}
+	volumes, _, err := client.StoragePoolListAllVolumes(pool, 1, 0)
+	if err != nil {
+		return nil, err
+	}
+	for _, volume := range volumes {
+		text, err := client.StorageVolGetXMLDesc(volume, 0)
+		if err != nil {
+			return nil, err
+		}
+		var saved struct {
+			Base string `xml:"backingStore>path"`
+		}
+		if err := xml.Unmarshal([]byte(text), &saved); err != nil {
+			return nil, fmt.Errorf("read the definition of the disk %s: %w", volume.Name, err)
+		}
+		if saved.Base != "" {
+			names = append(names, filepath.Base(saved.Base))
+		}
+	}
+	return names, nil
+}
+
+// CreateDisk implements runtime.VMs.
+func (d *Driver) CreateDisk(ctx context.Context, request runtime.DiskRequest) error {
+	client, disconnect, err := libvirtsocket.Connect(ctx, d.socket)
+	if err != nil {
+		return err
+	}
+	defer disconnect()
+	pool, err := openPool(client)
+	if err != nil {
+		return err
+	}
+	base, path, err := findBase(client, pool, request.Base)
+	if err != nil {
+		return err
+	}
+	if _, capacity, _, err := client.StorageVolGetInfo(base); err != nil {
+		return err
+	} else if uint64(request.Bytes) < capacity {
+		return fmt.Errorf("%w: the image needs a disk of %d MiB or more", runtime.ErrRefused, capacity>>20)
+	}
+	var escaped strings.Builder
+	if err := xml.EscapeText(&escaped, []byte(path)); err != nil {
+		return err
+	}
+	_, err = client.StorageVolCreateXML(pool, volumeXML(request.Name, "qcow2", request.Bytes, "", "<backingStore><path>"+escaped.String()+"</path><format type='qcow2'/></backingStore>"), 0)
+	return err
+}
+
+func findBase(client *libvirt.Libvirt, pool libvirt.StoragePool, name string) (base libvirt.StorageVol, path string, err error) {
+	base, err = client.StorageVolLookupByName(pool, name)
+	if isMissing(err) {
+		return base, "", fmt.Errorf("%w: the image %s is gone from the storage pool %s, and the disk of this VM needs it", runtime.ErrRefused, name, poolName)
+	}
+	if err == nil {
+		path, err = client.StorageVolGetPath(base)
+	}
+	return base, path, err
 }
 
 // grow gives the disk its size. It never makes a disk smaller, because that destroys data.
@@ -124,7 +200,7 @@ func grow(client *libvirt.Libvirt, volume libvirt.StorageVol, wanted int64) erro
 	return client.StorageVolResize(volume, uint64(wanted), 0)
 }
 
-func download(ctx context.Context, request runtime.DiskRequest) (*http.Response, error) {
+func download(ctx context.Context, request runtime.BaseRequest) (*http.Response, error) {
 	client := &http.Client{CheckRedirect: func(next *http.Request, via []*http.Request) error {
 		if next.URL.Scheme != "https" && request.SHA256 == "" {
 			return errors.New("the server redirects to a connection without TLS. Set the checksum `sha256`")
@@ -196,6 +272,6 @@ func deleteVolume(client *libvirt.Libvirt, pool libvirt.StoragePool, name string
 	return client.StorageVolDelete(volume, 0)
 }
 
-func volumeXML(name, format string, bytes int64) string {
-	return fmt.Sprintf("<volume><name>%s</name><capacity>%d</capacity><allocation>0</allocation><target><format type='%s'/></target></volume>", name, bytes, format)
+func volumeXML(name, format string, bytes int64, permissions, base string) string {
+	return fmt.Sprintf("<volume><name>%s</name><capacity>%d</capacity><allocation>0</allocation><target><format type='%s'/>%s</target>%s</volume>", name, bytes, format, permissions, base)
 }

@@ -95,16 +95,26 @@ type createdDisk struct {
 		Format  string `xml:"type,attr"`
 		Discard string `xml:"discard,attr,omitempty"`
 	} `xml:"driver"`
-	Source struct {
-		File string `xml:"file,attr"`
-	} `xml:"source"`
-	// Base stays empty, so QEMU never opens a file that the content of the disk names.
-	Base   struct{} `xml:"backingStore"`
+	Source fileSource `xml:"source"`
+	// Base names every other file of the disk, so QEMU never opens one that only the content of the disk names.
+	Base   backingStore `xml:"backingStore"`
 	Target struct {
 		Name string `xml:"dev,attr"`
 		Bus  string `xml:"bus,attr"`
 	} `xml:"target"`
 	ReadOnly *struct{} `xml:"readonly"`
+}
+
+// backingStore is empty at the end of a chain.
+type backingStore struct {
+	Kind   string        `xml:"type,attr,omitempty"`
+	Format *kind         `xml:"format"`
+	Source *fileSource   `xml:"source"`
+	Base   *backingStore `xml:"backingStore"`
+}
+
+type fileSource struct {
+	File string `xml:"file,attr"`
 }
 
 // Define implements runtime.VMs.
@@ -139,7 +149,13 @@ func (d *Driver) Define(ctx context.Context, request runtime.VMRequest) error {
 	if err != nil {
 		return err
 	}
-	text, err := xml.Marshal(definitionOf(request, diskPath, seedPath))
+	basePath := ""
+	if request.Base != "" {
+		if _, basePath, err = findBase(client, pool, request.Base); err != nil {
+			return err
+		}
+	}
+	text, err := xml.Marshal(definitionOf(request, diskPath, basePath, seedPath))
 	if err != nil {
 		return err
 	}
@@ -155,13 +171,16 @@ func (d *Driver) Define(ctx context.Context, request runtime.VMRequest) error {
 	return err
 }
 
-func definitionOf(request runtime.VMRequest, disk, seed string) createdDomain {
+func definitionOf(request runtime.VMRequest, disk, base, seed string) createdDomain {
 	intent := request.Intent
 	domain := createdDomain{
 		Kind: "kvm", Name: domainName(intent), UUID: intent.Domain(), CPUs: intent.VM.New.CPUs,
 		Memory: sizeInBytes{"b", intent.VM.New.MemoryBytes}, System: systemKind{"q35", "hvm"}, CPU: mode{"host-passthrough"},
 		OnPowerOff: "destroy", OnReboot: "restart", OnCrash: "destroy", Console: kind{"pty"}, Video: kind{"vga"},
 		Disks: []createdDisk{newDisk("disk", "qcow2", disk, "vda", "virtio"), newDisk("cdrom", "raw", seed, "sda", "sata")},
+	}
+	if base != "" {
+		domain.Disks[0].Base = backingStore{Kind: "file", Format: &kind{"qcow2"}, Source: &fileSource{base}, Base: &backingStore{}}
 	}
 	domain.Marks.VM.Definition = intent.VM.New.Definition()
 	domain.Disks[0].Driver.Discard, domain.Disks[1].ReadOnly = "unmap", &struct{}{}
@@ -208,7 +227,7 @@ func saveSeed(client *libvirt.Libvirt, pool libvirt.StoragePool, request runtime
 	if err := deleteVolume(client, pool, name); err != nil {
 		return "", err
 	}
-	volume, err := client.StorageVolCreateXML(pool, volumeXML(name, "raw", int64(len(content))), 0)
+	volume, err := client.StorageVolCreateXML(pool, volumeXML(name, "raw", int64(len(content)), "", ""), 0)
 	if err != nil {
 		return "", err
 	}

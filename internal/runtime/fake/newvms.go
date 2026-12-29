@@ -18,20 +18,51 @@ func (v *VMs) HasDisk(_ context.Context, name string) (bool, error) {
 	return v.disks[name], nil
 }
 
-// CreateDisk implements runtime.VMs.
-func (v *VMs) CreateDisk(ctx context.Context, request runtime.DiskRequest) (string, error) {
+// CreateBase implements runtime.VMs.
+func (v *VMs) CreateBase(ctx context.Context, request runtime.BaseRequest) (string, error) {
 	v.mutex.Lock()
 	if v.disks[request.Name] {
-		v.violate("the disk %s exists already", request.Name)
+		v.violate("the image %s exists already", request.Name)
 	}
 	v.disks[request.Name] = true // also a failed download leaves a file
 	v.mutex.Unlock()
-	return ImageDigest, v.call(ctx, "disk", "", func() error { return nil })
+	return ImageDigest, v.call(ctx, "base", "", func() error { return nil })
+}
+
+// UsedBases implements runtime.VMs.
+func (v *VMs) UsedBases(context.Context) (names []string, err error) {
+	v.mutex.Lock()
+	defer v.mutex.Unlock()
+	for disk, base := range v.bases {
+		if v.disks[disk] {
+			names = append(names, base)
+		}
+	}
+	return names, nil
+}
+
+// CreateDisk implements runtime.VMs.
+func (v *VMs) CreateDisk(ctx context.Context, request runtime.DiskRequest) error {
+	return v.call(ctx, "disk", "", func() error {
+		if v.disks[request.Name] {
+			v.violate("the disk %s exists already", request.Name)
+		}
+		if !v.disks[request.Base] {
+			return fmt.Errorf("%w: the image is gone", runtime.ErrRefused)
+		}
+		v.disks[request.Name], v.bases[request.Name] = true, request.Base
+		return nil
+	})
 }
 
 // DeleteDisk implements runtime.VMs.
 func (v *VMs) DeleteDisk(ctx context.Context, name string) error {
 	return v.call(ctx, "delete disk", "", func() error {
+		for disk, base := range v.bases {
+			if base == name && v.disks[disk] {
+				v.violate("the disk %s lost its image %s", disk, name)
+			}
+		}
 		delete(v.disks, name)
 		return nil
 	})
@@ -41,6 +72,9 @@ func (v *VMs) DeleteDisk(ctx context.Context, name string) error {
 func (v *VMs) Define(ctx context.Context, request runtime.VMRequest) error {
 	uuid, wanted := request.Intent.Domain(), request.Intent.VM.New
 	return v.call(ctx, "define", uuid, func() error {
+		if v.bases[request.Disk] != request.Base {
+			v.violate("the disk %s has another image than %q", request.Disk, request.Base)
+		}
 		if !v.disks[request.Disk] {
 			return fmt.Errorf("%w: the disk is gone", runtime.ErrRefused)
 		}

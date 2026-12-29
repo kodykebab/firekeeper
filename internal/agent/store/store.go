@@ -92,6 +92,13 @@ CREATE TABLE disks (
 -- preview is the stack of the preview that the agent made the directory for. Only such a volume can be deleted.
 ALTER TABLE volumes ADD COLUMN preview TEXT NOT NULL DEFAULT '';
 ALTER TABLE volumes ADD COLUMN ended INTEGER NOT NULL DEFAULT 0;
+`, `
+-- base is the image that the disk needs. An older disk holds everything itself.
+ALTER TABLE disks ADD COLUMN base TEXT NOT NULL DEFAULT '';
+CREATE TABLE bases (
+	name TEXT PRIMARY KEY,
+	sha256 TEXT NOT NULL
+) STRICT;
 `}
 
 // ErrConflict means that the controller and the agent disagree about history.

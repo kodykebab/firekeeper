@@ -68,7 +68,11 @@ func sharedProblem(intent model.Intent, all []model.Intent) string {
 func (e *Engine) callVM(ctx context.Context, intent model.Intent, decision planner.Decision) error {
 	switch decision.Action {
 	case planner.ActionCreate:
-		return e.vms.Define(ctx, runtime.VMRequest{Intent: intent, Disk: intent.DiskName()})
+		disk, _, err := e.store.Disk(ctx, intent.DiskName())
+		if err != nil {
+			return err
+		}
+		return e.vms.Define(ctx, runtime.VMRequest{Intent: intent, Disk: intent.DiskName(), Base: disk.Base})
 	case planner.ActionDelete:
 		return e.vms.Undefine(ctx, decision.Target)
 	case planner.ActionStart:
@@ -110,11 +114,21 @@ func (e *Engine) createDisk(ctx context.Context, intent model.Intent) (string, e
 			return "", err
 		}
 	}
-	// The row must be on disk before the download, so a part of an image never counts as a disk.
-	if err := e.store.SaveDisk(ctx, name, store.Disk{WorkloadID: intent.WorkloadID, Image: image}); err != nil {
+	select {
+	case e.baseTurn <- struct{}{}:
+		defer func() { <-e.baseTurn }()
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+	base, err := e.base(ctx, *intent.VM.New)
+	if err != nil {
 		return "", err
 	}
-	return e.vms.CreateDisk(ctx, runtime.DiskRequest{Name: name, Image: image, SHA256: intent.VM.New.SHA256, Bytes: intent.VM.New.DiskBytes})
+	// The row must be saved before the disk exists, so the agent never takes the disk of another tool for its own.
+	if err := e.store.SaveDisk(ctx, name, store.Disk{WorkloadID: intent.WorkloadID, Image: image, Base: base.Name}); err != nil {
+		return "", err
+	}
+	return base.SHA256, e.vms.CreateDisk(ctx, runtime.DiskRequest{Name: name, Base: base.Name, Bytes: intent.VM.New.DiskBytes})
 }
 
 // checkUnused makes sure that two VMs never have the same disk.

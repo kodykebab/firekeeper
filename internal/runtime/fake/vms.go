@@ -17,6 +17,8 @@ type VMs struct {
 	recorder
 	domains map[string]*domain
 	disks   map[string]bool
+	// bases maps a disk to the image that it needs.
+	bases map[string]string
 }
 
 type domain struct {
@@ -30,7 +32,7 @@ type domain struct {
 
 // NewVMs returns a libvirt without domains.
 func NewVMs() *VMs {
-	return &VMs{recorder: newRecorder(), domains: map[string]*domain{}, disks: map[string]bool{}}
+	return &VMs{recorder: newRecorder(), domains: map[string]*domain{}, disks: map[string]bool{}, bases: map[string]string{}}
 }
 
 // Add makes a domain of another tool with 4 GiB of memory that is shut off.

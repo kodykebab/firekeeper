@@ -36,11 +36,15 @@ func TestImageProblem(t *testing.T) {
 
 func TestDefinitionHasTheMark(t *testing.T) {
 	intent := model.Intent{WorkloadID: "f17e0000-0000-4000-8000-000000000001", Stack: "home", Name: "lab", VM: &model.VM{New: &model.NewVM{CPUs: 1}}}
-	text, err := xml.Marshal(definitionOf(runtime.VMRequest{Intent: intent}, "/disk", "/seed"))
+	text, err := xml.Marshal(definitionOf(runtime.VMRequest{Intent: intent}, "/disk", "/base", "/seed"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := `<metadata><vm xmlns="` + metadataSpace + `" definition="` + intent.VM.New.Definition() + `"></vm></metadata>`; !strings.Contains(string(text), want) {
+		t.Errorf("%s\ndoes not contain %s", text, want)
+	}
+	// Without an end of the chain, QEMU would open each file that the image names.
+	if want := `<backingStore type="file"><format type="qcow2"></format><source file="/base"></source><backingStore></backingStore></backingStore>`; !strings.Contains(string(text), want) {
 		t.Errorf("%s\ndoes not contain %s", text, want)
 	}
 }
