@@ -1,9 +1,13 @@
 package transport
 
 import (
+	"context"
 	"crypto/tls"
 	"errors"
+	"io"
 	"net"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -89,3 +93,61 @@ func TestListenRefusesPublicAddresses(t *testing.T) {
 	}
 	listener.Close()
 }
+
+// TestStalledStreams covers readers that stop while an agent sends them logs and files. The session uses the same connection.
+func TestStalledStreams(t *testing.T) {
+	keys := make([]identity.Key, 2)
+	for index := range keys {
+		var err error
+		if keys[index], err = identity.NewKey(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	security, err := keys[0].ServerTLS()
+	if err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == "/stalled" {
+			<-request.Context().Done()
+			return
+		}
+		io.Copy(io.Discard, request.Body)
+	}), security)
+	go server.ServeTLS(listener, "", "")
+	defer server.Close()
+	configuration, err := keys[1].ClientTLS(keys[0].Public())
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := NewClient(configuration, []string{listener.Addr().String()})
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	for range 8 {
+		request, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://peer/stalled", endless{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		go client.Do(request)
+	}
+	time.Sleep(300 * time.Millisecond) // the streams fill what they may
+	heartbeat, end := context.WithTimeout(ctx, 5*time.Second)
+	defer end()
+	request, err := http.NewRequestWithContext(heartbeat, http.MethodPost, "https://peer/session", strings.NewReader("a heartbeat"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal("the stalled streams block the others:", err)
+	}
+	response.Body.Close()
+}
+
+type endless struct{}
+
+func (endless) Read(buffer []byte) (int, error) { return len(buffer), nil }

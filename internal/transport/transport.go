@@ -77,7 +77,11 @@ func NewServer(handler http.Handler, configuration *tls.Config) *http.Server {
 	server := &http.Server{
 		Handler: handler, TLSConfig: configuration, Protocols: new(http.Protocols),
 		ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10,
-		HTTP2: &http.HTTP2Config{SendPingTimeout: PingInterval, PingTimeout: pingTimeout},
+		HTTP2: &http.HTTP2Config{
+			SendPingTimeout: PingInterval, PingTimeout: pingTimeout,
+			// By default, one stream whose data nobody takes fills the buffer of its connection and stops the session.
+			MaxReceiveBufferPerStream: 256 << 10, MaxReceiveBufferPerConnection: 4<<20 - 1,
+		},
 	}
 	server.Protocols.SetHTTP2(true)
 	return server
