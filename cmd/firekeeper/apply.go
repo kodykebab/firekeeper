@@ -81,6 +81,10 @@ func printPlan(plan *pb.PlanResponse) (changes bool) {
 			changes = true
 			fmt.Println("  update   the backups of the stack")
 		}
+		if stack.GetChangesLinks() {
+			changes = true
+			fmt.Println("  update   the links of the stack")
+		}
 		for _, warning := range stack.GetWarnings() {
 			fmt.Println("  warning:", warning)
 		}
@@ -135,7 +139,7 @@ func (c *client) apply(ctx context.Context, text string, pull, yes bool, waiting
 		return err
 	}
 	if changes && len(jobs) == 0 {
-		fmt.Println("Saved.") // only the backups changed, which needs no job
+		fmt.Println("Saved.") // only the backups or the links changed, which needs no job
 		return nil
 	}
 	return c.finish(ctx, jobs, waiting)

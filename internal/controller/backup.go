@@ -150,7 +150,7 @@ func (c *Controller) stackBackup(tx *store.Tx, stack store.Stack, node store.Nod
 }
 
 func exportStack(stack store.Stack, node store.Node, workloads []store.Workload) (string, error) {
-	exported := manifest.Stack{Name: stack.Name, Node: node.Name, Volumes: stack.Volumes, Backup: stack.Backup}
+	exported := manifest.Stack{Name: stack.Name, Node: node.Name, Volumes: stack.Volumes, Backup: stack.Backup, Links: stack.Links}
 	for _, workload := range workloads {
 		if workload.Intent.Desired != model.DesiredRemoved {
 			exported.Workloads = append(exported.Workloads, manifest.Workload{Intent: workload.Intent, StateSet: workload.Intent.Desired == model.DesiredStopped})

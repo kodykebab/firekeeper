@@ -34,6 +34,7 @@ type Containers struct {
 	// copies holds the volumes of each copy by its workload.
 	copies       map[string][]model.Volume
 	brokenCopies map[string]int // starts that fail
+	links        []runtime.Link
 
 	// IgnoreStop makes containers of these workloads ignore the stop signal.
 	IgnoreStop map[string]bool

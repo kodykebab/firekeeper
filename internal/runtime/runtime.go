@@ -49,6 +49,8 @@ type Containers interface {
 	Build(ctx context.Context, request BuildRequest) (digest string, err error)
 	// RunHelper runs a command of the agent in a container of its own until it ends. The end of the context also ends it.
 	RunHelper(ctx context.Context, request HelperRequest) error
+	// KeepLinks makes the helper containers match the links, and connects the running containers of their stacks to them.
+	KeepLinks(ctx context.Context, links []Link) error
 	// StartCopy starts a second container of a workload, without its ports. All copies of a stack share a network that
 	// leads nowhere. List leaves them out.
 	StartCopy(ctx context.Context, request CreateRequest) (id string, err error)
@@ -58,6 +60,17 @@ type Containers interface {
 	RemoveCopies(ctx context.Context) error
 	// Watch calls changed after each runtime event, until the stream breaks.
 	Watch(ctx context.Context, changed func()) error
+}
+
+// LinkSocket is the name of the socket of the agent in the directory of a link.
+const LinkSocket = "agent.sock"
+
+// Link is a name in the network of a stack. Each connection to it goes to the socket in the directory.
+type Link struct {
+	Stack     string
+	Name      string
+	Port      uint16
+	Directory string
 }
 
 // HelperRequest is a command of the agent that needs the rights of the runtime on some directories.

@@ -310,6 +310,27 @@ message Routing {
   repeated RouteTarget targets = 2;
   // Opens the Cloudflare Tunnel. Empty without one. Only the router gets it.
   string tunnel_token = 3 [debug_redact = true];
+  // The links of the stacks on this node.
+  repeated LinkTarget links = 4;
+  // The nodes whose stacks link to a workload of this node.
+  repeated LinkSource link_sources = 5;
+}
+
+message LinkTarget {
+  string stack = 1;
+  string name = 2;
+  uint32 port = 3;
+  string workload_id = 4;
+  bytes node_key = 5;
+  repeated string addresses = 6;
+  // Set when the host of the workload can sleep.
+  NetworkCard network_card = 7;
+}
+
+message LinkSource {
+  bytes node_key = 1;
+  string workload_id = 2;
+  uint32 port = 3;
 }
 
 message RouteTarget {

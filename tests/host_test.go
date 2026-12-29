@@ -2,6 +2,7 @@ package tests
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"math/rand/v2"
@@ -108,7 +109,7 @@ func (h *host) clean() {
 	h.kill()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if err := h.runtime.RemoveCopies(ctx); err != nil {
+	if err := errors.Join(h.runtime.RemoveCopies(ctx), h.runtime.KeepLinks(ctx, nil)); err != nil {
 		h.Error(err)
 	}
 	for _, instance := range h.instances() {

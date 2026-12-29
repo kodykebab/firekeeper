@@ -235,4 +235,14 @@ CREATE TABLE catalogs (
 	tried_at INTEGER NOT NULL,
 	problem TEXT NOT NULL DEFAULT ''
 ) STRICT;
+`, `
+-- the names that a stack gives to workloads of other stacks. A target can be absent.
+CREATE TABLE links (
+	stack TEXT NOT NULL REFERENCES stacks ON DELETE CASCADE,
+	name TEXT NOT NULL,
+	target_stack TEXT NOT NULL,
+	target_workload TEXT NOT NULL,
+	port INTEGER NOT NULL,
+	PRIMARY KEY (stack, name)
+) STRICT;
 `}

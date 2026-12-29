@@ -34,6 +34,8 @@ type Handlers struct {
 	Backup func(node identity.PublicKey, repository string) (http.Handler, error)
 	// Route connects the router to the port of a route, or says why it may not.
 	Route func(ctx context.Context, router identity.PublicKey, workloadID string) (net.Conn, error)
+	// Link connects a stack of another node to a port, or says why it may not.
+	Link func(ctx context.Context, node identity.PublicKey, workloadID string, port uint16) (net.Conn, error)
 	// Awake wakes a managed container and keeps it awake until done runs.
 	Awake func(ctx context.Context, workloadID string) (containerID string, done func(), err error)
 	// Exec runs a command in that container and never on the host. The end of the context ends the command.
@@ -72,7 +74,7 @@ func NewServer(key identity.Key, log *slog.Logger, handlers Handlers) (*Server, 
 	if err != nil {
 		return nil, err
 	}
-	security.NextProtos = []string{protocol, moveProtocol, registryProtocol, backupProtocol, routeProtocol, shellProtocol}
+	security.NextProtos = []string{protocol, moveProtocol, registryProtocol, backupProtocol, routeProtocol, linkProtocol, shellProtocol}
 	return &Server{
 		Handlers: handlers, security: security, log: log,
 		slots: make(chan struct{}, maximumTunnels), open: map[string]openTunnel{}, used: map[string]time.Time{},
@@ -160,7 +162,7 @@ func (s *Server) handle(ctx context.Context, socket net.Conn) {
 		return // the controller moved, a node ended its use of the images or the backups, or a shell ended
 	}
 	if session.ID == "" {
-		// The router has no ticket that the controller can take back.
+		// The router and a link have no ticket that the controller can take back.
 		socket.SetDeadline(time.Time{})
 		defer context.AfterFunc(ctx, func() { workload.Close() })()
 		Join(connection, workload)
@@ -180,7 +182,7 @@ func (s *Server) handle(ctx context.Context, socket net.Conn) {
 }
 
 // accept checks the ticket and connects to the workload. It tells the device about a refusal. The connection of
-// the router has no session.
+// the router and of a link has no session.
 func (s *Server) accept(server context.Context, connection *tls.Conn) (Session, net.Conn, error) {
 	ctx, cancel := context.WithTimeout(server, openTimeout)
 	defer cancel()
@@ -202,6 +204,9 @@ func (s *Server) accept(server context.Context, connection *tls.Conn) (Session, 
 		return Session{}, nil, s.serveShell(server, connection, device)
 	case routeProtocol:
 		workload, err := s.acceptRoute(server, connection, device)
+		return Session{}, workload, err
+	case linkProtocol:
+		workload, err := s.acceptLink(server, connection, device)
 		return Session{}, workload, err
 	}
 	var signed identity.SignedTicket

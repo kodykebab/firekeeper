@@ -161,6 +161,7 @@ func (s *session) handle(ctx context.Context, message *pb.SessionResponse) error
 	case *pb.SessionResponse_ImageRegistry:
 		return s.saveImageRegistry(ctx, content.ImageRegistry)
 	case *pb.SessionResponse_Routing:
+		defer s.links.notify()
 		return s.routes.save(ctx, content.Routing)
 	case *pb.SessionResponse_BackupPlan:
 		return s.backups.save(ctx, content.BackupPlan)

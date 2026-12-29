@@ -52,7 +52,7 @@ func (c *Controller) changeWithContent(ctx context.Context, request changeReques
 			}
 		}
 		if len(nodeIDs) > 0 {
-			nodeIDs, err = withRouter(tx, nodeIDs)
+			nodeIDs, err = withRouting(tx, nodeIDs)
 		}
 		return err
 	})

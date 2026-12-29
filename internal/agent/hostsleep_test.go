@@ -57,7 +57,7 @@ func TestRouterWakesHost(t *testing.T) {
 		})
 		return nil
 	}}
-	target := model.RouteTarget{WorkloadID: "w1", NodeKey: hostKey.Public(), Addresses: []string{address}}
+	target := model.RouteTarget{WorkloadPlace: model.WorkloadPlace{WorkloadID: "w1", NodeKey: hostKey.Public(), Addresses: []string{address}}}
 	if _, err := r.dial(t.Context(), target); err == nil {
 		t.Fatal("a host that may not sleep was woken")
 	}

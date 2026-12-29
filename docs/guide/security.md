@@ -68,7 +68,7 @@ A [message about a failure](messages.md) contains the names of nodes, stacks and
 - The runtime of each node gets the images of `fk deploy` on port 7445 of the loopback address. The port needs a password that only the agent knows. It changes with each start of the agent.
 - A container with `build` or `route`, and each container in the stack of a public app, cannot [connect to your local network](manifest.md#network), unless the manifest says `lan: true`. All other containers can.
 - The isolation covers private addresses. A device with a public address in your home network stays reachable, as any address on the internet.
-- An isolated app reaches the other containers of its stack. In the stack of a public app, these containers are isolated too. In a private stack, a container without `build` and `route`, such as a database, can reach your LAN. A person who controls the app and then the database gets that far.
+- An isolated app reaches the other containers of its stack, and the port of each [link](manifest.md#links). In a stack with a public app, link only to what this app needs. In the stack of a public app, these containers are isolated too. In a private stack, a container without `build` and `route`, such as a database, can reach your LAN. A person who controls the app and then the database gets that far.
 - With Docker, the isolation is a set of firewall rules. The agent loads them before each start of an isolated container and again every 30 seconds. With rootless Podman, the container has no route to these addresses. Start isolated containers only through Firekeeper: `podman start` on the host leaves the routes open.
 
 ## Releases

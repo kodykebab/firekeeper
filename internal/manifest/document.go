@@ -18,6 +18,7 @@ type document struct {
 	Node       string              `yaml:"node,omitempty"`
 	Volumes    map[string]volume   `yaml:"volumes,omitempty"`
 	Backup     *backup             `yaml:"backup,omitempty"`
+	Links      map[string]link     `yaml:"links,omitempty"`
 	Workloads  map[string]workload `yaml:"workloads"`
 }
 

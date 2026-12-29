@@ -63,6 +63,9 @@ func (d document) stack() (Stack, error) {
 	if stack.Backup, err = d.backupPolicy(); err != nil {
 		return Stack{}, err
 	}
+	if stack.Links, err = d.links(); err != nil {
+		return Stack{}, err
+	}
 	if err := d.checkCycles(); err != nil {
 		return Stack{}, err
 	}

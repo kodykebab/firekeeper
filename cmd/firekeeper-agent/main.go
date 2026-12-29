@@ -57,6 +57,13 @@ func main() {
 		}
 		return
 	}
+	if flag.Arg(0) == container.LinkCommand && flag.NArg() == 2 {
+		if err := container.RunLink(ctx, flag.Arg(1)); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := command(ctx, *path, flag.Args()); err != nil {
 		fmt.Fprintln(os.Stderr, "firekeeper-agent:", err)
 		os.Exit(1)

@@ -84,13 +84,7 @@ func (r *routes) publicAddresses(ctx context.Context) []string {
 }
 
 func (r *routes) save(ctx context.Context, message *pb.Routing) error {
-	routing := model.Routing{RouterKey: message.GetRouterKey(), TunnelToken: message.GetTunnelToken()}
-	for _, target := range message.GetTargets() {
-		routing.Targets = append(routing.Targets, model.RouteTarget{
-			Host: target.GetHost(), PublicPort: uint16(target.GetPublicPort()), PublicHost: target.GetPublicHost(), WorkloadID: target.GetWorkloadId(), NodeKey: target.GetNodeKey(), Addresses: target.GetAddresses(),
-			NetworkCard: wire.ToNetworkCard(target.GetNetworkCard()),
-		})
-	}
+	routing := wire.ToRouting(message)
 	if err := r.store.SaveRouting(ctx, routing); err != nil {
 		return err
 	}
@@ -207,23 +201,28 @@ func listenSocket(ctx context.Context, path string) (net.Listener, error) {
 
 // dial connects the router to a workload of any node.
 func (r *routes) dial(ctx context.Context, target model.RouteTarget) (net.Conn, error) {
+	return r.dialPort(ctx, target.WorkloadPlace, 0)
+}
+
+// dialPort connects to a port of a workload of any node. Zero is the port of the route.
+func (r *routes) dialPort(ctx context.Context, target model.WorkloadPlace, port uint16) (net.Conn, error) {
 	if r.key.Public().Equal(target.NodeKey) {
 		ctx, cancel := context.WithTimeout(ctx, tunnel.WakeTimeout)
 		defer cancel()
-		connection, err := r.engine.DialRoute(ctx, target.WorkloadID)
+		connection, err := r.dialHere(ctx, target.WorkloadID, port)
 		if err != nil {
 			return nil, errors.Join(router.ErrNotReady, err)
 		}
 		return connection, nil
 	}
 	if target.NetworkCard.IsZero() {
-		return r.open(ctx, target)
+		return r.open(ctx, target, port)
 	}
 	ctx, cancel := context.WithTimeout(ctx, hostWakeTimeout)
 	defer cancel()
 	go r.keepWaking(ctx, target.NetworkCard)
 	for {
-		connection, err := r.open(ctx, target)
+		connection, err := r.open(ctx, target, port)
 		if err == nil || errors.Is(err, router.ErrNotReady) || ctx.Err() != nil {
 			return connection, err
 		}
@@ -234,8 +233,20 @@ func (r *routes) dial(ctx context.Context, target model.RouteTarget) (net.Conn, 
 	}
 }
 
-func (r *routes) open(ctx context.Context, target model.RouteTarget) (net.Conn, error) {
-	connection, err := tunnel.OpenRoute(ctx, r.key, tunnel.Node{Key: target.NodeKey, Addresses: target.Addresses}, target.WorkloadID)
+func (r *routes) dialHere(ctx context.Context, workloadID string, port uint16) (net.Conn, error) {
+	if port == 0 {
+		return r.engine.DialRoute(ctx, workloadID)
+	}
+	return r.engine.Dial(ctx, workloadID, port)
+}
+
+func (r *routes) open(ctx context.Context, target model.WorkloadPlace, port uint16) (connection net.Conn, err error) {
+	node := tunnel.Node{Key: target.NodeKey, Addresses: target.Addresses}
+	if port == 0 {
+		connection, err = tunnel.OpenRoute(ctx, r.key, node, target.WorkloadID)
+	} else {
+		connection, err = tunnel.OpenLink(ctx, r.key, node, target.WorkloadID, port)
+	}
 	if errors.Is(err, tunnel.ErrRefused) {
 		return nil, errors.Join(router.ErrNotReady, err)
 	}

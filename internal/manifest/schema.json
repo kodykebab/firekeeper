@@ -14,6 +14,12 @@
       "propertyNames": { "$ref": "#/$defs/name" },
       "additionalProperties": { "$ref": "#/$defs/volume" }
     },
+    "links": {
+      "type": "object",
+      "description": "Names for workloads of other stacks. The containers of this stack connect to them.",
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": { "$ref": "#/$defs/link" }
+    },
     "backup": {
       "type": "object",
       "additionalProperties": false,
@@ -58,6 +64,15 @@
       "properties": {
         "directory": { "$ref": "#/$defs/path" },
         "filesystem": { "type": "string", "pattern": "^[0-9a-fA-F-]{4,36}$", "description": "The UUID of the filesystem that holds the directory." }
+      }
+    },
+    "link": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workload", "port"],
+      "properties": {
+        "workload": { "type": "string", "pattern": "^[a-z0-9-]{1,32}/[a-z0-9-]{1,32}$", "description": "The target, such as shop/postgres." },
+        "port": { "$ref": "#/$defs/port" }
       }
     },
     "workload": {

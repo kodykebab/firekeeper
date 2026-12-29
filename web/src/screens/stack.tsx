@@ -42,6 +42,21 @@ export function StackScreen() {
                 ]}
               />
             </Section>
+            {stack.links.length > 0 && (
+              <Section title="Links">
+                <Rows
+                  label="Links"
+                  rows={stack.links}
+                  id={(link) => link.name}
+                  empty=""
+                  columns={[
+                    { title: "Name in this stack", cell: (link) => <code>{`${link.name}:${link.port}`}</code> },
+                    { title: "Leads to", cell: (link) => (link.problem ? link.workload : <Link to={`/stacks/${link.workload.split("/")[0]}`}>{link.workload}</Link>) },
+                    { title: "Problem", cell: (link) => link.problem },
+                  ]}
+                />
+              </Section>
+            )}
             <Section
               title="Details"
               action={

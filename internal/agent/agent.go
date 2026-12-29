@@ -65,6 +65,7 @@ type Agent struct {
 	access     *access
 	images     *images
 	routes     *routes
+	links      *links
 	backups    *backups
 	// building holds a token while a build runs.
 	building chan struct{}
@@ -230,6 +231,7 @@ func Run(ctx context.Context, options Options) error {
 	if agent.routes, err = newRoutes(options, key, database, agent.engine); err != nil {
 		return err
 	}
+	agent.links = newLinks(options, containers, agent.routes, database)
 	agent.backups = &backups{
 		store: database, engine: agent.engine, containers: containers, key: key, directory: options.Directory, volumeDirectory: options.VolumeDirectory, snapshots: agent.snapshots,
 		log: options.Log, checkVolume: volumes.problem, ensureVolume: volumes.ensure, filesystem: options.Filesystem, changed: agent.publish, due: make(chan struct{}, 1),
@@ -238,7 +240,7 @@ func Run(ctx context.Context, options Options) error {
 		return err
 	}
 	server, err := tunnel.NewServer(key, options.Log, tunnel.Handlers{
-		Controller: controllerKey, Dial: agent.engine.Dial, Moved: agent.move, Registry: agent.images.forNode, Backup: agent.backups.forNode, Route: agent.routes.accept, Awake: agent.engine.Awake, Exec: containers.Exec,
+		Controller: controllerKey, Dial: agent.engine.Dial, Moved: agent.move, Registry: agent.images.forNode, Backup: agent.backups.forNode, Route: agent.routes.accept, Link: agent.links.accept, Awake: agent.engine.Awake, Exec: containers.Exec,
 	})
 	if err != nil {
 		return err
@@ -264,6 +266,7 @@ func (a *Agent) run(ctx context.Context, watchHost func(context.Context, logind.
 	workers.Go(func() { a.observer.Run(ctx) })
 	workers.Go(func() { a.images.serve(ctx) })
 	workers.Go(func() { a.routes.serve(ctx) })
+	workers.Go(func() { a.links.run(ctx) })
 	workers.Go(func() { a.backups.run(ctx) })
 	if watchHost != nil {
 		workers.Go(func() { watchHost(ctx, &power{Agent: a}) })

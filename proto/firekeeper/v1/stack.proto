@@ -51,6 +51,8 @@ message StackPlan {
   bool changes_backup = 6;
   // Why Firekeeper chose this node for a new stack. Empty when the manifest names the node, or when the stack exists.
   string placement = 7;
+  // The manifest changes the links of the stack. This needs no job.
+  bool changes_links = 8;
 }
 
 message PlanRequest {
@@ -99,6 +101,17 @@ message Stack {
   repeated Volume volumes = 5;
   // The last move to another node. Not set when the stack never moved.
   Move move = 6;
+  repeated Link links = 7;
+}
+
+// Link gives a workload of another stack a name in the network of this stack.
+message Link {
+  string name = 1;
+  // The target, such as "shop/postgres".
+  string workload = 2;
+  uint32 port = 3;
+  // Why the link leads nowhere, or empty.
+  string problem = 4;
 }
 
 enum MoveState {

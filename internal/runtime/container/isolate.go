@@ -82,26 +82,38 @@ func (d *Driver) joinStack(ctx context.Context, details container.InspectRespons
 	alone := !slices.ContainsFunc(members, func(member container.Summary) bool {
 		return member.Labels[labelName] != details.Config.Labels[labelName]
 	})
-	if !isolated || alone {
-		return nil
-	}
-	name := stackNetwork(stack)
-	if err := d.ensureNetwork(ctx, name, true); err != nil {
+	linked, err := d.hasLinks(ctx, stack)
+	if err != nil {
 		return err
 	}
+	if !linked && (!isolated || alone) {
+		return nil
+	}
+	if err := d.ensureNetwork(ctx, stackNetwork(stack), true); err != nil {
+		return err
+	}
+	if err := d.connect(ctx, stack, details.ID, details.Config.Labels[labelName]); err != nil {
+		return err
+	}
+	return d.connectRunning(ctx, stack, members)
+}
+
+// connectRunning connects the running containers of a stack to its network, which exists. The caller holds the lock of the
+// networks.
+func (d *Driver) connectRunning(ctx context.Context, stack string, members []container.Summary) error {
 	for _, member := range members {
-		if member.ID != details.ID && member.State != container.StateRunning {
+		if member.State != container.StateRunning {
 			continue
 		}
-		_, workload, _ := strings.Cut(member.Labels[labelName], "/")
-		if err := d.connect(ctx, name, member.ID, workload); err != nil {
-			return fmt.Errorf("connect %s to the network of its stack: %w", member.Labels[labelName], err)
+		if err := d.connect(ctx, stack, member.ID, member.Labels[labelName]); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
-func (d *Driver) connect(ctx context.Context, name, id, workload string) error {
+func (d *Driver) connect(ctx context.Context, stack, id, label string) error {
+	name, workload := stackNetwork(stack), strings.TrimPrefix(label, stack+"/")
 	result, err := d.client.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
 	if err != nil {
 		return err
@@ -112,7 +124,10 @@ func (d *Driver) connect(ctx context.Context, name, id, workload string) error {
 	_, err = d.client.NetworkConnect(ctx, name, client.NetworkConnectOptions{
 		Container: id, EndpointConfig: &network.EndpointSettings{Aliases: []string{workload}},
 	})
-	return err
+	if err != nil {
+		return fmt.Errorf("connect %s to the network of its stack: %w", label, err)
+	}
+	return nil
 }
 
 func (d *Driver) stackMembers(ctx context.Context, stack string) ([]container.Summary, error) {
@@ -126,7 +141,7 @@ func (d *Driver) stackMembers(ctx context.Context, stack string) ([]container.Su
 	}), nil
 }
 
-// removeNetworks removes the networks of a stack that has no container any more. The caller holds the lock of the networks.
+// removeNetworks removes the networks of a stack that has no container and no link any more. The caller holds the lock of the networks.
 func (d *Driver) removeNetworks(ctx context.Context, stack string) error {
 	own, err := d.ownNetworks(ctx)
 	if err != nil {
@@ -137,6 +152,9 @@ func (d *Driver) removeNetworks(ctx context.Context, stack string) error {
 		return nil
 	}
 	if members, err := d.stackMembers(ctx, stack); err != nil || len(members) > 0 {
+		return err
+	}
+	if linked, err := d.hasLinks(ctx, stack); err != nil || linked {
 		return err
 	}
 	for _, name := range own {

@@ -26,6 +26,12 @@ func Export(stack Stack) ([]byte, error) {
 		file.Workloads[entry.Intent.Name] = exportWorkload(entry)
 	}
 	file.exportBackup(stack.Backup)
+	for _, entry := range stack.Links {
+		if file.Links == nil {
+			file.Links = map[string]link{}
+		}
+		file.Links[entry.Name] = link{Workload: entry.Stack + "/" + entry.Workload, Port: entry.Port}
+	}
 	var output bytes.Buffer
 	encoder := yaml.NewEncoder(&output)
 	encoder.SetIndent(2)

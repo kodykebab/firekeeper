@@ -25,22 +25,36 @@ func routerNode(nodes []store.Node) *store.Node {
 	return router
 }
 
-// withRouter adds the router, because a change of any node can change a route.
-func withRouter(tx *store.Tx, nodeIDs []string) ([]string, error) {
+// withRouting adds the nodes whose routing a change of another node can change. Links can connect any two nodes.
+func withRouting(tx *store.Tx, nodeIDs []string) ([]string, error) {
 	nodes, err := tx.Nodes()
+	if err != nil {
+		return nil, err
+	}
+	links, err := tx.Links()
+	if len(links) > 0 {
+		nodeIDs = nil
+		for _, node := range nodes {
+			nodeIDs = append(nodeIDs, node.ID)
+		}
+		return nodeIDs, err
+	}
 	if router := routerNode(nodes); router != nil && !slices.Contains(nodeIDs, router.ID) {
 		return append(nodeIDs, router.ID), err
 	}
 	return nodeIDs, err
 }
 
-// routingFor tells a node which router may connect to it, and the router where the workloads are.
+// routingFor tells a node about its links and which router may connect to it, and the router where the workloads are.
 func (c *Controller) routingFor(tx *store.Tx, nodeID string) (*pb.Routing, error) {
 	nodes, err := tx.Nodes()
 	if err != nil {
 		return nil, err
 	}
 	message := &pb.Routing{}
+	if err := addLinks(tx, message, nodes, nodeID); err != nil {
+		return nil, err
+	}
 	router := routerNode(nodes)
 	if router == nil {
 		return message, nil

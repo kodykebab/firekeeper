@@ -54,16 +54,16 @@ type Routing struct {
 	Targets []RouteTarget `json:"targets,omitempty"`
 	// TunnelToken lets cloudflared on the router node open the Cloudflare Tunnel. Only the router gets it.
 	TunnelToken string `json:"tunnel_token,omitempty"`
+	// Links has the links of the stacks on this node.
+	Links []LinkTarget `json:"links,omitempty"`
+	// LinkSources has the nodes whose stacks link to a workload of this node.
+	LinkSources []LinkSource `json:"link_sources,omitempty"`
 }
 
 // RouteTarget says where the router finds a workload.
 type RouteTarget struct {
-	Host       string   `json:"host"`
-	PublicPort uint16   `json:"public_port,omitempty"`
-	PublicHost string   `json:"public_host,omitempty"`
-	WorkloadID string   `json:"workload_id"`
-	NodeKey    []byte   `json:"node_key"`
-	Addresses  []string `json:"addresses"`
-	// NetworkCard is set when the host can sleep. The router then wakes it.
-	NetworkCard NetworkCard `json:"network_card,omitzero"`
+	Host       string `json:"host"`
+	PublicPort uint16 `json:"public_port,omitempty"`
+	PublicHost string `json:"public_host,omitempty"`
+	WorkloadPlace
 }

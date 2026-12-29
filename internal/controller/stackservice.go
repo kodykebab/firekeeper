@@ -43,7 +43,7 @@ func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.App
 		return nil, err
 	}
 	response := &pb.ApplyResponse{}
-	backupsChanged := false
+	everyNode := false
 	err = s.change(ctx, request.Msg, response, func(tx *store.Tx) (nodeIDs []string, err error) {
 		for _, stack := range stacks {
 			if stack.Node == "" {
@@ -53,7 +53,7 @@ func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.App
 			if err != nil {
 				return nil, err
 			}
-			if err := s.allowApply(ctx, plan); err != nil {
+			if err := s.allowApply(ctx, tx, plan); err != nil {
 				return nil, err
 			}
 			if plan.revision != request.Msg.GetRevisions()[plan.name] {
@@ -63,8 +63,8 @@ func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.App
 			if err != nil {
 				return nil, err
 			}
+			everyNode = everyNode || plan.linksChanged || plan.backupChanged
 			if plan.backupChanged {
-				backupsChanged = true
 				if plan.backup != nil {
 					if err := s.addBackupRepository(tx, plan.name, plan.backup.Target); err != nil {
 						return nil, err
@@ -81,14 +81,14 @@ func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.App
 		}
 		return nodeIDs, nil
 	})
-	if err == nil && backupsChanged {
-		s.fleet.allIntentsChanged() // the node with the target needs its new plan too
+	if err == nil && everyNode {
+		s.fleet.allIntentsChanged() // the node with the backup target or the target of a link must know it too
 	}
 	return connect.NewResponse(response), err
 }
 
 // allowApply needs rights on the node for a new stack, because the stack chooses its directories.
-func (s stackService) allowApply(ctx context.Context, plan stackPlan) error {
+func (s stackService) allowApply(ctx context.Context, tx *store.Tx, plan stackPlan) error {
 	stack := plan.name
 	// A person with rights on one stack must not reach the other containers of the node.
 	if plan.revision == 0 || slices.ContainsFunc(plan.changes, plannedChange.takesOver) {
@@ -96,6 +96,11 @@ func (s stackService) allowApply(ctx context.Context, plan stackPlan) error {
 	}
 	if err := callerOf(ctx).require(store.RoleAdmin, plan.node.ID, stack); err != nil {
 		return err
+	}
+	if plan.linksChanged {
+		if err := plan.allowLinks(ctx, tx); err != nil {
+			return err
+		}
 	}
 	return s.checkHold(plan.node)
 }
@@ -191,6 +196,9 @@ func (s stackService) view(ctx context.Context, tx *store.Tx, name string) (*pb.
 	}
 	for _, workload := range workloads {
 		view.Workloads = append(view.Workloads, s.workloadView(node, workload, facts))
+	}
+	if view.Links, err = linkViews(tx, stack.Links); err != nil {
+		return nil, err
 	}
 	view.Move, err = moveView(tx, name)
 	return view, err

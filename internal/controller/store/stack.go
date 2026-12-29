@@ -18,6 +18,7 @@ type Stack struct {
 	Volumes  []model.Volume
 	// Backup is nil for a stack without backups.
 	Backup *model.BackupPolicy
+	Links  []model.Link
 }
 
 // Workload is one saved intent with the last observation.
@@ -38,6 +39,9 @@ func (t *Tx) Stack(name string) (Stack, error) {
 		return Stack{}, found(err)
 	}
 	if stack.Backup, err = t.backupPolicy(name); err != nil {
+		return Stack{}, err
+	}
+	if stack.Links, err = t.stackLinks(name); err != nil {
 		return Stack{}, err
 	}
 	rows, err := t.tx.Query("SELECT name, directory, filesystem_uuid, managed FROM volumes WHERE stack = ? ORDER BY name", name)
@@ -70,7 +74,7 @@ func (t *Tx) SaveStack(stack Stack, expected uint64) error {
 	} else if err := t.exec(ErrVersion, "UPDATE stacks SET revision = revision + 1, node_id = ? WHERE name = ? AND revision = ?", stack.NodeID, stack.Name, expected); err != nil {
 		return err
 	}
-	if err := t.saveBackupPolicy(stack.Name, stack.Backup); err != nil {
+	if err := errors.Join(t.saveBackupPolicy(stack.Name, stack.Backup), t.saveLinks(stack.Name, stack.Links)); err != nil {
 		return err
 	}
 	if _, err := t.tx.Exec("DELETE FROM volumes WHERE stack = ?", stack.Name); err != nil {

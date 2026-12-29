@@ -148,6 +148,36 @@ func ToNetworkCard(message *pb.NetworkCard) model.NetworkCard {
 	return model.NetworkCard{Address: message.GetAddress(), Network: network}
 }
 
+// ToRouting converts what a node knows about the router and the links.
+func ToRouting(message *pb.Routing) model.Routing {
+	routing := model.Routing{RouterKey: message.GetRouterKey(), TunnelToken: message.GetTunnelToken()}
+	for _, target := range message.GetTargets() {
+		routing.Targets = append(routing.Targets, model.RouteTarget{
+			Host: target.GetHost(), PublicPort: uint16(target.GetPublicPort()), PublicHost: target.GetPublicHost(), WorkloadPlace: toWorkloadPlace(target),
+		})
+	}
+	for _, target := range message.GetLinks() {
+		routing.Links = append(routing.Links, model.LinkTarget{
+			Stack: target.GetStack(), Name: target.GetName(), Port: uint16(target.GetPort()), WorkloadPlace: toWorkloadPlace(target),
+		})
+	}
+	for _, source := range message.GetLinkSources() {
+		routing.LinkSources = append(routing.LinkSources, model.LinkSource{NodeKey: source.GetNodeKey(), WorkloadID: source.GetWorkloadId(), Port: uint16(source.GetPort())})
+	}
+	return routing
+}
+
+func toWorkloadPlace(target interface {
+	GetWorkloadId() string
+	GetNodeKey() []byte
+	GetAddresses() []string
+	GetNetworkCard() *pb.NetworkCard
+}) model.WorkloadPlace {
+	return model.WorkloadPlace{
+		WorkloadID: target.GetWorkloadId(), NodeKey: target.GetNodeKey(), Addresses: target.GetAddresses(), NetworkCard: ToNetworkCard(target.GetNetworkCard()),
+	}
+}
+
 // FromDiscovered converts a workload that Firekeeper does not manage.
 func FromDiscovered(workload model.Discovered) *pb.Discovered {
 	return &pb.Discovered{

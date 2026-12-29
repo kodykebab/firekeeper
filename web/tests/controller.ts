@@ -117,6 +117,7 @@ export function clusterIn(condition: Condition): FakeController {
   const stack = {
     name: "notes", node: "arch", revision: 3n, workloads,
     volumes: [{ name: "notes-db", directory: "/srv/firekeeper/notes-db", filesystemUuid: "3f1c0b52-6a1e-4a6e-9f0e-0d9c5f1b7a11" }],
+    links: [{ name: "search", workload: "tools/meilisearch", port: 7700 }, { name: "mail", workload: "office/smtp", port: 25, problem: "this workload does not exist" }],
     move: blocked
       ? { from: "arch", to: "attic", state: MoveState.FAILED, error: "the data did not arrive: the node attic is offline. The stack is back on arch" }
       : { from: "attic", to: "arch", state: stale ? MoveState.COPYING : MoveState.SUCCEEDED, oldDirectories: stale ? [] : ["/srv/old/notes-db"] },

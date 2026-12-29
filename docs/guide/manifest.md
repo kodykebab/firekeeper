@@ -14,6 +14,7 @@ The [JSON Schema](../../internal/manifest/schema.json) covers the same format. A
 | `node` | No | The node that runs the stack. Without it, [Firekeeper chooses one](#automatic-choice-of-the-node). Only [`fk move`](move.md) changes it later. |
 | `volumes` | No | Directories on the node, by name |
 | `backup` | No | [A copy of the volumes](#backups) every night |
+| `links` | No | [Names for workloads of other stacks](#links) |
 | `workloads` | Yes | Containers and VMs, by name |
 
 ### Automatic choice of the node
@@ -158,6 +159,30 @@ workloads:
 ```
 
 These connections need no `ports`. An isolated container has no IPv6. It can still ask the name servers of the node.
+
+### Links
+
+A link gives a workload of another stack a name in this stack, also when it runs on another node:
+
+```yaml
+name: notes
+links:
+  shop-db: { workload: shop/postgres, port: 5432 }
+workloads:
+  web:
+    container: { image: ghcr.io/example/notes:1.4, memory: 256Mi, env: { DATABASE_HOST: shop-db } }
+```
+
+Each container of the stack then connects to `shop-db:5432`. The other workload needs no `ports`, and an isolated container can use a link too. Between two nodes, the connection is encrypted and uses TCP port 7444 of the other node.
+
+- The link wakes a [sleeping workload](#idle-workloads) and a [sleeping host](host-sleep.md). An open connection keeps the workload awake.
+- It follows the workload to another node after a [move](move.md), and works without the controller.
+- A change of the links restarts no container. An app that starts for the first time together with its link can need a second attempt to connect.
+- A link carries TCP only. The containers of the stack that use it must be ones that Firekeeper created, not VMs or [existing containers](#existing-containers). The other workload can be any of them.
+- `fk apply` needs the operator role for the other stack, as `fk forward` does.
+- Each link runs one small helper container, which can use up to 64 MiB of memory.
+
+The [weekly check of the backups](backup.md#3-check-that-a-backup-works) starts the apps without their links. Set `check: false` for a stack whose apps do not start without them.
 
 ## VMs
 

@@ -2577,7 +2577,11 @@ type Routing struct {
 	// Only the router gets them.
 	Targets []*RouteTarget `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
 	// Opens the Cloudflare Tunnel. Empty without one. Only the router gets it.
-	TunnelToken   string `protobuf:"bytes,3,opt,name=tunnel_token,json=tunnelToken,proto3" json:"tunnel_token,omitempty"`
+	TunnelToken string `protobuf:"bytes,3,opt,name=tunnel_token,json=tunnelToken,proto3" json:"tunnel_token,omitempty"`
+	// The links of the stacks on this node.
+	Links []*LinkTarget `protobuf:"bytes,4,rep,name=links,proto3" json:"links,omitempty"`
+	// The nodes whose stacks link to a workload of this node.
+	LinkSources   []*LinkSource `protobuf:"bytes,5,rep,name=link_sources,json=linkSources,proto3" json:"link_sources,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2633,6 +2637,173 @@ func (x *Routing) GetTunnelToken() string {
 	return ""
 }
 
+func (x *Routing) GetLinks() []*LinkTarget {
+	if x != nil {
+		return x.Links
+	}
+	return nil
+}
+
+func (x *Routing) GetLinkSources() []*LinkSource {
+	if x != nil {
+		return x.LinkSources
+	}
+	return nil
+}
+
+type LinkTarget struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Stack      string                 `protobuf:"bytes,1,opt,name=stack,proto3" json:"stack,omitempty"`
+	Name       string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Port       uint32                 `protobuf:"varint,3,opt,name=port,proto3" json:"port,omitempty"`
+	WorkloadId string                 `protobuf:"bytes,4,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
+	NodeKey    []byte                 `protobuf:"bytes,5,opt,name=node_key,json=nodeKey,proto3" json:"node_key,omitempty"`
+	Addresses  []string               `protobuf:"bytes,6,rep,name=addresses,proto3" json:"addresses,omitempty"`
+	// Set when the host of the workload can sleep.
+	NetworkCard   *NetworkCard `protobuf:"bytes,7,opt,name=network_card,json=networkCard,proto3" json:"network_card,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LinkTarget) Reset() {
+	*x = LinkTarget{}
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LinkTarget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LinkTarget) ProtoMessage() {}
+
+func (x *LinkTarget) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LinkTarget.ProtoReflect.Descriptor instead.
+func (*LinkTarget) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *LinkTarget) GetStack() string {
+	if x != nil {
+		return x.Stack
+	}
+	return ""
+}
+
+func (x *LinkTarget) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *LinkTarget) GetPort() uint32 {
+	if x != nil {
+		return x.Port
+	}
+	return 0
+}
+
+func (x *LinkTarget) GetWorkloadId() string {
+	if x != nil {
+		return x.WorkloadId
+	}
+	return ""
+}
+
+func (x *LinkTarget) GetNodeKey() []byte {
+	if x != nil {
+		return x.NodeKey
+	}
+	return nil
+}
+
+func (x *LinkTarget) GetAddresses() []string {
+	if x != nil {
+		return x.Addresses
+	}
+	return nil
+}
+
+func (x *LinkTarget) GetNetworkCard() *NetworkCard {
+	if x != nil {
+		return x.NetworkCard
+	}
+	return nil
+}
+
+type LinkSource struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NodeKey       []byte                 `protobuf:"bytes,1,opt,name=node_key,json=nodeKey,proto3" json:"node_key,omitempty"`
+	WorkloadId    string                 `protobuf:"bytes,2,opt,name=workload_id,json=workloadId,proto3" json:"workload_id,omitempty"`
+	Port          uint32                 `protobuf:"varint,3,opt,name=port,proto3" json:"port,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LinkSource) Reset() {
+	*x = LinkSource{}
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LinkSource) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LinkSource) ProtoMessage() {}
+
+func (x *LinkSource) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LinkSource.ProtoReflect.Descriptor instead.
+func (*LinkSource) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *LinkSource) GetNodeKey() []byte {
+	if x != nil {
+		return x.NodeKey
+	}
+	return nil
+}
+
+func (x *LinkSource) GetWorkloadId() string {
+	if x != nil {
+		return x.WorkloadId
+	}
+	return ""
+}
+
+func (x *LinkSource) GetPort() uint32 {
+	if x != nil {
+		return x.Port
+	}
+	return 0
+}
+
 type RouteTarget struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Host       string                 `protobuf:"bytes,1,opt,name=host,proto3" json:"host,omitempty"`
@@ -2651,7 +2822,7 @@ type RouteTarget struct {
 
 func (x *RouteTarget) Reset() {
 	*x = RouteTarget{}
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[36]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2663,7 +2834,7 @@ func (x *RouteTarget) String() string {
 func (*RouteTarget) ProtoMessage() {}
 
 func (x *RouteTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[36]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2676,7 +2847,7 @@ func (x *RouteTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RouteTarget.ProtoReflect.Descriptor instead.
 func (*RouteTarget) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{36}
+	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *RouteTarget) GetHost() string {
@@ -2745,7 +2916,7 @@ type OpenBuild struct {
 
 func (x *OpenBuild) Reset() {
 	*x = OpenBuild{}
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[37]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2757,7 +2928,7 @@ func (x *OpenBuild) String() string {
 func (*OpenBuild) ProtoMessage() {}
 
 func (x *OpenBuild) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[37]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2770,7 +2941,7 @@ func (x *OpenBuild) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenBuild.ProtoReflect.Descriptor instead.
 func (*OpenBuild) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{37}
+	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *OpenBuild) GetBuildId() string {
@@ -2822,7 +2993,7 @@ type BuildRequest struct {
 
 func (x *BuildRequest) Reset() {
 	*x = BuildRequest{}
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[38]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2834,7 +3005,7 @@ func (x *BuildRequest) String() string {
 func (*BuildRequest) ProtoMessage() {}
 
 func (x *BuildRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[38]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2847,7 +3018,7 @@ func (x *BuildRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildRequest.ProtoReflect.Descriptor instead.
 func (*BuildRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{38}
+	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *BuildRequest) GetBuildId() string {
@@ -2890,7 +3061,7 @@ type BuildResponse struct {
 
 func (x *BuildResponse) Reset() {
 	*x = BuildResponse{}
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[39]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2902,7 +3073,7 @@ func (x *BuildResponse) String() string {
 func (*BuildResponse) ProtoMessage() {}
 
 func (x *BuildResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[39]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2915,7 +3086,7 @@ func (x *BuildResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildResponse.ProtoReflect.Descriptor instead.
 func (*BuildResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{39}
+	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *BuildResponse) GetArchive() []byte {
@@ -2941,7 +3112,7 @@ type CloseStream struct {
 
 func (x *CloseStream) Reset() {
 	*x = CloseStream{}
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[40]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2953,7 +3124,7 @@ func (x *CloseStream) String() string {
 func (*CloseStream) ProtoMessage() {}
 
 func (x *CloseStream) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[40]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2966,7 +3137,7 @@ func (x *CloseStream) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseStream.ProtoReflect.Descriptor instead.
 func (*CloseStream) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{40}
+	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *CloseStream) GetStreamId() string {
@@ -2991,7 +3162,7 @@ type SendStreamRequest struct {
 
 func (x *SendStreamRequest) Reset() {
 	*x = SendStreamRequest{}
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[41]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3003,7 +3174,7 @@ func (x *SendStreamRequest) String() string {
 func (*SendStreamRequest) ProtoMessage() {}
 
 func (x *SendStreamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[41]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3016,7 +3187,7 @@ func (x *SendStreamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendStreamRequest.ProtoReflect.Descriptor instead.
 func (*SendStreamRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{41}
+	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *SendStreamRequest) GetStreamId() string {
@@ -3062,7 +3233,7 @@ type SendStreamResponse struct {
 
 func (x *SendStreamResponse) Reset() {
 	*x = SendStreamResponse{}
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[42]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3074,7 +3245,7 @@ func (x *SendStreamResponse) String() string {
 func (*SendStreamResponse) ProtoMessage() {}
 
 func (x *SendStreamResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[42]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3087,7 +3258,7 @@ func (x *SendStreamResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendStreamResponse.ProtoReflect.Descriptor instead.
 func (*SendStreamResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{42}
+	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{44}
 }
 
 // SendSavedIntents asks for the intents that the agent has on disk.
@@ -3100,7 +3271,7 @@ type SendSavedIntents struct {
 
 func (x *SendSavedIntents) Reset() {
 	*x = SendSavedIntents{}
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[43]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3112,7 +3283,7 @@ func (x *SendSavedIntents) String() string {
 func (*SendSavedIntents) ProtoMessage() {}
 
 func (x *SendSavedIntents) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[43]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3125,7 +3296,7 @@ func (x *SendSavedIntents) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendSavedIntents.ProtoReflect.Descriptor instead.
 func (*SendSavedIntents) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{43}
+	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *SendSavedIntents) GetRequestId() string {
@@ -3147,7 +3318,7 @@ type SavedIntents struct {
 
 func (x *SavedIntents) Reset() {
 	*x = SavedIntents{}
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[44]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3159,7 +3330,7 @@ func (x *SavedIntents) String() string {
 func (*SavedIntents) ProtoMessage() {}
 
 func (x *SavedIntents) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[44]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3172,7 +3343,7 @@ func (x *SavedIntents) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SavedIntents.ProtoReflect.Descriptor instead.
 func (*SavedIntents) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{44}
+	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *SavedIntents) GetRequestId() string {
@@ -3205,7 +3376,7 @@ type SnapshotAvailable struct {
 
 func (x *SnapshotAvailable) Reset() {
 	*x = SnapshotAvailable{}
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[45]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3217,7 +3388,7 @@ func (x *SnapshotAvailable) String() string {
 func (*SnapshotAvailable) ProtoMessage() {}
 
 func (x *SnapshotAvailable) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[45]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3230,7 +3401,7 @@ func (x *SnapshotAvailable) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SnapshotAvailable.ProtoReflect.Descriptor instead.
 func (*SnapshotAvailable) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{45}
+	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *SnapshotAvailable) GetAt() *timestamppb.Timestamp {
@@ -3249,7 +3420,7 @@ type FetchSnapshotRequest struct {
 
 func (x *FetchSnapshotRequest) Reset() {
 	*x = FetchSnapshotRequest{}
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[46]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3261,7 +3432,7 @@ func (x *FetchSnapshotRequest) String() string {
 func (*FetchSnapshotRequest) ProtoMessage() {}
 
 func (x *FetchSnapshotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[46]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3274,7 +3445,7 @@ func (x *FetchSnapshotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchSnapshotRequest.ProtoReflect.Descriptor instead.
 func (*FetchSnapshotRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{46}
+	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *FetchSnapshotRequest) GetAt() *timestamppb.Timestamp {
@@ -3293,7 +3464,7 @@ type FetchSnapshotResponse struct {
 
 func (x *FetchSnapshotResponse) Reset() {
 	*x = FetchSnapshotResponse{}
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[47]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3305,7 +3476,7 @@ func (x *FetchSnapshotResponse) String() string {
 func (*FetchSnapshotResponse) ProtoMessage() {}
 
 func (x *FetchSnapshotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_agent_proto_msgTypes[47]
+	mi := &file_firekeeper_v1_agent_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3318,7 +3489,7 @@ func (x *FetchSnapshotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchSnapshotResponse.ProtoReflect.Descriptor instead.
 func (*FetchSnapshotResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{47}
+	return file_firekeeper_v1_agent_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *FetchSnapshotResponse) GetData() []byte {
@@ -3521,12 +3692,30 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	"\taddresses\x18\x02 \x03(\tR\taddresses\x12*\n" +
 	"\x11allowed_node_keys\x18\x03 \x03(\fR\x0fallowedNodeKeys\x12#\n" +
 	"\rneeded_images\x18\x04 \x03(\tR\fneededImages\x12\x1a\n" +
-	"\bcomplete\x18\x05 \x01(\bR\bcomplete\"\x86\x01\n" +
+	"\bcomplete\x18\x05 \x01(\bR\bcomplete\"\xf5\x01\n" +
 	"\aRouting\x12\x1d\n" +
 	"\n" +
 	"router_key\x18\x01 \x01(\fR\trouterKey\x124\n" +
 	"\atargets\x18\x02 \x03(\v2\x1a.firekeeper.v1.RouteTargetR\atargets\x12&\n" +
-	"\ftunnel_token\x18\x03 \x01(\tB\x03\x80\x01\x01R\vtunnelToken\"\xfc\x01\n" +
+	"\ftunnel_token\x18\x03 \x01(\tB\x03\x80\x01\x01R\vtunnelToken\x12/\n" +
+	"\x05links\x18\x04 \x03(\v2\x19.firekeeper.v1.LinkTargetR\x05links\x12<\n" +
+	"\flink_sources\x18\x05 \x03(\v2\x19.firekeeper.v1.LinkSourceR\vlinkSources\"\xe3\x01\n" +
+	"\n" +
+	"LinkTarget\x12\x14\n" +
+	"\x05stack\x18\x01 \x01(\tR\x05stack\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04port\x18\x03 \x01(\rR\x04port\x12\x1f\n" +
+	"\vworkload_id\x18\x04 \x01(\tR\n" +
+	"workloadId\x12\x19\n" +
+	"\bnode_key\x18\x05 \x01(\fR\anodeKey\x12\x1c\n" +
+	"\taddresses\x18\x06 \x03(\tR\taddresses\x12=\n" +
+	"\fnetwork_card\x18\a \x01(\v2\x1a.firekeeper.v1.NetworkCardR\vnetworkCard\"\\\n" +
+	"\n" +
+	"LinkSource\x12\x19\n" +
+	"\bnode_key\x18\x01 \x01(\fR\anodeKey\x12\x1f\n" +
+	"\vworkload_id\x18\x02 \x01(\tR\n" +
+	"workloadId\x12\x12\n" +
+	"\x04port\x18\x03 \x01(\rR\x04port\"\xfc\x01\n" +
 	"\vRouteTarget\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x1f\n" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +
@@ -3603,7 +3792,7 @@ func file_firekeeper_v1_agent_proto_rawDescGZIP() []byte {
 	return file_firekeeper_v1_agent_proto_rawDescData
 }
 
-var file_firekeeper_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
+var file_firekeeper_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
 var file_firekeeper_v1_agent_proto_goTypes = []any{
 	(*Authority)(nil),             // 0: firekeeper.v1.Authority
 	(*EnrollRequest)(nil),         // 1: firekeeper.v1.EnrollRequest
@@ -3641,25 +3830,27 @@ var file_firekeeper_v1_agent_proto_goTypes = []any{
 	(*KeepAwake)(nil),             // 33: firekeeper.v1.KeepAwake
 	(*ImageRegistry)(nil),         // 34: firekeeper.v1.ImageRegistry
 	(*Routing)(nil),               // 35: firekeeper.v1.Routing
-	(*RouteTarget)(nil),           // 36: firekeeper.v1.RouteTarget
-	(*OpenBuild)(nil),             // 37: firekeeper.v1.OpenBuild
-	(*BuildRequest)(nil),          // 38: firekeeper.v1.BuildRequest
-	(*BuildResponse)(nil),         // 39: firekeeper.v1.BuildResponse
-	(*CloseStream)(nil),           // 40: firekeeper.v1.CloseStream
-	(*SendStreamRequest)(nil),     // 41: firekeeper.v1.SendStreamRequest
-	(*SendStreamResponse)(nil),    // 42: firekeeper.v1.SendStreamResponse
-	(*SendSavedIntents)(nil),      // 43: firekeeper.v1.SendSavedIntents
-	(*SavedIntents)(nil),          // 44: firekeeper.v1.SavedIntents
-	(*SnapshotAvailable)(nil),     // 45: firekeeper.v1.SnapshotAvailable
-	(*FetchSnapshotRequest)(nil),  // 46: firekeeper.v1.FetchSnapshotRequest
-	(*FetchSnapshotResponse)(nil), // 47: firekeeper.v1.FetchSnapshotResponse
-	nil,                           // 48: firekeeper.v1.SavedIntents.SecretVersionsEntry
-	(*durationpb.Duration)(nil),   // 49: google.protobuf.Duration
-	(*WorkloadStatus)(nil),        // 50: firekeeper.v1.WorkloadStatus
-	(*timestamppb.Timestamp)(nil), // 51: google.protobuf.Timestamp
-	(*Discovered)(nil),            // 52: firekeeper.v1.Discovered
-	(Resolution)(0),               // 53: firekeeper.v1.Resolution
-	(*BuildLimits)(nil),           // 54: firekeeper.v1.BuildLimits
+	(*LinkTarget)(nil),            // 36: firekeeper.v1.LinkTarget
+	(*LinkSource)(nil),            // 37: firekeeper.v1.LinkSource
+	(*RouteTarget)(nil),           // 38: firekeeper.v1.RouteTarget
+	(*OpenBuild)(nil),             // 39: firekeeper.v1.OpenBuild
+	(*BuildRequest)(nil),          // 40: firekeeper.v1.BuildRequest
+	(*BuildResponse)(nil),         // 41: firekeeper.v1.BuildResponse
+	(*CloseStream)(nil),           // 42: firekeeper.v1.CloseStream
+	(*SendStreamRequest)(nil),     // 43: firekeeper.v1.SendStreamRequest
+	(*SendStreamResponse)(nil),    // 44: firekeeper.v1.SendStreamResponse
+	(*SendSavedIntents)(nil),      // 45: firekeeper.v1.SendSavedIntents
+	(*SavedIntents)(nil),          // 46: firekeeper.v1.SavedIntents
+	(*SnapshotAvailable)(nil),     // 47: firekeeper.v1.SnapshotAvailable
+	(*FetchSnapshotRequest)(nil),  // 48: firekeeper.v1.FetchSnapshotRequest
+	(*FetchSnapshotResponse)(nil), // 49: firekeeper.v1.FetchSnapshotResponse
+	nil,                           // 50: firekeeper.v1.SavedIntents.SecretVersionsEntry
+	(*durationpb.Duration)(nil),   // 51: google.protobuf.Duration
+	(*WorkloadStatus)(nil),        // 52: firekeeper.v1.WorkloadStatus
+	(*timestamppb.Timestamp)(nil), // 53: google.protobuf.Timestamp
+	(*Discovered)(nil),            // 54: firekeeper.v1.Discovered
+	(Resolution)(0),               // 55: firekeeper.v1.Resolution
+	(*BuildLimits)(nil),           // 56: firekeeper.v1.BuildLimits
 }
 var file_firekeeper_v1_agent_proto_depIdxs = []int32{
 	0,  // 0: firekeeper.v1.EnrollResponse.authority:type_name -> firekeeper.v1.Authority
@@ -3667,7 +3858,7 @@ var file_firekeeper_v1_agent_proto_depIdxs = []int32{
 	13, // 2: firekeeper.v1.SessionRequest.intent_saved:type_name -> firekeeper.v1.IntentSaved
 	15, // 3: firekeeper.v1.SessionRequest.report:type_name -> firekeeper.v1.Report
 	24, // 4: firekeeper.v1.SessionRequest.sleep_announced:type_name -> firekeeper.v1.SleepAnnounced
-	44, // 5: firekeeper.v1.SessionRequest.saved_intents:type_name -> firekeeper.v1.SavedIntents
+	46, // 5: firekeeper.v1.SessionRequest.saved_intents:type_name -> firekeeper.v1.SavedIntents
 	22, // 6: firekeeper.v1.SessionRequest.backup_report:type_name -> firekeeper.v1.BackupReport
 	18, // 7: firekeeper.v1.SessionRequest.suspend_failed:type_name -> firekeeper.v1.SuspendFailed
 	25, // 8: firekeeper.v1.SessionRequest.inventory:type_name -> firekeeper.v1.Inventory
@@ -3676,19 +3867,19 @@ var file_firekeeper_v1_agent_proto_depIdxs = []int32{
 	10, // 11: firekeeper.v1.SessionResponse.intent:type_name -> firekeeper.v1.NodeIntent
 	14, // 12: firekeeper.v1.SessionResponse.challenge:type_name -> firekeeper.v1.Challenge
 	31, // 13: firekeeper.v1.SessionResponse.open_stream:type_name -> firekeeper.v1.OpenStream
-	40, // 14: firekeeper.v1.SessionResponse.close_stream:type_name -> firekeeper.v1.CloseStream
+	42, // 14: firekeeper.v1.SessionResponse.close_stream:type_name -> firekeeper.v1.CloseStream
 	32, // 15: firekeeper.v1.SessionResponse.set_maintenance:type_name -> firekeeper.v1.SetMaintenance
 	33, // 16: firekeeper.v1.SessionResponse.keep_awake:type_name -> firekeeper.v1.KeepAwake
 	34, // 17: firekeeper.v1.SessionResponse.image_registry:type_name -> firekeeper.v1.ImageRegistry
-	37, // 18: firekeeper.v1.SessionResponse.open_build:type_name -> firekeeper.v1.OpenBuild
+	39, // 18: firekeeper.v1.SessionResponse.open_build:type_name -> firekeeper.v1.OpenBuild
 	35, // 19: firekeeper.v1.SessionResponse.routing:type_name -> firekeeper.v1.Routing
 	5,  // 20: firekeeper.v1.SessionResponse.controller_addresses:type_name -> firekeeper.v1.ControllerAddresses
 	21, // 21: firekeeper.v1.SessionResponse.backup_plan:type_name -> firekeeper.v1.BackupPlan
 	16, // 22: firekeeper.v1.SessionResponse.sleep_policy:type_name -> firekeeper.v1.SleepPolicy
 	17, // 23: firekeeper.v1.SessionResponse.suspend_host:type_name -> firekeeper.v1.SuspendHost
 	19, // 24: firekeeper.v1.SessionResponse.send_wake_packet:type_name -> firekeeper.v1.SendWakePacket
-	43, // 25: firekeeper.v1.SessionResponse.send_saved_intents:type_name -> firekeeper.v1.SendSavedIntents
-	45, // 26: firekeeper.v1.SessionResponse.snapshot_available:type_name -> firekeeper.v1.SnapshotAvailable
+	45, // 25: firekeeper.v1.SessionResponse.send_saved_intents:type_name -> firekeeper.v1.SendSavedIntents
+	47, // 26: firekeeper.v1.SessionResponse.snapshot_available:type_name -> firekeeper.v1.SnapshotAvailable
 	23, // 27: firekeeper.v1.SessionResponse.close_tunnel:type_name -> firekeeper.v1.CloseTunnel
 	30, // 28: firekeeper.v1.SessionResponse.observed_set:type_name -> firekeeper.v1.ObservedSet
 	0,  // 29: firekeeper.v1.Register.authority:type_name -> firekeeper.v1.Authority
@@ -3698,47 +3889,50 @@ var file_firekeeper_v1_agent_proto_depIdxs = []int32{
 	0,  // 33: firekeeper.v1.NodeIntent.authority:type_name -> firekeeper.v1.Authority
 	11, // 34: firekeeper.v1.NodeIntent.workloads:type_name -> firekeeper.v1.WorkloadIntent
 	12, // 35: firekeeper.v1.NodeIntent.secrets:type_name -> firekeeper.v1.SecretValue
-	49, // 36: firekeeper.v1.Report.sample_age:type_name -> google.protobuf.Duration
-	50, // 37: firekeeper.v1.Report.workloads:type_name -> firekeeper.v1.WorkloadStatus
-	51, // 38: firekeeper.v1.Report.snapshot_at:type_name -> google.protobuf.Timestamp
+	51, // 36: firekeeper.v1.Report.sample_age:type_name -> google.protobuf.Duration
+	52, // 37: firekeeper.v1.Report.workloads:type_name -> firekeeper.v1.WorkloadStatus
+	53, // 38: firekeeper.v1.Report.snapshot_at:type_name -> google.protobuf.Timestamp
 	20, // 39: firekeeper.v1.Report.tunnels:type_name -> firekeeper.v1.Tunnel
-	49, // 40: firekeeper.v1.SleepPolicy.after:type_name -> google.protobuf.Duration
+	51, // 40: firekeeper.v1.SleepPolicy.after:type_name -> google.protobuf.Duration
 	7,  // 41: firekeeper.v1.SendWakePacket.network_card:type_name -> firekeeper.v1.NetworkCard
-	51, // 42: firekeeper.v1.SleepAnnounced.at:type_name -> google.protobuf.Timestamp
-	49, // 43: firekeeper.v1.Inventory.sample_age:type_name -> google.protobuf.Duration
-	52, // 44: firekeeper.v1.Inventory.workloads:type_name -> firekeeper.v1.Discovered
+	53, // 42: firekeeper.v1.SleepAnnounced.at:type_name -> google.protobuf.Timestamp
+	51, // 43: firekeeper.v1.Inventory.sample_age:type_name -> google.protobuf.Duration
+	54, // 44: firekeeper.v1.Inventory.workloads:type_name -> firekeeper.v1.Discovered
 	28, // 45: firekeeper.v1.Metrics.samples:type_name -> firekeeper.v1.MetricSample
 	29, // 46: firekeeper.v1.Metrics.sleeps:type_name -> firekeeper.v1.SleepPeriod
 	27, // 47: firekeeper.v1.Metrics.wakes:type_name -> firekeeper.v1.WorkloadWake
-	49, // 48: firekeeper.v1.WorkloadWake.age:type_name -> google.protobuf.Duration
-	49, // 49: firekeeper.v1.WorkloadWake.took:type_name -> google.protobuf.Duration
-	49, // 50: firekeeper.v1.MetricSample.age:type_name -> google.protobuf.Duration
-	53, // 51: firekeeper.v1.MetricSample.resolution:type_name -> firekeeper.v1.Resolution
-	49, // 52: firekeeper.v1.SleepPeriod.from_age:type_name -> google.protobuf.Duration
-	49, // 53: firekeeper.v1.SleepPeriod.to_age:type_name -> google.protobuf.Duration
-	49, // 54: firekeeper.v1.KeepAwake.duration:type_name -> google.protobuf.Duration
-	36, // 55: firekeeper.v1.Routing.targets:type_name -> firekeeper.v1.RouteTarget
-	7,  // 56: firekeeper.v1.RouteTarget.network_card:type_name -> firekeeper.v1.NetworkCard
-	54, // 57: firekeeper.v1.OpenBuild.limits:type_name -> firekeeper.v1.BuildLimits
-	11, // 58: firekeeper.v1.SavedIntents.workloads:type_name -> firekeeper.v1.WorkloadIntent
-	48, // 59: firekeeper.v1.SavedIntents.secret_versions:type_name -> firekeeper.v1.SavedIntents.SecretVersionsEntry
-	51, // 60: firekeeper.v1.SnapshotAvailable.at:type_name -> google.protobuf.Timestamp
-	51, // 61: firekeeper.v1.FetchSnapshotRequest.at:type_name -> google.protobuf.Timestamp
-	1,  // 62: firekeeper.v1.AgentService.Enroll:input_type -> firekeeper.v1.EnrollRequest
-	3,  // 63: firekeeper.v1.AgentService.Session:input_type -> firekeeper.v1.SessionRequest
-	41, // 64: firekeeper.v1.AgentService.SendStream:input_type -> firekeeper.v1.SendStreamRequest
-	38, // 65: firekeeper.v1.AgentService.Build:input_type -> firekeeper.v1.BuildRequest
-	46, // 66: firekeeper.v1.AgentService.FetchSnapshot:input_type -> firekeeper.v1.FetchSnapshotRequest
-	2,  // 67: firekeeper.v1.AgentService.Enroll:output_type -> firekeeper.v1.EnrollResponse
-	4,  // 68: firekeeper.v1.AgentService.Session:output_type -> firekeeper.v1.SessionResponse
-	42, // 69: firekeeper.v1.AgentService.SendStream:output_type -> firekeeper.v1.SendStreamResponse
-	39, // 70: firekeeper.v1.AgentService.Build:output_type -> firekeeper.v1.BuildResponse
-	47, // 71: firekeeper.v1.AgentService.FetchSnapshot:output_type -> firekeeper.v1.FetchSnapshotResponse
-	67, // [67:72] is the sub-list for method output_type
-	62, // [62:67] is the sub-list for method input_type
-	62, // [62:62] is the sub-list for extension type_name
-	62, // [62:62] is the sub-list for extension extendee
-	0,  // [0:62] is the sub-list for field type_name
+	51, // 48: firekeeper.v1.WorkloadWake.age:type_name -> google.protobuf.Duration
+	51, // 49: firekeeper.v1.WorkloadWake.took:type_name -> google.protobuf.Duration
+	51, // 50: firekeeper.v1.MetricSample.age:type_name -> google.protobuf.Duration
+	55, // 51: firekeeper.v1.MetricSample.resolution:type_name -> firekeeper.v1.Resolution
+	51, // 52: firekeeper.v1.SleepPeriod.from_age:type_name -> google.protobuf.Duration
+	51, // 53: firekeeper.v1.SleepPeriod.to_age:type_name -> google.protobuf.Duration
+	51, // 54: firekeeper.v1.KeepAwake.duration:type_name -> google.protobuf.Duration
+	38, // 55: firekeeper.v1.Routing.targets:type_name -> firekeeper.v1.RouteTarget
+	36, // 56: firekeeper.v1.Routing.links:type_name -> firekeeper.v1.LinkTarget
+	37, // 57: firekeeper.v1.Routing.link_sources:type_name -> firekeeper.v1.LinkSource
+	7,  // 58: firekeeper.v1.LinkTarget.network_card:type_name -> firekeeper.v1.NetworkCard
+	7,  // 59: firekeeper.v1.RouteTarget.network_card:type_name -> firekeeper.v1.NetworkCard
+	56, // 60: firekeeper.v1.OpenBuild.limits:type_name -> firekeeper.v1.BuildLimits
+	11, // 61: firekeeper.v1.SavedIntents.workloads:type_name -> firekeeper.v1.WorkloadIntent
+	50, // 62: firekeeper.v1.SavedIntents.secret_versions:type_name -> firekeeper.v1.SavedIntents.SecretVersionsEntry
+	53, // 63: firekeeper.v1.SnapshotAvailable.at:type_name -> google.protobuf.Timestamp
+	53, // 64: firekeeper.v1.FetchSnapshotRequest.at:type_name -> google.protobuf.Timestamp
+	1,  // 65: firekeeper.v1.AgentService.Enroll:input_type -> firekeeper.v1.EnrollRequest
+	3,  // 66: firekeeper.v1.AgentService.Session:input_type -> firekeeper.v1.SessionRequest
+	43, // 67: firekeeper.v1.AgentService.SendStream:input_type -> firekeeper.v1.SendStreamRequest
+	40, // 68: firekeeper.v1.AgentService.Build:input_type -> firekeeper.v1.BuildRequest
+	48, // 69: firekeeper.v1.AgentService.FetchSnapshot:input_type -> firekeeper.v1.FetchSnapshotRequest
+	2,  // 70: firekeeper.v1.AgentService.Enroll:output_type -> firekeeper.v1.EnrollResponse
+	4,  // 71: firekeeper.v1.AgentService.Session:output_type -> firekeeper.v1.SessionResponse
+	44, // 72: firekeeper.v1.AgentService.SendStream:output_type -> firekeeper.v1.SendStreamResponse
+	41, // 73: firekeeper.v1.AgentService.Build:output_type -> firekeeper.v1.BuildResponse
+	49, // 74: firekeeper.v1.AgentService.FetchSnapshot:output_type -> firekeeper.v1.FetchSnapshotResponse
+	70, // [70:75] is the sub-list for method output_type
+	65, // [65:70] is the sub-list for method input_type
+	65, // [65:65] is the sub-list for extension type_name
+	65, // [65:65] is the sub-list for extension extendee
+	0,  // [0:65] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_agent_proto_init() }
@@ -3786,7 +3980,7 @@ func file_firekeeper_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_firekeeper_v1_agent_proto_rawDesc), len(file_firekeeper_v1_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   49,
+			NumMessages:   51,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

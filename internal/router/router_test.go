@@ -225,7 +225,7 @@ func TestPrivateAgain(t *testing.T) {
 		io.WriteString(connection, "HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: echo\r\n\r\n")
 		io.Copy(connection, buffer)
 	})
-	public := model.RouteTarget{Host: "notes.local", WorkloadID: "notes", PublicPort: 443}
+	public := model.RouteTarget{Host: "notes.local", WorkloadPlace: model.WorkloadPlace{WorkloadID: "notes"}, PublicPort: 443}
 	f.router.SetTargets([]model.RouteTarget{public})
 	internet := httptest.NewServer(f.router.Public(443))
 	t.Cleanup(internet.Close)

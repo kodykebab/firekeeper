@@ -69,6 +69,11 @@ func newFixture(t *testing.T, service func(*net.TCPConn)) *fixture {
 			return nil, errors.New("no such route")
 		}
 		return new(net.Dialer).DialContext(ctx, "tcp", workload.Addr().String())
+	}, Link: func(ctx context.Context, node identity.PublicKey, id string, port uint16) (net.Conn, error) {
+		if !node.Equal(f.device.Public()) || id != "w1" || port != 5432 {
+			return nil, errors.New("no such link")
+		}
+		return new(net.Dialer).DialContext(ctx, "tcp", workload.Addr().String())
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -322,5 +327,24 @@ func TestRoute(t *testing.T) {
 	}
 	if _, err := open(f.controller, "w1"); !errors.Is(err, ErrRefused) {
 		t.Errorf("another key: %v", err)
+	}
+}
+
+func TestLink(t *testing.T) {
+	f := newFixture(t, func(connection *net.TCPConn) { io.Copy(connection, connection); connection.Close() })
+	open := func(key identity.Key, id string, port uint16) error {
+		connection, err := OpenLink(t.Context(), key, Node{Key: f.agent.Public(), Addresses: []string{f.address}}, id, port)
+		if err == nil {
+			connection.Close()
+		}
+		return err
+	}
+	if err := open(f.device, "w1", 5432); err != nil {
+		t.Error(err)
+	}
+	for what, err := range map[string]error{"another key": open(f.controller, "w1", 5432), "another workload": open(f.device, "w2", 5432), "another port": open(f.device, "w1", 80)} {
+		if !errors.Is(err, ErrRefused) {
+			t.Errorf("%s: %v", what, err)
+		}
 	}
 }

@@ -72,7 +72,7 @@ func TestExportGivesTheSameStack(t *testing.T) {
 		"    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: { freeze_after: 10m }\n    route: { host: notes-db.local, port: 5432 }\n    backup: { dump: [pg_dump, app] }\n",
 		"workloads:\n", "workloads:\n  report:\n    container: { image: example/report, memory: 64Mi }\n    depends_on: { db: healthy }\n    task: { schedule: \"30 3 * * 1-5\", timeout: 10m }\n",
 		"  devbox:\n", "  lab:\n    vm: { image: debian-13, memory: 1Gi, disk: 8Gi, keys: [\"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPnFGdxqDiLJgyxCmtnsiHSRGBV2pN1XX35EYnXaI15J me@laptop\"] }\n    ssh: { user: me }\n  devbox:\n",
-		"node: arch\n", "node: arch\nbackup: { target: nas, at: \"04:30\", exclude: [notes-db], keep: { daily: 2, weekly: 0, monthly: 1 }, freeze_limit: 5m, check: false }\n",
+		"node: arch\n", "node: arch\nlinks: { shop-db: { workload: shop/postgres, port: 5432 } }\nbackup: { target: nas, at: \"04:30\", exclude: [notes-db], keep: { daily: 2, weekly: 0, monthly: 1 }, freeze_limit: 5m, check: false }\n",
 	).Replace(readExample(t))))
 	if err != nil {
 		t.Fatal(err)
@@ -125,6 +125,10 @@ func TestRejected(t *testing.T) {
 		{"undeclared volume", "volume: notes-db,", "volume: other,", "volume \"other\" is not declared", onlyParser},
 		{"mount outside a volume", "{ volume: notes-db, path:", "{ path:", "set either volume or secret", false},
 		{"unknown dependency", "{ db: healthy }", "{ cache: healthy }", "\"cache\" is not in this stack", onlyParser},
+		{"link with the name of a workload", "node: arch\n", "node: arch\nlinks: { db: { workload: shop/postgres, port: 5432 } }\n", "a workload of this stack has the same name", onlyParser},
+		{"link to the same stack", "node: arch\n", "node: arch\nlinks: { other: { workload: notes/db, port: 5432 } }\n", "without a link", onlyParser},
+		{"link without a port", "node: arch\n", "node: arch\nlinks: { other: { workload: shop/db } }\n", "port is required", false},
+		{"link without a stack", "node: arch\n", "node: arch\nlinks: { other: { workload: postgres, port: 5432 } }\n", "must be STACK/WORKLOAD", false},
 		{"both ways to build", "image: docker.io/library/postgres:17", "build: { dockerfile: a, buildpacks: true }", "either dockerfile or buildpacks", onlyParser},
 		{"healthy without a check", "    health: { tcp: 5432 }\n", "", "db has no health check", onlyParser},
 		{"cycle", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    depends_on: { web: started }\n", "cycle: db -> web -> db", onlyParser},
