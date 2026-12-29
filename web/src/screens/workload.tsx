@@ -5,11 +5,11 @@ import { Link, useParams } from "react-router";
 
 import { DesiredState, Health, ObservedState, Summary, type Workload, WorkloadKind } from "../gen/firekeeper/v1/common_pb";
 import { change, deadline, deploys, events, ifAllowed, workloads } from "../api";
-import { Loaded, Notice, useLive, useNow } from "../live";
+import { Loaded, Notice, Text, useLive, useNow } from "../live";
 import { Metrics } from "../metrics";
 import { Command, Confirm, Facts, RouteLink, Screen, Section, useAction } from "../parts";
-import { WorkloadState } from "../status";
-import { bytes, localTime, short, word } from "../words";
+import { logsExplain, WorkloadState } from "../status";
+import { bytes, forButtons, localTime, sentence, short, word } from "../words";
 import { EventRows } from "./activity";
 import { Deploys } from "./deploys";
 import { Logs } from "./logs";
@@ -37,10 +37,10 @@ export function WorkloadScreen() {
             <Status workload={data.workload} receivedAt={live.receivedAt} refresh={live.refresh} />
             {data.workload.kind === WorkloadKind.CONTAINER && (
               <>
-                <Deploys workload={data.workload} deploys={data.deploys} commit={data.commit} warning={data.switchWarning} refresh={live.refresh} />
                 <Section title="Logs">
-                  <Logs workloadId={id} />
+                  <Logs key={id} workloadId={id} open={logsExplain(data.workload)} />
                 </Section>
+                <Deploys workload={data.workload} deploys={data.deploys} commit={data.commit} warning={data.switchWarning} refresh={live.refresh} />
                 {data.workload.desired === DesiredState.RUNNING && <Shell workloadId={id} />}
               </>
             )}
@@ -58,6 +58,7 @@ export function WorkloadScreen() {
                 <Command text={`fk forward ${data.workload.stack}/${data.workload.name} 8080`} />
               )}
             </Section>
+            <Details workload={data.workload} />
             <Section title="Configuration">
               <pre className="output" tabIndex={0} aria-label="Configuration">
                 {data.configuration}
@@ -98,30 +99,41 @@ function Status({ workload, receivedAt, refresh }: { workload: Workload; receive
   return (
     <section className="section">
       <WorkloadState workload={workload} receivedAt={receivedAt} />
-      {workload.advice && <Notice kind="warning" title={status?.detail || "Blocked"} text={workload.advice} />}
-      {workload.warning && <Notice kind="warning" title="Data outside a volume" text={workload.warning} />}
-      {workload.publicProblem && (
-        <Notice kind="info" title="Not open to the internet yet" text={workload.publicProblem} />
-      )}
+      {workload.advice && <Notice kind="error" title={sentence(status?.detail || "Blocked")} text={forButtons(workload.advice)} />}
       <Actions workload={workload} refresh={refresh} />
       <Facts
         facts={[
           ["Address", workload.url && <RouteLink url={workload.url} />],
-          ["Public address", workload.publicUrl && <RouteLink url={workload.publicUrl} />],
+          ["Public address", workload.publicUrl ? <RouteLink url={workload.publicUrl} /> : workload.publicProblem && <>Not open yet. <Text text={workload.publicProblem} /></>],
           ["Node", <Link to={`/nodes/${workload.node}`}>{workload.node}</Link>],
           ["Stack", <Link to={`/stacks/${workload.stack}`}>{workload.stack}</Link>],
-          ["Wanted", word(DesiredState, workload.desired)],
           ["Schedule", task && (task.schedule ? <code>{task.schedule}</code> : "Only on request")],
           ["Next run", status?.task?.nextAt && localTime(status.task.nextAt)],
           ["Last run", last && `${localTime(last.wantedAt)}, ${last.problem || "complete"}`],
           ["Missed run", status?.task?.missedAt && localTime(status.task.missedAt)],
-          ["Stops a run after", task?.timeout && short(durationMs(task.timeout))],
-          ["Health", !task && workload.fresh && status?.health ? word(Health, status.health) : !task && "No result"],
+          ["Health", !task && workload.fresh && !!status?.health && word(Health, status.health)],
           ["Running for", started ? short(now - timestampDate(status.startedAt!).getTime()) : ""],
+          ["Awake until", workload.fresh && status?.awakeUntil ? timestampDate(status.awakeUntil).toLocaleString() : ""],
+        ]}
+      />
+      {workload.warning && <Notice kind="warning" title="Data outside a volume" text={workload.warning} />}
+    </section>
+  );
+}
+
+/** Facts that a person needs now and then. */
+function Details({ workload }: { workload: Workload }) {
+  const { status, task } = workload;
+  return (
+    <Section title="Details">
+      <Facts
+        facts={[
+          ["Reason", workload.fresh && status?.reason && <code>{status.reason}</code>],
+          ["Wanted", word(DesiredState, workload.desired)],
           ["Generation", `${status?.observedGeneration ?? 0} of ${workload.generation}`],
+          ["Stops a run after", task?.timeout && short(durationMs(task.timeout))],
           ["Sleeps after", workload.freezeAfter ? `${short(durationMs(workload.freezeAfter))} without use` : ""],
           ["Stops after", workload.stopAfter ? `${short(durationMs(workload.stopAfter))} of sleep` : ""],
-          ["Awake until", workload.fresh && status?.awakeUntil ? timestampDate(status.awakeUntil).toLocaleString() : ""],
           ["Origin", workload.existing ? "Created by another tool" : ""],
           ["Local network", workload.isolated ? "Blocked" : ""],
           ["Memory limit", workload.memoryBytes ? bytes(workload.memoryBytes) : ""],
@@ -129,7 +141,7 @@ function Status({ workload, receivedAt, refresh }: { workload: Workload; receive
           ["Digest", status?.imageDigest && <code>{status.imageDigest}</code>],
         ]}
       />
-    </section>
+    </Section>
   );
 }
 
@@ -145,14 +157,31 @@ function Actions({ workload, refresh }: { workload: Workload; refresh: () => voi
   return (
     <>
       <div className="actions actions--start">
+        {blocked && !uncertain && (
+          <Button size="md" disabled={running} onClick={() => run("Retry", () => change((id) => workloads.retry({ change: id, targets }, deadline())))}>
+            Retry
+          </Button>
+        )}
+        {uncertain && (
+          <Confirm
+            label="Mark as resolved"
+            title="Did you check the workload on its host?"
+            confirm="I checked it"
+            kind="primary"
+            action={() => change((id) => workloads.resolve({ change: id, target: targets[0], operationId: operation }, deadline()))}
+            done={refresh}
+          >
+            <p>Firekeeper does not know whether its last step happened. It looks at the host again and continues from there.</p>
+          </Confirm>
+        )}
         {workload.desired === DesiredState.STOPPED ? (
-          <Button size="md" disabled={running} onClick={() => run("Start", () => change((id) => workloads.start({ change: id, targets }, deadline())))}>
+          <Button size="md" kind={blocked ? "ghost" : "primary"} disabled={running} onClick={() => run("Start", () => change((id) => workloads.start({ change: id, targets }, deadline())))}>
             Start
           </Button>
         ) : (
           <>
             {workload.task ? (
-              <Button size="md" disabled={running || workload.summary === Summary.RUNNING} onClick={() => run("Run", () => change((id) => workloads.run({ change: id, target: targets[0] }, deadline())))}>
+              <Button size="md" kind={blocked ? "ghost" : "primary"} disabled={running || workload.summary === Summary.RUNNING} onClick={() => run("Run", () => change((id) => workloads.run({ change: id, target: targets[0] }, deadline())))}>
                 Run now
               </Button>
             ) : (
@@ -160,7 +189,7 @@ function Actions({ workload, refresh }: { workload: Workload; refresh: () => voi
                 label="Restart"
                 title={`Restart ${name}?`}
                 confirm="Restart"
-                kind={blocked ? "ghost" : "primary"}
+                kind={blocked ? "ghost" : "tertiary"}
                 action={() => change((id) => workloads.restart({ change: id, targets }, deadline()))}
                 done={refresh}
               >
@@ -176,23 +205,6 @@ function Actions({ workload, refresh }: { workload: Workload; refresh: () => voi
           <Button size="md" kind="tertiary" disabled={running} onClick={() => run(lease ? "Let it sleep" : "Keep awake", () => change((id) => workloads.keepAwake({ change: id, workloadId: workload.id, duration: durationFromMs(lease ? 0 : 2 * 60 * 60 * 1000) }, deadline())))}>
             {lease ? "Let it sleep" : "Keep awake for 2 hours"}
           </Button>
-        )}
-        {blocked && !uncertain && (
-          <Button size="md" kind="tertiary" disabled={running} onClick={() => run("Retry", () => change((id) => workloads.retry({ change: id, targets }, deadline())))}>
-            Retry
-          </Button>
-        )}
-        {uncertain && (
-          <Confirm
-            label="Mark as resolved"
-            title="Did you check the workload on its host?"
-            confirm="I checked it"
-            kind="tertiary"
-            action={() => change((id) => workloads.resolve({ change: id, target: targets[0], operationId: operation }, deadline()))}
-            done={refresh}
-          >
-            <p>Firekeeper does not know whether its last step happened. It looks at the host again and continues from there.</p>
-          </Confirm>
         )}
         {ignoresStop && (
           <Confirm

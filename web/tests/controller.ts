@@ -73,22 +73,27 @@ export class FakeController {
     });
   }
 
-  /** The answer to a stream is the list of its messages. Each part has a flag and its length in front. */
+  /** The answer to a stream is the list of its messages. */
   private stream(route: Route, method: any, answer?: Answer) {
-    const envelope = (flag: number, content: Uint8Array) => {
-      const head = Buffer.alloc(5);
-      head.writeUInt8(flag);
-      head.writeUInt32BE(content.length, 1);
-      return Buffer.concat([head, content]);
-    };
     const request = fromBinary(method.input, new Uint8Array(route.request().postDataBuffer() ?? []).slice(5));
     this.requests.push({ method: method.name, request });
     const reply = answer?.(request) ?? new Refusal("unimplemented", `no answer for ${method.name}`);
     const messages = reply instanceof Refusal ? [] : (reply as object[]);
     const end = reply instanceof Refusal ? { error: { code: reply.code, message: reply.message } } : {};
-    const parts = [...messages.map((message) => envelope(0, toBinary(method.output, create(method.output, message)))), envelope(2, Buffer.from(JSON.stringify(end)))];
-    return route.fulfill({ status: 200, contentType: "application/connect+proto", body: Buffer.concat(parts) });
+    const body = streamOf(messages.map((message) => toBinary(method.output, create(method.output, message))), end);
+    return route.fulfill({ status: 200, contentType: "application/connect+proto", body });
   }
+}
+
+/** Each part of a stream has a flag and its length in front. The last part has the flag 2 and can hold an error. */
+export function streamOf(messages: Uint8Array[], end: object = {}): Buffer {
+  const envelope = (flag: number, content: Uint8Array) => {
+    const head = Buffer.alloc(5);
+    head.writeUInt8(flag);
+    head.writeUInt32BE(content.length, 1);
+    return Buffer.concat([head, content]);
+  };
+  return Buffer.concat([...messages.map((message) => envelope(0, message)), envelope(2, Buffer.from(JSON.stringify(end)))]);
 }
 
 const minute = 60_000;
@@ -258,6 +263,7 @@ export function clusterIn(condition: Condition): FakeController {
     })
     .on(DeployService.method.list, ({ workloadId }) => ({ deploys: workloadId === "w-shop" && !blocked ? versions : [], switchWarning: "the old and the new version run together during the switch" }))
     .on(DeployService.method.rollback, ({ image }) => ({ jobIds: ["j-5"], image }))
+    .onStream(WorkloadService.method.streamLogs, ({ workloadId }) => [{ data: new TextEncoder().encode(workloadId === "w-web" && blocked ? crashLogs : "18:02:11 ready\n") }])
     .on(WorkloadService.method.keepAwake, () => ({}))
     .on(WorkloadService.method.restart, () => ({ jobIds: ["j-4"] }))
     .on(JobService.method.list, () => ({ jobs }))
@@ -335,6 +341,13 @@ export function clusterIn(condition: Condition): FakeController {
     .on(AccessService.method.getShellsAllowed, () => ({ allowed: condition === "fresh" }))
     .on(SecretService.method.list, () => ({ secrets: empty ? [] : [{ name: "notes-db-password", version: 2n, updatedAt: ago(9_000 * minute) }] }));
 }
+
+const crashLogs = `18:01:52 notes 1.4 starts
+18:01:52 read configuration from /etc/notes/config.yaml
+18:01:53 connect to db:5432
+18:01:58 error: password authentication failed for user "notes"
+18:01:58 exit with code 1
+`;
 
 const builtImage = (start: string) => `firekeeper.internal/w-shop@sha256:${start.padEnd(64, "0")}`;
 

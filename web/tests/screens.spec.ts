@@ -19,7 +19,7 @@ const screens: { path: string; title: string; says: Record<Condition, string[]> 
   { path: "/stacks/notes", title: "notes", says: { fresh: ["Running", "Asleep", "nas.example.ts.net", "/srv/firekeeper/notes-db", "/srv/old/notes-db on attic"], stale: ["was running 47 min ago", "Moving from attic to arch"], blocked: ["Crash loop", "The move to attic failed"], empty: ["This stack has no workloads"] } },
   {
     path: "/workloads/w-web", title: "notes/web",
-    says: { fresh: ["Running", "notes.local", "nas.example.ts.net", "fk forward notes/web 8080"], stale: ["Unknown", "was running 47 min ago"], blocked: ["The container ended 5 times", "Read the logs", "The image keeps data in /data", "sudo firekeeper-agent-setup public 443"], empty: ["w-web does not exist"] },
+    says: { fresh: ["Running", "notes.local", "nas.example.ts.net", "fk forward notes/web 8080"], stale: ["Unknown", "was running 47 min ago"], blocked: ["The container ended 5 times", "then choose Retry", "password authentication failed", "CRASH_LOOP", "The image keeps data in /data", "sudo firekeeper-agent-setup public 443"], empty: ["w-web does not exist"] },
   },
   {
     path: "/workloads/w-shop", title: "notes/shop",

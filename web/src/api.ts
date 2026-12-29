@@ -91,13 +91,17 @@ export async function ifAllowed<Result>(call: Promise<Result>): Promise<Result |
   try {
     return await call;
   } catch (error) {
-    if ([Code.PermissionDenied, Code.Unimplemented].includes(ConnectError.from(error).code)) return undefined;
+    if (isForbidden(error) || ConnectError.from(error).code === Code.Unimplemented) return undefined;
     throw error;
   }
 }
 
 export function messageOf(error: unknown): string {
   return error instanceof ConnectError ? error.rawMessage : String(error instanceof Error ? error.message : error);
+}
+
+export function isForbidden(error: unknown): boolean {
+  return ConnectError.from(error).code === Code.PermissionDenied;
 }
 
 export function isSignedOut(error: unknown): boolean {

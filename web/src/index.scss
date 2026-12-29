@@ -473,7 +473,8 @@ summary {
 }
 
 .output--logs {
-  block-size: 360px;
+  max-block-size: 360px;
+  min-block-size: 120px;
 }
 
 .shell {
