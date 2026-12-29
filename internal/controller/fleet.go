@@ -88,6 +88,7 @@ type session struct {
 	// ended closes when the stream of this session is over.
 	ended      chan struct{}
 	challenges []challenge
+	openedAt   time.Time
 	// reported means that the agent sent its inventory at least once.
 	reported bool
 }
@@ -137,6 +138,7 @@ func (f *fleet) open(nodeID, processID string) (*session, error) {
 	node.session = &session{
 		nodeID: nodeID, processID: processID, intentChanged: make(chan struct{}, 1),
 		outgoing: make(chan *pb.SessionResponse, 8), replaced: make(chan struct{}), ended: make(chan struct{}),
+		openedAt: time.Now(),
 	}
 	node.lastHeartbeat, node.reasons, node.sleepAnnounced, node.wakingSince, node.sleepObstacles = time.Now(), nil, time.Time{}, time.Time{}, nil
 	f.forgetSamples(node)
@@ -423,10 +425,12 @@ func (f *fleet) request(ctx context.Context, nodeID string, message *pb.SessionR
 
 // nodeState is the live part of the view of a node.
 type nodeState struct {
-	connectivity   pb.Connectivity
-	reasons        []string
-	heartbeatAge   time.Duration
-	heard          bool
+	connectivity pb.Connectivity
+	reasons      []string
+	heartbeatAge time.Duration
+	heard        bool
+	// connectedFor is the age of the open session, or zero.
+	connectedFor   time.Duration
 	sleepAnnounced time.Time
 	wakingSince    time.Time
 	sleepObstacles []string
@@ -450,6 +454,9 @@ func (f *fleet) node(nodeID string) nodeState {
 	}
 	if state.heard {
 		state.heartbeatAge = time.Since(node.lastHeartbeat)
+	}
+	if node.session != nil {
+		state.connectedFor = time.Since(node.session.openedAt)
 	}
 	switch {
 	case !state.sleepAnnounced.IsZero():

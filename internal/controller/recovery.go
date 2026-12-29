@@ -87,6 +87,21 @@ func differences(controller []store.Workload, agent []model.EncodedIntent, resto
 	return result
 }
 
+// historyOf returns what the controller knows about a node. An old copy that the agent no longer has is no difference.
+func historyOf(tx *store.Tx, nodeID string, agent []model.EncodedIntent) ([]store.Workload, error) {
+	workloads, err := tx.NodeWorkloads(nodeID)
+	if err != nil {
+		return nil, err
+	}
+	copies, err := tx.OldCopies(nodeID)
+	for _, removal := range copies {
+		if slices.ContainsFunc(agent, func(theirs model.EncodedIntent) bool { return theirs.WorkloadID == removal.Intent.WorkloadID }) {
+			workloads = append(workloads, removal)
+		}
+	}
+	return workloads, err
+}
+
 // agree checks the history of an agent that connects for the first time after a restore. It
 // returns false when a user must resolve the differences.
 func (s agentService) agree(ctx context.Context, node store.Node, register *pb.Register) (bool, error) {
@@ -99,7 +114,7 @@ func (s agentService) agree(ctx context.Context, node store.Node, register *pb.R
 	}
 	agreed := false
 	err := s.store.Write(ctx, actorController, func(tx *store.Tx) error {
-		workloads, err := tx.NodeWorkloads(node.ID)
+		workloads, err := historyOf(tx, node.ID, saved)
 		if err != nil {
 			return err
 		}
@@ -199,7 +214,7 @@ type recovery struct {
 }
 
 func (r *recovery) compare(tx *store.Tx) error {
-	workloads, err := tx.NodeWorkloads(r.node.ID)
+	workloads, err := historyOf(tx, r.node.ID, r.agent)
 	if err != nil {
 		return err
 	}
@@ -264,6 +279,13 @@ func (r *recovery) keep(tx *store.Tx, difference difference, winner pb.Winner) e
 		if err != nil {
 			return err
 		}
+		elsewhere, err := r.runsElsewhere(tx, intent)
+		if err != nil {
+			return err
+		}
+		if elsewhere {
+			return tx.SaveOldCopy(r.node.ID, intent)
+		}
 		return tx.AdoptIntent(r.node.ID, intent)
 	}
 	return invalid("choose a version for workload %s", difference.id)
@@ -326,4 +348,17 @@ func (d difference) view() (*pb.Difference, error) {
 	var err error
 	view.Fields, err = theirs.ChangedFields(mine)
 	return view, err
+}
+
+// runsElsewhere reports whether the stack of the workload belongs to another node. This node must then delete its copy.
+func (r *recovery) runsElsewhere(tx *store.Tx, removal model.EncodedIntent) (bool, error) {
+	intent, err := removal.Decode()
+	if err != nil {
+		return false, err
+	}
+	stack, err := tx.Stack(intent.Stack)
+	if errors.Is(err, store.ErrNotFound) {
+		return false, nil
+	}
+	return stack.NodeID != r.node.ID, err
 }

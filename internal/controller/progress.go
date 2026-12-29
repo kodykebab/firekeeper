@@ -44,6 +44,10 @@ func (s *agentSession) progress(ctx context.Context, fresh []model.WorkloadStatu
 				if err := s.observe(tx, workload, status, now); err != nil {
 					return err
 				}
+			} else if status.Converged {
+				if err := tx.ForgetOldCopy(s.node.ID, status.WorkloadID, status.ObservedGeneration); err != nil {
+					return err
+				}
 			}
 		}
 		return nil

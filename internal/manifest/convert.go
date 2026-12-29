@@ -39,7 +39,7 @@ func (d document) stack() (Stack, error) {
 	case len(d.Workloads) == 0:
 		return Stack{}, errors.New("workloads is empty")
 	}
-	stack := Stack{Name: d.Name, Node: d.Node, Previews: d.Previews}
+	stack := Stack{Name: d.Name, Node: d.Node, Previews: d.Previews, ReplaceOnUnreachable: d.Replace}
 	for _, name := range slices.Sorted(maps.Keys(d.Volumes)) {
 		volume, err := d.Volumes[name].model(name)
 		if err != nil {
@@ -72,12 +72,33 @@ func (d document) stack() (Stack, error) {
 	if err := stack.checkPreviews(); err != nil {
 		return Stack{}, err
 	}
+	if err := stack.checkReplacement(); err != nil {
+		return Stack{}, err
+	}
 	if stack.Node == "" {
 		if reason := stack.needsNode(); reason != "" {
 			return Stack{}, errors.New("node is required, because " + reason)
 		}
 	}
 	return stack, d.checkHostPorts()
+}
+
+// checkReplacement refuses a stack whose second copy could damage something.
+func (s Stack) checkReplacement() error {
+	switch {
+	case !s.ReplaceOnUnreachable:
+		return nil
+	case s.Node != "":
+		return errors.New("replace_on_unreachable: leave out node, because Firekeeper then changes the node")
+	case len(s.Volumes) > 0:
+		return errors.New("replace_on_unreachable: the stack must have no volumes, because the data stays on the lost node")
+	}
+	for _, workload := range s.Workloads {
+		if intent := workload.Intent; intent.IsVM() || intent.TakesOver() {
+			return fmt.Errorf("replace_on_unreachable: %s cannot run twice", intent.Name)
+		}
+	}
+	return nil
 }
 
 // needsNode tells what exists on one node only.

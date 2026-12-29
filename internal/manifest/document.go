@@ -20,6 +20,7 @@ type document struct {
 	Backup     *backup             `yaml:"backup,omitempty"`
 	Links      map[string]link     `yaml:"links,omitempty"`
 	Previews   int                 `yaml:"previews,omitempty"`
+	Replace    bool                `yaml:"replace_on_unreachable,omitempty"`
 	Workloads  map[string]workload `yaml:"workloads"`
 }
 

@@ -21,6 +21,8 @@ type clusterFacts struct {
 	secretVersions map[string]uint64
 	router         *store.Node
 	cloudflare     *pb.Cloudflare
+	// oldNodes holds the names of the nodes that may still run an old copy, by the ID of the workload.
+	oldNodes map[string][]string
 }
 
 func (c *Controller) readClusterFacts(tx *store.Tx) (clusterFacts, error) {
@@ -33,7 +35,11 @@ func (c *Controller) readClusterFacts(tx *store.Tx) (clusterFacts, error) {
 		facts.secretVersions[secret.Name] = secret.Version
 	}
 	nodes, err := tx.Nodes()
+	if err != nil {
+		return clusterFacts{}, err
+	}
 	facts.router = routerNode(nodes)
+	facts.oldNodes, err = tx.OldNodes()
 	return facts, err
 }
 
@@ -43,6 +49,7 @@ func (c *Controller) workloadView(node store.Node, workload store.Workload, fact
 	view := &pb.Workload{
 		Id: intent.WorkloadID, Stack: intent.Stack, Name: intent.Name, Node: node.Name, Kind: pb.WorkloadKind_WORKLOAD_KIND_VM,
 		Desired: desiredState(intent.Desired), Generation: intent.Generation, HasSsh: intent.SSH != nil, Isolated: intent.Isolated(),
+		OldNodes: facts.oldNodes[intent.WorkloadID],
 	}
 	if intent.SSH != nil {
 		view.SshUser, view.SshPort = intent.SSH.User, uint32(intent.SSH.Port)

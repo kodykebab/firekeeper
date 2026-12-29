@@ -134,6 +134,7 @@ func TestRejected(t *testing.T) {
 		{"branch without a repository", "image: docker.io/library/postgres:17", "build: { branch: main }", "need github", false},
 		{"directory outside the repository", "image: docker.io/library/postgres:17", "build: { github: mira/shop, directory: ../a }", "clean path", onlyParser},
 		{"branch and pull request", "image: docker.io/library/postgres:17", "build: { github: mira/shop, branch: main, pull_request: 3 }", "either branch or", false},
+		{"replacement on a named node", "node: arch\n", "node: arch\nreplace_on_unreachable: true\n", "leave out node", onlyParser},
 		{"previews without a repository", "node: arch\n", "node: arch\npreviews: 2\n", "previews need an app with build and github", onlyParser},
 		{"healthy without a check", "    health: { tcp: 5432 }\n", "", "db has no health check", onlyParser},
 		{"cycle", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    depends_on: { web: started }\n", "cycle: db -> web -> db", onlyParser},
@@ -210,6 +211,30 @@ func FuzzParse(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestReplacementNeedsNoData(t *testing.T) {
+	const web = "apiVersion: firekeeper/v1\nkind: Stack\nname: web\nreplace_on_unreachable: true\n"
+	const container = "workloads:\n  web:\n    container: { image: web, memory: 64Mi"
+	for text, problem := range map[string]string{
+		container + " }\n": "",
+		"volumes: { data: {} }\n" + container + ", mounts: [{ volume: data, path: /data }] }\n":                                                                                                                     "no volumes",
+		"workloads:\n  web:\n    vm: { image: debian-13, memory: 1Gi, disk: 8Gi, keys: [\"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPnFGdxqDiLJgyxCmtnsiHSRGBV2pN1XX35EYnXaI15J me@laptop\"] }\n    ssh: { user: me }\n": "cannot run twice",
+	} {
+		stacks, err := Parse(strings.NewReader(web + text))
+		if problem != "" {
+			if err == nil || !strings.Contains(err.Error(), problem) {
+				t.Errorf("%s: %v", text, err)
+			}
+			continue
+		}
+		if err != nil || !stacks[0].ReplaceOnUnreachable {
+			t.Fatalf("%v, %v", stacks, err)
+		}
+		if exported, err := Export(stacks[0]); err != nil || !strings.Contains(string(exported), "replace_on_unreachable: true") {
+			t.Errorf("export: %v\n%s", err, exported)
+		}
+	}
 }
 
 func TestPreviewsNeedOneRepository(t *testing.T) {

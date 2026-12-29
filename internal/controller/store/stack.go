@@ -21,6 +21,8 @@ type Stack struct {
 	Links  []model.Link
 	// Previews is how many open pull requests get a copy of the stack.
 	Previews int
+	// ReplaceOnUnreachable lets another node run a second copy when the node of the stack is lost.
+	ReplaceOnUnreachable bool
 }
 
 // Workload is one saved intent with the last observation.
@@ -36,7 +38,7 @@ type Workload struct {
 // Stack returns one stack, or ErrNotFound.
 func (t *Tx) Stack(name string) (Stack, error) {
 	stack := Stack{Name: name}
-	err := t.tx.QueryRow("SELECT node_id, revision, previews FROM stacks WHERE name = ?", name).Scan(&stack.NodeID, &stack.Revision, &stack.Previews)
+	err := t.tx.QueryRow("SELECT node_id, revision, previews, replace_on_unreachable FROM stacks WHERE name = ?", name).Scan(&stack.NodeID, &stack.Revision, &stack.Previews, &stack.ReplaceOnUnreachable)
 	if err != nil {
 		return Stack{}, found(err)
 	}
@@ -69,11 +71,13 @@ func (t *Tx) StackNames() ([]string, error) {
 // which is zero for a new stack.
 func (t *Tx) SaveStack(stack Stack, expected uint64) error {
 	if expected == 0 {
-		err := t.exec(ErrVersion, "INSERT INTO stacks (name, node_id, revision, previews) VALUES (?, ?, 1, ?) ON CONFLICT DO NOTHING", stack.Name, stack.NodeID, stack.Previews)
+		err := t.exec(ErrVersion, "INSERT INTO stacks (name, node_id, revision, previews, replace_on_unreachable) VALUES (?, ?, 1, ?, ?) ON CONFLICT DO NOTHING",
+			stack.Name, stack.NodeID, stack.Previews, stack.ReplaceOnUnreachable)
 		if err != nil {
 			return err
 		}
-	} else if err := t.exec(ErrVersion, "UPDATE stacks SET revision = revision + 1, node_id = ?, previews = ? WHERE name = ? AND revision = ?", stack.NodeID, stack.Previews, stack.Name, expected); err != nil {
+	} else if err := t.exec(ErrVersion, "UPDATE stacks SET revision = revision + 1, node_id = ?, previews = ?, replace_on_unreachable = ? WHERE name = ? AND revision = ?",
+		stack.NodeID, stack.Previews, stack.ReplaceOnUnreachable, stack.Name, expected); err != nil {
 		return err
 	}
 	if err := errors.Join(t.saveBackupPolicy(stack.Name, stack.Backup), t.saveLinks(stack.Name, stack.Links)); err != nil {
@@ -162,6 +166,10 @@ func (t *Tx) SaveIntent(intent model.Intent, kind string) (string, error) {
 			intent.Generation, encoded.Hash, encoded.Content, intent.WorkloadID, intent.Generation-1)
 	}
 	if err != nil {
+		return "", err
+	}
+	// The stack can come back to a node that did not delete the old copy yet. This generation replaces the removal.
+	if _, err := t.tx.Exec("DELETE FROM old_copies WHERE workload_id = ? AND node_id = (SELECT node_id FROM stacks WHERE name = ?)", intent.WorkloadID, intent.Stack); err != nil {
 		return "", err
 	}
 	return t.createJob(intent, kind)

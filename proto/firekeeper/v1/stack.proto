@@ -55,6 +55,8 @@ message StackPlan {
   bool changes_links = 8;
   // The manifest changes the number of previews. This needs no job.
   bool changes_previews = 9;
+  // The manifest changes replace_on_unreachable. This needs no job.
+  bool changes_replacement = 10;
 }
 
 message PlanRequest {
@@ -112,6 +114,8 @@ message Stack {
   int32 maximum_previews = 10;
   // Why Firekeeper cannot see the pull requests, or empty.
   string previews_problem = 11;
+  // Another node starts the stack when its node is lost.
+  bool replace_on_unreachable = 12;
 }
 
 // Preview is a copy of a stack that runs the code of a pull request.

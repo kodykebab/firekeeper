@@ -45,6 +45,9 @@ func printProblems(workloads []*pb.Workload) {
 		if workload.GetWarning() != "" {
 			fmt.Printf("\n%s/%s: warning\n  %s\n", workload.GetStack(), workload.GetName(), workload.GetWarning())
 		}
+		if nodes := workload.GetOldNodes(); len(nodes) > 0 {
+			fmt.Printf("\n%s/%s: warning\n  An old copy can still run on %s. The node deletes it when it is back.\n", workload.GetStack(), workload.GetName(), strings.Join(nodes, " and "))
+		}
 	}
 }
 

@@ -155,7 +155,10 @@ func exportStack(stack store.Stack, node store.Node, workloads []store.Workload)
 }
 
 func manifestOf(stack store.Stack, node store.Node, workloads []store.Workload) manifest.Stack {
-	exported := manifest.Stack{Name: stack.Name, Node: node.Name, Volumes: stack.Volumes, Backup: stack.Backup, Links: stack.Links, Previews: stack.Previews}
+	exported := manifest.Stack{Name: stack.Name, Node: node.Name, Volumes: stack.Volumes, Backup: stack.Backup, Links: stack.Links, Previews: stack.Previews, ReplaceOnUnreachable: stack.ReplaceOnUnreachable}
+	if stack.ReplaceOnUnreachable {
+		exported.Node = "" // it can change at any time
+	}
 	for _, workload := range workloads {
 		if workload.Intent.Desired != model.DesiredRemoved {
 			exported.Workloads = append(exported.Workloads, manifest.Workload{Intent: workload.Intent, StateSet: workload.Intent.Desired == model.DesiredStopped})

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { clusterIn, type Condition } from "./controller";
 import { expectUsable } from "./usable";
 
@@ -62,5 +63,17 @@ test("the apply screen", async ({ page }) => {
   await page.getByRole("button", { name: "Show plan" }).click();
   await expect(page.getByText("Update, needs a new container")).toBeVisible();
   await expect(page.getByText("Not in the manifest, stays as it is")).toBeVisible();
+  await expectUsable(page);
+});
+
+test("a stack warns about the old copy on a lost node", async ({ page }) => {
+  await clusterIn("fresh")
+    .on(StackService.method.get, () => ({
+      stack: { name: "web", node: "arch", revision: 4n, replaceOnUnreachable: true, workloads: [{ id: "w-web", stack: "web", name: "web", node: "arch", oldNodes: ["attic"] }] },
+    }))
+    .attach(page);
+  await page.goto("/stacks/web");
+  await expect(page.getByText("An old copy can still run on attic")).toBeVisible();
+  await expect(page.getByText("Another node starts the stack after 5 minutes")).toBeVisible();
   await expectUsable(page);
 });

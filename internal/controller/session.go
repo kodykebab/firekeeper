@@ -369,7 +369,18 @@ func (c *Controller) nodeIntent(tx *store.Tx, nodeID string) (model.NodeIntent, 
 	if err != nil {
 		return model.NodeIntent{}, err
 	}
+	copies, err := tx.OldCopies(nodeID)
+	if err != nil {
+		return model.NodeIntent{}, err
+	}
 	var intent model.NodeIntent
+	for _, removal := range copies {
+		encoded, err := model.NewEncodedIntent(removal.Intent)
+		if err != nil {
+			return model.NodeIntent{}, err
+		}
+		intent.Workloads = append(intent.Workloads, encoded)
+	}
 	needed := map[string]bool{}
 	for _, workload := range workloads {
 		encoded, err := model.NewEncodedIntent(workload.Intent)

@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 
 import { DesiredState, type Workload } from "../gen/firekeeper/v1/common_pb";
 import { change, deadline, stacks, workloads } from "../api";
-import { Loaded, useLive } from "../live";
+import { Loaded, Notice, useLive } from "../live";
 import { Confirm, Facts, RouteLink, Rows, Screen, Section, useAction } from "../parts";
 import { WorkloadState } from "../status";
 import { backupsPath } from "./backups";
@@ -29,6 +29,7 @@ export function StackScreen() {
         {(stack) => (
           <>
             <MoveNotice move={stack.move} />
+            <OldCopies workloads={stack.workloads} />
             <WorkloadList list={stack.workloads} receivedAt={live.receivedAt} refresh={live.refresh} />
             <Section title="Volumes" action={<Link to={backupsPath(name)}>Backups</Link>}>
               <Rows
@@ -71,6 +72,7 @@ export function StackScreen() {
               <Facts
                 facts={[
                   ["Node", <Link to={`/nodes/${stack.node}`}>{stack.node}</Link>],
+                  ["If the node is lost", stack.replaceOnUnreachable && "Another node starts the stack after 5 minutes"],
                   ["Revision", String(stack.revision)],
                   ["Preview of", stack.previewOf && <Link to={`/stacks/${stack.previewOf}`}>{stack.previewOf}</Link>],
                   ["Old data", !!stack.move?.oldDirectories.length && `${stack.move.oldDirectories.join(", ")} on ${stack.move.from}`],
@@ -81,6 +83,19 @@ export function StackScreen() {
         )}
       </Loaded>
     </Screen>
+  );
+}
+
+/** Warns about a lost node that can still run the stack. */
+function OldCopies({ workloads }: { workloads: Workload[] }) {
+  const nodes = [...new Set(workloads.flatMap((workload) => workload.oldNodes))];
+  if (nodes.length === 0) return null;
+  return (
+    <Notice
+      kind="warning"
+      title={`An old copy can still run on ${nodes.join(" and ")}`}
+      text="The node did not answer, so the stack got another one. The old node deletes its copy when it is back."
+    />
   );
 }
 

@@ -37,6 +37,8 @@ type Configuration struct {
 	Shell bool `yaml:"shell,omitempty"`
 	// MessageDelay is how long a problem lasts before a message. Only tests change it.
 	MessageDelay time.Duration `yaml:"-"`
+	// ReplaceDelay is how long a node is silent before its stacks can start on another one. Only tests change it.
+	ReplaceDelay time.Duration `yaml:"-"`
 	// CatalogClient downloads the catalogs of others. Only tests change it.
 	CatalogClient *http.Client `yaml:"-"`
 	// GitHub replaces the address of the API and the time between two looks at the commits. Only tests change it.

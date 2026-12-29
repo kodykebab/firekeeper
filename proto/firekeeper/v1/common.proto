@@ -179,6 +179,8 @@ message Workload {
   bool existing = 28;
   // Set only for a task.
   Task task = 29;
+  // Lost nodes that may still run an old copy, because the stack got another node. They delete it when they are back.
+  repeated string old_nodes = 30;
 }
 
 // Change identifies one change request. A retry uses the same request ID.

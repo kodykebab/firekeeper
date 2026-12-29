@@ -893,7 +893,9 @@ type Workload struct {
 	// Another tool created the container, and Firekeeper only starts and stops it.
 	Existing bool `protobuf:"varint,28,opt,name=existing,proto3" json:"existing,omitempty"`
 	// Set only for a task.
-	Task          *Task `protobuf:"bytes,29,opt,name=task,proto3" json:"task,omitempty"`
+	Task *Task `protobuf:"bytes,29,opt,name=task,proto3" json:"task,omitempty"`
+	// Lost nodes that may still run an old copy, because the stack got another node. They delete it when they are back.
+	OldNodes      []string `protobuf:"bytes,30,rep,name=old_nodes,json=oldNodes,proto3" json:"old_nodes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1117,6 +1119,13 @@ func (x *Workload) GetTask() *Task {
 	return nil
 }
 
+func (x *Workload) GetOldNodes() []string {
+	if x != nil {
+		return x.OldNodes
+	}
+	return nil
+}
+
 // Change identifies one change request. A retry uses the same request ID.
 type Change struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1266,7 +1275,7 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\aproblem\x18\x04 \x01(\tR\aproblem\"W\n" +
 	"\x04Task\x12\x1a\n" +
 	"\bschedule\x18\x01 \x01(\tR\bschedule\x123\n" +
-	"\atimeout\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\atimeout\"\xa4\a\n" +
+	"\atimeout\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\atimeout\"\xc1\a\n" +
 	"\bWorkload\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05stack\x18\x02 \x01(\tR\x05stack\x12\x12\n" +
@@ -1299,7 +1308,8 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"public_url\x18\x1a \x01(\tR\tpublicUrl\x12%\n" +
 	"\x0epublic_problem\x18\x1b \x01(\tR\rpublicProblem\x12\x1a\n" +
 	"\bexisting\x18\x1c \x01(\bR\bexisting\x12'\n" +
-	"\x04task\x18\x1d \x01(\v2\x13.firekeeper.v1.TaskR\x04taskJ\x04\b\x19\x10\x1a\"'\n" +
+	"\x04task\x18\x1d \x01(\v2\x13.firekeeper.v1.TaskR\x04task\x12\x1b\n" +
+	"\told_nodes\x18\x1e \x03(\tR\boldNodesJ\x04\b\x19\x10\x1a\"'\n" +
 	"\x06Change\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\"4\n" +

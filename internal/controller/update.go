@@ -20,12 +20,13 @@ const (
 	patience = 5 * time.Minute
 )
 
-// runProcedures continues each open update and move. Every step is in the database, so a restart of the controller
-// changes nothing.
+// runProcedures continues each open update and move, and replaces lost stacks. Every step is in the database, so a restart
+// of the controller changes nothing.
 func (c *Controller) runProcedures(ctx context.Context) {
+	replacer := replacer{Controller: c, startedAt: time.Now(), problems: map[string]string{}}
 	for {
-		if err := errors.Join(c.advanceUpdates(ctx), c.advanceMoves(ctx)); err != nil && ctx.Err() == nil {
-			c.log.Error("cannot continue the updates and moves", "error", err)
+		if err := errors.Join(c.advanceUpdates(ctx), c.advanceMoves(ctx), replacer.run(ctx)); err != nil && ctx.Err() == nil {
+			c.log.Error("cannot continue the updates, the moves and the replacements", "error", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -57,6 +58,11 @@ func (c *Controller) advanceUpdates(ctx context.Context) error {
 		problems = append(problems, err)
 	}
 	return errors.Join(problems...)
+}
+
+func isUpdating(tx *store.Tx, stack string) (bool, error) {
+	updates, err := tx.Updates()
+	return slices.ContainsFunc(updates, func(update store.Update) bool { return update.Stack == stack && !update.Finished() }), err
 }
 
 func (c *Controller) advance(tx *store.Tx, update *store.Update) error {

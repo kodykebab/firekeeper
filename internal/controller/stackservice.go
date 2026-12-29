@@ -110,6 +110,9 @@ func (s stackService) allowApply(ctx context.Context, tx *store.Tx, plan stackPl
 	if slices.ContainsFunc(plan.changes, plannedChange.changesRepository) && !callerOf(ctx).can(store.RoleAdmin, "", "") {
 		return connect.NewError(connect.CodePermissionDenied, errors.New("only an admin of the cluster can choose a repository on GitHub"))
 	}
+	if plan.replaceableChanged && plan.replaceable && !callerOf(ctx).can(store.RoleAdmin, "", "") {
+		return connect.NewError(connect.CodePermissionDenied, errors.New("only an admin of the cluster can set replace_on_unreachable, because the stack can then run on every node"))
+	}
 	return s.checkHold(plan.node)
 }
 
@@ -198,7 +201,7 @@ func (s stackService) view(ctx context.Context, tx *store.Tx, name string) (*pb.
 	if err != nil {
 		return nil, err
 	}
-	view := &pb.Stack{Name: stack.Name, Node: node.Name, Revision: stack.Revision, MaximumPreviews: int32(stack.Previews)}
+	view := &pb.Stack{Name: stack.Name, Node: node.Name, Revision: stack.Revision, MaximumPreviews: int32(stack.Previews), ReplaceOnUnreachable: stack.ReplaceOnUnreachable}
 	if problem, found := s.commits.previewProblems.Load(name); found && stack.Previews > 0 {
 		view.PreviewsProblem = problem.(string)
 	}

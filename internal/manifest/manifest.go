@@ -34,6 +34,8 @@ type Stack struct {
 	Links  []model.Link
 	// Previews is how many open pull requests get a copy of the stack.
 	Previews int
+	// ReplaceOnUnreachable lets another node run a second copy when the node of the stack is lost.
+	ReplaceOnUnreachable bool
 }
 
 // Workload is one workload of a stack. Its intent has no identity and no generation yet.

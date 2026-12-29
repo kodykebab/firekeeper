@@ -21,6 +21,7 @@
       "additionalProperties": { "$ref": "#/$defs/link" }
     },
     "previews": { "type": "integer", "minimum": 0, "maximum": 10, "description": "How many open pull requests get a copy of the stack. Each app with build needs the same repository in github." },
+    "replace_on_unreachable": { "type": "boolean", "default": false, "description": "Start the stack on another node when its node does not answer for 5 minutes. The old copy can still run. The stack must have no node, no volumes and no VM." },
     "backup": {
       "type": "object",
       "additionalProperties": false,

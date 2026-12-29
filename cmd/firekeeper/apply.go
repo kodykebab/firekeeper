@@ -89,6 +89,10 @@ func printPlan(plan *pb.PlanResponse) (changes bool) {
 			changes = true
 			fmt.Println("  update   the previews of the stack")
 		}
+		if stack.GetChangesReplacement() {
+			changes = true
+			fmt.Println("  update   replace_on_unreachable of the stack")
+		}
 		for _, warning := range stack.GetWarnings() {
 			fmt.Println("  warning:", warning)
 		}

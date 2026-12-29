@@ -89,7 +89,7 @@ func (c *Controller) tryNode(ctx context.Context, tx *store.Tx, wanted manifest.
 	if err != nil {
 		return candidate{}, err
 	}
-	option := candidate{plan: plan, asleep: asleep, staysAwake: node.Sleep.After == 0 || !slices.ContainsFunc(wanted.Workloads, needsAwakeHost)}
+	option := candidate{plan: plan, asleep: asleep, staysAwake: node.Sleep.After == 0 || !slices.ContainsFunc(wanted.Workloads, func(workload manifest.Workload) bool { return needsAwakeHost(workload.Intent) })}
 	if plan.backup != nil {
 		targets, err := c.backupTargets(tx)
 		if err != nil {
@@ -101,8 +101,8 @@ func (c *Controller) tryNode(ctx context.Context, tx *store.Tx, wanted manifest.
 	return option, nil
 }
 
-func needsAwakeHost(workload manifest.Workload) bool {
-	return workload.Intent.Desired == model.DesiredRunning && workload.Intent.FreezeAfter == 0 && workload.Intent.Task == nil
+func needsAwakeHost(intent model.Intent) bool {
+	return intent.Desired == model.DesiredRunning && intent.FreezeAfter == 0 && intent.Task == nil
 }
 
 // compare returns a negative number when the first node is better.

@@ -219,6 +219,32 @@ func TestRestoreWithoutLostChanges(t *testing.T) {
 	c.applyImage("notes", "web:2")
 }
 
+// TestRestoreBeforeMove restores a snapshot from before a stack went to another node.
+func TestRestoreBeforeMove(t *testing.T) {
+	t.Parallel()
+	c := newRecoverable(t)
+	attic, _ := c.addNode("attic")
+	c.waitForNode("attic", pb.Connectivity_CONNECTIVITY_ONLINE)
+	id := c.applyImage("notes", "web:1")
+	path := c.snapshot()
+	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+	c.waitForNode("attic", pb.Connectivity_CONNECTIVITY_ONLINE)
+	if _, err := c.admin.stacks().StartMove(t.Context(), connect.NewRequest(&pb.StartMoveRequest{Change: change(), Stack: "notes", Node: "attic", Revision: c.stack("notes").GetRevision()})); err != nil {
+		t.Fatal(err)
+	}
+	c.waitLonger("the stack moved", func() bool { return c.stack("notes").GetMove().GetState() == pb.MoveState_MOVE_STATE_SUCCEEDED })
+
+	c.restore(path)
+	for _, name := range []string{"arch", "attic"} {
+		c.waitForNode(name, pb.Connectivity_CONNECTIVITY_ONLINE)
+		if _, err := c.admin.nodes().Recover(t.Context(), connect.NewRequest(&pb.RecoverRequest{Change: change(), Id: name, Winners: map[string]pb.Winner{id: pb.Winner_WINNER_CONTROLLER}})); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	c.waitForSummary("notes", pb.Summary_SUMMARY_RUNNING)
+	c.waitFor("only arch runs the stack", func() bool { return len(attic.Of(id)) == 0 && len(c.containers.Of(id)) == 1 })
+}
+
 func TestRestoreNeedsTheRecoveryKey(t *testing.T) {
 	c := newRecoverable(t)
 	content, err := os.Open(c.snapshot())

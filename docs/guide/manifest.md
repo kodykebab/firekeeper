@@ -16,6 +16,7 @@ The [JSON Schema](../../internal/manifest/schema.json) covers the same format. A
 | `backup` | No | [A copy of the volumes](#backups) every night |
 | `links` | No | [Names for workloads of other stacks](#links) |
 | `previews` | No | How many open pull requests get [a copy of the stack](deploy.md#preview-a-pull-request) |
+| `replace_on_unreachable` | No | `true` starts the stack on [another node](move.md#after-the-loss-of-a-host) when its host is lost |
 | `workloads` | Yes | Containers and VMs, by name |
 
 ### Automatic choice of the node

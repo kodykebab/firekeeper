@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -103,11 +102,11 @@ func (s stackService) newMove(ctx context.Context, tx *store.Tx, name, nodeName 
 			return move, stack, nil, invalid("the node %s is not online, and a move needs both nodes", node.Name)
 		}
 	}
-	updates, err := tx.Updates()
+	updating, err := isUpdating(tx, name)
 	if err != nil {
 		return move, stack, nil, err
 	}
-	if slices.ContainsFunc(updates, func(update store.Update) bool { return update.Stack == name && !update.Finished() }) {
+	if updating {
 		return move, stack, nil, invalid("an app of the stack %s is being updated", name)
 	}
 	move = store.Move{Stack: name, From: from.ID, To: to.ID, OldVolumes: stack.Volumes}
@@ -124,8 +123,8 @@ func (s stackService) newMove(ctx context.Context, tx *store.Tx, name, nodeName 
 	if move.Manifest, err = exportStack(stack, from, workloads); err != nil {
 		return move, stack, nil, err
 	}
-	warnings, err = s.planMove(ctx, tx, stack, move.Workloads, to)
-	return move, stack, warnings, err
+	plan, err := s.planMove(ctx, tx, stack, move.Workloads, to)
+	return move, stack, plan.warnings, err
 }
 
 func checkMovable(intent model.Intent, from, to store.Node) error {
@@ -163,7 +162,7 @@ func newPlaces(stack store.Stack, to store.Node) (volumes []model.Volume, err er
 }
 
 // planMove checks a stack against everything else on its new node.
-func (c *Controller) planMove(ctx context.Context, tx *store.Tx, stack store.Stack, workloads []model.Intent, to store.Node) (warnings []string, err error) {
+func (c *Controller) planMove(ctx context.Context, tx *store.Tx, stack store.Stack, workloads []model.Intent, to store.Node) (stackPlan, error) {
 	plan := stackPlan{name: stack.Name, node: to, backup: stack.Backup, cloudflare: c.publicNames.status.Load()}
 	for _, intent := range workloads {
 		plan.changes = append(plan.changes, plannedChange{kind: pb.PlannedChange_PLANNED_CHANGE_UPDATE, intent: intent})
@@ -175,10 +174,10 @@ func (c *Controller) planMove(ctx context.Context, tx *store.Tx, stack store.Sta
 		plan.warnings = append(plan.warnings, "the backups leave out "+strings.Join(stack.Backup.Exclude, " and ")+", so it does not move")
 	}
 	if err := plan.check(tx); err != nil {
-		return nil, err
+		return stackPlan{}, err
 	}
-	err = c.checkMemory(ctx, tx, &plan)
-	return plan.warnings, err
+	err := c.checkMemory(ctx, tx, &plan)
+	return plan, err
 }
 
 func moveView(tx *store.Tx, stack string) (*pb.Move, error) {

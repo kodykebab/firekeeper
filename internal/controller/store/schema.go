@@ -266,4 +266,16 @@ CREATE TABLE previews (
 	parent TEXT NOT NULL,
 	content TEXT NOT NULL
 ) STRICT;
+`, `
+ALTER TABLE stacks ADD COLUMN replace_on_unreachable INTEGER NOT NULL DEFAULT 0;
+
+-- workloads that a lost node may still run after their stack got another node. The content is the removal.
+CREATE TABLE old_copies (
+	node_id TEXT NOT NULL REFERENCES nodes ON DELETE CASCADE,
+	workload_id TEXT NOT NULL,
+	generation INTEGER NOT NULL,
+	hash TEXT NOT NULL,
+	content BLOB NOT NULL,
+	PRIMARY KEY (node_id, workload_id)
+) STRICT;
 `}

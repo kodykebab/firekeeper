@@ -29,4 +29,28 @@ Nobody can change the stack during the move.
 - An app that was built for another kind of processor
 - A volume that the backups leave out. It starts empty on the new node
 
-After the loss of a host, [restore the stack](backup.md#move-an-app-after-the-loss-of-a-host) on another node instead.
+## After the loss of a host
+
+A host that does not answer is usually asleep or offline, and its apps can still run. Firekeeper therefore leaves a stack where it is. For a stack with data, [restore the backup](backup.md#move-an-app-after-the-loss-of-a-host) on another node.
+
+A stack without data can start again by itself:
+
+```yaml
+name: search
+replace_on_unreachable: true
+workloads:
+  web:
+    container: { image: docker.io/searxng/searxng:latest, memory: 512Mi }
+```
+
+When the node does not answer for 5 minutes, Firekeeper starts the stack on the [best other node](manifest.md#automatic-choice-of-the-node). These rules apply:
+
+- Two copies can run at the same time, because the lost host can still work without a connection. When it is back, it deletes its copy. `fk status` and the page of the stack show where an old copy can still run.
+- The stack stays on the new node. `fk move` brings it back.
+- The new node must be online for 5 minutes, so a short failure of your network moves nothing.
+- A host that announced its sleep, or that has a hold from `fk node hold`, is not lost.
+- An app from `fk deploy` needs the node that keeps the images.
+- The stack can have no `node`, no volume, no VM and no existing container. A task can run twice.
+- Only an admin of the cluster can switch this on, because the stack can then run on every node.
+
+When no node can take the stack, `fk events` says why, and Firekeeper continues to try.

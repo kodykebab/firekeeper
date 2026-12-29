@@ -90,7 +90,7 @@ function PlanAndApply({ start }: { start: string }) {
   const [result, setResult] = useState<ApplyResponse>();
   const { run, running, status } = useAction(() => {});
   const current = plan?.text === text && plan.pull === pull ? plan : undefined;
-  const changes = current?.stacks.some((stack) => stack.changesBackup || stack.changesLinks || stack.changesPreviews || stack.workloads.some(changesSomething));
+  const changes = current?.stacks.some((stack) => stack.changesBackup || stack.changesLinks || stack.changesPreviews || stack.changesReplacement || stack.workloads.some(changesSomething));
   const makePlan = () =>
     run("Plan", async () => {
       setResult(undefined);
@@ -136,6 +136,7 @@ function StackPlanView({ plan }: { plan: StackPlan }) {
       {plan.placement && <p>Firekeeper chose {plan.node}: {plan.placement}.</p>}
       {plan.changesLinks && <p>The links of the stack change. No container is replaced for that.</p>}
       {plan.changesPreviews && <p>The previews of the stack change. Its own containers stay.</p>}
+      {plan.changesReplacement && <p>What happens after the loss of the node changes. The containers stay.</p>}
       {plan.changesBackup && <p>The backups of the stack change. No container is replaced for that.</p>}
       <Rows
         label={`Plan of ${plan.stack}`}

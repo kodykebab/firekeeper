@@ -237,8 +237,10 @@ type StackPlan struct {
 	ChangesLinks bool `protobuf:"varint,8,opt,name=changes_links,json=changesLinks,proto3" json:"changes_links,omitempty"`
 	// The manifest changes the number of previews. This needs no job.
 	ChangesPreviews bool `protobuf:"varint,9,opt,name=changes_previews,json=changesPreviews,proto3" json:"changes_previews,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The manifest changes replace_on_unreachable. This needs no job.
+	ChangesReplacement bool `protobuf:"varint,10,opt,name=changes_replacement,json=changesReplacement,proto3" json:"changes_replacement,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *StackPlan) Reset() {
@@ -330,6 +332,13 @@ func (x *StackPlan) GetChangesLinks() bool {
 func (x *StackPlan) GetChangesPreviews() bool {
 	if x != nil {
 		return x.ChangesPreviews
+	}
+	return false
+}
+
+func (x *StackPlan) GetChangesReplacement() bool {
+	if x != nil {
+		return x.ChangesReplacement
 	}
 	return false
 }
@@ -693,8 +702,10 @@ type Stack struct {
 	MaximumPreviews int32 `protobuf:"varint,10,opt,name=maximum_previews,json=maximumPreviews,proto3" json:"maximum_previews,omitempty"`
 	// Why Firekeeper cannot see the pull requests, or empty.
 	PreviewsProblem string `protobuf:"bytes,11,opt,name=previews_problem,json=previewsProblem,proto3" json:"previews_problem,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Another node starts the stack when its node is lost.
+	ReplaceOnUnreachable bool `protobuf:"varint,12,opt,name=replace_on_unreachable,json=replaceOnUnreachable,proto3" json:"replace_on_unreachable,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *Stack) Reset() {
@@ -802,6 +813,13 @@ func (x *Stack) GetPreviewsProblem() string {
 		return x.PreviewsProblem
 	}
 	return ""
+}
+
+func (x *Stack) GetReplaceOnUnreachable() bool {
+	if x != nil {
+		return x.ReplaceOnUnreachable
+	}
+	return false
 }
 
 // Preview is a copy of a stack that runs the code of a pull request.
@@ -1741,7 +1759,7 @@ const file_firekeeper_v1_stack_proto_rawDesc = "" +
 	"\x06change\x18\x02 \x01(\x0e2\x1c.firekeeper.v1.PlannedChangeR\x06change\x12-\n" +
 	"\x12replaces_container\x18\x03 \x01(\bR\x11replacesContainer\x125\n" +
 	"\adesired\x18\x04 \x01(\x0e2\x1b.firekeeper.v1.DesiredStateR\adesired\x12\x16\n" +
-	"\x06fields\x18\x05 \x03(\tR\x06fields\"\xc0\x02\n" +
+	"\x06fields\x18\x05 \x03(\tR\x06fields\"\xf1\x02\n" +
 	"\tStackPlan\x12\x14\n" +
 	"\x05stack\x18\x01 \x01(\tR\x05stack\x12\x12\n" +
 	"\x04node\x18\x02 \x01(\tR\x04node\x12\x1a\n" +
@@ -1751,7 +1769,9 @@ const file_firekeeper_v1_stack_proto_rawDesc = "" +
 	"\x0echanges_backup\x18\x06 \x01(\bR\rchangesBackup\x12\x1c\n" +
 	"\tplacement\x18\a \x01(\tR\tplacement\x12#\n" +
 	"\rchanges_links\x18\b \x01(\bR\fchangesLinks\x12)\n" +
-	"\x10changes_previews\x18\t \x01(\bR\x0fchangesPreviews\"=\n" +
+	"\x10changes_previews\x18\t \x01(\bR\x0fchangesPreviews\x12/\n" +
+	"\x13changes_replacement\x18\n" +
+	" \x01(\bR\x12changesReplacement\"=\n" +
 	"\vPlanRequest\x12\x1a\n" +
 	"\bmanifest\x18\x01 \x01(\tR\bmanifest\x12\x12\n" +
 	"\x04pull\x18\x02 \x01(\bR\x04pull\"@\n" +
@@ -1779,7 +1799,7 @@ const file_firekeeper_v1_stack_proto_rawDesc = "" +
 	"\bworkload\x18\x03 \x01(\tR\bworkload\x12\x1a\n" +
 	"\brevision\x18\x04 \x01(\x04R\brevision\")\n" +
 	"\x0eRemoveResponse\x12\x17\n" +
-	"\ajob_ids\x18\x01 \x03(\tR\x06jobIds\"\xb0\x03\n" +
+	"\ajob_ids\x18\x01 \x03(\tR\x06jobIds\"\xe6\x03\n" +
 	"\x05Stack\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04node\x18\x02 \x01(\tR\x04node\x12\x1a\n" +
@@ -1793,7 +1813,8 @@ const file_firekeeper_v1_stack_proto_rawDesc = "" +
 	"preview_of\x18\t \x01(\tR\tpreviewOf\x12)\n" +
 	"\x10maximum_previews\x18\n" +
 	" \x01(\x05R\x0fmaximumPreviews\x12)\n" +
-	"\x10previews_problem\x18\v \x01(\tR\x0fpreviewsProblem\"\xbc\x01\n" +
+	"\x10previews_problem\x18\v \x01(\tR\x0fpreviewsProblem\x124\n" +
+	"\x16replace_on_unreachable\x18\f \x01(\bR\x14replaceOnUnreachable\"\xbc\x01\n" +
 	"\aPreview\x12\x14\n" +
 	"\x05stack\x18\x01 \x01(\tR\x05stack\x12!\n" +
 	"\fpull_request\x18\x02 \x01(\x05R\vpullRequest\x12\x14\n" +
