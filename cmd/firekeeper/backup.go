@@ -213,7 +213,7 @@ func backupRestoreCommand() *cobra.Command {
 			}
 			fmt.Printf("The volumes %s of %s go back to %s. Its containers stop for a moment.\nThe present data stays in the volumes until: fk backup discard %s\n",
 				strings.Join(backup.GetVolumes(), ", "), given[0], localTime(backup.GetAt()), given[0])
-			if err := confirm("Restore?", yes); err != nil {
+			if err := confirm(ctx, "Restore?", yes); err != nil {
 				return err
 			}
 			response, err := change(ctx, c, c.backups.RestoreBackup, &pb.RestoreBackupRequest{Stack: given[0], BackupId: backup.GetId()})
@@ -250,7 +250,7 @@ func backupDiscardCommand() *cobra.Command {
 	command := &cobra.Command{
 		Use: "discard STACK", Short: "Delete the data that a restore replaced", Args: arguments(1, 1),
 		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
-			if err := confirm("Delete the data that the last restores of "+given[0]+" replaced?", yes); err != nil {
+			if err := confirm(command.Context(), "Delete the data that the last restores of "+given[0]+" replaced?", yes); err != nil {
 				return err
 			}
 			response, err := change(command.Context(), c, c.backups.DiscardReplaced, &pb.DiscardReplacedRequest{Stack: given[0]})

@@ -197,7 +197,7 @@ func nodeRemoveCommand() *cobra.Command {
 				request.Stacks = int32(len(names))
 				fmt.Printf("Firekeeper forgets %s and its stacks: %s\nIf the host starts again, it still runs them, and Firekeeper cannot stop them. Two copies of an app have different data.\n",
 					given[0], orDash(strings.Join(names, ", ")))
-				if err := confirm("Is the host lost?", yes); err != nil {
+				if err := confirm(command.Context(), "Is the host lost?", yes); err != nil {
 					return err
 				}
 			}

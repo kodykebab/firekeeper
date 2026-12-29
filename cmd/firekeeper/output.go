@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"os"
 	"strings"
@@ -102,7 +103,7 @@ func reason(workload *pb.Workload) string {
 }
 
 // confirm asks the user, or fails when nobody can answer.
-func confirm(question string, yes bool) error {
+func confirm(ctx context.Context, question string, yes bool) error {
 	if yes {
 		return nil
 	}
@@ -110,11 +111,30 @@ func confirm(question string, yes bool) error {
 		return usageError("the command needs a confirmation. Add --yes")
 	}
 	fmt.Fprintf(os.Stderr, "%s [y/N] ", question)
-	answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	answer, _ := interruptible(ctx, func() (string, error) { return bufio.NewReader(os.Stdin).ReadString('\n') })
 	if answer = strings.ToLower(strings.TrimSpace(answer)); answer != "y" && answer != "yes" {
 		return usageError("nothing changed")
 	}
 	return nil
+}
+
+// interruptible lets Ctrl-C end the wait for an input. The reader itself stays until the process ends.
+func interruptible[T any](ctx context.Context, read func() (T, error)) (value T, err error) {
+	type input struct {
+		value T
+		err   error
+	}
+	received := make(chan input, 1)
+	go func() {
+		value, err := read()
+		received <- input{value, err}
+	}()
+	select {
+	case given := <-received:
+		return given.value, given.err
+	case <-ctx.Done():
+		return value, exitError{code: 130} // what a shell reports after Ctrl-C
+	}
 }
 
 func hasTerminal() bool {

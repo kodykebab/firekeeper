@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -18,7 +19,7 @@ func secretCommand() *cobra.Command {
 		&cobra.Command{
 			Use: "set NAME", Short: "Save a secret. The value comes from standard input", Args: arguments(1, 1),
 			RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
-				value, err := readSecret("Value: ")
+				value, err := readSecret(command.Context(), "Value: ")
 				if err != nil {
 					return err
 				}
@@ -58,11 +59,16 @@ func secretCommand() *cobra.Command {
 }
 
 // readSecret hides the input of a terminal. Input from a pipe loses one final line break.
-func readSecret(prompt string) ([]byte, error) {
-	if term.IsTerminal(int(os.Stdin.Fd())) {
+func readSecret(ctx context.Context, prompt string) ([]byte, error) {
+	if input := int(os.Stdin.Fd()); term.IsTerminal(input) {
+		visible, err := term.GetState(input)
+		if err != nil {
+			return nil, err
+		}
+		defer term.Restore(input, visible)
 		fmt.Fprint(os.Stderr, prompt)
 		defer fmt.Fprintln(os.Stderr)
-		return term.ReadPassword(int(os.Stdin.Fd()))
+		return interruptible(ctx, func() ([]byte, error) { return term.ReadPassword(input) })
 	}
 	content, err := io.ReadAll(io.LimitReader(os.Stdin, 128<<10))
 	return []byte(strings.TrimSuffix(string(content), "\n")), err

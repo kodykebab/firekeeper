@@ -97,7 +97,7 @@ func removeCommand() *cobra.Command {
 			if slices.ContainsFunc(stack.GetVolumes(), func(volume *pb.Volume) bool { return volume.GetPreview() }) {
 				question = "The volumes of this preview are deleted with its last workload. Remove these workloads?"
 			}
-			if err := confirm(question, yes); err != nil {
+			if err := confirm(command.Context(), question, yes); err != nil {
 				return err
 			}
 			removed, err := change(command.Context(), c, c.stacks.Remove, &pb.RemoveRequest{Stack: name, Workload: workload, Revision: stack.GetRevision()})

@@ -138,7 +138,7 @@ func (c *client) apply(ctx context.Context, text string, pull, yes bool, waiting
 	}
 	changes := printPlan(plan)
 	if changes {
-		if err := confirm("Apply these changes?", yes); err != nil {
+		if err := confirm(ctx, "Apply these changes?", yes); err != nil {
 			return err
 		}
 	}

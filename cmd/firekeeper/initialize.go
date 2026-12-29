@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -39,12 +40,12 @@ func initCommand() *cobra.Command {
 	var recipient string
 	command := &cobra.Command{
 		Use: "init", Short: "Create a new controller on this host", Args: arguments(0, 0),
-		RunE: func(*cobra.Command, []string) error {
+		RunE: func(command *cobra.Command, _ []string) error {
 			return target.install(func(device controller.Device) (identity.PublicKey, error) {
 				if device.Controller != nil {
 					return nil, errKnownController
 				}
-				recovery, err := recoveryRecipient(recipient)
+				recovery, err := recoveryRecipient(command.Context(), recipient)
 				if err != nil {
 					return nil, err
 				}
@@ -62,7 +63,7 @@ func controllerCommand() *cobra.Command {
 	var target installation
 	restore := &cobra.Command{
 		Use: "restore FILE", Short: "Continue a lost controller on this host from a snapshot", Args: arguments(1, 1),
-		RunE: func(_ *cobra.Command, given []string) error { return target.restore(given[0]) },
+		RunE: func(command *cobra.Command, given []string) error { return target.restore(command.Context(), given[0]) },
 	}
 	target.addFlags(restore)
 	command.AddCommand(restore, &cobra.Command{
@@ -124,13 +125,13 @@ func (i *installation) install(create func(controller.Device) (identity.PublicKe
 	return nil
 }
 
-func (i *installation) restore(path string) error {
+func (i *installation) restore(ctx context.Context, path string) error {
 	file, err := os.Open(path)
 	if err != nil {
 		return err
 	}
 	defer file.Close()
-	text, err := readSecret("Recovery key: ")
+	text, err := readSecret(ctx, "Recovery key: ")
 	if err != nil {
 		return err
 	}
@@ -155,7 +156,7 @@ func (i *installation) restore(path string) error {
 }
 
 // recoveryRecipient returns the public recovery key. It shows a new private key once.
-func recoveryRecipient(given string) (*encryption.X25519Recipient, error) {
+func recoveryRecipient(ctx context.Context, given string) (*encryption.X25519Recipient, error) {
 	if given != "" {
 		recipient, err := encryption.ParseX25519Recipient(given)
 		if err != nil {
@@ -176,7 +177,7 @@ func recoveryRecipient(given string) (*encryption.X25519Recipient, error) {
 	input := bufio.NewReader(os.Stdin)
 	for {
 		fmt.Printf("Type the last %d letters of the key: ", confirmedLetters)
-		line, err := input.ReadString('\n')
+		line, err := interruptible(ctx, func() (string, error) { return input.ReadString('\n') })
 		if err != nil {
 			return nil, err
 		}

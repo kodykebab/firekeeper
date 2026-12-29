@@ -21,7 +21,7 @@ func gitHubConnectCommand() *cobra.Command {
 	return &cobra.Command{
 		Use: "connect", Short: "Save an access token. The token comes from standard input", Args: arguments(0, 0),
 		RunE: withClient(func(command *cobra.Command, c *client, _ []string) error {
-			token, err := readSecret("Access token: ")
+			token, err := readSecret(command.Context(), "Access token: ")
 			if err != nil {
 				return err
 			}

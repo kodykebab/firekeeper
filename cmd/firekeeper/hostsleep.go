@@ -55,7 +55,7 @@ func nodeTestWakeCommand() *cobra.Command {
 		Use: "test-wake NODE", Short: "Suspend a host once and check that it wakes", Args: arguments(1, 1),
 		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
 			fmt.Printf("The host of %s sleeps for about half a minute, and everything on it stops for that time.\nIf the test fails, the clock of the host wakes it after 3 minutes. If that fails too, somebody must switch it on.\n", given[0])
-			if err := confirm("Test it now?", yes); err != nil {
+			if err := confirm(command.Context(), "Test it now?", yes); err != nil {
 				return err
 			}
 			if _, err := change(command.Context(), c, c.nodes.TestWake, &pb.TestWakeRequest{Id: given[0]}); err != nil {

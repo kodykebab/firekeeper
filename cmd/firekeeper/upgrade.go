@@ -94,7 +94,7 @@ func (u *upgrade) run(ctx context.Context) error {
 		rows = append(rows, []string{step.name(), cmp.Or(step.from, "-"), version, step.host.String()})
 	}
 	table(rows...)
-	if err := confirm("Upgrade these hosts in this order?", u.yes); err != nil {
+	if err := confirm(ctx, "Upgrade these hosts in this order?", u.yes); err != nil {
 		return err
 	}
 	for _, step := range u.steps {

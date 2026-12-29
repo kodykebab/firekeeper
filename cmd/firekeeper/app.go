@@ -68,7 +68,7 @@ func appInstallCommand() *cobra.Command {
 			if names := response.GetExistingSecrets(); len(names) > 0 {
 				fmt.Fprintf(os.Stderr, "It can read secrets that exist already: %s\n", strings.Join(names, ", "))
 			}
-			if err := agree(response.GetRights(), agreed, yes); err != nil {
+			if err := agree(command.Context(), response.GetRights(), agreed, yes); err != nil {
 				return err
 			}
 			return c.install(command.Context(), response, yes, waiting)
@@ -89,13 +89,13 @@ func appInstallCommand() *cobra.Command {
 const agreeUsage = "agree to the access that the app asks for beyond other apps"
 
 // agree asks for each right. The flag --yes does not include them, because a script could then open the local network unnoticed.
-func agree(rights []string, agreed, yes bool) error {
+func agree(ctx context.Context, rights []string, agreed, yes bool) error {
 	if len(rights) > 0 && !agreed && (yes || !hasTerminal()) {
 		return usageError("the app asks for more access: %s. Add --agree-rights to agree", strings.Join(rights, "; "))
 	}
 	for _, right := range rights {
 		fmt.Fprintf(os.Stderr, "More access: %s\n", right)
-		if err := confirm("Do you agree?", agreed); err != nil {
+		if err := confirm(ctx, "Do you agree?", agreed); err != nil {
 			return err
 		}
 	}
@@ -130,6 +130,7 @@ func (c *client) install(ctx context.Context, draft *pb.CatalogServiceDraftRespo
 
 // forget deletes new secrets. The controller keeps one that a stack uses, such as after a lost reply.
 func (c *client) forget(ctx context.Context, made map[string]string) error {
+	ctx = context.WithoutCancel(ctx) // also after Ctrl-C
 	var problems []error
 	for name := range made {
 		_, err := change(ctx, c, c.secrets.Remove, &pb.SecretServiceRemoveRequest{Name: name})

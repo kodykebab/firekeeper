@@ -58,7 +58,7 @@ func convertCommand() *cobra.Command {
 			}
 			fmt.Println(plan.GetManifest())
 			printPlannedConversion(os.Stdout, plan)
-			if err := confirm("The containers stop for a short time. Convert now?", yes); err != nil {
+			if err := confirm(command.Context(), "The containers stop for a short time. Convert now?", yes); err != nil {
 				return err
 			}
 			start := &pb.StartConversionRequest{Stack: given[0], Manifest: plan.GetManifest(), Revision: plan.GetRevision()}
@@ -103,7 +103,7 @@ func isOpen(conversion *pb.Conversion) bool {
 }
 
 func (c *client) undoConversion(ctx context.Context, stack *pb.Stack, yes bool, waiting waitOptions) error {
-	if err := confirm("The old containers start again with the present data. Changes of the manifest since then are lost. Continue?", yes); err != nil {
+	if err := confirm(ctx, "The old containers start again with the present data. Changes of the manifest since then are lost. Continue?", yes); err != nil {
 		return err
 	}
 	if _, err := change(ctx, c, c.stacks.UndoConversion, &pb.UndoConversionRequest{Stack: stack.GetName(), Revision: stack.GetRevision()}); err != nil {

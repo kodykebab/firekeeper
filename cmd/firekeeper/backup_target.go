@@ -81,7 +81,7 @@ func setS3TargetCommand() *cobra.Command {
 	command := &cobra.Command{
 		Use: "s3 NAME --endpoint HOST --bucket BUCKET --access-key KEY", Short: "Use a bucket. The secret key comes from standard input", Args: arguments(1, 1),
 		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
-			secret, err := readSecret("Secret key, empty keeps the saved one: ")
+			secret, err := readSecret(command.Context(), "Secret key, empty keeps the saved one: ")
 			if err != nil {
 				return err
 			}
@@ -141,7 +141,7 @@ func backupTargetRemoveCommand() *cobra.Command {
 			}
 			if request.GetRepositories() > 0 {
 				question := fmt.Sprintf("Firekeeper forgets the keys of the backups of %d stacks there. Nobody can read them any more. Continue?", request.GetRepositories())
-				if err := confirm(question, yes); err != nil {
+				if err := confirm(command.Context(), question, yes); err != nil {
 					return err
 				}
 			}

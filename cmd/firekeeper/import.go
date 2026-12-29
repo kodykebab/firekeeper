@@ -113,7 +113,7 @@ func (c *client) saveImported(command *cobra.Command, secrets map[string]string,
 		return nil
 	}
 	fmt.Printf("These values look like secrets: %s\n", strings.Join(names, ", "))
-	if err := confirm("Save them now? The manifest contains only their names.", yes); err != nil {
+	if err := confirm(command.Context(), "Save them now? The manifest contains only their names.", yes); err != nil {
 		return err
 	}
 	for _, name := range names {

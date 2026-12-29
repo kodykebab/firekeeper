@@ -56,10 +56,10 @@ func appUpdateCommand() *cobra.Command {
 			if update.GetWithoutBackup() && withoutBackup {
 				fmt.Println("  warning: the stack has no backups, so its data cannot come back after a failed update")
 			}
-			if err := agree(update.GetNewRights(), agreed, yes); err != nil {
+			if err := agree(command.Context(), update.GetNewRights(), agreed, yes); err != nil {
 				return err
 			}
-			if err := confirm("Update now?", yes); err != nil {
+			if err := confirm(command.Context(), "Update now?", yes); err != nil {
 				return err
 			}
 			_, err = change(command.Context(), c, c.catalog.StartUpdate, &pb.StartUpdateRequest{

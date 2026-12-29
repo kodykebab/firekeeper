@@ -98,7 +98,7 @@ func setChannelCommand(request *pb.SetChannelRequest, secret *string, use, summa
 		Use: use + " NAME", Short: summary + ". The " + name + " comes from standard input", Args: arguments(1, 1),
 		Long: "The " + name + " comes from standard input, because it is a secret. Firekeeper sends a first message at once, and saves the channel only when it arrives.",
 		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
-			content, err := readSecret("The " + name + ": ")
+			content, err := readSecret(command.Context(), "The "+name+": ")
 			if err != nil {
 				return err
 			}

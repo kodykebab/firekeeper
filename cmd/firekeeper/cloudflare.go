@@ -21,7 +21,7 @@ func cloudflareConnectCommand() *cobra.Command {
 	return &cobra.Command{
 		Use: "connect", Short: "Save an API key and create the tunnel. The key comes from standard input", Args: arguments(0, 0),
 		RunE: withClient(func(command *cobra.Command, c *client, _ []string) error {
-			key, err := readSecret("API key: ")
+			key, err := readSecret(command.Context(), "API key: ")
 			if err != nil {
 				return err
 			}

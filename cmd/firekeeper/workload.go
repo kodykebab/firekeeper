@@ -256,7 +256,7 @@ func stopCommand() *cobra.Command {
 			if len(workloads) != 1 {
 				return nil, usageError("--force needs exactly one workload")
 			}
-			if err := confirm("A forced stop can damage data. Kill "+workloads[0].GetStack()+"/"+workloads[0].GetName()+"?", yes); err != nil {
+			if err := confirm(ctx, "A forced stop can damage data. Kill "+workloads[0].GetStack()+"/"+workloads[0].GetName()+"?", yes); err != nil {
 				return nil, err
 			}
 		}

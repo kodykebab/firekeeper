@@ -34,7 +34,7 @@ func moveCommand() *cobra.Command {
 			for _, warning := range plan.GetWarnings() {
 				fmt.Printf("  warning: %s\n", warning)
 			}
-			if err := confirm("The apps stop while their data moves. Move now?", yes); err != nil {
+			if err := confirm(command.Context(), "The apps stop while their data moves. Move now?", yes); err != nil {
 				return err
 			}
 			if _, err := change(command.Context(), c, c.stacks.StartMove, &pb.StartMoveRequest{Stack: given[0], Node: node, Revision: plan.GetRevision()}); err != nil {
