@@ -68,7 +68,6 @@ func (c *client) deploy(ctx context.Context, workloadID, node, directory string)
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	stream := c.deploys.Deploy(ctx)
-	defer stream.CloseResponse()
 	start := &pb.DeployStart{Change: &pb.Change{RequestId: uuid.NewString()}, WorkloadId: workloadID, BuildNode: node}
 	// The reply explains a failed send.
 	stream.Send(&pb.DeployRequest{Start: start})
@@ -85,11 +84,25 @@ func (c *client) deploy(ctx context.Context, workloadID, node, directory string)
 			cancel(err)
 		}
 	}()
+	var result *pb.DeployResult
+	ended := make(chan error, 1)
+	go func() {
+		var err error
+		result, err = followDeploy(stream)
+		ended <- err
+	}()
+	// Receive does not see the end of the context while the request is open.
+	select {
+	case err := <-ended:
+		return result, err
+	case <-ctx.Done():
+		return nil, context.Cause(ctx)
+	}
+}
+
+func followDeploy(stream *deployStream) (*pb.DeployResult, error) {
 	for {
 		response, err := stream.Receive()
-		if cause := context.Cause(ctx); err != nil && cause != nil {
-			return nil, cause
-		}
 		if err != nil {
 			return nil, err
 		}
