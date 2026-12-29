@@ -52,6 +52,31 @@ type plannedChange struct {
 	kind   pb.PlannedChange
 	intent model.Intent
 	fields []string
+	// variables are the changes of the environment behind the fields.
+	variables variableNames
+}
+
+type variableNames struct{ added, changed, removed []string }
+
+// changedVariables names what a person can lose when the manifest is older than the variables.
+func changedVariables(old, wanted model.Intent) (names variableNames) {
+	if old.Container == nil || wanted.Container == nil {
+		return names
+	}
+	before, after := old.Container.Environment, wanted.Container.Environment
+	for _, name := range slices.Sorted(maps.Keys(after)) {
+		if value, found := before[name]; !found {
+			names.added = append(names.added, name)
+		} else if value != after[name] {
+			names.changed = append(names.changed, name)
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(before)) {
+		if _, found := after[name]; !found {
+			names.removed = append(names.removed, name)
+		}
+	}
+	return names
 }
 
 func parseManifest(text string) ([]manifest.Stack, error) {
@@ -301,7 +326,7 @@ func planWorkload(existing map[string]model.Intent, wanted manifest.Workload, pu
 	if intent.Container != nil && !slices.ContainsFunc(fields, needsContainer) && intent.Isolated() == old.Isolated() {
 		intent.ContainerGeneration = old.InstanceGeneration()
 	}
-	return plannedChange{kind: pb.PlannedChange_PLANNED_CHANGE_UPDATE, intent: intent, fields: fields}, nil
+	return plannedChange{kind: pb.PlannedChange_PLANNED_CHANGE_UPDATE, intent: intent, fields: fields, variables: changedVariables(old, intent)}, nil
 }
 
 func needsContainer(field string) bool { return field != "route" && field != "container.build" }
@@ -432,6 +457,7 @@ func (p stackPlan) message() *pb.StackPlan {
 		message.Workloads = append(message.Workloads, &pb.PlannedWorkload{
 			Name: change.intent.Name, Change: change.kind, Fields: change.fields, Desired: desiredState(change.intent.Desired),
 			ReplacesContainer: change.replacesContainer(),
+			AddedVariables:    change.variables.added, ChangedVariables: change.variables.changed, RemovedVariables: change.variables.removed,
 		})
 	}
 	return message

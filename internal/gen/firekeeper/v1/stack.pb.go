@@ -217,9 +217,13 @@ type PlannedWorkload struct {
 	ReplacesContainer bool         `protobuf:"varint,3,opt,name=replaces_container,json=replacesContainer,proto3" json:"replaces_container,omitempty"`
 	Desired           DesiredState `protobuf:"varint,4,opt,name=desired,proto3,enum=firekeeper.v1.DesiredState" json:"desired,omitempty"`
 	// The names of the changed fields.
-	Fields        []string `protobuf:"bytes,5,rep,name=fields,proto3" json:"fields,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Fields []string `protobuf:"bytes,5,rep,name=fields,proto3" json:"fields,omitempty"`
+	// The environment variables behind the field container.environment, by name.
+	AddedVariables   []string `protobuf:"bytes,6,rep,name=added_variables,json=addedVariables,proto3" json:"added_variables,omitempty"`
+	ChangedVariables []string `protobuf:"bytes,7,rep,name=changed_variables,json=changedVariables,proto3" json:"changed_variables,omitempty"`
+	RemovedVariables []string `protobuf:"bytes,8,rep,name=removed_variables,json=removedVariables,proto3" json:"removed_variables,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *PlannedWorkload) Reset() {
@@ -283,6 +287,27 @@ func (x *PlannedWorkload) GetDesired() DesiredState {
 func (x *PlannedWorkload) GetFields() []string {
 	if x != nil {
 		return x.Fields
+	}
+	return nil
+}
+
+func (x *PlannedWorkload) GetAddedVariables() []string {
+	if x != nil {
+		return x.AddedVariables
+	}
+	return nil
+}
+
+func (x *PlannedWorkload) GetChangedVariables() []string {
+	if x != nil {
+		return x.ChangedVariables
+	}
+	return nil
+}
+
+func (x *PlannedWorkload) GetRemovedVariables() []string {
+	if x != nil {
+		return x.RemovedVariables
 	}
 	return nil
 }
@@ -2281,13 +2306,16 @@ var File_firekeeper_v1_stack_proto protoreflect.FileDescriptor
 
 const file_firekeeper_v1_stack_proto_rawDesc = "" +
 	"\n" +
-	"\x19firekeeper/v1/stack.proto\x12\rfirekeeper.v1\x1a\x1afirekeeper/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd9\x01\n" +
+	"\x19firekeeper/v1/stack.proto\x12\rfirekeeper.v1\x1a\x1afirekeeper/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xdc\x02\n" +
 	"\x0fPlannedWorkload\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x124\n" +
 	"\x06change\x18\x02 \x01(\x0e2\x1c.firekeeper.v1.PlannedChangeR\x06change\x12-\n" +
 	"\x12replaces_container\x18\x03 \x01(\bR\x11replacesContainer\x125\n" +
 	"\adesired\x18\x04 \x01(\x0e2\x1b.firekeeper.v1.DesiredStateR\adesired\x12\x16\n" +
-	"\x06fields\x18\x05 \x03(\tR\x06fields\"\xf1\x02\n" +
+	"\x06fields\x18\x05 \x03(\tR\x06fields\x12'\n" +
+	"\x0fadded_variables\x18\x06 \x03(\tR\x0eaddedVariables\x12+\n" +
+	"\x11changed_variables\x18\a \x03(\tR\x10changedVariables\x12+\n" +
+	"\x11removed_variables\x18\b \x03(\tR\x10removedVariables\"\xf1\x02\n" +
 	"\tStackPlan\x12\x14\n" +
 	"\x05stack\x18\x01 \x01(\tR\x05stack\x12\x12\n" +
 	"\x04node\x18\x02 \x01(\tR\x04node\x12\x1a\n" +

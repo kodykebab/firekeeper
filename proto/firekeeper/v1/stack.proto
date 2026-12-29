@@ -45,6 +45,10 @@ message PlannedWorkload {
   DesiredState desired = 4;
   // The names of the changed fields.
   repeated string fields = 5;
+  // The environment variables behind the field container.environment, by name.
+  repeated string added_variables = 6;
+  repeated string changed_variables = 7;
+  repeated string removed_variables = 8;
 }
 
 message StackPlan {

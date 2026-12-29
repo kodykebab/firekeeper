@@ -76,6 +76,9 @@ func printPlan(plan *pb.PlanResponse) (changes bool) {
 				line += ", needs a new container"
 			}
 			fmt.Println(line)
+			printVariables("adds", workload.GetAddedVariables())
+			printVariables("changes", workload.GetChangedVariables())
+			printVariables("removes", workload.GetRemovedVariables())
 		}
 		if stack.GetChangesBackup() {
 			changes = true
@@ -98,6 +101,12 @@ func printPlan(plan *pb.PlanResponse) (changes bool) {
 		}
 	}
 	return changes
+}
+
+func printVariables(verb string, names []string) {
+	if len(names) > 0 {
+		fmt.Printf("           %s the variables %s\n", verb, strings.Join(names, ", "))
+	}
 }
 
 type waitOptions struct {

@@ -146,10 +146,32 @@ function StackPlanView({ plan }: { plan: StackPlan }) {
         columns={[
           { title: "Workload", cell: (workload) => workload.name },
           { title: "Change", cell: changeText },
-          { title: "Fields", cell: (workload) => workload.fields.join(", ") || "-" },
+          { title: "Fields", cell: (workload) => <ChangedFields workload={workload} /> },
         ]}
       />
     </Section>
+  );
+}
+
+/** The names of the variables show what a file takes back that somebody changed in the web UI. */
+function ChangedFields({ workload }: { workload: PlannedWorkload }) {
+  const variables: [string, string[]][] = [
+    ["Adds", workload.addedVariables],
+    ["Changes", workload.changedVariables],
+    ["Removes", workload.removedVariables],
+  ];
+  return (
+    <>
+      {workload.fields.join(", ") || "-"}
+      {variables.map(
+        ([verb, names]) =>
+          names.length > 0 && (
+            <div key={verb}>
+              {verb} the variables {names.join(", ")}
+            </div>
+          ),
+      )}
+    </>
   );
 }
 
