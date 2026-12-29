@@ -83,20 +83,22 @@ func (l *links) keep(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	var problems []error
 	wanted := map[runtime.Link]bool{}
 	for _, target := range routing.Links {
-		link := l.linkOf(target)
-		if err := l.listen(ctx, link); err != nil {
-			problems = append(problems, err)
-			continue
-		}
-		wanted[link] = true
+		wanted[l.linkOf(target)] = true
 	}
+	// A link with a new port has the same socket. The end of the old listener deletes that file, so it comes first.
 	for link, listener := range l.listeners {
 		if !wanted[link] {
 			listener.Close()
 			delete(l.listeners, link)
+		}
+	}
+	var problems []error
+	for link := range wanted {
+		if err := l.listen(ctx, link); err != nil {
+			problems = append(problems, err)
+			delete(wanted, link)
 		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, linkTimeout)

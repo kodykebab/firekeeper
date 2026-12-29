@@ -38,10 +38,10 @@ func echo(name string) func(net.Conn) {
 	}
 }
 
-func (c *cluster) waitForLink(containers *fake.Containers, stack, name, want string) {
+func (c *cluster) waitForLink(containers *fake.Containers, stack, name string, port uint16, want string) {
 	c.Helper()
 	c.waitLonger("the link "+name+" of "+stack+" leads to "+want, func() bool {
-		connection, err := containers.DialLink(stack, name)
+		connection, err := containers.DialLink(stack, name, port)
 		if err != nil {
 			return false
 		}
@@ -78,7 +78,7 @@ func TestLinks(t *testing.T) {
 	c.waitForSummary("shop", pb.Summary_SUMMARY_RUNNING)
 	shop := c.workload("shop").GetId()
 	attic.Serve(shop, echo("attic"))
-	c.waitForLink(arch, "notes", "shop-db", "attic")
+	c.waitForLink(arch, "notes", "shop-db", 5432, "attic")
 	if links := c.stack("notes").GetLinks(); links[0].GetProblem() != "" || links[0].GetWorkload() != "shop/web" {
 		t.Errorf("a link with a target: %v", links)
 	}
@@ -110,7 +110,7 @@ func TestLinks(t *testing.T) {
 	c.stop()
 	stopArch()
 	c.startAgent(archDirectory, arch)
-	c.waitForLink(arch, "notes", "shop-db", "attic")
+	c.waitForLink(arch, "notes", "shop-db", 5432, "attic")
 	c.startController()
 
 	// It follows its target to another node, here the same one.
@@ -120,13 +120,17 @@ func TestLinks(t *testing.T) {
 	if _, err := c.admin.stacks().StartMove(t.Context(), connect.NewRequest(&pb.StartMoveRequest{Change: change(), Stack: "shop", Node: "arch", Revision: c.stack("shop").GetRevision()})); err != nil {
 		t.Fatal(err)
 	}
-	c.waitForLink(arch, "notes", "shop-db", "arch")
+	c.waitForLink(arch, "notes", "shop-db", 5432, "arch")
+	if _, err := c.apply(c.admin, strings.Replace(linked, "5432", "5433", 1)); err != nil {
+		t.Fatal(err)
+	}
+	c.waitForLink(arch, "notes", "shop-db", 5433, "arch")
 
 	if _, err := c.apply(c.admin, strings.Replace(manifestOf("notes", "arch", "web:1"), "web:1", "web:2", 1)); err != nil {
 		t.Fatal(err)
 	}
 	c.waitFor("the link is gone", func() bool {
-		_, err := arch.DialLink("notes", "shop-db")
+		_, err := arch.DialLink("notes", "shop-db", 5433)
 		return err != nil
 	})
 }
