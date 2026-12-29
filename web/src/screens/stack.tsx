@@ -39,7 +39,7 @@ export function StackScreen() {
                 empty="This stack keeps no data in volumes."
                 columns={[
                   { title: "Name", cell: (volume) => volume.name },
-                  { title: "Directory", cell: (volume) => <code>{volume.directory}</code> },
+                  { title: "Place", cell: (volume) => (volume.existing ? <>Runtime volume <code>{volume.existing}</code></> : <code>{volume.directory}</code>) },
                   { title: "Filesystem", cell: (volume) => <code>{volume.filesystemUuid}</code> },
                 ]}
               />

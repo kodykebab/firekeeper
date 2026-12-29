@@ -128,7 +128,7 @@ func moveManifest(path string, job ExtractJob) error {
 	stack.Node = job.Node
 	for index := range stack.Volumes {
 		volume := &stack.Volumes[index]
-		volume.Directory, volume.FilesystemUUID = filepath.Join(job.Directory, volume.Name), job.FilesystemUUID
+		volume.Directory, volume.FilesystemUUID, volume.Existing = filepath.Join(job.Directory, volume.Name), job.FilesystemUUID, ""
 	}
 	if content, err = manifest.Export(stack); err != nil {
 		return err

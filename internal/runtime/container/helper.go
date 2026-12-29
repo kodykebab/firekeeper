@@ -98,6 +98,10 @@ func (d *Driver) helperOptions(name string, request runtime.HelperRequest) (clie
 		mounts = append(mounts, mount.Mount{Type: mount.TypeBind, Source: certificates, Target: certificateFiles[0], ReadOnly: true})
 	}
 	for _, directory := range request.Directories {
+		if directory.Volume != "" {
+			mounts = append(mounts, runtimeVolume(directory.Volume, directory.Path, directory.ReadOnly))
+			continue
+		}
 		// Podman creates a missing directory, maybe on the wrong filesystem.
 		if _, err := os.Stat(directory.Source); err != nil {
 			return client.ContainerCreateOptions{}, err

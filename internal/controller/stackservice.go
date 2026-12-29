@@ -206,7 +206,7 @@ func (s stackService) view(ctx context.Context, tx *store.Tx, name string) (*pb.
 		view.PreviewsProblem = problem.(string)
 	}
 	for _, volume := range stack.Volumes {
-		view.Volumes = append(view.Volumes, &pb.Volume{Name: volume.Name, Directory: volume.Directory, FilesystemUuid: volume.FilesystemUUID})
+		view.Volumes = append(view.Volumes, &pb.Volume{Name: volume.Name, Directory: volume.Directory, FilesystemUuid: volume.FilesystemUUID, Existing: volume.Existing})
 	}
 	for _, workload := range workloads {
 		view.Workloads = append(view.Workloads, s.workloadView(node, workload, facts))

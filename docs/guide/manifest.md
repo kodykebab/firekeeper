@@ -53,6 +53,8 @@ A workload does not start when the filesystem is absent or its directory has dis
 
 A volume needs a disk filesystem with a UUID. NFS, tmpfs and ZFS do not work in v0.1.
 
+`data: { existing: shop_data }` uses a volume that Docker or Podman already has. [`fk convert`](adopt.md#turn-them-into-normal-stacks) writes this line. A workload does not start when the runtime has no volume with this name.
+
 ## Backups
 
 `backup` of the stack copies its volumes to a [target](backup.md). A change of it restarts nothing.

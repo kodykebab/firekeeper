@@ -209,7 +209,7 @@ func Run(ctx context.Context, options Options) error {
 	if err != nil {
 		return err
 	}
-	volumes := &volumes{store: database, root: options.VolumeDirectory, check: options.CheckVolume, filesystem: options.Filesystem}
+	volumes := &volumes{store: database, root: options.VolumeDirectory, check: options.CheckVolume, filesystem: options.Filesystem, inRuntime: containers.HasVolume}
 	agent := &Agent{
 		volumes: volumes,
 		store:   database, containers: containers, key: key, log: options.Log, host: options.Host,

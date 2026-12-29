@@ -280,7 +280,7 @@ func (b *backups) work(ctx context.Context, job backup.Job, agent backup.Agent, 
 		if problem := b.checkVolume(volume); problem != "" {
 			return backup.Result{}, fmt.Errorf("the volume %s: %s", volume.Name, problem)
 		}
-		directories = append(directories, runtime.HelperDirectory{Source: volume.Directory, Path: filepath.Join(backup.VolumeDirectory, volume.Name), ReadOnly: readOnly})
+		directories = append(directories, runtime.HelperDirectory{Source: volume.Directory, Volume: volume.Existing, Path: filepath.Join(backup.VolumeDirectory, volume.Name), ReadOnly: readOnly})
 	}
 	return b.help(ctx, job, agent, directories)
 }

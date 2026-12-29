@@ -45,9 +45,9 @@ func (t *Tx) AdoptIntent(nodeID string, encoded model.EncodedIntent) error {
 		return fmt.Errorf("%w: another workload has the name %s/%s", ErrInvalid, intent.Stack, intent.Name)
 	}
 	for _, volume := range intent.Volumes {
-		_, err := t.tx.Exec(`INSERT INTO volumes VALUES (?, ?, ?, ?, ?) ON CONFLICT (stack, name) DO UPDATE
-			SET directory = excluded.directory, filesystem_uuid = excluded.filesystem_uuid, managed = excluded.managed`,
-			intent.Stack, volume.Name, volume.Directory, volume.FilesystemUUID, volume.Managed)
+		_, err := t.tx.Exec(`INSERT INTO volumes VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (stack, name) DO UPDATE
+			SET directory = excluded.directory, filesystem_uuid = excluded.filesystem_uuid, managed = excluded.managed, existing = excluded.existing`,
+			intent.Stack, volume.Name, volume.Directory, volume.FilesystemUUID, volume.Managed, volume.Existing)
 		if err != nil {
 			return err
 		}

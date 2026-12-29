@@ -1,6 +1,7 @@
 package fake
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -37,7 +38,7 @@ func (c *Containers) RunHelper(ctx context.Context, request runtime.HelperReques
 		if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
 			return err
 		}
-		if err := os.Symlink(directory.Source, link); err != nil {
+		if err := os.Symlink(cmp.Or(directory.Source, c.volumeDirectory(directory.Volume)), link); err != nil {
 			return err
 		}
 	}

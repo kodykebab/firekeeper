@@ -69,6 +69,13 @@ func (c *Containers) AddExisting(container model.Instance) {
 	c.names[container.RuntimeID] = container.RuntimeID
 }
 
+// AddVolume adds a volume that another tool created.
+func (c *Containers) AddVolume(name, directory string) {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	c.runtimeVolumes[name] = directory
+}
+
 func (c *Containers) change(workload string, from model.ObservedState, apply func(*instance)) {
 	c.mutex.Lock()
 	for _, target := range c.instances {

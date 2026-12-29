@@ -124,7 +124,7 @@ message Preview {
   int32 pull_request = 2;
   string title = 3;
   string repository = 4;
-  // The pull request is not open any more, or there are newer ones. The preview is stopped.
+  // There are newer pull requests, or the stack wants no previews any more. The preview is stopped.
   bool closed = 5;
   // Why Firekeeper cannot create or change the preview.
   string problem = 6;
@@ -191,6 +191,8 @@ message Volume {
   string name = 1;
   string directory = 2;
   string filesystem_uuid = 3;
+  // The name of a volume in the runtime. It replaces the directory.
+  string existing = 4;
 }
 
 message StackServiceGetRequest {

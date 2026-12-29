@@ -17,6 +17,8 @@ type volumes struct {
 	root       string
 	check      func(model.Volume) string
 	filesystem func(directory string) (uuid string, err error)
+	// inRuntime reports whether the runtime has a volume with this name.
+	inRuntime func(ctx context.Context, name string) (bool, error)
 }
 
 // place returns the filesystem for new volumes.
@@ -29,12 +31,28 @@ func (v *volumes) place() (filesystem string, err error) {
 
 // problem returns why a workload must not start with this volume, or "".
 func (v *volumes) problem(volume model.Volume) string {
+	if volume.Existing != "" {
+		return v.runtimeProblem(volume.Existing)
+	}
 	if volume.Managed {
 		if err := v.prepare(volume); err != nil {
 			return err.Error()
 		}
 	}
 	return v.check(volume)
+}
+
+func (v *volumes) runtimeProblem(name string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	found, err := v.inRuntime(ctx, name)
+	switch {
+	case err != nil:
+		return err.Error()
+	case !found:
+		return "the runtime has no volume " + name
+	}
+	return ""
 }
 
 // prepare creates the directory only when it never existed. An app must not start with an empty directory after the

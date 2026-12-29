@@ -164,7 +164,7 @@ func placeVolumes(wanted *manifest.Stack, saved store.Stack, node store.Node) er
 		before := slices.IndexFunc(saved.Volumes, func(other model.Volume) bool { return other.Name == volume.Name })
 		switch {
 		case before >= 0 && !saved.Volumes[before].Managed:
-			return invalid("the volume %s of %s is in %s. Name this directory and its filesystem in the manifest", volume.Name, wanted.Name, saved.Volumes[before].Directory)
+			return invalid("the volume %s of %s is in %s. Name this place in the manifest, as `fk export` does", volume.Name, wanted.Name, saved.Volumes[before].Place())
 		case before >= 0:
 			volume = saved.Volumes[before]
 		case node.Information.VolumeDirectory == "":

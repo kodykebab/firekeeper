@@ -278,4 +278,6 @@ CREATE TABLE old_copies (
 	content BLOB NOT NULL,
 	PRIMARY KEY (node_id, workload_id)
 ) STRICT;
+`, `
+ALTER TABLE volumes ADD COLUMN existing TEXT NOT NULL DEFAULT '';
 `}

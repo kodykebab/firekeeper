@@ -26,6 +26,8 @@ const (
 var (
 	namePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$`)
 	uuidPattern = regexp.MustCompile(`^[0-9a-fA-F-]{4,36}$`)
+	// runtimeVolumePattern is the rule of Docker and Podman for the name of a volume.
+	runtimeVolumePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,254}$`)
 )
 
 func (d document) stack() (Stack, error) {
@@ -104,7 +106,10 @@ func (s Stack) checkReplacement() error {
 // needsNode tells what exists on one node only.
 func (s Stack) needsNode() string {
 	for _, volume := range s.Volumes {
-		if !volume.Managed {
+		switch {
+		case volume.Existing != "":
+			return "the volume " + volume.Name + " exists already"
+		case !volume.Managed:
 			return "the volume " + volume.Name + " names a directory"
 		}
 	}
@@ -122,6 +127,10 @@ func (v volume) model(name string) (model.Volume, error) {
 		return model.Volume{}, errors.New("the name must have 1 to 32 lowercase letters, digits or hyphens")
 	case v == volume{}:
 		return model.Volume{Name: name, Managed: true}, nil
+	case v.Existing != "" && (v != volume{Existing: v.Existing} || !runtimeVolumePattern.MatchString(v.Existing)):
+		return model.Volume{}, errors.New("existing must be the name of a volume in the runtime, without other keys")
+	case v.Existing != "":
+		return model.Volume{Name: name, Existing: v.Existing}, nil
 	case !path.IsAbs(v.Directory) || path.Clean(v.Directory) != v.Directory || v.Directory == "/":
 		return model.Volume{}, errors.New("directory must be a clean absolute path below /")
 	case !uuidPattern.MatchString(v.Filesystem):

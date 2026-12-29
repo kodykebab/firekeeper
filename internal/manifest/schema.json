@@ -65,7 +65,8 @@
       "dependentRequired": { "directory": ["filesystem"], "filesystem": ["directory"] },
       "properties": {
         "directory": { "$ref": "#/$defs/path" },
-        "filesystem": { "type": "string", "pattern": "^[0-9a-fA-F-]{4,36}$", "description": "The UUID of the filesystem that holds the directory." }
+        "filesystem": { "type": "string", "pattern": "^[0-9a-fA-F-]{4,36}$", "description": "The UUID of the filesystem that holds the directory." },
+        "existing": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,254}$", "description": "The name of a volume that Docker or Podman already has, instead of the other keys." }
       }
     },
     "link": {

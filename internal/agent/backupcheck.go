@@ -123,7 +123,7 @@ func (b *backups) try(ctx context.Context, stack model.StackBackup, newest model
 		}
 	}
 	return b.engine.TryCopies(ctx, stack.Stack, func(volume model.Volume) model.Volume {
-		volume.Directory = filepath.Join(directory, volume.Name)
+		volume.Directory, volume.Existing = filepath.Join(directory, volume.Name), ""
 		return volume
 	})
 }

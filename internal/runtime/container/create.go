@@ -36,7 +36,7 @@ func (d *Driver) Create(ctx context.Context, request runtime.CreateRequest) (str
 		labelGeneration: strconv.FormatUint(request.Intent.InstanceGeneration(), 10),
 		labelName:       request.Intent.Stack + "/" + request.Intent.Name,
 		// Podman reports the tag of the image instead of its digest.
-		labelImage: request.Image, labelSecrets: string(secrets),
+		labelImage: request.Image, labelSecrets: string(secrets), labelVolumes: volumeLabel(request.Intent),
 	}
 	d.networks.Lock()
 	defer d.networks.Unlock()
@@ -120,7 +120,12 @@ func (d *Driver) mounts(name string, request runtime.CreateRequest) ([]mount.Mou
 			if index < 0 {
 				return nil, fmt.Errorf("the volume %s is not declared", wanted.Volume)
 			}
-			result.Source = request.Intent.Volumes[index].Directory
+			volume := request.Intent.Volumes[index]
+			if volume.Existing != "" {
+				mounts = append(mounts, runtimeVolume(volume.Existing, wanted.Path, wanted.ReadOnly))
+				continue
+			}
+			result.Source = volume.Directory
 			// Docker refuses a missing source. Podman creates it, maybe on the wrong filesystem.
 			if _, err := os.Stat(result.Source); err != nil {
 				return nil, err
@@ -129,6 +134,33 @@ func (d *Driver) mounts(name string, request runtime.CreateRequest) ([]mount.Mou
 		mounts = append(mounts, result)
 	}
 	return mounts, nil
+}
+
+// runtimeVolume mounts by name and not by directory. The runtime then knows that the volume is in use, so a cleanup of
+// unused volumes leaves its data alone.
+func runtimeVolume(name, path string, readOnly bool) mount.Mount {
+	return mount.Mount{Type: mount.TypeVolume, Source: name, Target: path, ReadOnly: readOnly, VolumeOptions: &mount.VolumeOptions{NoCopy: true}}
+}
+
+// HasVolume implements runtime.Containers.
+func (d *Driver) HasVolume(ctx context.Context, name string) (bool, error) {
+	_, err := d.client.VolumeInspect(ctx, name, client.VolumeInspectOptions{})
+	if errdefs.IsNotFound(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// volumeLabel names the paths with a volume that the manifest declares, so that nobody takes them for one of the image.
+func volumeLabel(intent model.Intent) string {
+	var paths []string
+	for _, wanted := range intent.Container.Mounts {
+		if slices.ContainsFunc(intent.Volumes, func(volume model.Volume) bool { return volume.Name == wanted.Volume && volume.Existing != "" }) {
+			paths = append(paths, wanted.Path)
+		}
+	}
+	content, _ := json.Marshal(paths) // text always has a form in JSON
+	return string(content)
 }
 
 // writeSecret saves a secret below a directory that only the agent can open. The file itself is

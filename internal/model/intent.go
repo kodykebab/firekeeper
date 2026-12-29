@@ -163,13 +163,23 @@ type HealthCheck struct {
 	Failures int        `json:"failures"`
 }
 
-// Volume is a directory on one node, identified by the UUID of its filesystem.
+// Volume is a directory on one node, identified by the UUID of its filesystem, or a volume of the runtime.
 type Volume struct {
 	Name           string `json:"name"`
 	Directory      string `json:"directory"`
 	FilesystemUUID string `json:"filesystem_uuid"`
 	// Managed means that the agent creates the directory. It does this once, so lost data never looks like a new volume.
 	Managed bool `json:"managed,omitempty"`
+	// Existing is the name of a volume that another tool created in the runtime. It replaces the directory.
+	Existing string `json:"existing,omitempty"`
+}
+
+// Place says where the data is.
+func (v Volume) Place() string {
+	if v.Existing != "" {
+		return "the runtime volume " + v.Existing
+	}
+	return v.Directory
 }
 
 // IsVM reports whether the workload is a VM.

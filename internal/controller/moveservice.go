@@ -199,7 +199,7 @@ func moveView(tx *store.Tx, stack string) (*pb.Move, error) {
 	}
 	if move.Step == store.MoveSuccess {
 		for _, volume := range move.OldVolumes {
-			view.OldDirectories = append(view.OldDirectories, volume.Directory)
+			view.OldDirectories = append(view.OldDirectories, volume.Place())
 		}
 	}
 	return view, nil

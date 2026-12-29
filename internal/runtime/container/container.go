@@ -38,6 +38,7 @@ const (
 	labelImage      = "io.firekeeper.image"
 	labelSecrets    = "io.firekeeper.secrets"
 	labelIsolated   = "io.firekeeper.isolated"
+	labelVolumes    = "io.firekeeper.volumes"
 )
 
 // Driver controls the containers of one authority on one runtime.
@@ -117,10 +118,12 @@ func instance(details container.InspectResponse) model.Instance {
 	if text := labels[labelSecrets]; text != "" {
 		json.Unmarshal([]byte(text), &secrets) // a damaged label only hides the versions
 	}
-	var volumes []string
+	var volumes, declared []string
+	if text := labels[labelVolumes]; text != "" {
+		json.Unmarshal([]byte(text), &declared) // a damaged label only causes a warning
+	}
 	for _, mounted := range details.Mounts {
-		// Firekeeper itself makes only bind mounts.
-		if mounted.Type == mount.TypeVolume {
+		if mounted.Type == mount.TypeVolume && !slices.Contains(declared, mounted.Destination) {
 			volumes = append(volumes, mounted.Destination)
 		}
 	}

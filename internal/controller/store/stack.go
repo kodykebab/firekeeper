@@ -48,12 +48,12 @@ func (t *Tx) Stack(name string) (Stack, error) {
 	if stack.Links, err = t.stackLinks(name); err != nil {
 		return Stack{}, err
 	}
-	rows, err := t.tx.Query("SELECT name, directory, filesystem_uuid, managed FROM volumes WHERE stack = ? ORDER BY name", name)
+	rows, err := t.tx.Query("SELECT name, directory, filesystem_uuid, managed, existing FROM volumes WHERE stack = ? ORDER BY name", name)
 	if err != nil {
 		return Stack{}, err
 	}
 	stack.Volumes, err = collect(rows, func(volume *model.Volume) []any {
-		return []any{&volume.Name, &volume.Directory, &volume.FilesystemUUID, &volume.Managed}
+		return []any{&volume.Name, &volume.Directory, &volume.FilesystemUUID, &volume.Managed, &volume.Existing}
 	})
 	return stack, err
 }
@@ -87,7 +87,7 @@ func (t *Tx) SaveStack(stack Stack, expected uint64) error {
 		return err
 	}
 	for _, volume := range stack.Volumes {
-		if _, err := t.tx.Exec("INSERT INTO volumes VALUES (?, ?, ?, ?, ?)", stack.Name, volume.Name, volume.Directory, volume.FilesystemUUID, volume.Managed); err != nil {
+		if _, err := t.tx.Exec("INSERT INTO volumes VALUES (?, ?, ?, ?, ?, ?)", stack.Name, volume.Name, volume.Directory, volume.FilesystemUUID, volume.Managed, volume.Existing); err != nil {
 			return err
 		}
 	}

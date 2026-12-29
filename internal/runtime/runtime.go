@@ -47,6 +47,8 @@ type Containers interface {
 	Exec(ctx context.Context, id string, request ExecRequest) (exitCode int, err error)
 	// Build makes an image from a tar archive, saves it in the registry and returns its digest.
 	Build(ctx context.Context, request BuildRequest) (digest string, err error)
+	// HasVolume reports whether the runtime has a volume with this name. The start of a container would create it empty.
+	HasVolume(ctx context.Context, name string) (bool, error)
 	// RunHelper runs a command of the agent in a container of its own until it ends. The end of the context also ends it.
 	RunHelper(ctx context.Context, request HelperRequest) error
 	// KeepLinks makes the helper containers match the links, and connects the running containers of their stacks to them.
@@ -80,9 +82,11 @@ type HelperRequest struct {
 	MemoryBytes int64
 }
 
-// HelperDirectory is a directory of the host and its path in the helper.
+// HelperDirectory is a directory of the host, or a volume of the runtime, and its path in the helper.
 type HelperDirectory struct {
-	Source   string
+	Source string
+	// Volume replaces Source.
+	Volume   string
 	Path     string
 	ReadOnly bool
 }

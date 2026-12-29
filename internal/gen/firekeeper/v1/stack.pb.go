@@ -829,7 +829,7 @@ type Preview struct {
 	PullRequest int32                  `protobuf:"varint,2,opt,name=pull_request,json=pullRequest,proto3" json:"pull_request,omitempty"`
 	Title       string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
 	Repository  string                 `protobuf:"bytes,4,opt,name=repository,proto3" json:"repository,omitempty"`
-	// The pull request is not open any more, or there are newer ones. The preview is stopped.
+	// There are newer pull requests, or the stack wants no previews any more. The preview is stopped.
 	Closed bool `protobuf:"varint,5,opt,name=closed,proto3" json:"closed,omitempty"`
 	// Why Firekeeper cannot create or change the preview.
 	Problem string `protobuf:"bytes,6,opt,name=problem,proto3" json:"problem,omitempty"`
@@ -1305,8 +1305,10 @@ type Volume struct {
 	Name           string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Directory      string                 `protobuf:"bytes,2,opt,name=directory,proto3" json:"directory,omitempty"`
 	FilesystemUuid string                 `protobuf:"bytes,3,opt,name=filesystem_uuid,json=filesystemUuid,proto3" json:"filesystem_uuid,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The name of a volume in the runtime. It replaces the directory.
+	Existing      string `protobuf:"bytes,4,opt,name=existing,proto3" json:"existing,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Volume) Reset() {
@@ -1356,6 +1358,13 @@ func (x *Volume) GetDirectory() string {
 func (x *Volume) GetFilesystemUuid() string {
 	if x != nil {
 		return x.FilesystemUuid
+	}
+	return ""
+}
+
+func (x *Volume) GetExisting() string {
+	if x != nil {
+		return x.Existing
 	}
 	return ""
 }
@@ -1851,11 +1860,12 @@ const file_firekeeper_v1_stack_proto_rawDesc = "" +
 	"\x05stack\x18\x02 \x01(\tR\x05stack\x12\x12\n" +
 	"\x04node\x18\x03 \x01(\tR\x04node\x12\x1a\n" +
 	"\brevision\x18\x04 \x01(\x04R\brevision\"\x13\n" +
-	"\x11StartMoveResponse\"c\n" +
+	"\x11StartMoveResponse\"\x7f\n" +
 	"\x06Volume\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1c\n" +
 	"\tdirectory\x18\x02 \x01(\tR\tdirectory\x12'\n" +
-	"\x0ffilesystem_uuid\x18\x03 \x01(\tR\x0efilesystemUuid\",\n" +
+	"\x0ffilesystem_uuid\x18\x03 \x01(\tR\x0efilesystemUuid\x12\x1a\n" +
+	"\bexisting\x18\x04 \x01(\tR\bexisting\",\n" +
 	"\x16StackServiceGetRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"E\n" +
 	"\x17StackServiceGetResponse\x12*\n" +

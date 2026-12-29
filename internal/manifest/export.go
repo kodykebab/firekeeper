@@ -20,7 +20,7 @@ func Export(stack Stack) ([]byte, error) {
 			file.Volumes[entry.Name] = volume{}
 			continue
 		}
-		file.Volumes[entry.Name] = volume{Directory: entry.Directory, Filesystem: entry.FilesystemUUID}
+		file.Volumes[entry.Name] = volume{Directory: entry.Directory, Filesystem: entry.FilesystemUUID, Existing: entry.Existing}
 	}
 	for _, entry := range stack.Workloads {
 		file.Workloads[entry.Intent.Name] = exportWorkload(entry)
