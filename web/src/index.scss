@@ -85,6 +85,17 @@ body {
   }
 }
 
+/* An open menu covers the page on a small screen, so the page keeps its width. */
+.cds--side-nav--expanded.cds--side-nav ~ .cds--content.cds--content {
+  margin: 0;
+}
+
+.cds--label,
+.cds--form__helper-text {
+  font-size: 14px;
+  line-height: 20px;
+}
+
 h1 {
   font-size: 32px;
   font-weight: 400;
@@ -273,6 +284,7 @@ pre {
 }
 
 .rows td .actions,
+.rows td .roles .cds--btn,
 .rows td > .cds--btn {
   margin-block: -8px;
 }

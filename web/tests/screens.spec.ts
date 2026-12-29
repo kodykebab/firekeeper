@@ -77,3 +77,21 @@ test("a stack warns about the old copy on a lost node", async ({ page }) => {
   await expect(page.getByText("Another node starts the stack after 5 minutes")).toBeVisible();
   await expectUsable(page);
 });
+
+test("the menu on a phone covers the page and does not squeeze it", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "the menu is always open on a large screen");
+  await clusterIn("fresh").attach(page);
+  await page.goto("/");
+  const table = page.getByRole("table", { name: "Nodes" });
+  const width = (await table.boundingBox())!.width;
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await expect(page.getByRole("button", { name: "Close menu" })).toBeVisible();
+  expect((await table.boundingBox())!.width).toBe(width);
+});
+
+test("the menu shows that a workload belongs to the stacks", async ({ page, isMobile }) => {
+  await clusterIn("fresh").attach(page);
+  await page.goto("/workloads/w-web");
+  if (isMobile) await page.getByRole("button", { name: "Open menu" }).click();
+  await expect(page.getByRole("link", { name: "Stacks" })).toHaveAttribute("aria-current", "page");
+});

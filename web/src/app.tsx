@@ -39,7 +39,7 @@ const Tweaks = import.meta.env.DEV ? lazy(() => import("./tweaks")) : null;
 const links = [
   { to: "/", title: "Overview", icon: Dashboard },
   { to: "/nodes", title: "Nodes", icon: VirtualMachine },
-  { to: "/stacks", title: "Stacks", icon: Layers },
+  { to: "/stacks", title: "Stacks", icon: Layers, parts: ["/workloads", "/apply"] },
   { to: "/apps", title: "Apps", icon: Catalog },
   { to: "/backups", title: "Backups", icon: DataBackup },
   { to: "/idle", title: "Idle", icon: Asleep },
@@ -108,8 +108,8 @@ function Navigation({ open, close }: { open: boolean; close: () => void }) {
   return (
     <SideNav aria-label="Main" expanded={open} onOverlayClick={close} onSideNavBlur={close}>
       <SideNavItems>
-        {links.map(({ to, title, icon }) => {
-          const active = to === "/" ? pathname === "/" : pathname.startsWith(to);
+        {links.map(({ to, title, icon, parts = [] }) => {
+          const active = to === "/" ? pathname === "/" : [to, ...parts].some((start) => pathname.startsWith(start));
           return (
             <SideNavLink key={to} as={Link} to={to} renderIcon={icon} isActive={active} aria-current={active ? "page" : undefined} onClick={close}>
               {title}
