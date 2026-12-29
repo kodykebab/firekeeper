@@ -24,6 +24,8 @@ func seed(request runtime.VMRequest) ([]byte, error) {
 	}
 	user, err := json.Marshal(map[string]any{
 		"hostname": name, "ssh_pwauth": false,
+		// cloud-init writes the network and the user only once. A loss of power must not take them from the memory of the guest.
+		"bootcmd": []string{"sync"}, "runcmd": []string{"sync"},
 		"users": []map[string]any{{
 			"name": request.Intent.SSH.User, "shell": "/bin/bash", "lock_passwd": true,
 			"sudo": "ALL=(ALL) NOPASSWD:ALL", "ssh_authorized_keys": request.Intent.VM.New.Keys,

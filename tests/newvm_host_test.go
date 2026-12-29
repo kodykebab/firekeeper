@@ -148,8 +148,8 @@ func TestHostNewVM(t *testing.T) {
 		t.Errorf("the disk is gone: %v", err)
 	}
 	h.waitForAnswer(twin, "sudo cat /etc/shadow > /dev/null && echo 3 | sudo tee /proc/sys/vm/drop_caches && sudo md5sum /usr/bin/* > /dev/null && echo reads", "3\nreads")
-	// The next start needs the right to read the image again. Without sync, the guest loses what its first boot wrote.
-	h.waitForAnswer(twin, "sync && echo saved", "saved")
+	// The next start needs the right to read the image again. The first boot is complete only when cloud-init ends.
+	h.waitForAnswer(twin, "sudo cloud-init status --wait > /dev/null; echo complete", "complete")
 	h.driver.Kill(t.Context(), twin)
 	h.waitForAnswer(twin, "test $(cut -d. -f1 /proc/uptime) -lt 100 && echo again", "again")
 	if left, _ := exec.Command("virsh", "vol-list", "firekeeper").CombinedOutput(); strings.Contains(string(left), h.name+".lab.seed") {
