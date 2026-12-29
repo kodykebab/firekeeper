@@ -189,3 +189,24 @@ func TestSleepTime(t *testing.T) {
 		t.Error("a workload without idle has a time asleep")
 	}
 }
+
+type hangingDomains struct{ Domains }
+
+func (hangingDomains) Counters(ctx context.Context, _ string) (DomainCounters, error) {
+	<-ctx.Done()
+	return DomainCounters{}, ctx.Err()
+}
+
+func TestLibvirtHangs(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, _ := newSampler(t)
+		s.domains = hangingDomains{}
+		started := time.Now()
+		frame := s.sample(t.Context(), []Target{{ID: "a", Running: true, DomainUUID: "1"}, {ID: "b", Running: true, DomainUUID: "2"}, {ID: "c", Running: true, ProcessID: 7}})
+		if took := time.Since(started); took >= metrics.Interval {
+			t.Errorf("a sample took %s", took)
+		}
+		want(t, frame["a"], "cpu.use", metrics.Missing(metrics.GapReadFailed))
+		want(t, frame["c"], "memory.used", metrics.Value(4096))
+	})
+}

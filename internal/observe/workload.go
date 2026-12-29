@@ -28,6 +28,9 @@ type Target struct {
 	Asleep bool
 }
 
+// domainsTimeout is for all VMs of a sample together. A libvirt that hangs must not stop the metrics of the others.
+const domainsTimeout = 3 * time.Second
+
 // cgroup returns the directory with the counters of the container.
 func (h host) cgroup(processID int) (string, error) {
 	content, err := h.read(fmt.Sprintf("/proc/%d/cgroup", processID))
@@ -154,12 +157,14 @@ func (s *sampler) sample(ctx context.Context, targets []Target) metrics.Frame {
 	next[metrics.Node] = s.baselines[metrics.Node].rates(set, now, "", count)
 	s.gpus.read(ctx, s.host, set)
 	frame[metrics.Node] = complete(set, nodeMetrics, metrics.GapNotSupported)
+	domains, cancel := context.WithTimeout(ctx, domainsTimeout)
+	defer cancel()
 	for _, target := range targets {
 		if !target.Running {
 			frame[target.ID] = complete(metrics.Set{}, workloadMetrics, metrics.GapNotRunning)
 			continue
 		}
-		set, count, err := s.workload(ctx, target)
+		set, count, err := s.workload(domains, target)
 		if err != nil {
 			frame[target.ID] = complete(metrics.Set{}, workloadMetrics, metrics.GapReadFailed)
 			continue
