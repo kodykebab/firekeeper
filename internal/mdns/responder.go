@@ -3,6 +3,7 @@ package mdns
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net"
 	"net/netip"
@@ -21,6 +22,7 @@ const (
 	announcements = 2
 	conflictPause = time.Minute
 	restartPause  = 30 * time.Second
+	deviceCheck   = 10 * time.Second
 	maximumPacket = 9000
 )
 
@@ -71,7 +73,11 @@ type packet struct {
 }
 
 func (r *Responder) serve(ctx context.Context) error {
-	socket, network, err := open(r.address)
+	device, network, err := deviceOf(r.address)
+	if err != nil {
+		return err
+	}
+	socket, err := open(device)
 	if err != nil {
 		return err
 	}
@@ -108,6 +114,8 @@ func (r *Responder) serve(ctx context.Context) error {
 	owner.want(r.names())
 	ticker := time.NewTicker(step)
 	defer ticker.Stop()
+	check := time.NewTicker(deviceCheck)
+	defer check.Stop()
 	for {
 		select {
 		case <-r.changed:
@@ -116,6 +124,15 @@ func (r *Responder) serve(ctx context.Context) error {
 			owner.receive(received)
 		case now := <-ticker.C:
 			owner.tick(now)
+		case <-check.C:
+			// The socket gets no error and no packets when its device is replaced, such as a bridge that starts again.
+			present, _, err := deviceOf(r.address)
+			if err == nil && present.Index != device.Index {
+				err = errors.New("the network device was replaced")
+			}
+			if err != nil {
+				return err
+			}
 		case err := <-failed:
 			return err
 		case <-ctx.Done():

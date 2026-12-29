@@ -11,16 +11,12 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// open returns a socket for the multicast group in the network of the address. The net package
+// open returns a socket for the multicast group in the network of the device. The net package
 // would listen on every address of the host. Only Linux can also send from such a socket, and the agent runs only there.
-func open(address netip.Addr) (net.PacketConn, netip.Prefix, error) {
-	device, network, err := deviceOf(address)
-	if err != nil {
-		return nil, network, err
-	}
+func open(device *net.Interface) (net.PacketConn, error) {
 	descriptor, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM, 0)
 	if err != nil {
-		return nil, network, err
+		return nil, err
 	}
 	unix.CloseOnExec(descriptor)
 	file := os.NewFile(uintptr(descriptor), "mdns")
@@ -34,11 +30,11 @@ func open(address netip.Addr) (net.PacketConn, netip.Prefix, error) {
 		err = unix.Bind(descriptor, &unix.SockaddrInet4{Port: port, Addr: group.Addr().As4()})
 	}
 	if err != nil {
-		return nil, network, fmt.Errorf("open the port for multicast DNS: %w", err)
+		return nil, fmt.Errorf("open the port for multicast DNS: %w", err)
 	}
 	socket, err := net.FilePacketConn(file)
 	if err != nil {
-		return nil, network, err
+		return nil, err
 	}
 	multicast := ipv4.NewPacketConn(socket)
 	err = errors.Join(
@@ -47,9 +43,9 @@ func open(address netip.Addr) (net.PacketConn, netip.Prefix, error) {
 		multicast.SetMulticastLoopback(true), multicast.SetMulticastTTL(255),
 	)
 	if err != nil {
-		return nil, network, errors.Join(err, socket.Close())
+		return nil, errors.Join(err, socket.Close())
 	}
-	return socket, network, nil
+	return socket, nil
 }
 
 func deviceOf(address netip.Addr) (*net.Interface, netip.Prefix, error) {
