@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -113,18 +114,31 @@ func (c *backupCluster) applyNotes(backup, dump string) *pb.ApplyResponse {
 	return response
 }
 
-func (c *backupCluster) state() *pb.StackBackups {
+// applyApps creates a second stack with backups on arch.
+func (c *backupCluster) applyApps(backup, image string) {
+	c.Helper()
+	_, err := c.apply(c.admin, "apiVersion: firekeeper/v1\nkind: Stack\nname: apps\nnode: arch\nbackup: "+backup+"\n"+
+		"volumes:\n  data: { directory: "+c.T.TempDir()+", filesystem: "+testFilesystem+" }\n"+
+		"workloads:\n  web:\n    container:\n      "+image+"\n      memory: 64Mi\n      mounts:\n        - { volume: data, path: /data }\n")
+	if err != nil {
+		c.Fatal(err)
+	}
+}
+
+func (c *backupCluster) state() *pb.StackBackups { return c.stateOf("notes") }
+
+func (c *backupCluster) stateOf(name string) *pb.StackBackups {
 	c.Helper()
 	response, err := c.admin.backups().ListBackups(c.Context(), connect.NewRequest(&pb.ListBackupsRequest{}))
 	if err != nil {
 		c.Fatal(err)
 	}
 	for _, stack := range response.Msg.GetStacks() {
-		if stack.GetStack() == "notes" {
+		if stack.GetStack() == name {
 			return stack
 		}
 	}
-	c.Fatal("the stack notes is missing")
+	c.Fatal("the stack " + name + " is missing")
 	return nil
 }
 
@@ -378,6 +392,57 @@ func TestRestoreSurvivesTheAgent(t *testing.T) {
 			c.checkRules()
 		})
 	}
+}
+
+// TestStuckRestoreDelaysNoOther takes the disk away between the copy and the moves.
+func TestStuckRestoreDelaysNoOther(t *testing.T) {
+	c := newBackupCluster(t)
+	c.applyNotes("backup: { target: disk, check: false }\n", "")
+	c.waitForSummary("notes", pb.Summary_SUMMARY_RUNNING)
+	backup := c.waitForBackups(1).GetBackups()[0]
+	c.applyApps("{ target: disk, check: false }", "image: docker.io/library/web:1")
+	c.waitLonger("the first backup of apps", func() bool { return len(c.stateOf("apps").GetBackups()) == 1 })
+
+	// The helper of the swap is the second one.
+	var away atomic.Bool
+	helpers, failed := 0, make(chan struct{}, 1)
+	c.arch.containers.SetPlan(func(call string) (outcome fake.Outcome) {
+		if call != "helper" {
+			return outcome
+		}
+		if helpers++; helpers >= 2 && !away.Load() {
+			select {
+			case failed <- struct{}{}:
+			default:
+			}
+			outcome.Refuse = true
+		}
+		return outcome
+	})
+	request := c.startRestore(backup.GetId())
+	<-failed
+	if err := os.Rename(c.data, c.data+"-away"); err != nil {
+		t.Fatal(err)
+	}
+	away.Store(true)
+	if _, err := c.admin.backups().StartBackup(t.Context(), connect.NewRequest(&pb.StartBackupRequest{Change: change(), Stack: "apps"})); err != nil {
+		t.Fatal(err)
+	}
+	c.waitLonger("the second backup of apps", func() bool { return len(c.stateOf("apps").GetBackups()) == 2 })
+	if c.state().GetRequest().GetFinishedAt() != nil {
+		t.Error("the restore of notes ended")
+	}
+
+	c.arch.stop()
+	if err := os.Rename(c.data+"-away", c.data); err != nil {
+		t.Fatal(err)
+	}
+	c.start(c.arch)
+	if problem := c.finish(request, nil); problem != "" {
+		t.Fatal(problem)
+	}
+	c.waitForSummary("notes", pb.Summary_SUMMARY_RUNNING)
+	c.checkRules()
 }
 
 // TestBackupWithoutTheController also checks that the node with the target refuses everyone else.

@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -177,6 +178,22 @@ type BackupRequest struct {
 	// Node and Directory are the new place of an extract.
 	Node      string `json:"node,omitempty"`
 	Directory string `json:"directory,omitempty"`
+}
+
+// Without returns the plan without everything that uses the volumes of a restore.
+func (p BackupPlan) Without(restore BackupRequest) BackupPlan {
+	shares := func(volumes []Volume) bool {
+		return slices.ContainsFunc(volumes, func(volume Volume) bool {
+			return slices.ContainsFunc(restore.Volumes, func(restored Volume) bool { return restored.Place() == volume.Place() })
+		})
+	}
+	held := map[string]bool{restore.Stack: true}
+	for _, stack := range p.Stacks {
+		held[stack.Stack] = held[stack.Stack] || shares(stack.Volumes)
+	}
+	p.Stacks = slices.DeleteFunc(slices.Clone(p.Stacks), func(stack StackBackup) bool { return held[stack.Stack] })
+	p.Requests = slices.DeleteFunc(slices.Clone(p.Requests), func(request BackupRequest) bool { return held[request.Stack] || shares(request.Volumes) })
+	return p
 }
 
 // BackupReport is what a node knows about its backups.

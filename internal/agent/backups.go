@@ -134,11 +134,18 @@ func (b *backups) step(ctx context.Context) (worked bool, err error) {
 	if err != nil {
 		return false, err
 	}
-	// The controller can forget a restore that moves files. It must still be completed.
+	// The controller can forget a restore that moves files. It must still be completed. When it cannot, the other stacks
+	// go on, but nothing may use its volumes.
+	var stuck error
 	for _, progress := range saved {
-		if progress.Swapping && !progress.Done {
-			return true, b.carryOut(ctx, plan, progress)
+		if !progress.Swapping || progress.Done {
+			continue
 		}
+		err := b.carryOut(ctx, plan, progress)
+		if err == nil {
+			return true, nil
+		}
+		stuck, plan = errors.Join(stuck, err), plan.Without(progress.Request)
 	}
 	for _, request := range plan.Requests {
 		progress, known := saved[request.ID]
@@ -146,7 +153,7 @@ func (b *backups) step(ctx context.Context) (worked bool, err error) {
 			progress = store.BackupProgress{Request: request}
 		}
 		if !progress.Done {
-			return true, b.carryOut(ctx, plan, progress)
+			return true, errors.Join(stuck, b.carryOut(ctx, plan, progress))
 		}
 	}
 	statuses, err := b.store.BackupStatuses(ctx)
@@ -157,20 +164,22 @@ func (b *backups) step(ctx context.Context) (worked bool, err error) {
 		if status := statuses[stack.Repository.Path]; !time.Now().Before(nextBackup(stack, status, time.Now())) {
 			b.log.Info("a backup starts", "stack", stack.Stack)
 			defer b.begin(stack.Repository.Path, model.BackupCreate)()
-			return true, b.create(ctx, stack)
+			return true, errors.Join(stuck, b.create(ctx, stack))
 		}
 	}
 	for _, stack := range plan.Stacks {
 		if checkDue(stack, statuses[stack.Repository.Path], time.Now()) {
-			if ready, err := b.engine.HasImages(ctx, stack.Stack); err != nil || !ready {
-				return false, err // the containers of a new stack start one after the other
+			if ready, err := b.engine.HasImages(ctx, stack.Stack); err != nil {
+				return false, err
+			} else if !ready {
+				continue // the containers of a new stack start one after the other
 			}
 			b.log.Info("the check of a backup starts", "stack", stack.Stack)
 			defer b.begin(stack.Repository.Path, model.BackupTry)()
-			return true, b.checkQuietly(ctx, stack)
+			return true, errors.Join(stuck, b.checkQuietly(ctx, stack))
 		}
 	}
-	return false, b.deleteVolumes(ctx)
+	return false, errors.Join(stuck, b.deleteVolumes(ctx))
 }
 
 // nextBackup returns when the next backup is due. A stack without one is due at once.

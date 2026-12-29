@@ -71,6 +71,15 @@ func TestBackupCheck(t *testing.T) {
 	c.checkRules()
 }
 
+// TestCheckWithoutImage has a stack whose app nobody deployed yet, so its copy cannot start.
+func TestCheckWithoutImage(t *testing.T) {
+	c := newBackupCluster(t)
+	c.applyApps("{ target: disk }", "build: {}")
+	c.waitLonger("the backup of apps", func() bool { return len(c.stateOf("apps").GetBackups()) == 1 })
+	c.applyNotes("backup: { target: disk }\n", "")
+	c.waitLonger("the end of the check", func() bool { return c.state().GetCheck() != nil })
+}
+
 // TestBackupCheckWaits covers a user who asks for something during a check that nobody asked for.
 func TestBackupCheckWaits(t *testing.T) {
 	c := newBackupCluster(t)
