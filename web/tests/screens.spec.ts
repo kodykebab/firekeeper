@@ -13,19 +13,24 @@ const screens: { path: string; title: string; says: Record<Condition, string[]> 
   { path: "/nodes", title: "Nodes", says: { fresh: ["Online"], stale: ["Unreachable"], blocked: ["Online, not ready", "Waits for approval"], empty: ["No nodes yet"] } },
   {
     path: "/nodes/arch", title: "arch",
-    says: { fresh: ["Awake and asleep", "Memory used", "At most 90 min and 16.0 GiB"], stale: ["Unreachable", "was running 47 min ago"], blocked: ["Choose what to keep", "notes-db-password"], empty: ["arch does not exist"] },
+    says: { fresh: ["At most 90 min and 16.0 GiB"], stale: ["Unreachable", "was running 47 min ago"], blocked: ["Choose what to keep", "notes-db-password"], empty: ["arch does not exist"] },
   },
+  { path: "/nodes/arch?tab=metrics", title: "arch", says: { fresh: ["Awake and asleep", "Memory used"], stale: ["Unreachable", "Memory used"], blocked: ["Choose what to keep", "Memory used"], empty: ["arch does not exist"] } },
   { path: "/stacks", title: "Stacks", says: { fresh: ["Running", "4 running, 1 ready, 1 asleep"], stale: ["Unknown"], blocked: ["Blocked"], empty: ["No stacks yet"] } },
   { path: "/stacks/notes", title: "notes", says: { fresh: ["Running", "Asleep", "nas.example.ts.net", "/srv/firekeeper/notes-db", "/srv/old/notes-db on attic"], stale: ["was running 47 min ago", "Moving from attic to arch"], blocked: ["Crash loop", "The move to attic failed"], empty: ["This stack has no workloads"] } },
   {
     path: "/workloads/w-web", title: "notes/web",
-    says: { fresh: ["Running", "notes.local", "nas.example.ts.net", "fk forward notes/web 8080"], stale: ["Unknown", "was running 47 min ago"], blocked: ["The container ended 5 times", "then choose Retry", "password authentication failed", "CRASH_LOOP", "The image keeps data in /data", "sudo firekeeper-agent-setup public 443"], empty: ["w-web does not exist"] },
+    says: { fresh: ["Running", "notes.local", "nas.example.ts.net", "fk forward notes/web 8080"], stale: ["Unknown", "was running 47 min ago"], blocked: ["The container ended 5 times", "then choose Retry", "password authentication failed", "The image keeps data in /data"], empty: ["w-web does not exist"] },
   },
+  { path: "/workloads/w-web?tab=summary", title: "notes/web", says: { fresh: ["notes.local"], stale: ["was running 47 min ago"], blocked: ["The container ended 5 times", "sudo firekeeper-agent-setup public 443"], empty: ["w-web does not exist"] } },
+  { path: "/workloads/w-web?tab=metrics", title: "notes/web", says: { fresh: ["Memory used"], stale: ["Memory used"], blocked: ["The container ended 5 times", "Memory used"], empty: ["w-web does not exist"] } },
+  { path: "/workloads/w-web?tab=configuration", title: "notes/web", says: { fresh: ["Generation"], stale: ["Generation"], blocked: ["CRASH_LOOP", "The container ended 5 times"], empty: ["w-web does not exist"] } },
   {
     path: "/workloads/w-shop", title: "notes/shop",
     says: { fresh: ["9f2c41d07be3", "Current version", "Roll back", "fk deploy notes/shop"], stale: ["was running 47 min ago"], blocked: ["This app has no version yet", "Not deployed"], empty: ["w-shop does not exist"] },
   },
-  { path: "/workloads/w-cleanup", title: "notes/cleanup", says: { fresh: ["Ready", "next run", "30 3 * * *"], stale: ["Unknown"], blocked: ["Failed", "it ran longer than 1h", "Missed run"], empty: ["w-cleanup does not exist"] } },
+  { path: "/workloads/w-cleanup", title: "notes/cleanup", says: { fresh: ["Ready", "next run", "30 3 * * *"], stale: ["Unknown"], blocked: ["Failed", "it ran longer than 1h"], empty: ["w-cleanup does not exist"] } },
+  { path: "/workloads/w-cleanup?tab=summary", title: "notes/cleanup", says: { fresh: ["Ready"], stale: ["Unknown"], blocked: ["it ran longer than 1h", "Missed run"], empty: ["w-cleanup does not exist"] } },
   { path: "/apps", title: "Apps", says: { fresh: ["Memos", "PostgreSQL", "512 MiB", "25.2.0 to 26.11.3", "friends, not checked"], stale: ["Memos"], blocked: ["The old version and its data are back", "answered with the status 404"], empty: ["The catalog is empty", "Nobody checks their apps"] } },
   { path: "/idle", title: "Idle", says: { fresh: ["notes/reports", "82% · 137.8 h", "38 ms", "2.1 s"], stale: ["Unknown", "82% · 137.8 h"], blocked: ["notes/reports", "82% · 137.8 h"], empty: ["No workload sleeps"] } },
   { path: "/backups", title: "Backups", says: { fresh: ["Protected", "Not protected", "812 MiB", "/mnt/usb/backups on arch"], stale: ["Backup in progress"], blocked: ["Failed"], empty: ["No stack keeps data", "No target yet"] } },
@@ -50,7 +55,7 @@ for (const { path, title, says } of screens) {
         await expect(main.getByText(/^Updated /)).toBeVisible();
       }
       await expectUsable(page);
-      if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/${information.project.name}${path.replaceAll("/", "_")}-${condition}.png`, fullPage: true });
+      if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/${information.project.name}${path.replaceAll(/[/?=]/g, "_")}-${condition}.png`, fullPage: true });
     });
   }
 }

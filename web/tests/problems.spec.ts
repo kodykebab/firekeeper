@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { Connectivity } from "../src/gen/firekeeper/v1/common_pb";
+import { Connectivity, Summary, WorkloadKind } from "../src/gen/firekeeper/v1/common_pb";
 import { NodeService } from "../src/gen/firekeeper/v1/node_pb";
 import { WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
 import { clusterIn, Refusal } from "./controller";
@@ -36,17 +36,31 @@ test("a problem leads to the logs, which are already open", async ({ page }) => 
   await controller.attach(page);
   await page.goto("/");
   await page.getByRole("link", { name: "Read the logs: notes/web" }).click();
-  await expect(page.getByLabel("Logs", { exact: true })).toContainText("password authentication failed");
+  await expect(page.getByLabel("Log output")).toContainText("password authentication failed");
   await page.getByRole("button", { name: "Retry" }).click();
   await expect.poll(() => controller.sent("Retry")).toMatchObject([{ targets: [{ workloadId: "w-web", expectedGeneration: 3n }] }]);
 });
 
 test("the logs of a healthy workload wait for the user", async ({ page }) => {
-  const controller = clusterIn("fresh");
+  await clusterIn("fresh").attach(page);
+  await page.goto("/workloads/w-web");
+  await expect(page.getByRole("tab", { name: "Summary" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByLabel("Log output")).toHaveCount(0);
+  await page.getByRole("tab", { name: "Logs" }).click();
+  await expect(page.getByLabel("Log output")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Log output")).toBeVisible();
+});
+
+test("a repaired workload does not take the logs away", async ({ page }) => {
+  const controller = clusterIn("blocked");
   await controller.attach(page);
   await page.goto("/workloads/w-web");
-  await expect(page.getByRole("button", { name: "Follow logs" })).toBeVisible();
-  expect(controller.sent("StreamLogs")).toHaveLength(0);
+  const logs = page.getByLabel("Log output");
+  await expect(logs).toBeVisible();
+  controller.on(WorkloadService.method.get, () => ({ workload: { id: "w-web", stack: "notes", name: "web", node: "arch", kind: WorkloadKind.CONTAINER, summary: Summary.RUNNING, fresh: true } }));
+  await expect(page.getByText("The container ended 5 times")).toBeHidden({ timeout: 10_000 });
+  await expect(logs).toBeVisible();
 });
 
 test("a role without the logs gets no error on a broken workload", async ({ page }) => {

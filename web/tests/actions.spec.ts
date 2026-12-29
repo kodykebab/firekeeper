@@ -49,9 +49,10 @@ test("a sleeping workload can stay awake for two hours", async ({ page }) => {
   const controller = clusterIn("fresh");
   await controller.attach(page);
   await page.goto("/workloads/w-reports");
-  await expect(page.getByText("10 min without use")).toBeVisible();
   await page.getByRole("button", { name: "Keep awake for 2 hours" }).click();
   await expect.poll(() => controller.sent("KeepAwake")).toMatchObject([{ workloadId: "w-reports", duration: { seconds: 7200n } }]);
+  await page.getByRole("tab", { name: "Configuration" }).click();
+  await expect(page.getByText("10 min without use")).toBeVisible();
 });
 
 test("a rollback names the version that the user chose", async ({ page }) => {
@@ -91,7 +92,7 @@ test("the limits of a build go back to the default with an empty field", async (
 test("a workload with a ready image shows no deploys", async ({ page }) => {
   await clusterIn("fresh").attach(page);
   await page.goto("/workloads/w-web");
-  await expect(page.getByRole("heading", { name: "Logs" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Deploys" })).toBeHidden();
 });
 
@@ -376,7 +377,7 @@ test("the containers of a project become one stack", async ({ page }) => {
 
 test("the chart gives its values to the keyboard", async ({ page }) => {
   await clusterIn("fresh").attach(page);
-  await page.goto("/nodes/arch");
+  await page.goto("/nodes/arch?tab=metrics");
   const chart = page.getByRole("figure").filter({ hasText: "Memory used" });
   await chart.getByRole("application").focus();
   await page.keyboard.press("ArrowLeft");
@@ -456,6 +457,27 @@ test("a terminal takes the keys and shows how the shell ended", async ({ page })
   await expect(page.getByText("Its exit code is 3.")).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Open terminal" })).toBeVisible();
+});
+
+test("a terminal stays open while the user looks at the logs", async ({ page }) => {
+  await clusterIn("fresh").attach(page);
+  const sizes: { columns: number }[] = [];
+  let closed = false;
+  await page.routeWebSocket("**/terminal/w-web", (socket) => {
+    socket.onMessage((message) => typeof message === "string" && sizes.push(JSON.parse(message)));
+    socket.onClose(() => (closed = true));
+    socket.send(Buffer.from("/app # "));
+  });
+  await page.goto("/workloads/w-web");
+  await page.getByRole("button", { name: "Open terminal" }).click();
+  await expect(page.getByText("Shift+F6 leaves the terminal.")).toBeVisible();
+  await page.getByRole("tab", { name: "Logs" }).click();
+  await expect(page.getByLabel("Log output")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Terminal" })).toBeHidden();
+  await page.getByRole("tab", { name: "Summary" }).click();
+  await expect(page.getByRole("group", { name: "Terminal" })).toContainText("/app #");
+  expect(closed).toBe(false);
+  expect(Math.min(...sizes.map(({ columns }) => columns))).toBeGreaterThan(20);
 });
 
 test("a refused terminal says why", async ({ page }) => {

@@ -8,6 +8,7 @@ import { buildLimitsText, ChangeBuildLimits } from "../buildlimits";
 import { HostSleepActions, hostSleepText, StaysAwake, wakeTestText } from "../hostsleep";
 import { Loaded, Notice, useLive } from "../live";
 import { Metrics } from "../metrics";
+import { Panels } from "../panels";
 import { Confirm, Facts, Rows, Screen, Section, useAction } from "../parts";
 import { NodeState, WorkloadState } from "../status";
 import { bytes, localTime } from "../words";
@@ -39,42 +40,62 @@ export function NodeScreen() {
                 />
               )}
               <NodeActions node={node} stacks={[...new Set(workloads.map((workload) => workload.stack))]} refresh={live.refresh} />
-              <Facts
-                facts={[
-                  ["System", node.operatingSystem],
-                  ["Memory", node.memoryBytes ? bytes(node.memoryBytes) : ""],
-                  ["Builds", buildLimitsText(node)],
-                  ["Host sleep", node.sleep ? hostSleepText(node.sleep) : ""],
-                  ["Wake test", node.sleep ? wakeTestText(node.sleep) : ""],
-                  ["Agent", node.agentVersion],
-                  ["Addresses", node.addresses.join(", ")],
-                  ["Controller snapshot", node.snapshotAt ? localTime(node.snapshotAt) : "none"],
-                  ["Fingerprint", <code>{node.fingerprint}</code>],
-                ]}
-              />
-              {node.sleep && <StaysAwake sleep={node.sleep} />}
             </section>
             {node.reasons.includes("RECOVERY_HOLD") && <Recovery node={node} refresh={live.refresh} />}
-            <Section title="Workloads">
-              <Rows
-                label="Workloads"
-                rows={workloads}
-                id={(workload) => workload.id}
-                empty="No workloads on this node."
-                columns={[
-                  { title: "Name", cell: (workload) => <Link to={workloadPath(workload)}>{workload.stack}/{workload.name}</Link> },
-                  { title: "State", cell: (workload) => <WorkloadState workload={workload} receivedAt={live.receivedAt} /> },
-                ]}
-              />
-            </Section>
-            {node.approved && <Metrics node={name} />}
-            <Section title="Events">
-              <EventRows events={events} empty="Nothing happened to this node yet." />
-            </Section>
+            <Panels
+              label="Parts of the node"
+              panels={[
+                {
+                  title: "Summary",
+                  content: (
+                    <>
+                      <section className="section">
+                        <NodeFacts node={node} />
+                        {node.sleep && <StaysAwake sleep={node.sleep} />}
+                      </section>
+                      <Section title="Workloads">
+                        <Rows
+                          label="Workloads"
+                          rows={workloads}
+                          id={(workload) => workload.id}
+                          empty="No workloads on this node."
+                          columns={[
+                            { title: "Name", cell: (workload) => <Link to={workloadPath(workload)}>{workload.stack}/{workload.name}</Link> },
+                            { title: "State", cell: (workload) => <WorkloadState workload={workload} receivedAt={live.receivedAt} /> },
+                          ]}
+                        />
+                      </Section>
+                      <Section title="Events">
+                        <EventRows events={events} empty="Nothing happened to this node yet." />
+                      </Section>
+                    </>
+                  ),
+                },
+                ...(node.approved ? [{ title: "Metrics", content: <Metrics node={name} /> }] : []),
+              ]}
+            />
           </>
         )}
       </Loaded>
     </Screen>
+  );
+}
+
+function NodeFacts({ node }: { node: Node }) {
+  return (
+    <Facts
+      facts={[
+        ["System", node.operatingSystem],
+        ["Memory", node.memoryBytes ? bytes(node.memoryBytes) : ""],
+        ["Builds", buildLimitsText(node)],
+        ["Host sleep", node.sleep ? hostSleepText(node.sleep) : ""],
+        ["Wake test", node.sleep ? wakeTestText(node.sleep) : ""],
+        ["Agent", node.agentVersion],
+        ["Addresses", node.addresses.join(", ")],
+        ["Controller snapshot", node.snapshotAt ? localTime(node.snapshotAt) : "none"],
+        ["Fingerprint", <code>{node.fingerprint}</code>],
+      ]}
+    />
   );
 }
 

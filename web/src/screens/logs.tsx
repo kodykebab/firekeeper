@@ -7,9 +7,9 @@ import { Notice } from "../live";
 const maximumCharacters = 200_000;
 const tail = 200;
 
-/** Follows the output until the user stops it or leaves the screen. It starts by itself when the logs explain a problem. */
-export function Logs({ workloadId, open }: { workloadId: string; open: boolean }) {
-  const [following, setFollowing] = useState(open);
+/** Follows the output until the user stops it or leaves the logs. */
+export function Logs({ workloadId }: { workloadId: string }) {
+  const [following, setFollowing] = useState(true);
   const [forbidden, setForbidden] = useState(false);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -49,7 +49,7 @@ export function Logs({ workloadId, open }: { workloadId: string; open: boolean }
       </div>
       {error && <Notice kind="error" title="The logs ended" text={error} />}
       {(following || text) && (
-        <pre ref={output} className="output output--logs" tabIndex={0} aria-label="Logs">
+        <pre ref={output} className="output output--logs" tabIndex={0} aria-label="Log output">
           {text || "No output yet."}
         </pre>
       )}

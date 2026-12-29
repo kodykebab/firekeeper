@@ -7,6 +7,7 @@ import { DesiredState, Health, ObservedState, Summary, type Workload, WorkloadKi
 import { change, deadline, deploys, events, ifAllowed, workloads } from "../api";
 import { Loaded, Notice, Text, useLive, useNow } from "../live";
 import { Metrics } from "../metrics";
+import { type Panel, Panels } from "../panels";
 import { Command, Confirm, Facts, RouteLink, Screen, Section, useAction } from "../parts";
 import { logsExplain, WorkloadState } from "../status";
 import { bytes, forButtons, localTime, sentence, short, word } from "../words";
@@ -20,14 +21,16 @@ export const workloadPath = (workload: Pick<Workload, "id">) => `/workloads/${wo
 
 export const targetOf = (workload: Workload) => ({ workloadId: workload.id, expectedGeneration: workload.generation });
 
+const load = async (id: string) => {
+  const { workload, configuration } = await workloads.get({ id }, deadline());
+  const history = await ifAllowed(events.list({ stack: workload!.stack, workload: workload!.name, page: { limit: 20 } }, deadline()));
+  const versions = await deploys.list({ workloadId: id }, deadline());
+  return { workload: workload!, configuration, events: history?.events, deploys: versions.deploys, commit: versions.commit, switchWarning: versions.switchWarning };
+};
+
 export function WorkloadScreen() {
   const { id = "" } = useParams();
-  const live = useLive(async () => {
-    const { workload, configuration } = await workloads.get({ id }, deadline());
-    const history = await ifAllowed(events.list({ stack: workload!.stack, workload: workload!.name, page: { limit: 20 } }, deadline()));
-    const versions = await deploys.list({ workloadId: id }, deadline());
-    return { workload: workload!, configuration, events: history?.events, deploys: versions.deploys, commit: versions.commit, switchWarning: versions.switchWarning };
-  }, id);
+  const live = useLive(() => load(id), id);
   const workload = live.data?.workload;
   return (
     <Screen title={workload ? `${workload.stack}/${workload.name}` : "Workload"} live={live}>
@@ -35,39 +38,58 @@ export function WorkloadScreen() {
         {(data) => (
           <>
             <Status workload={data.workload} receivedAt={live.receivedAt} refresh={live.refresh} />
-            {data.workload.kind === WorkloadKind.CONTAINER && (
-              <>
-                <Section title="Logs">
-                  <Logs key={id} workloadId={id} open={logsExplain(data.workload)} />
-                </Section>
-                <Deploys workload={data.workload} deploys={data.deploys} commit={data.commit} warning={data.switchWarning} refresh={live.refresh} />
-                {data.workload.desired === DesiredState.RUNNING && <Shell workloadId={id} />}
-              </>
-            )}
-            <Metrics node={data.workload.node} workloadId={id} />
-            <Section title="Events">
-              <EventRows events={data.events} empty="Nothing happened to this workload yet." />
-            </Section>
-            <Section title="Connect">
-              <p>These commands run in a terminal.</p>
-              {data.workload.hasSsh && <Command text={`fk ssh ${data.workload.stack}/${data.workload.name}`} />}
-              {data.workload.kind === WorkloadKind.CONTAINER && <Command text={`fk shell ${data.workload.stack}/${data.workload.name}`} />}
-              {data.workload.task ? (
-                <Command text={`fk run ${data.workload.stack}/${data.workload.name}`} />
-              ) : (
-                <Command text={`fk forward ${data.workload.stack}/${data.workload.name} 8080`} />
-              )}
-            </Section>
-            <Details workload={data.workload} />
-            <Section title="Configuration">
-              <pre className="output" tabIndex={0} aria-label="Configuration">
-                {data.configuration}
-              </pre>
-            </Section>
+            <Panels label="Parts of the workload" start={logsExplain(data.workload) ? "Logs" : undefined} panels={panelsOf(data, live.refresh)} />
           </>
         )}
       </Loaded>
     </Screen>
+  );
+}
+
+function panelsOf({ workload, configuration, events, deploys, commit, switchWarning }: Awaited<ReturnType<typeof load>>, refresh: () => void): Panel[] {
+  const container = workload.kind === WorkloadKind.CONTAINER;
+  return [
+    {
+      title: "Summary",
+      content: (
+        <>
+          <MainFacts workload={workload} />
+          {container && <Deploys workload={workload} deploys={deploys} commit={commit} warning={switchWarning} refresh={refresh} />}
+          <Section title="Events">
+            <EventRows events={events} empty="Nothing happened to this workload yet." />
+          </Section>
+          {container && workload.desired === DesiredState.RUNNING && <Shell workloadId={workload.id} />}
+          <Connect workload={workload} />
+        </>
+      ),
+    },
+    ...(container ? [{ title: "Logs", content: <Section title="Logs"><Logs workloadId={workload.id} /></Section> }] : []),
+    { title: "Metrics", content: <Metrics node={workload.node} workloadId={workload.id} /> },
+    {
+      title: "Configuration",
+      content: (
+        <>
+          <Details workload={workload} />
+          <Section title="Configuration">
+            <pre className="output" tabIndex={0} aria-label="Configuration">
+              {configuration}
+            </pre>
+          </Section>
+        </>
+      ),
+    },
+  ];
+}
+
+function Connect({ workload }: { workload: Workload }) {
+  const name = `${workload.stack}/${workload.name}`;
+  return (
+    <Section title="Connect">
+      <p>These commands run in a terminal.</p>
+      {workload.hasSsh && <Command text={`fk ssh ${name}`} />}
+      {workload.kind === WorkloadKind.CONTAINER && <Command text={`fk shell ${name}`} />}
+      <Command text={workload.task ? `fk run ${name}` : `fk forward ${name} 8080`} />
+    </Section>
   );
 }
 
@@ -90,34 +112,40 @@ function Shell({ workloadId }: { workloadId: string }) {
   );
 }
 
+/** The state, its problems and the actions. They stay in view, whatever panel is open. */
 function Status({ workload, receivedAt, refresh }: { workload: Workload; receivedAt: number; refresh: () => void }) {
-  const now = useNow();
   const { status } = workload;
-  const { task } = workload;
-  const last = status?.task?.last;
-  const started = status?.startedAt && workload.fresh && status.state === ObservedState.RUNNING;
   return (
     <section className="section">
       <WorkloadState workload={workload} receivedAt={receivedAt} />
       {workload.advice && <Notice kind="error" title={sentence(status?.detail || "Blocked")} text={forButtons(workload.advice)} />}
-      <Actions workload={workload} refresh={refresh} />
-      <Facts
-        facts={[
-          ["Address", workload.url && <RouteLink url={workload.url} />],
-          ["Public address", workload.publicUrl ? <RouteLink url={workload.publicUrl} /> : workload.publicProblem && <>Not open yet. <Text text={workload.publicProblem} /></>],
-          ["Node", <Link to={`/nodes/${workload.node}`}>{workload.node}</Link>],
-          ["Stack", <Link to={`/stacks/${workload.stack}`}>{workload.stack}</Link>],
-          ["Schedule", task && (task.schedule ? <code>{task.schedule}</code> : "Only on request")],
-          ["Next run", status?.task?.nextAt && localTime(status.task.nextAt)],
-          ["Last run", last && `${localTime(last.wantedAt)}, ${last.problem || "complete"}`],
-          ["Missed run", status?.task?.missedAt && localTime(status.task.missedAt)],
-          ["Health", !task && workload.fresh && !!status?.health && word(Health, status.health)],
-          ["Running for", started ? short(now - timestampDate(status.startedAt!).getTime()) : ""],
-          ["Awake until", workload.fresh && status?.awakeUntil ? timestampDate(status.awakeUntil).toLocaleString() : ""],
-        ]}
-      />
       {workload.warning && <Notice kind="warning" title="Data outside a volume" text={workload.warning} />}
+      <Actions workload={workload} refresh={refresh} />
     </section>
+  );
+}
+
+function MainFacts({ workload }: { workload: Workload }) {
+  const now = useNow();
+  const { status, task } = workload;
+  const last = status?.task?.last;
+  const started = status?.startedAt && workload.fresh && status.state === ObservedState.RUNNING;
+  return (
+    <Facts
+      facts={[
+        ["Address", workload.url && <RouteLink url={workload.url} />],
+        ["Public address", workload.publicUrl ? <RouteLink url={workload.publicUrl} /> : workload.publicProblem && <>Not open yet. <Text text={workload.publicProblem} /></>],
+        ["Node", <Link to={`/nodes/${workload.node}`}>{workload.node}</Link>],
+        ["Stack", <Link to={`/stacks/${workload.stack}`}>{workload.stack}</Link>],
+        ["Schedule", task && (task.schedule ? <code>{task.schedule}</code> : "Only on request")],
+        ["Next run", status?.task?.nextAt && localTime(status.task.nextAt)],
+        ["Last run", last && `${localTime(last.wantedAt)}, ${last.problem || "complete"}`],
+        ["Missed run", status?.task?.missedAt && localTime(status.task.missedAt)],
+        ["Health", !task && workload.fresh && !!status?.health && word(Health, status.health)],
+        ["Running for", started ? short(now - timestampDate(status.startedAt!).getTime()) : ""],
+        ["Awake until", workload.fresh && status?.awakeUntil ? timestampDate(status.awakeUntil).toLocaleString() : ""],
+      ]}
+    />
   );
 }
 
