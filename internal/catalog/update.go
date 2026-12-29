@@ -18,8 +18,11 @@ type Update struct {
 	App App
 	// From is the present version.
 	From string
-	// Images holds the new image of each workload that changes.
+	// Images holds the image of each workload that changes.
 	Images map[string]string
+	// Access holds the new access of each workload that gets more, and Rights says it in words.
+	Access map[string]model.Access
+	Rights []string
 	// Major means that the first number of the version changes, so the app can work differently.
 	Major bool
 }
@@ -34,7 +37,7 @@ func (a App) UpdateFor(intents []model.Intent) (Update, bool) {
 	if err != nil {
 		return Update{}, false
 	}
-	update := Update{App: a, Images: map[string]string{}}
+	update := Update{App: a, Images: map[string]string{}, Access: map[string]model.Access{}}
 	for _, workload := range stack.Workloads {
 		wanted := workload.Intent
 		index := slices.IndexFunc(intents, func(intent model.Intent) bool { return intent.Name == wanted.Name })
@@ -47,12 +50,25 @@ func (a App) UpdateFor(intents []model.Intent) (Update, bool) {
 			return Update{}, false
 		}
 		_, hasDump := stack.Backup.Dumps[wanted.Name]
-		if !older || hasDump && major {
+		if hasDump && major {
 			continue // a database cannot always read the files of an earlier major version
+		}
+		if access, rights := widen(intents[index], *wanted.Container); len(rights) > 0 {
+			update.Access[wanted.Name], update.Rights = access, append(update.Rights, rights...)
+		}
+		if !older {
+			continue
 		}
 		update.Images[wanted.Name] = wanted.Container.Image
 		if a.Page == nil || wanted.Name == a.Page.Workload {
 			update.From, update.Major = version(present), major
+		}
+	}
+	if len(update.Images) > 0 {
+		for name := range update.Access {
+			if update.Images[name] == "" {
+				update.Images[name] = intents[slices.IndexFunc(intents, func(intent model.Intent) bool { return intent.Name == name })].Container.Image
+			}
 		}
 	}
 	if update.From == "" {

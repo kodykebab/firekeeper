@@ -106,8 +106,7 @@ func confirm(question string, yes bool) error {
 	if yes {
 		return nil
 	}
-	information, err := os.Stdin.Stat()
-	if err != nil || information.Mode()&os.ModeCharDevice == 0 {
+	if !hasTerminal() {
 		return usageError("the command needs a confirmation. Add --yes")
 	}
 	fmt.Fprintf(os.Stderr, "%s [y/N] ", question)
@@ -116,4 +115,9 @@ func confirm(question string, yes bool) error {
 		return usageError("nothing changed")
 	}
 	return nil
+}
+
+func hasTerminal() bool {
+	information, err := os.Stdin.Stat()
+	return err == nil && information.Mode()&os.ModeCharDevice != 0
 }

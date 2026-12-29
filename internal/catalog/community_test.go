@@ -4,6 +4,8 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -83,8 +85,7 @@ func TestCommunityRules(t *testing.T) {
 	}
 	tests := []struct{ old, new, want string }{
 		{digest, "", "a digest"},
-		{"memory: 64Mi\n", "memory: 64Mi\n        lan: true\n", "lan"},
-		{"memory: 64Mi\n", "memory: 64Mi\n        ports: [{ container: 80, host: 8080 }]\n", "ports"},
+		{"      health: { tcp: 80 }\n", "      health: { tcp: 80 }\n      ssh: { user: me }\n", "ssh"},
 		{"      health: { tcp: 80 }\n", "", "health check"},
 		{"      health: { tcp: 80 }\n", "      health: { tcp: 80 }\n      route: { host: a.local, port: 80 }\n", "page instead of a route"},
 		{"wiki-data: {}", "wiki-data: { directory: /etc, filesystem: 0123-4567 }", "names a directory"},
@@ -119,5 +120,43 @@ func TestCommunityCannotUpdateAnOfficialApp(t *testing.T) {
 	})
 	if len(updates) != 2 || updates[0].App.ID() != "mine/wiki" || updates[1].App.ID() != "vaultwarden" {
 		t.Errorf("the updates are %v", updates)
+	}
+}
+
+func TestRights(t *testing.T) {
+	const lan, open, local = "wiki connects to your local network: the node, your other devices and other stacks",
+		"wiki opens port 8080/tcp of the node for your local network", "wiki opens port 8080/tcp of the node only for programs on the node"
+	port := func(container, host uint16, lan bool) model.Port {
+		return model.Port{Container: container, Host: host, LAN: lan, Protocol: "tcp"}
+	}
+	tests := map[string]struct {
+		settings string
+		present  model.Container
+		rights   []string
+		access   model.Access
+	}{
+		"nothing":                  {"", model.Container{Isolate: true}, nil, model.Access{}},
+		"both":                     {"lan: true, ports: [{ container: 80, host: 8080, bind: lan }]", model.Container{Isolate: true}, []string{lan, open}, model.Access{LAN: true, Ports: []model.Port{port(80, 8080, true)}}},
+		"both already":             {"lan: true, ports: [{ container: 80, host: 8080, bind: lan }]", model.Container{Isolate: true, LAN: true, Ports: []model.Port{port(80, 9090, true)}}, nil, model.Access{}},
+		"never isolated":           {"lan: true", model.Container{}, nil, model.Access{}},
+		"open to more devices":     {"ports: [{ container: 80, host: 8080, bind: lan }]", model.Container{Isolate: true, Ports: []model.Port{port(80, 8080, false)}}, []string{open}, model.Access{Ports: []model.Port{port(80, 8080, true)}}},
+		"open to fewer devices":    {"ports: [{ container: 80, host: 8080 }]", model.Container{Isolate: true, Ports: []model.Port{port(80, 8080, true)}}, nil, model.Access{}},
+		"another port of the user": {"ports: [{ container: 80, host: 8080 }]", model.Container{Isolate: true, Ports: []model.Port{port(81, 8081, true)}}, []string{local}, model.Access{Ports: []model.Port{port(81, 8081, true), port(80, 8080, false)}}},
+		"the same port moves":      {"ports: [{ container: 80, host: 8080, bind: lan }]", model.Container{Isolate: true, Ports: []model.Port{port(81, 8080, true)}}, []string{open}, model.Access{Ports: []model.Port{port(80, 8080, true)}}},
+	}
+	for name, test := range tests {
+		definition := wiki
+		for _, setting := range strings.SplitAfter(test.settings, "true, ") {
+			definition = strings.Replace(definition, "memory: 64Mi\n", "memory: 64Mi\n        "+strings.TrimSuffix(setting, ", ")+"\n", 1)
+		}
+		apps, err := Community("mine", Definitions{"wiki": definition})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		test.present.Image = "example.com/wiki:1.0.0"
+		update, found := apps[0].UpdateFor([]model.Intent{{Name: "wiki", Container: &test.present}})
+		if !found || !slices.Equal(update.Rights, test.rights) || !reflect.DeepEqual(update.Access["wiki"], test.access) {
+			t.Errorf("%s: %v, %q, %+v", name, found, update.Rights, update.Access)
+		}
 	}
 }

@@ -67,8 +67,8 @@ func (a App) checkWorkload(intent model.Intent) error {
 		return fmt.Errorf("the name must be %s or start with %s-", a.Name, a.Name)
 	case !pinned.MatchString(container.Image):
 		return errors.New("the image needs its server, a tag and a digest, such as docker.io/library/redis:8.2@sha256:...")
-	case container.LAN || len(container.Ports) > 0 || intent.SSH != nil:
-		return errors.New("an app cannot have lan, ports or ssh")
+	case intent.SSH != nil:
+		return errors.New("an app cannot have ssh")
 	case intent.Health == nil && intent.Task == nil:
 		return errors.New("a health check is missing")
 	}

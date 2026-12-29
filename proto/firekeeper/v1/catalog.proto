@@ -16,8 +16,8 @@ service CatalogService {
   // StartUpdate backs up the stack and starts the new version. When that fails, the old version and its data come back.
   rpc StartUpdate(StartUpdateRequest) returns (StartUpdateResponse);
   rpc ListCatalogs(ListCatalogsRequest) returns (ListCatalogsResponse);
-  // SetCatalog downloads a catalog of somebody else, and adds or replaces it. Nobody checks its apps, but they cannot get
-  // more access than others.
+  // SetCatalog downloads a catalog of somebody else, and adds or replaces it. Nobody checks its apps. One that
+  // asks for more access says so.
   rpc SetCatalog(SetCatalogRequest) returns (SetCatalogResponse);
   // RemoveCatalog keeps the installed apps.
   rpc RemoveCatalog(RemoveCatalogRequest) returns (RemoveCatalogResponse);
@@ -40,6 +40,8 @@ message App {
   int64 memory_bytes = 9;
   // Empty for the catalog of Firekeeper. Nobody checked an app of another one.
   string catalog = 10;
+  // The access that the app asks for beyond other apps, such as an open port. The user must agree to each one.
+  repeated string rights = 11;
 }
 
 message CatalogServiceListRequest {}
@@ -67,6 +69,8 @@ message CatalogServiceDraftResponse {
   string notes = 3;
   // The secrets that exist already and that an app of another catalog can read. The user must agree.
   repeated string existing_secrets = 4;
+  // As App.rights. The catalog can have changed since the user saw the app.
+  repeated string rights = 5;
 }
 
 message Catalog {
@@ -128,6 +132,8 @@ message AppUpdate {
   // Why the last update failed.
   string error = 10;
   google.protobuf.Timestamp changed_at = 11;
+  // The access that the app does not have yet. The user must agree to each one.
+  repeated string new_rights = 12;
 }
 
 message ListUpdatesRequest {}
@@ -144,6 +150,8 @@ message StartUpdateRequest {
   string to = 4;
   // The user accepts that the old data cannot come back.
   bool without_backup = 5;
+  // The new rights that the user agreed to, as AppUpdate has them.
+  repeated string agreed_rights = 6;
 }
 
 message StartUpdateResponse {}

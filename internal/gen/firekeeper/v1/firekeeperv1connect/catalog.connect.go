@@ -64,8 +64,8 @@ type CatalogServiceClient interface {
 	// StartUpdate backs up the stack and starts the new version. When that fails, the old version and its data come back.
 	StartUpdate(context.Context, *connect.Request[v1.StartUpdateRequest]) (*connect.Response[v1.StartUpdateResponse], error)
 	ListCatalogs(context.Context, *connect.Request[v1.ListCatalogsRequest]) (*connect.Response[v1.ListCatalogsResponse], error)
-	// SetCatalog downloads a catalog of somebody else, and adds or replaces it. Nobody checks its apps, but they cannot get
-	// more access than others.
+	// SetCatalog downloads a catalog of somebody else, and adds or replaces it. Nobody checks its apps. One that
+	// asks for more access says so.
 	SetCatalog(context.Context, *connect.Request[v1.SetCatalogRequest]) (*connect.Response[v1.SetCatalogResponse], error)
 	// RemoveCatalog keeps the installed apps.
 	RemoveCatalog(context.Context, *connect.Request[v1.RemoveCatalogRequest]) (*connect.Response[v1.RemoveCatalogResponse], error)
@@ -183,8 +183,8 @@ type CatalogServiceHandler interface {
 	// StartUpdate backs up the stack and starts the new version. When that fails, the old version and its data come back.
 	StartUpdate(context.Context, *connect.Request[v1.StartUpdateRequest]) (*connect.Response[v1.StartUpdateResponse], error)
 	ListCatalogs(context.Context, *connect.Request[v1.ListCatalogsRequest]) (*connect.Response[v1.ListCatalogsResponse], error)
-	// SetCatalog downloads a catalog of somebody else, and adds or replaces it. Nobody checks its apps, but they cannot get
-	// more access than others.
+	// SetCatalog downloads a catalog of somebody else, and adds or replaces it. Nobody checks its apps. One that
+	// asks for more access says so.
 	SetCatalog(context.Context, *connect.Request[v1.SetCatalogRequest]) (*connect.Response[v1.SetCatalogResponse], error)
 	// RemoveCatalog keeps the installed apps.
 	RemoveCatalog(context.Context, *connect.Request[v1.RemoveCatalogRequest]) (*connect.Response[v1.RemoveCatalogResponse], error)

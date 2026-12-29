@@ -78,7 +78,7 @@ func updatesOf(tx *store.Tx, apps []catalog.App, stack store.Stack, saved []stor
 			result = append(result, message)
 		}
 		message.Title, message.Homepage, message.From, message.To = update.App.Title, update.App.Homepage, update.From, update.App.Version
-		message.Major, message.WithoutBackup = update.Major, stack.Backup == nil && len(stack.Volumes) > 0
+		message.Major, message.WithoutBackup, message.NewRights = update.Major, stack.Backup == nil && len(stack.Volumes) > 0, update.Rights
 	}
 	return result, nil
 }
@@ -111,7 +111,7 @@ func (s catalogService) StartUpdate(ctx context.Context, request *connect.Reques
 		if err := s.checkHold(node); err != nil {
 			return nil, err
 		}
-		update, err := newUpdate(tx, apps, stack, wanted)
+		update, err := newUpdate(tx, apps, stack, node, wanted)
 		if err != nil {
 			return nil, err
 		}
@@ -133,7 +133,7 @@ func (s catalogService) StartUpdate(ctx context.Context, request *connect.Reques
 	return connect.NewResponse(response), err
 }
 
-func newUpdate(tx *store.Tx, apps []catalog.App, stack store.Stack, wanted *pb.StartUpdateRequest) (update store.Update, err error) {
+func newUpdate(tx *store.Tx, apps []catalog.App, stack store.Stack, node store.Node, wanted *pb.StartUpdateRequest) (update store.Update, err error) {
 	saved, err := tx.Updates()
 	if err != nil {
 		return update, err
@@ -156,13 +156,20 @@ func newUpdate(tx *store.Tx, apps []catalog.App, stack store.Stack, wanted *pb.S
 	if stack.Backup == nil && len(stack.Volumes) > 0 && !wanted.GetWithoutBackup() {
 		return update, invalid("the stack %s has no backups, so its data cannot come back after a failed update. Turn on backups, or accept this risk", stack.Name)
 	}
+	if index := slices.IndexFunc(found.Rights, func(right string) bool { return !slices.Contains(wanted.GetAgreedRights(), right) }); index >= 0 {
+		return update, invalid("the new version of %s asks for more access: %s. Agree to it first", found.App.Title, found.Rights[index])
+	}
 	intents, err := intentsOf(tx, stack.Name)
 	if err != nil {
 		return update, err
 	}
 	update = store.Update{Stack: stack.Name, App: found.App.ID(), From: found.From, To: found.App.Version, Workloads: map[string]store.UpdatedWorkload{}}
 	for name, image := range found.Images {
-		update.Workloads[name] = store.UpdatedWorkload{Old: intents[name].Container.Image, New: image}
+		updated := store.UpdatedWorkload{Old: intents[name].Container.Image, New: image}
+		if access, more := found.Access[name]; more {
+			updated.Access = &store.UpdatedAccess{Old: intents[name].Container.Access(), New: access}
+		}
+		update.Workloads[name] = updated
 	}
-	return update, nil
+	return update, checkNewVersion(tx, update, node)
 }

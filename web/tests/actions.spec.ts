@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { CatalogService } from "../src/gen/firekeeper/v1/catalog_pb";
+import { CatalogService, UpdateState } from "../src/gen/firekeeper/v1/catalog_pb";
 import { BackupService } from "../src/gen/firekeeper/v1/backup_pb";
 import { ChannelService } from "../src/gen/firekeeper/v1/channel_pb";
 import { Connectivity } from "../src/gen/firekeeper/v1/common_pb";
@@ -509,6 +509,44 @@ test("an app of another catalog asks before it reads a secret", async ({ page })
   await expect(dialog.getByText("Show the stack pages")).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "Wiki starts on arch" })).toBeVisible();
   expect(controller.sent("Apply")[0]).toMatchObject({ nodes: { pages: "arch" } });
+});
+
+const wikiRights = ["wiki connects to your local network: the node, your other devices and other stacks", "wiki opens port 8080/tcp of the node for your local network"];
+
+test("an app of another catalog gets more access only after a yes to each right", async ({ page }) => {
+  const controller = clusterIn("fresh")
+    .on(CatalogService.method.list, () => ({ apps: [{ name: "friends/wiki", catalog: "friends", title: "Wiki", version: "1.2.0", rights: wikiRights }] }))
+    .on(CatalogService.method.draft, ({ stack }) => ({ manifest: `name: ${stack}`, rights: wikiRights }))
+    .on(StackService.method.plan, () => ({ stacks: [{ stack: "wiki", node: "arch" }] }))
+    .on(StackService.method.apply, () => ({}));
+  await controller.attach(page);
+  await page.goto("/apps");
+  await page.getByRole("button", { name: "Install Wiki" }).click();
+  const dialog = page.getByRole("dialog");
+  const install = dialog.getByRole("button", { name: "Install", exact: true });
+  await expect(dialog.getByText("not your local network")).toHaveCount(0);
+  await dialog.getByText(wikiRights[0]).click();
+  await expect(install).toBeDisabled();
+  await dialog.getByText(wikiRights[1]).click();
+  await expectUsable(page);
+  await install.click();
+  await expect(dialog.getByRole("heading", { name: "Wiki starts on arch" })).toBeVisible();
+});
+
+test("an update asks again before the app gets a new right", async ({ page }) => {
+  const controller = clusterIn("fresh")
+    .on(CatalogService.method.listUpdates, () => ({ updates: [{ stack: "wiki", app: "friends/wiki", title: "Wiki", from: "1.1.0", to: "1.2.0", state: UpdateState.AVAILABLE, newRights: wikiRights.slice(1) }] }))
+    .on(CatalogService.method.startUpdate, () => ({}));
+  await controller.attach(page);
+  await page.goto("/apps");
+  await page.getByRole("button", { name: "Update" }).click();
+  const dialog = page.getByRole("dialog");
+  const update = dialog.getByRole("button", { name: "Update", exact: true });
+  await expect(update).toBeDisabled();
+  await dialog.getByText(wikiRights[1]).click();
+  await expectUsable(page);
+  await update.click();
+  await expect.poll(() => controller.sent("StartUpdate")).toMatchObject([{ to: "1.2.0", agreedRights: wikiRights.slice(1) }]);
 });
 
 test("a catalog of somebody else", async ({ page }) => {

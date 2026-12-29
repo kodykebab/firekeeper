@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"time"
 
@@ -221,10 +222,14 @@ func (s deployService) saveDeploy(ctx context.Context, start *pb.DeployStart, im
 
 // setImage returns no job when the workload already has the image.
 func (s deployService) setImage(tx *store.Tx, node store.Node, intent model.Intent, expected uint64, image, kind string) ([]string, error) {
+	return s.setVersion(tx, node, intent, expected, image, intent.Container.Access(), kind)
+}
+
+// setVersion returns no job when the workload already has the image and the access.
+func (s deployService) setVersion(tx *store.Tx, node store.Node, intent model.Intent, expected uint64, image string, access model.Access, kind string) ([]string, error) {
 	job, err := s.changeWorkload(tx, node, intent, expected, workloadChange{kind: kind, edit: func(intent *model.Intent) (bool, error) {
-		container := *intent.Container
-		changed := container.Image != image
-		container.Image, intent.Container = image, &container
+		changed := intent.Container.Image != image || !reflect.DeepEqual(intent.Container.Access(), access)
+		*intent = withVersion(*intent, image, access)
 		return changed, nil
 	}})
 	if err != nil || job == "" {
@@ -235,6 +240,13 @@ func (s deployService) setImage(tx *store.Tx, node store.Node, intent model.Inte
 		return nil, err
 	}
 	return []string{job}, tx.TouchStack(stack.Name, stack.Revision)
+}
+
+func withVersion(intent model.Intent, image string, access model.Access) model.Intent {
+	container := *intent.Container
+	container.Image, container.LAN, container.Ports = image, access.LAN, access.Ports
+	intent.Container = &container
+	return intent
 }
 
 func (s deployService) Rollback(ctx context.Context, request *connect.Request[pb.RollbackRequest]) (*connect.Response[pb.RollbackResponse], error) {

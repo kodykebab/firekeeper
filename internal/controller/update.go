@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"time"
 
@@ -113,12 +114,23 @@ func (c *Controller) startNewVersion(tx *store.Tx, update *store.Update, node st
 		return err
 	}
 	for name, workload := range update.Workloads {
-		if intent, found := intents[name]; !found || intent.Container == nil || intent.Container.Image != workload.Old || intent.Desired == model.DesiredRemoved {
+		intent, found := intents[name]
+		if !found || intent.Container == nil || intent.Container.Image != workload.Old || intent.Desired == model.DesiredRemoved ||
+			workload.Access != nil && !reflect.DeepEqual(intent.Container.Access(), workload.Access.Old) {
 			return finishUpdate(tx, update, node.Name, "somebody changed "+name+" at the same time, so nothing changed")
 		}
 	}
+	if err := checkNewVersion(tx, *update, node); errors.Is(err, store.ErrInvalid) {
+		return finishUpdate(tx, update, node.Name, err.Error()+", so nothing changed")
+	} else if err != nil {
+		return err
+	}
 	for name, workload := range update.Workloads {
-		if _, err := (deployService{c}).setImage(tx, node, intents[name], intents[name].Generation, workload.New, "update"); err != nil {
+		access := intents[name].Container.Access()
+		if workload.Access != nil {
+			access = workload.Access.New
+		}
+		if _, err := (deployService{c}).setVersion(tx, node, intents[name], intents[name].Generation, workload.New, access, "update"); err != nil {
 			return err
 		}
 		workload.Generation = intents[name].Generation + 1
@@ -126,6 +138,28 @@ func (c *Controller) startNewVersion(tx *store.Tx, update *store.Update, node st
 	}
 	update.Step, update.RequestID = store.UpdateStart, ""
 	return tx.SaveUpdate(*update)
+}
+
+// checkNewVersion reports a new port that another workload of the node uses, or that does not fit the settings of the user.
+func checkNewVersion(tx *store.Tx, update store.Update, node store.Node) error {
+	saved, err := tx.NodeWorkloads(node.ID)
+	if err != nil {
+		return err
+	}
+	var together []model.Intent
+	for _, workload := range saved {
+		intent := workload.Intent
+		if updated := update.Workloads[intent.Name]; intent.Stack == update.Stack && updated.Access != nil {
+			intent = withVersion(intent, updated.New, updated.Access.New)
+			if err := intent.Validate(); err != nil {
+				return invalid("the new version does not fit your changes: %v", err)
+			}
+		}
+		if intent.Desired != model.DesiredRemoved {
+			together = append(together, intent)
+		}
+	}
+	return checkPorts(together)
 }
 
 // afterStart waits until each new container is healthy.
@@ -186,7 +220,11 @@ func (c *Controller) returnToOldVersion(tx *store.Tx, update *store.Update, stac
 		return err
 	}
 	for name, workload := range update.Workloads {
-		if _, err := (deployService{c}).setImage(tx, node, intents[name], workload.Generation, workload.Old, "return to the old version"); err != nil {
+		access := intents[name].Container.Access()
+		if workload.Access != nil {
+			access = workload.Access.Old
+		}
+		if _, err := (deployService{c}).setVersion(tx, node, intents[name], workload.Generation, workload.Old, access, "return to the old version"); err != nil {
 			return err
 		}
 	}

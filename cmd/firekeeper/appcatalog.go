@@ -42,7 +42,7 @@ func catalogSetCommand() *cobra.Command {
 	return &cobra.Command{
 		Use: "set NAME URL", Short: "Add a catalog or replace it", Args: arguments(2, 2),
 		Long: "Add the apps of a .tar.gz archive with files apps/NAME.yaml, such as the archive of a Git repository.\n\n" +
-			"Nobody checks these apps. Firekeeper keeps them away from your local network and the files of the node, but not from the internet.",
+			"Nobody checks these apps. They can reach the internet, but not the files of the node. An app that needs your local network or an open port asks you first.",
 		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
 			_, err := change(command.Context(), c, c.catalog.SetCatalog, &pb.SetCatalogRequest{Name: given[0], Url: given[1]})
 			return err

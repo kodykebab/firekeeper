@@ -101,7 +101,9 @@ type App struct {
 	// The sum of the memory limits.
 	MemoryBytes int64 `protobuf:"varint,9,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
 	// Empty for the catalog of Firekeeper. Nobody checked an app of another one.
-	Catalog       string `protobuf:"bytes,10,opt,name=catalog,proto3" json:"catalog,omitempty"`
+	Catalog string `protobuf:"bytes,10,opt,name=catalog,proto3" json:"catalog,omitempty"`
+	// The access that the app asks for beyond other apps, such as an open port. The user must agree to each one.
+	Rights        []string `protobuf:"bytes,11,rep,name=rights,proto3" json:"rights,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -204,6 +206,13 @@ func (x *App) GetCatalog() string {
 		return x.Catalog
 	}
 	return ""
+}
+
+func (x *App) GetRights() []string {
+	if x != nil {
+		return x.Rights
+	}
+	return nil
 }
 
 type CatalogServiceListRequest struct {
@@ -374,8 +383,10 @@ type CatalogServiceDraftResponse struct {
 	Notes          string   `protobuf:"bytes,3,opt,name=notes,proto3" json:"notes,omitempty"`
 	// The secrets that exist already and that an app of another catalog can read. The user must agree.
 	ExistingSecrets []string `protobuf:"bytes,4,rep,name=existing_secrets,json=existingSecrets,proto3" json:"existing_secrets,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// As App.rights. The catalog can have changed since the user saw the app.
+	Rights        []string `protobuf:"bytes,5,rep,name=rights,proto3" json:"rights,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CatalogServiceDraftResponse) Reset() {
@@ -432,6 +443,13 @@ func (x *CatalogServiceDraftResponse) GetNotes() string {
 func (x *CatalogServiceDraftResponse) GetExistingSecrets() []string {
 	if x != nil {
 		return x.ExistingSecrets
+	}
+	return nil
+}
+
+func (x *CatalogServiceDraftResponse) GetRights() []string {
+	if x != nil {
+		return x.Rights
 	}
 	return nil
 }
@@ -794,8 +812,10 @@ type AppUpdate struct {
 	WithoutBackup bool        `protobuf:"varint,8,opt,name=without_backup,json=withoutBackup,proto3" json:"without_backup,omitempty"`
 	State         UpdateState `protobuf:"varint,9,opt,name=state,proto3,enum=firekeeper.v1.UpdateState" json:"state,omitempty"`
 	// Why the last update failed.
-	Error         string                 `protobuf:"bytes,10,opt,name=error,proto3" json:"error,omitempty"`
-	ChangedAt     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=changed_at,json=changedAt,proto3" json:"changed_at,omitempty"`
+	Error     string                 `protobuf:"bytes,10,opt,name=error,proto3" json:"error,omitempty"`
+	ChangedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=changed_at,json=changedAt,proto3" json:"changed_at,omitempty"`
+	// The access that the app does not have yet. The user must agree to each one.
+	NewRights     []string `protobuf:"bytes,12,rep,name=new_rights,json=newRights,proto3" json:"new_rights,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -907,6 +927,13 @@ func (x *AppUpdate) GetChangedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *AppUpdate) GetNewRights() []string {
+	if x != nil {
+		return x.NewRights
+	}
+	return nil
+}
+
 type ListUpdatesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -996,6 +1023,8 @@ type StartUpdateRequest struct {
 	To string `protobuf:"bytes,4,opt,name=to,proto3" json:"to,omitempty"`
 	// The user accepts that the old data cannot come back.
 	WithoutBackup bool `protobuf:"varint,5,opt,name=without_backup,json=withoutBackup,proto3" json:"without_backup,omitempty"`
+	// The new rights that the user agreed to, as AppUpdate has them.
+	AgreedRights  []string `protobuf:"bytes,6,rep,name=agreed_rights,json=agreedRights,proto3" json:"agreed_rights,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1065,6 +1094,13 @@ func (x *StartUpdateRequest) GetWithoutBackup() bool {
 	return false
 }
 
+func (x *StartUpdateRequest) GetAgreedRights() []string {
+	if x != nil {
+		return x.AgreedRights
+	}
+	return nil
+}
+
 type StartUpdateResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1105,7 +1141,7 @@ var File_firekeeper_v1_catalog_proto protoreflect.FileDescriptor
 
 const file_firekeeper_v1_catalog_proto_rawDesc = "" +
 	"\n" +
-	"\x1bfirekeeper/v1/catalog.proto\x12\rfirekeeper.v1\x1a\x1afirekeeper/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x94\x02\n" +
+	"\x1bfirekeeper/v1/catalog.proto\x12\rfirekeeper.v1\x1a\x1afirekeeper/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xac\x02\n" +
 	"\x03App\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -1118,7 +1154,8 @@ const file_firekeeper_v1_catalog_proto_rawDesc = "" +
 	"needs_host\x18\b \x01(\bR\tneedsHost\x12!\n" +
 	"\fmemory_bytes\x18\t \x01(\x03R\vmemoryBytes\x12\x18\n" +
 	"\acatalog\x18\n" +
-	" \x01(\tR\acatalog\"\x1b\n" +
+	" \x01(\tR\acatalog\x12\x16\n" +
+	"\x06rights\x18\v \x03(\tR\x06rights\"\x1b\n" +
 	"\x19CatalogServiceListRequest\"D\n" +
 	"\x1aCatalogServiceListResponse\x12&\n" +
 	"\x04apps\x18\x01 \x03(\v2\x12.firekeeper.v1.AppR\x04apps\"\x91\x01\n" +
@@ -1127,12 +1164,13 @@ const file_firekeeper_v1_catalog_proto_rawDesc = "" +
 	"\x05stack\x18\x02 \x01(\tR\x05stack\x12\x12\n" +
 	"\x04node\x18\x03 \x01(\tR\x04node\x12\x12\n" +
 	"\x04host\x18\x04 \x01(\tR\x04host\x12#\n" +
-	"\rbackup_target\x18\x05 \x01(\tR\fbackupTarget\"\xa3\x01\n" +
+	"\rbackup_target\x18\x05 \x01(\tR\fbackupTarget\"\xbb\x01\n" +
 	"\x1bCatalogServiceDraftResponse\x12\x1a\n" +
 	"\bmanifest\x18\x01 \x01(\tR\bmanifest\x12'\n" +
 	"\x0fmissing_secrets\x18\x02 \x03(\tR\x0emissingSecrets\x12\x14\n" +
 	"\x05notes\x18\x03 \x01(\tR\x05notes\x12)\n" +
-	"\x10existing_secrets\x18\x04 \x03(\tR\x0fexistingSecrets\"\x94\x01\n" +
+	"\x10existing_secrets\x18\x04 \x03(\tR\x0fexistingSecrets\x12\x16\n" +
+	"\x06rights\x18\x05 \x03(\tR\x06rights\"\x94\x01\n" +
 	"\aCatalog\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x12\n" +
@@ -1150,7 +1188,7 @@ const file_firekeeper_v1_catalog_proto_rawDesc = "" +
 	"\x14RemoveCatalogRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"\x17\n" +
-	"\x15RemoveCatalogResponse\"\xc9\x02\n" +
+	"\x15RemoveCatalogResponse\"\xe8\x02\n" +
 	"\tAppUpdate\x12\x14\n" +
 	"\x05stack\x18\x01 \x01(\tR\x05stack\x12\x10\n" +
 	"\x03app\x18\x02 \x01(\tR\x03app\x12\x14\n" +
@@ -1164,16 +1202,19 @@ const file_firekeeper_v1_catalog_proto_rawDesc = "" +
 	"\x05error\x18\n" +
 	" \x01(\tR\x05error\x129\n" +
 	"\n" +
-	"changed_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tchangedAt\"\x14\n" +
+	"changed_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tchangedAt\x12\x1d\n" +
+	"\n" +
+	"new_rights\x18\f \x03(\tR\tnewRights\"\x14\n" +
 	"\x12ListUpdatesRequest\"I\n" +
 	"\x13ListUpdatesResponse\x122\n" +
-	"\aupdates\x18\x01 \x03(\v2\x18.firekeeper.v1.AppUpdateR\aupdates\"\xa2\x01\n" +
+	"\aupdates\x18\x01 \x03(\v2\x18.firekeeper.v1.AppUpdateR\aupdates\"\xc7\x01\n" +
 	"\x12StartUpdateRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x14\n" +
 	"\x05stack\x18\x02 \x01(\tR\x05stack\x12\x10\n" +
 	"\x03app\x18\x03 \x01(\tR\x03app\x12\x0e\n" +
 	"\x02to\x18\x04 \x01(\tR\x02to\x12%\n" +
-	"\x0ewithout_backup\x18\x05 \x01(\bR\rwithoutBackup\"\x15\n" +
+	"\x0ewithout_backup\x18\x05 \x01(\bR\rwithoutBackup\x12#\n" +
+	"\ragreed_rights\x18\x06 \x03(\tR\fagreedRights\"\x15\n" +
 	"\x13StartUpdateResponse*\xd0\x01\n" +
 	"\vUpdateState\x12\x1c\n" +
 	"\x18UPDATE_STATE_UNSPECIFIED\x10\x00\x12\x1a\n" +

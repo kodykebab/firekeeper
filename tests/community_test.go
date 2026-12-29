@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"database/sql"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -122,9 +123,9 @@ func TestCommunityCatalog(t *testing.T) {
 	}
 
 	// A catalog that breaks its rules later replaces nothing.
-	publish(strings.ReplaceAll(wiki, "64Mi", "64Mi\n        lan: true"))
+	publish(strings.ReplaceAll(wiki, "health:", "ssh: { user: me }\n      health:"))
 	if err := c.setCatalog(server.URL + "/apps.tar.gz"); err == nil || !strings.Contains(err.Error(), "the app wiki") {
-		t.Errorf("an app with access to the network: %v", err)
+		t.Errorf("an app with an SSH server: %v", err)
 	}
 	if catalogs := c.catalogs(); len(catalogs) != 1 || catalogs[0].GetApps() != 1 || catalogs[0].GetProblem() != "" {
 		t.Errorf("the catalogs are %v", catalogs)
@@ -146,6 +147,103 @@ func TestCommunityCatalog(t *testing.T) {
 	wantCode(t, "an app of a removed catalog", err, connect.CodeInvalidArgument)
 	if len(c.catalogs()) > 0 || c.workload("wiki") == nil {
 		t.Error("the removal of the catalog changed the app")
+	}
+}
+
+// TestUpdateAsksForRights lets a new version ask for the local network and a port. The old version runs until the user
+// agrees, and it gets back its old access when the new one fails.
+func TestUpdateAsksForRights(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	var content atomic.Pointer[[]byte]
+	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) { writer.Write(*content.Load()) }))
+	defer server.Close()
+	publish := func(version, settings string) {
+		c.Helper()
+		archive := catalogArchive(t, strings.ReplaceAll(strings.ReplaceAll(wiki, "VERSION", version), "memory: 64Mi", "memory: 64Mi"+settings))
+		content.Store(&archive)
+		if err := c.setCatalog(server.URL); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c.configuration.CatalogClient = server.Client()
+	c.stop()
+	c.startController()
+	arch := c.addNodeWithVolumes("arch")
+	publish("1.0.0", "")
+	if draft := c.installApp(&pb.CatalogServiceDraftRequest{App: "mine/wiki", Node: "arch"}); len(draft.GetRights()) > 0 {
+		t.Errorf("the first version asks for %q", draft.GetRights())
+	}
+	id := c.workload("wiki").GetId()
+	arch.ServeHTTP(id, 200)
+	c.waitForSummary("wiki", pb.Summary_SUMMARY_RUNNING)
+
+	const rights = "\n        lan: true\n        ports: [{ container: 80, host: 8080, bind: lan }]"
+	publish("1.1.0", rights)
+	newest := func() *pb.AppUpdate {
+		response, err := c.admin.catalog().ListUpdates(t.Context(), connect.NewRequest(&pb.ListUpdatesRequest{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return response.Msg.GetUpdates()[len(response.Msg.GetUpdates())-1] // the first one can be the last try
+	}
+	update := func(agreed []string) error {
+		_, err := c.admin.catalog().StartUpdate(t.Context(), connect.NewRequest(&pb.StartUpdateRequest{
+			Change: change(), Stack: "wiki", App: "mine/wiki", To: newest().GetTo(), WithoutBackup: true, AgreedRights: agreed,
+		}))
+		return err
+	}
+	wanted := newest().GetNewRights()
+	if len(wanted) != 2 || !strings.Contains(wanted[0], "local network") || !strings.Contains(wanted[1], "8080/tcp") {
+		t.Fatalf("the new version asks for %q", wanted)
+	}
+	wantCode(t, "an update without all rights", update(wanted[:1]), connect.CodeInvalidArgument)
+	other := strings.Replace(manifestOf("other", "arch", "example/web:1"), "64Mi", "64Mi, ports: [{ container: 80, host: 8080 }]", 1)
+	if _, err := c.apply(c.admin, other); err != nil {
+		t.Fatal(err)
+	}
+	if err := update(wanted); err == nil || !strings.Contains(err.Error(), "both use the host port") {
+		t.Errorf("a port that another app uses: %v", err)
+	}
+	if _, err := c.apply(c.admin, strings.Replace(other, "host: 8080", "host: 8081", 1)); err != nil {
+		t.Fatal(err)
+	}
+	if c.workload("wiki").GetGeneration() != 1 {
+		t.Error("a refused update changed the app")
+	}
+
+	access := func() string {
+		exported, err := c.admin.stacks().Export(t.Context(), connect.NewRequest(&pb.ExportRequest{Name: "wiki"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(strings.Contains(exported.Msg.GetManifest(), "lan: true"), strings.Contains(exported.Msg.GetManifest(), "8080"))
+	}
+	if err := update(wanted); err != nil {
+		t.Fatal(err)
+	}
+	if got := access(); got != "true true" {
+		t.Errorf("the new version has the access %s", got)
+	}
+	c.waitLonger("the update gives up", func() bool {
+		if access() == "true true" {
+			arch.Crash(id)
+		}
+		return c.update().GetState() == pb.UpdateState_UPDATE_STATE_FAILED
+	})
+	if got := access(); got != "false false" {
+		t.Errorf("the old version has the access %s", got)
+	}
+
+	publish("1.2.0", rights)
+	c.waitForSummary("wiki", pb.Summary_SUMMARY_RUNNING)
+	if err := update(newest().GetNewRights()); err != nil {
+		t.Fatal(err)
+	}
+	c.waitForUpdate(pb.UpdateState_UPDATE_STATE_SUCCEEDED)
+	publish("1.3.0", rights)
+	if next := newest(); next.GetTo() != "1.3.0" || len(next.GetNewRights()) > 0 {
+		t.Errorf("the version after that asks again: %v", next)
 	}
 }
 

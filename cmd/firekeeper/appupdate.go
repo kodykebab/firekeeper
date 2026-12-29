@@ -39,7 +39,7 @@ func appUpdatesCommand() *cobra.Command {
 }
 
 func appUpdateCommand() *cobra.Command {
-	var withoutBackup, yes bool
+	var withoutBackup, yes, agreed bool
 	var waiting waitOptions
 	command := &cobra.Command{
 		Use: "update STACK [APP]", Short: "Back up a stack and start the new version of its app", Args: arguments(1, 2),
@@ -56,11 +56,14 @@ func appUpdateCommand() *cobra.Command {
 			if update.GetWithoutBackup() && withoutBackup {
 				fmt.Println("  warning: the stack has no backups, so its data cannot come back after a failed update")
 			}
+			if err := agree(update.GetNewRights(), agreed, yes); err != nil {
+				return err
+			}
 			if err := confirm("Update now?", yes); err != nil {
 				return err
 			}
 			_, err = change(command.Context(), c, c.catalog.StartUpdate, &pb.StartUpdateRequest{
-				Stack: update.GetStack(), App: update.GetApp(), To: update.GetTo(), WithoutBackup: withoutBackup,
+				Stack: update.GetStack(), App: update.GetApp(), To: update.GetTo(), WithoutBackup: withoutBackup, AgreedRights: update.GetNewRights(),
 			})
 			if err != nil {
 				return err
@@ -74,6 +77,7 @@ func appUpdateCommand() *cobra.Command {
 	}
 	command.Flags().BoolVar(&withoutBackup, "without-backup", false, "update a stack without backups. Its data cannot come back after a failure")
 	command.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask")
+	command.Flags().BoolVar(&agreed, "agree-rights", false, agreeUsage)
 	waiting.register(command)
 	return command
 }

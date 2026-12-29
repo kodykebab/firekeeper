@@ -60,7 +60,7 @@ A stack with storage and without backups needs `--without-backup`. Its data cann
 
 ## What an app may do
 
-An app of the catalog cannot connect to other devices in your local network, and it is not public. Its [manifest](manifest.md#network) can allow the first with `lan: true`, and [make it public](routes.md#open-an-app-to-the-internet). Each image has a fixed digest, so its content cannot change without an update.
+An app of the catalog of Firekeeper cannot connect to other devices in your local network, and it is not public. Its [manifest](manifest.md#network) can allow the first with `lan: true`, and [make it public](routes.md#open-an-app-to-the-internet). Each image has a fixed digest, so its content cannot change without an update.
 
 ## Add another catalog
 
@@ -71,7 +71,16 @@ fk app catalog set friends https://git.example.com/friends/apps/archive/main.tar
 fk app install friends/wiki --node homelab
 ```
 
-Nobody checks these apps, so add a catalog only if you trust its author. Firekeeper refuses a catalog with an app that asks for your local network, a port, a public address or a directory of the node. The app can still reach the internet and the other containers of its stack. If it asks for a secret that exists already, Firekeeper tells you before the installation.
+Nobody checks these apps, so add a catalog only if you trust its author. Each app can reach the internet and the other containers of its stack. If it asks for a secret that exists already, Firekeeper tells you before the installation.
+
+An app can ask for two more rights:
+
+- A connection to your local network, which includes the node, your other devices and other stacks.
+- An open port of the node.
+
+`fk` and the web UI ask you about each one before the installation. In a script, `--agree-rights` agrees to all of them, and `--yes` alone does not. When a new version asks for more, the old version runs until you agree and [update](#update) it. An update also asks again for a right that you took out of the manifest.
+
+Firekeeper refuses a whole catalog when one of its apps asks for anything else, such as a public address, an SSH server or a directory of the node.
 
 The controller downloads each catalog once a day. A new version changes nothing until you [update](#update) the app. A catalog cannot update an app that belongs to the catalog of Firekeeper. When a download fails, the older apps stay, and `fk app catalog list` shows the reason.
 
@@ -115,4 +124,5 @@ The rules for each app:
 - An image has its server, a tag with the version, and a digest.
 - Each workload has a health check, unless it is a [task](tasks.md).
 - A secret gets the name of the stack in front, and Firekeeper makes its value.
+- `lan: true` and `ports` ask the user for a right, so use them only when the app does not work without them.
 - A file has up to 64 KiB, and a catalog has up to 200 apps.

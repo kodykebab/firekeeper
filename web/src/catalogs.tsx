@@ -61,7 +61,7 @@ function AddCatalog({ refresh }: { refresh: () => void }) {
   };
   return (
     <Confirm label="Add catalog" title="Add a catalog" confirm="Add" action={add} done={refresh}>
-      <p>Nobody checks these apps. Firekeeper keeps them away from your local network and the files of the node, but not from the internet.</p>
+      <p>Nobody checks these apps. They can reach the internet, but not the files of the node. An app that needs your local network or an open port asks you first.</p>
       <TextInput id="catalog-name" labelText="Name" placeholder="friends" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} data-modal-primary-focus />
       <TextInput id="catalog-url" labelText="URL" placeholder="https://example.com/apps.tar.gz" helperText="An archive with files apps/NAME.yaml, such as the archive of a Git repository." autoComplete="off" value={url} onChange={(event) => setUrl(event.target.value)} />
     </Confirm>

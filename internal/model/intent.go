@@ -144,6 +144,15 @@ type Port struct {
 	Protocol  string `json:"protocol"`
 }
 
+// Access is what a container can reach in the local network, and who can reach it.
+type Access struct {
+	LAN   bool   `json:"lan,omitempty"`
+	Ports []Port `json:"ports,omitempty"`
+}
+
+// Access returns the access that the container has.
+func (c Container) Access() Access { return Access{LAN: c.LAN, Ports: c.Ports} }
+
 // SSH says how `fk ssh` reaches the SSH server inside the workload.
 type SSH struct {
 	User string `json:"user"`

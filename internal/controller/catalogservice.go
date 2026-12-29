@@ -38,6 +38,7 @@ func (s catalogService) List(context.Context, *connect.Request[pb.CatalogService
 		for _, workload := range stack.Workloads {
 			message.MemoryBytes += workload.Intent.Container.MemoryBytes
 		}
+		message.Rights = catalog.Rights(stack)
 		response.Apps = append(response.Apps, message)
 	}
 	return connect.NewResponse(response), nil
@@ -73,7 +74,7 @@ func (s catalogService) Draft(ctx context.Context, request *connect.Request[pb.C
 		if err != nil {
 			return err
 		}
-		response.MissingSecrets = missing
+		response.MissingSecrets, response.Rights = missing, catalog.Rights(draft)
 		if app.Catalog != "" {
 			response.ExistingSecrets = existing
 		}

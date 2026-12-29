@@ -1,4 +1,4 @@
-import { Button, Modal, Select, SelectItem, TextInput } from "@carbon/react";
+import { Button, Checkbox, CheckboxGroup, Modal, Select, SelectItem, TextInput } from "@carbon/react";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 
@@ -30,7 +30,7 @@ export function AppsScreen() {
   const live = useLive(load);
   return (
     <Screen title="Apps" live={live}>
-      <p>Firekeeper installs these apps with their storage and passwords. An app gets no access to your local network.</p>
+      <p>Firekeeper installs these apps with their storage and passwords. An app that needs your local network asks you first.</p>
       <Loaded live={live}>
         {({ apps, updates, catalogs, places }) => (
           <>
@@ -88,11 +88,26 @@ const updateTones: Record<UpdateState, Tone> = {
   [UpdateState.FAILED]: "bad",
 };
 
-function Update({ update, refresh }: { update: AppUpdate; refresh: () => void }) {
-  if (update.state !== UpdateState.AVAILABLE && update.state !== UpdateState.FAILED) return null;
-  const start = () => change((id) => catalog.startUpdate({ change: id, stack: update.stack, app: update.app, to: update.to, withoutBackup: update.withoutBackup }, deadline()));
+/** One box for each right, so nobody agrees to a list without a look at it. */
+function Rights({ rights, agreed, setAgreed }: { rights: string[]; agreed: string[]; setAgreed: (agreed: string[]) => void }) {
+  if (rights.length === 0) return null;
   return (
-    <Confirm label="Update" title={`Update ${update.title} in ${update.stack}`} confirm="Update" danger={update.withoutBackup} action={start} done={refresh}>
+    <CheckboxGroup legendText="This app asks for more access than others. Agree to each line, or do not continue.">
+      {rights.map((right) => (
+        <Checkbox key={right} id={right} labelText={right} checked={agreed.includes(right)} onChange={(_, { checked }) => setAgreed(checked ? [...agreed, right] : agreed.filter((other) => other !== right))} />
+      ))}
+    </CheckboxGroup>
+  );
+}
+
+const agreesTo = (rights: string[], agreed: string[]) => rights.every((right) => agreed.includes(right));
+
+function Update({ update, refresh }: { update: AppUpdate; refresh: () => void }) {
+  const [agreed, setAgreed] = useState<string[]>([]);
+  if (update.state !== UpdateState.AVAILABLE && update.state !== UpdateState.FAILED) return null;
+  const start = () => change((id) => catalog.startUpdate({ change: id, stack: update.stack, app: update.app, to: update.to, withoutBackup: update.withoutBackup, agreedRights: agreed }, deadline()));
+  return (
+    <Confirm label="Update" title={`Update ${update.title} in ${update.stack}`} confirm="Update" danger={update.withoutBackup} ready={agreesTo(update.newRights, agreed)} action={start} done={refresh}>
       {update.withoutBackup ? (
         <p>This stack has no backups. If the new version fails, the old version comes back, but changes to its data stay.</p>
       ) : (
@@ -103,6 +118,7 @@ function Update({ update, refresh }: { update: AppUpdate; refresh: () => void })
           {update.to} is a new major version, so the app can work differently. <a href={update.homepage} target="_blank" rel="noreferrer">Read what changed</a> first.
         </p>
       )}
+      <Rights rights={update.newRights} agreed={agreed} setAgreed={setAgreed} />
     </Confirm>
   );
 }
@@ -126,16 +142,19 @@ function Install({ app, places }: { app: App; places: Places }) {
   const [target, setTarget] = useState("");
   const [installed, setInstalled] = useState<Installed>();
   const [accepted, setAccepted] = useState("");
+  const [agreed, setAgreed] = useState<string[]>([]);
   const { run, running, status } = useAction(() => {});
   const close = () => {
     setOpen(false);
     setInstalled(undefined);
     setAccepted("");
+    setAgreed([]);
     button.current?.focus();
   };
   const install = () =>
     run("Install", async () => {
       const draft = await catalog.draft({ app: app.name, stack, node, host, backupTarget: target }, deadline());
+      if (!agreesTo(draft.rights, agreed)) throw new Error("The app asks for other access than before. Load the page again.");
       const readable = draft.existingSecrets.join(", ");
       if (readable && readable !== accepted) return setAccepted(readable);
       setInstalled({ stack, notes: draft.notes, ...(await apply(draft)) });
@@ -152,7 +171,7 @@ function Install({ app, places }: { app: App; places: Places }) {
           modalHeading={installed ? `${app.title} starts on ${installed.node}` : `Install ${app.title}`}
           primaryButtonText={installed ? "Done" : "Install"}
           secondaryButtonText={installed ? undefined : "Cancel"}
-          primaryButtonDisabled={running || !stack || (app.needsHost && !host)}
+          primaryButtonDisabled={running || !stack || (app.needsHost && !host) || !agreesTo(app.rights, agreed)}
           preventCloseOnClickOutside
           onRequestClose={close}
           onRequestSubmit={installed ? close : install}
@@ -162,7 +181,7 @@ function Install({ app, places }: { app: App; places: Places }) {
               <Result installed={installed} />
             ) : (
               <>
-                {app.catalog && <p>Nobody checked this app of the catalog {app.catalog}. Install it only if you trust the author. It can reach the internet, but not your local network.</p>}
+                {app.catalog && <p>Nobody checked this app of the catalog {app.catalog}. Install it only if you trust the author. It can reach the internet{app.rights.length === 0 && ", but not your local network"}.</p>}
                 {accepted && <Notice kind="warning" title="The app can read secrets that exist already" text={`${accepted}. Install again to agree, or choose another name for the stack.`} />}
                 <TextInput id={`${field}stack`} labelText="Stack" helperText="A new name, or a stack that gets this app too." value={stack} onChange={(event) => setStack(event.target.value)} data-modal-primary-focus />
                 <Select id={`${field}node`} labelText="Node" value={node} onChange={(event) => setNode(event.target.value)}>
@@ -176,6 +195,7 @@ function Install({ app, places }: { app: App; places: Places }) {
                   <SelectItem value="" text={places.targets.length > 0 ? "As the stack has it now" : "No backup target yet"} />
                   {places.targets.map((name) => <SelectItem key={name} value={name} text={`To ${name}`} />)}
                 </Select>
+                <Rights rights={app.rights} agreed={agreed} setAgreed={setAgreed} />
               </>
             )}
             {status}

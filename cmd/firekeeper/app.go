@@ -40,7 +40,7 @@ func appListCommand() *cobra.Command {
 
 func appInstallCommand() *cobra.Command {
 	request := &pb.CatalogServiceDraftRequest{}
-	var draft, yes bool
+	var draft, yes, agreed bool
 	var waiting waitOptions
 	command := &cobra.Command{
 		Use: "install APP", Short: "Install an app of the catalog", Args: arguments(1, 1),
@@ -56,6 +56,9 @@ func appInstallCommand() *cobra.Command {
 				for _, name := range response.GetMissingSecrets() {
 					fmt.Printf("# This needs the secret %s. Save it with: fk secret set %s\n", name, name)
 				}
+				for _, right := range response.GetRights() {
+					fmt.Printf("# %s\n", right)
+				}
 				fmt.Print(response.GetManifest())
 				return nil
 			}
@@ -64,6 +67,9 @@ func appInstallCommand() *cobra.Command {
 			}
 			if names := response.GetExistingSecrets(); len(names) > 0 {
 				fmt.Fprintf(os.Stderr, "It can read secrets that exist already: %s\n", strings.Join(names, ", "))
+			}
+			if err := agree(response.GetRights(), agreed, yes); err != nil {
+				return err
 			}
 			return c.install(command.Context(), response, yes, waiting)
 		}),
@@ -75,8 +81,25 @@ func appInstallCommand() *cobra.Command {
 	flags.StringVar(&request.BackupTarget, "backup", "", "back up the stack to this target every night")
 	flags.BoolVar(&draft, "manifest", false, "print the manifest and change nothing")
 	flags.BoolVarP(&yes, "yes", "y", false, "do not ask")
+	flags.BoolVar(&agreed, "agree-rights", false, agreeUsage)
 	waiting.register(command)
 	return command
+}
+
+const agreeUsage = "agree to the access that the app asks for beyond other apps"
+
+// agree asks for each right. The flag --yes does not include them, because a script could then open the local network unnoticed.
+func agree(rights []string, agreed, yes bool) error {
+	if len(rights) > 0 && !agreed && (yes || !hasTerminal()) {
+		return usageError("the app asks for more access: %s. Add --agree-rights to agree", strings.Join(rights, "; "))
+	}
+	for _, right := range rights {
+		fmt.Fprintf(os.Stderr, "More access: %s\n", right)
+		if err := confirm("Do you agree?", agreed); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // install saves the new secrets before the stack that needs them. It deletes them again when no stack uses them.

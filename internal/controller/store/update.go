@@ -3,6 +3,8 @@ package store
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/kodykebab/firekeeper/internal/model"
 )
 
 // UpdateStep is what an update of an app waits for.
@@ -39,6 +41,14 @@ type UpdatedWorkload struct {
 	New string `json:"new"`
 	// Generation is the one with the new image. Another one means that somebody else changed the workload.
 	Generation uint64 `json:"generation,omitempty"`
+	// Access is nil when the new version needs no more access.
+	Access *UpdatedAccess `json:"access,omitempty"`
+}
+
+// UpdatedAccess is the access before and after an update.
+type UpdatedAccess struct {
+	Old model.Access `json:"old"`
+	New model.Access `json:"new"`
 }
 
 // Finished reports whether the update has a result.
