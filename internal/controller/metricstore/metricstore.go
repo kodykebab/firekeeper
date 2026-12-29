@@ -110,7 +110,7 @@ func Open(path string, now time.Time) (*Store, error) {
 func (s *Store) Close() error {
 	ctx, cancel := context.WithTimeout(context.Background(), closeTimeout)
 	defer cancel()
-	return errors.Join(s.Save(ctx, time.Now()), s.database.Close())
+	return errors.Join(s.Save(ctx, time.Now()), sqlite.Close(s.database))
 }
 
 // AddLive takes a ten-second sample. It also proves that the host is awake.

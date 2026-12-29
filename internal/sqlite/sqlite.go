@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"time"
 
 	_ "modernc.org/sqlite" // registers the driver
 )
@@ -102,6 +103,20 @@ func prepare(database *sql.DB, migrations []string, synchronous string) error {
 		}
 	}
 	return nil
+}
+
+// closeTimeout is long for a transaction, and short for the end of a program.
+const closeTimeout = 10 * time.Second
+
+// Close waits for the open transaction and closes the database. DB.Close alone returns while a transaction still holds the file.
+func Close(database *sql.DB) error {
+	ctx, cancel := context.WithTimeout(context.Background(), closeTimeout)
+	defer cancel()
+	last, err := database.Conn(ctx) // the only connection
+	if err != nil {
+		return errors.Join(fmt.Errorf("wait for the last transaction: %w", err), database.Close())
+	}
+	return errors.Join(database.Close(), last.Close())
 }
 
 // Transaction runs the operation in one transaction. An error rolls everything back.

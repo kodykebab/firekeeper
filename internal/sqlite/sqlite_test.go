@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 var migrations = []string{
@@ -104,5 +105,38 @@ func TestEndedContext(t *testing.T) {
 	})
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("the error is %v", err)
+	}
+}
+
+// TestCloseWaits closes the database during a transaction, as the end of a program does.
+func TestCloseWaits(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	database, err := Create(path, migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, ended := make(chan struct{}), make(chan error, 1)
+	go func() {
+		ended <- Transaction(context.Background(), database, func(transaction *sql.Tx) error {
+			close(started)
+			time.Sleep(200 * time.Millisecond)
+			_, err := transaction.Exec("INSERT INTO first VALUES (7)")
+			return err
+		})
+	}()
+	<-started
+	if err := Close(database); err != nil {
+		t.Fatal(err)
+	}
+	other, err := sql.Open("sqlite", path) // it does not wait for a lock
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	if _, err := other.Exec("DELETE FROM first WHERE id = 7"); err != nil {
+		t.Errorf("the closed database still holds the file: %v", err)
+	}
+	if err := <-ended; err != nil {
+		t.Errorf("the transaction ended with %v", err)
 	}
 }

@@ -53,7 +53,7 @@ func Open(path string) (*Store, error) {
 }
 
 // Close closes the database.
-func (s *Store) Close() error { return s.database.Close() }
+func (s *Store) Close() error { return sqlite.Close(s.database) }
 
 // Authority returns the authority and its epoch.
 func (s *Store) Authority(ctx context.Context) (authority model.Authority, err error) {
