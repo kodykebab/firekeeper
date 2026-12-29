@@ -81,6 +81,7 @@ type container struct {
 
 type build struct {
 	Dockerfile string `yaml:"dockerfile,omitempty"`
+	Buildpacks bool   `yaml:"buildpacks,omitempty"`
 }
 
 type mount struct {

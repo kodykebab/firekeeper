@@ -256,6 +256,9 @@ func (c *Containers) Build(ctx context.Context, request runtime.BuildRequest) (s
 	if err != nil {
 		return "", err
 	}
+	if request.Buildpacks {
+		request.Dockerfile = "buildpacks"
+	}
 	fmt.Fprintf(request.Log, "building %s for %s with %d MiB\n", request.Dockerfile, request.WorkloadID, request.MemoryBytes>>20)
 	var digest string
 	err = c.call(ctx, "build", "", func() error {

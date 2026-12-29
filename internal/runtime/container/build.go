@@ -24,12 +24,29 @@ import (
 // keepBuild is how long the layers of the newest build stay for the next one.
 const keepBuild = 7 * 24 * time.Hour
 
+const cleanBuildTimeout = time.Minute
+
 // Build implements runtime.Containers.
 func (d *Driver) Build(ctx context.Context, request runtime.BuildRequest) (string, error) {
 	repository := d.registry.Address + "/" + request.WorkloadID
 	image := repository + ":" + request.ID
-	result, err := d.client.ImageBuild(ctx, request.Archive, client.ImageBuildOptions{
-		Tags: []string{image}, Dockerfile: request.Dockerfile, Remove: true, ForceRemove: true,
+	source, dockerfile := request.Archive, request.Dockerfile
+	if request.Buildpacks {
+		withDockerfile, err := withBuildpacks(source)
+		if err != nil {
+			return "", err
+		}
+		source, dockerfile = withDockerfile, buildpacksName
+		defer func() {
+			clean, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanBuildTimeout)
+			defer cancel()
+			if err := d.removeStages(clean); err != nil {
+				fmt.Fprintln(request.Log, "The node could not delete the layers of the build:", err)
+			}
+		}()
+	}
+	result, err := d.client.ImageBuild(ctx, source, client.ImageBuildOptions{
+		Tags: []string{image}, Dockerfile: dockerfile, Remove: true, ForceRemove: true,
 		// Equal limits switch swap off.
 		Memory: request.MemoryBytes, MemorySwap: request.MemoryBytes,
 	})

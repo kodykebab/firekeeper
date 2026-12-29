@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -21,21 +22,10 @@ import (
 // webSource returns the source of a web server that answers with the text.
 func webSource(t *testing.T, text, command string) string {
 	t.Helper()
-	var packed bytes.Buffer
-	archive := tar.NewWriter(&packed)
-	for name, content := range map[string]string{
+	return packed(t, map[string]string{
 		"Dockerfile": "FROM " + busybox + "\nCOPY index.html /www/index.html\nRUN echo built > /www/built\nCMD " + command + "\n",
 		"index.html": text,
-	} {
-		err := archive.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(content))})
-		if _, writeErr := archive.Write([]byte(content)); errors.Join(err, writeErr) != nil {
-			t.Fatal(err, writeErr)
-		}
-	}
-	if err := archive.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return packed.String()
+	})
 }
 
 const serveWeb = `["httpd", "-f", "-p", "80", "-h", "/www"]`
@@ -158,4 +148,48 @@ func (h *host) finished(id string, limit time.Duration) (state pb.JobState) {
 		return state != pb.JobState_JOB_STATE_WAITING && state != pb.JobState_JOB_STATE_RUNNING
 	})
 	return state
+}
+
+// TestHostBuildpacks builds an app without a Dockerfile. The builder image has 6 GB.
+func TestHostBuildpacks(t *testing.T) {
+	h := newHost(t)
+	if os.Getenv("FIREKEEPER_TEST_BUILDPACKS") == "" {
+		t.Skip("FIREKEEPER_TEST_BUILDPACKS is not set")
+	}
+	h.applyWorkloads("", "  web:\n    container: { build: { buildpacks: true }, memory: 128Mi, env: { PORT: \"8080\" } }\n    health: { http: { port: 8080, path: / }, interval: 1s }\n")
+	id := h.only().GetId()
+	_, log, err := h.deploy(t.Context(), h.admin, id, "", packed(t, map[string]string{"notes.txt": "no app"}))
+	if err == nil || !strings.Contains(log, "No buildpack knows this app") {
+		t.Errorf("a directory without an app: %v, %s", err, log)
+	}
+	source := packed(t, map[string]string{
+		"go.mod":  "module example.com/web\n\ngo 1.24\n",
+		"main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"net/http\"\n\t\"os\"\n)\n\nfunc main() {\n\thttp.ListenAndServe(\":\"+os.Getenv(\"PORT\"), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, \"user \", os.Getuid()) }))\n}\n",
+	})
+	result, log, err := h.deploy(t.Context(), h.admin, id, "", source)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, log)
+	}
+	if state := h.finished(result.GetJobIds()[0], 3*time.Minute); state != pb.JobState_JOB_STATE_SUCCEEDED {
+		t.Fatalf("the deploy is %s: %v", state, h.only().GetStatus())
+	}
+	if got, err := h.getAt(t.Context(), id, 8080); err != nil || got != "user 1002" {
+		t.Errorf("the app answers %q, %v", got, err)
+	}
+}
+
+func packed(t *testing.T, files map[string]string) string {
+	t.Helper()
+	var packed bytes.Buffer
+	archive := tar.NewWriter(&packed)
+	for name, content := range files {
+		err := archive.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(content))})
+		if _, writeErr := archive.Write([]byte(content)); errors.Join(err, writeErr) != nil {
+			t.Fatal(err, writeErr)
+		}
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return packed.String()
 }

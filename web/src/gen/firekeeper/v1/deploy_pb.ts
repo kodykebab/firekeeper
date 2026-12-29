@@ -114,6 +114,8 @@ export type DeployAccepted = Message<"firekeeper.v1.DeployAccepted"> & {
   node: string;
 
   /**
+   * Empty for a build with buildpacks.
+   *
    * @generated from field: string dockerfile = 2;
    */
   dockerfile: string;

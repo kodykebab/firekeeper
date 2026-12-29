@@ -331,6 +331,8 @@ message OpenBuild {
   string dockerfile = 3;
   // What an admin set for this node. The agent has a default for the rest.
   BuildLimits limits = 4;
+  // Cloud Native Buildpacks replace the Dockerfile.
+  bool buildpacks = 5;
 }
 
 message BuildRequest {

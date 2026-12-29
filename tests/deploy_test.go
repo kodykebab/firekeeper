@@ -33,7 +33,7 @@ func (c *cluster) deploy(ctx context.Context, from device, workloadID, node, sou
 	if err != nil {
 		return nil, "", err
 	}
-	if first.GetAccepted().GetDockerfile() != "Dockerfile" {
+	if accepted := first.GetAccepted(); accepted == nil || accepted.GetDockerfile() != "Dockerfile" && accepted.GetDockerfile() != "" {
 		c.Errorf("the first reply is %v", first)
 	}
 	for part := range strings.SplitSeq(source, "|") {
@@ -321,7 +321,6 @@ func TestDeployNewApp(t *testing.T) {
 			t.Errorf("deploy %q: %v, %s", arguments, err, output)
 		}
 	}
-	run("no such file", "shop/web", source, "--node", "arch", "--memory", "64Mi")
 	writeSource(t, source, "one")
 	run("also needs --memory", "shop/web", source, "--node", "arch")
 	run("STACK/WORKLOAD", "shop", source, "--node", "arch", "--memory", "64Mi")
@@ -349,6 +348,32 @@ func TestDeployNewApp(t *testing.T) {
 	}
 	if violations := containers.Violations(); len(violations) > 0 {
 		t.Errorf("broken rules: %q", violations)
+	}
+}
+
+// TestDeployWithoutDockerfile covers buildpacks, and a manifest that still wants a Dockerfile.
+func TestDeployWithoutDockerfile(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	c.addNode("arch", keepsImages(t.TempDir()))
+	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+	line, source := c.commandLine(pb.Role_ROLE_ADMIN), t.TempDir()
+	if err := os.WriteFile(filepath.Join(source, "go.mod"), []byte("module example.com/web\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	output, err := line.command("deploy", "shop/web", source, "--node", "arch", "--memory", "64Mi", "--port", "8080").CombinedOutput()
+	if !strings.Contains(string(output), "building buildpacks for") {
+		t.Fatalf("deploy: %v, %s", err, output)
+	}
+	exported, err := c.admin.stacks().Export(t.Context(), connect.NewRequest(&pb.ExportRequest{Name: "shop"}))
+	if err != nil || !strings.Contains(exported.Msg.GetManifest(), "buildpacks: true") || !strings.Contains(exported.Msg.GetManifest(), `PORT: "8080"`) {
+		t.Errorf("the manifest is %s, %v", exported.Msg.GetManifest(), err)
+	}
+	if _, err := c.apply(c.admin, strings.ReplaceAll(appManifest("arch"), "shop", "other")); err != nil {
+		t.Fatal(err)
+	}
+	if output, err := line.command("deploy", "other/web", source).CombinedOutput(); err == nil || !strings.Contains(string(output), "buildpacks: true") {
+		t.Errorf("a manifest that wants a Dockerfile: %v, %s", err, output)
 	}
 }
 

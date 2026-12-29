@@ -100,6 +100,8 @@ type Container struct {
 // Build says how to make the image from the source of an app.
 type Build struct {
 	Dockerfile string `json:"dockerfile"`
+	// Buildpacks find out how to build an app without a Dockerfile.
+	Buildpacks bool `json:"buildpacks,omitempty"`
 }
 
 // Value is a plain text value or a reference to a secret.

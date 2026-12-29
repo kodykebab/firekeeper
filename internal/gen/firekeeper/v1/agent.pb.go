@@ -2727,7 +2727,9 @@ type OpenBuild struct {
 	// The path of the Dockerfile inside the archive.
 	Dockerfile string `protobuf:"bytes,3,opt,name=dockerfile,proto3" json:"dockerfile,omitempty"`
 	// What an admin set for this node. The agent has a default for the rest.
-	Limits        *BuildLimits `protobuf:"bytes,4,opt,name=limits,proto3" json:"limits,omitempty"`
+	Limits *BuildLimits `protobuf:"bytes,4,opt,name=limits,proto3" json:"limits,omitempty"`
+	// Cloud Native Buildpacks replace the Dockerfile.
+	Buildpacks    bool `protobuf:"varint,5,opt,name=buildpacks,proto3" json:"buildpacks,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2788,6 +2790,13 @@ func (x *OpenBuild) GetLimits() *BuildLimits {
 		return x.Limits
 	}
 	return nil
+}
+
+func (x *OpenBuild) GetBuildpacks() bool {
+	if x != nil {
+		return x.Buildpacks
+	}
+	return false
 }
 
 type BuildRequest struct {
@@ -3517,7 +3526,7 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	"publicPort\x12\x1f\n" +
 	"\vpublic_host\x18\x06 \x01(\tR\n" +
 	"publicHost\x12=\n" +
-	"\fnetwork_card\x18\a \x01(\v2\x1a.firekeeper.v1.NetworkCardR\vnetworkCard\"\x9b\x01\n" +
+	"\fnetwork_card\x18\a \x01(\v2\x1a.firekeeper.v1.NetworkCardR\vnetworkCard\"\xbb\x01\n" +
 	"\tOpenBuild\x12\x19\n" +
 	"\bbuild_id\x18\x01 \x01(\tR\abuildId\x12\x1f\n" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +
@@ -3525,7 +3534,10 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"dockerfile\x18\x03 \x01(\tR\n" +
 	"dockerfile\x122\n" +
-	"\x06limits\x18\x04 \x01(\v2\x1a.firekeeper.v1.BuildLimitsR\x06limits\"g\n" +
+	"\x06limits\x18\x04 \x01(\v2\x1a.firekeeper.v1.BuildLimitsR\x06limits\x12\x1e\n" +
+	"\n" +
+	"buildpacks\x18\x05 \x01(\bR\n" +
+	"buildpacks\"g\n" +
 	"\fBuildRequest\x12\x19\n" +
 	"\bbuild_id\x18\x01 \x01(\tR\abuildId\x12\x10\n" +
 	"\x03log\x18\x02 \x01(\fR\x03log\x12\x14\n" +

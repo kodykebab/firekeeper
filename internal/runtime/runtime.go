@@ -84,9 +84,11 @@ type Registry struct {
 type BuildRequest struct {
 	WorkloadID string
 	// ID is unique for each build.
-	ID          string
-	Archive     io.Reader
-	Dockerfile  string
+	ID         string
+	Archive    io.Reader
+	Dockerfile string
+	// Buildpacks replaces the Dockerfile.
+	Buildpacks  bool
 	MemoryBytes int64
 	Log         io.Writer
 }

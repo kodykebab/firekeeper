@@ -62,7 +62,7 @@ func (b *build) receiveArchive(stream *deployStream) {
 }
 
 // openBuild asks an agent to build. A workload has one build at a time, and so has a node.
-func (f *fleet) openBuild(node store.Node, workloadID, dockerfile string) (*build, error) {
+func (f *fleet) openBuild(node store.Node, workloadID string, source model.Build) (*build, error) {
 	open := &build{
 		id: rand.Text(), nodeID: node.ID, workloadID: workloadID, archive: make(chan []byte), output: make(chan *pb.BuildRequest),
 		failed: make(chan error, 1), taken: make(chan struct{}), ended: make(chan struct{}),
@@ -77,7 +77,7 @@ func (f *fleet) openBuild(node store.Node, workloadID, dockerfile string) (*buil
 	f.running[open.id] = open
 	f.mutex.Unlock()
 	err := f.send(node.ID, &pb.SessionResponse{Message: &pb.SessionResponse_OpenBuild{OpenBuild: &pb.OpenBuild{
-		BuildId: open.id, WorkloadId: workloadID, Dockerfile: dockerfile, Limits: wire.FromBuildLimits(node.BuildLimits),
+		BuildId: open.id, WorkloadId: workloadID, Dockerfile: source.Dockerfile, Buildpacks: source.Buildpacks, Limits: wire.FromBuildLimits(node.BuildLimits),
 	}}})
 	if err != nil {
 		f.closeBuild(open)

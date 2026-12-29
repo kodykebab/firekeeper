@@ -125,6 +125,7 @@ func TestRejected(t *testing.T) {
 		{"undeclared volume", "volume: notes-db,", "volume: other,", "volume \"other\" is not declared", onlyParser},
 		{"mount outside a volume", "{ volume: notes-db, path:", "{ path:", "set either volume or secret", false},
 		{"unknown dependency", "{ db: healthy }", "{ cache: healthy }", "\"cache\" is not in this stack", onlyParser},
+		{"both ways to build", "image: docker.io/library/postgres:17", "build: { dockerfile: a, buildpacks: true }", "either dockerfile or buildpacks", onlyParser},
 		{"healthy without a check", "    health: { tcp: 5432 }\n", "", "db has no health check", onlyParser},
 		{"cycle", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    depends_on: { web: started }\n", "cycle: db -> web -> db", onlyParser},
 		{"container and vm", "    vm:\n", "    container: { image: a, memory: 1Mi }\n    vm:\n", "set either container or vm", false},

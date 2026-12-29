@@ -50,7 +50,7 @@ func (s *session) build(ctx context.Context, request *pb.OpenBuild) {
 		building, stop := context.WithTimeout(ctx, limits.Time)
 		defer stop()
 		digest, err := s.containers.Build(building, runtime.BuildRequest{
-			WorkloadID: request.GetWorkloadId(), ID: request.GetBuildId(), Dockerfile: request.GetDockerfile(),
+			WorkloadID: request.GetWorkloadId(), ID: request.GetBuildId(), Dockerfile: request.GetDockerfile(), Buildpacks: request.GetBuildpacks(),
 			Archive: archive, Log: buildLog{stream}, MemoryBytes: limits.MemoryBytes,
 		})
 		<-s.building

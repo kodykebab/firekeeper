@@ -47,7 +47,7 @@ func (s deployService) Deploy(ctx context.Context, stream *deployStream) error {
 	if err := s.awaken(ctx, node); err != nil {
 		return err
 	}
-	open, err := s.fleet.openBuild(node, intent.WorkloadID, intent.Container.Build.Dockerfile)
+	open, err := s.fleet.openBuild(node, intent.WorkloadID, *intent.Container.Build)
 	if err != nil {
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	}

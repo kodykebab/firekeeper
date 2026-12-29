@@ -18,7 +18,7 @@ Use rootless Podman when you can.
 
 An admin of the cluster decides which images run and which directories they get. With Docker, an admin therefore has the same power as root on each node.
 
-`fk deploy` runs the commands of a Dockerfile in containers on the node that builds. They can reach your LAN and the internet, also when the app itself is isolated. Deploy only source that you trust.
+`fk deploy` runs the commands of a Dockerfile, or of the [buildpacks](deploy.md#deploy-without-a-dockerfile) and the scripts of the app, in containers on the node that builds. They can reach your LAN and the internet, also when the app itself is isolated. Deploy only source that you trust.
 
 ## Who can read secrets
 

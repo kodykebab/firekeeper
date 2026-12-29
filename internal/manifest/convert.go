@@ -263,6 +263,11 @@ func (c container) source() (image string, built *model.Build, err error) {
 	switch {
 	case (c.Image == "") == (c.Build == nil):
 		return "", nil, errors.New("container: set either image or build")
+	case c.Build != nil && c.Build.Buildpacks:
+		if c.Build.Dockerfile != "" {
+			return "", nil, errors.New("container.build: set either dockerfile or buildpacks")
+		}
+		return "", &model.Build{Buildpacks: true}, nil
 	case c.Build != nil:
 		dockerfile := cmp.Or(c.Build.Dockerfile, "Dockerfile")
 		if !filepath.IsLocal(dockerfile) || path.Clean(dockerfile) != dockerfile {

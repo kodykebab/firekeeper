@@ -77,7 +77,7 @@ A dependency only controls the order of the start. When it fails later, the work
 | --- | --- | --- |
 | `existing` | | [A container of another tool](#existing-containers), instead of all other keys |
 | `image` | | An image with a tag or a digest. A short name means `docker.io`. |
-| `build` | | `{ dockerfile: Dockerfile }` runs the image that [`fk deploy`](deploy.md) builds. The path is relative to the directory of the app. |
+| `build` | | `{ dockerfile: Dockerfile }` runs the image that [`fk deploy`](deploy.md) builds. The path is relative to the directory of the app. `{ buildpacks: true }` builds an app [without a Dockerfile](deploy.md#deploy-without-a-dockerfile). |
 | `memory` | Required | A hard limit with a unit: `Ki`, `Mi`, `Gi` or `Ti`. Swap is off. |
 | `cpus` | No limit | CPU cores, such as `1.5` |
 | `command` | From the image | The program, as a list. It replaces the entry point of the image. |

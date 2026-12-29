@@ -43,6 +43,7 @@ message DeployResponse {
 
 message DeployAccepted {
   string node = 1;
+  // Empty for a build with buildpacks.
   string dockerfile = 2;
   int64 maximum_archive_bytes = 3;
   repeated string warnings = 4;

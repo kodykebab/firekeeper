@@ -92,7 +92,7 @@ func exportContainer(source model.Container) *container {
 		result.Existing = &existing{ID: source.Existing.ID, Restart: source.Existing.RestartPolicy}
 	}
 	if source.Build != nil {
-		result.Image, result.Build = "", &build{Dockerfile: source.Build.Dockerfile}
+		result.Image, result.Build = "", &build{Dockerfile: source.Build.Dockerfile, Buildpacks: source.Build.Buildpacks}
 	}
 	for name, entry := range source.Environment {
 		if result.Env == nil {

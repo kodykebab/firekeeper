@@ -1,6 +1,6 @@
 # Deploy an app
 
-`fk deploy` builds an app from a directory with a Dockerfile and runs it. You need no account at an image registry.
+`fk deploy` builds an app from a directory and runs it. You need no account at an image registry.
 
 ## 1. Choose a node for the images
 
@@ -59,6 +59,16 @@ fk apply -f shop.yaml
 ```
 
 The workload now waits with the reason `NOT_DEPLOYED`.
+
+### Deploy without a Dockerfile
+
+A new app without a Dockerfile gets `build: { buildpacks: true }` in its manifest. [Cloud Native Buildpacks](https://paketo.io/docs/) then find out the language from files such as `package.json`, `go.mod`, `requirements.txt`, `pom.xml` or `Gemfile`, and build an image whose app does not run as root.
+
+- `--port` also sets the variable `PORT`, because most of these apps listen there. In a manifest, set it with `env`.
+- When the start command is not clear, add a file `Procfile` with a line such as `web: gunicorn --bind 0.0.0.0:$PORT app:app`.
+- The first build downloads 1.7 GB, and the node keeps these 6 GB for the next ones. Each build downloads the packages of the app again.
+
+Add a Dockerfile for full control, and change the manifest to `build: {}`.
 
 ## 3. Deploy a new version
 

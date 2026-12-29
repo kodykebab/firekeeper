@@ -200,11 +200,12 @@ func (x *DeployResponse) GetResult() *DeployResult {
 }
 
 type DeployAccepted struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	Node                string                 `protobuf:"bytes,1,opt,name=node,proto3" json:"node,omitempty"`
-	Dockerfile          string                 `protobuf:"bytes,2,opt,name=dockerfile,proto3" json:"dockerfile,omitempty"`
-	MaximumArchiveBytes int64                  `protobuf:"varint,3,opt,name=maximum_archive_bytes,json=maximumArchiveBytes,proto3" json:"maximum_archive_bytes,omitempty"`
-	Warnings            []string               `protobuf:"bytes,4,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Node  string                 `protobuf:"bytes,1,opt,name=node,proto3" json:"node,omitempty"`
+	// Empty for a build with buildpacks.
+	Dockerfile          string   `protobuf:"bytes,2,opt,name=dockerfile,proto3" json:"dockerfile,omitempty"`
+	MaximumArchiveBytes int64    `protobuf:"varint,3,opt,name=maximum_archive_bytes,json=maximumArchiveBytes,proto3" json:"maximum_archive_bytes,omitempty"`
+	Warnings            []string `protobuf:"bytes,4,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }

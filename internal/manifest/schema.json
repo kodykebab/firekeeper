@@ -151,7 +151,10 @@
           "type": "object",
           "additionalProperties": false,
           "description": "fk deploy builds the image from the source of the app.",
-          "properties": { "dockerfile": { "type": "string", "minLength": 1, "default": "Dockerfile" } }
+          "properties": {
+            "dockerfile": { "type": "string", "minLength": 1, "default": "Dockerfile" },
+            "buildpacks": { "type": "boolean", "default": false, "description": "Builds an app without a Dockerfile. Cloud Native Buildpacks find out its language." }
+          }
         },
         "command": { "type": "array", "items": { "type": "string" } },
         "args": { "type": "array", "items": { "type": "string" } },

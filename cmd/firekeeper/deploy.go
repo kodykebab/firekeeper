@@ -120,7 +120,7 @@ type deployStream = connect.BidiStreamForClient[pb.DeployRequest, pb.DeployRespo
 // sendSource returns only the errors of this computer. The other side reports its own.
 func sendSource(stream *deployStream, directory, dockerfile string) error {
 	if _, err := os.Stat(filepath.Join(directory, filepath.FromSlash(dockerfile))); err != nil {
-		return usageError("%w", err)
+		return usageError("%w. An app without a Dockerfile needs `build: { buildpacks: true }` in its manifest", err)
 	}
 	sender := &sourceSender{stream: stream}
 	parts := bufio.NewWriterSize(sender, archivePart)

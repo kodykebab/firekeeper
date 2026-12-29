@@ -3,9 +3,12 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -20,6 +23,8 @@ import (
 type newApp struct {
 	memory, node, host string
 	port               uint16
+	// buildpacks replace a missing Dockerfile.
+	buildpacks bool
 }
 
 func (a *newApp) register(command *cobra.Command) {
@@ -39,14 +44,23 @@ func (a *newApp) check(name, directory string) error {
 	case a.host != "" && a.port == 0:
 		return usageError("--host also needs --port")
 	}
-	if _, err := os.Stat(filepath.Join(directory, "Dockerfile")); err != nil {
-		return usageError("%w", err)
+	_, err := os.Stat(filepath.Join(directory, "Dockerfile"))
+	if a.buildpacks = errors.Is(err, fs.ErrNotExist); a.buildpacks {
+		fmt.Println("There is no Dockerfile, so buildpacks find out how to build the app.")
+		return nil
 	}
-	return nil
+	return err
 }
 
 func (a *newApp) workload() map[string]any {
-	workload := map[string]any{"container": map[string]any{"build": map[string]any{}, "memory": a.memory}}
+	container := map[string]any{"build": map[string]any{}, "memory": a.memory}
+	if a.buildpacks {
+		container["build"] = map[string]any{"buildpacks": true}
+	}
+	if a.buildpacks && a.port != 0 {
+		container["env"] = map[string]any{"PORT": strconv.Itoa(int(a.port))} // most of these apps listen there
+	}
+	workload := map[string]any{"container": container}
 	if a.port != 0 {
 		workload["health"] = map[string]any{"tcp": a.port}
 	}
