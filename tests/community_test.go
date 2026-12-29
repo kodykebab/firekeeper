@@ -160,7 +160,7 @@ func TestUpdateAsksForRights(t *testing.T) {
 	defer server.Close()
 	publish := func(version, settings string) {
 		c.Helper()
-		archive := catalogArchive(t, strings.ReplaceAll(strings.ReplaceAll(wiki, "VERSION", version), "memory: 64Mi", "memory: 64Mi"+settings))
+		archive := catalogArchive(t, strings.NewReplacer("VERSION", version, "memory: 64Mi", "memory: 64Mi"+settings, "tcp: 80", "http: { port: 80, path: / }").Replace(wiki))
 		content.Store(&archive)
 		if err := c.setCatalog(server.URL); err != nil {
 			t.Fatal(err)
@@ -219,6 +219,8 @@ func TestUpdateAsksForRights(t *testing.T) {
 		}
 		return fmt.Sprint(strings.Contains(exported.Msg.GetManifest(), "lan: true"), strings.Contains(exported.Msg.GetManifest(), "8080"))
 	}
+	// One good health check would complete the update before the first crash.
+	arch.ServeHTTP(id, 500)
 	if err := update(wanted); err != nil {
 		t.Fatal(err)
 	}
@@ -228,6 +230,8 @@ func TestUpdateAsksForRights(t *testing.T) {
 	c.waitLonger("the update gives up", func() bool {
 		if access() == "true true" {
 			arch.Crash(id)
+		} else {
+			arch.ServeHTTP(id, 200)
 		}
 		return c.update().GetState() == pb.UpdateState_UPDATE_STATE_FAILED
 	})

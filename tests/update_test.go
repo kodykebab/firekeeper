@@ -89,6 +89,8 @@ func TestUpdateReturns(t *testing.T) {
 		instances := c.arch.containers.Of(id)
 		return len(instances) == 1 && instances[0].State == model.ObservedRunning && !strings.HasPrefix(instances[0].ImageDigest, oldNtfy)
 	}
+	// One good health check would complete the update before the first crash.
+	c.arch.containers.ServeHTTP(id, 500)
 	var destroyed atomic.Bool
 	c.waitLonger("the update gives up", func() bool {
 		if newVersion() {
@@ -96,6 +98,8 @@ func TestUpdateReturns(t *testing.T) {
 				c.write("destroyed")
 			}
 			c.arch.containers.Crash(id)
+		} else if destroyed.Load() {
+			c.arch.containers.ServeHTTP(id, 200)
 		}
 		return c.update().GetState() == pb.UpdateState_UPDATE_STATE_FAILED
 	})
