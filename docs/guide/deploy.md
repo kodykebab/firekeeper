@@ -146,7 +146,7 @@ A preview runs code that nobody has reviewed yet, so it is separate from the sta
 
 | Part of the stack | In the preview |
 | --- | --- |
-| Volumes | None. The data is in the container and goes away with it, also at each new version. |
+| Volumes | Empty ones with the same names. Firekeeper deletes them together with the preview. |
 | Secrets | Another secret with `preview-` before its name, such as `preview-db-password`. Set it yourself with `fk secret set`. |
 | `links`, `ports`, `lan: true` | None |
 | Public addresses | None. The preview has only the address in your local network. |
@@ -156,9 +156,11 @@ These rules apply:
 
 - Only a pull request from a branch of the same repository gets a preview. A fork gets none, because its author can be anybody.
 - With more pull requests than previews, the newest ones run.
-- When a pull request closes, Firekeeper removes its preview. This is the only stack that it removes by itself.
-- A preview without room only stops, and it starts again when there is room. `fk rm shop-pr-12` removes a preview earlier, and Firekeeper does not create it again while the pull request is open.
+- When a pull request closes, Firekeeper removes its preview and the data of the preview. This is the only stack that it removes by itself, and the only data that it deletes. `fk rm shop-pr-12` does the same.
+- A preview without room only stops, and it starts again when there is room. After `fk rm shop-pr-12`, Firekeeper does not create the preview again while the pull request is open.
 - A change of the stack also changes its previews. A workload that you remove from the stack stays in them.
+- A preview does not start when the directory of a new volume exists already, because another stack can own the data in it.
+- A preview with volumes cannot move to another node.
 - Each preview needs the memory of the whole stack. Add [`idle`](manifest.md#idle-workloads) to stop the apps that nobody uses.
 - Every app of the stack with `build` needs the same `github` and `branch`. The stack can have no VM and no existing container.
 

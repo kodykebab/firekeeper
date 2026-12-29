@@ -218,7 +218,7 @@ func Run(ctx context.Context, options Options) error {
 		suspender: options.Suspender, sendWake: options.SendWake, networkCard: options.NetworkCard, createsVMs: options.VMs != nil,
 	}
 	agent.engine = engine.New(engine.Options{
-		Store: database, Containers: containers, VMs: options.VMs, Log: options.Log, CheckVolume: volumes.problem, Changed: agent.publish,
+		Store: database, Containers: containers, VMs: options.VMs, Log: options.Log, CheckVolume: volumes.problem, Changed: agent.publish, Removed: func() { agent.backups.wake() },
 	})
 	agent.observer = observe.New(observe.Options{
 		Authority: authority.ID, Runtimes: options.Observed, Domains: options.Domains, Managed: agent.managed, Log: options.Log, Changed: agent.publish,

@@ -1,6 +1,8 @@
 package tests
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -85,6 +87,24 @@ func (c *cluster) previewIsGone(stack string) {
 	})
 }
 
+// onlyVolume returns the directory of the only volume of a stack.
+func (c *cluster) onlyVolume(stack string) string {
+	c.Helper()
+	volumes := c.stack(stack).GetVolumes()
+	if len(volumes) != 1 {
+		c.Fatalf("the volumes of %s are %v", stack, volumes)
+	}
+	return volumes[0].GetDirectory()
+}
+
+func (c *cluster) isDeleted(directory string) {
+	c.Helper()
+	c.waitFor("the end of "+directory, func() bool {
+		_, err := os.Stat(filepath.Dir(directory))
+		return os.IsNotExist(err)
+	})
+}
+
 func TestPreviews(t *testing.T) {
 	c, hub, _ := newGitHub(t)
 	if _, err := c.admin.gitHub().Connect(t.Context(), connect.NewRequest(&pb.GitHubServiceConnectRequest{Token: gitHubToken})); err != nil {
@@ -102,17 +122,34 @@ func TestPreviews(t *testing.T) {
 	})
 	c.setSecret("preview-db-password")
 	c.previewRuns("shop-pr-12", "cccc")
+	real, copied := c.onlyVolume("shop"), c.onlyVolume("shop-pr-12")
+	if real == copied {
+		t.Fatalf("the preview uses the data in %s", real)
+	}
+	for directory, text := range map[string]string{real: "real", copied: "copied"} {
+		if left, err := os.ReadDir(directory); err != nil || len(left) > 0 {
+			t.Errorf("%s starts with %v, %v", directory, left, err)
+		}
+		if err := os.WriteFile(filepath.Join(directory, "note"), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c.addNode("attic")
+	c.waitForNode("attic", pb.Connectivity_CONNECTIVITY_ONLINE)
+	if _, err := c.admin.stacks().PlanMove(t.Context(), connect.NewRequest(&pb.PlanMoveRequest{Stack: "shop-pr-12", Node: "attic"})); err == nil || !strings.Contains(err.Error(), "stays on its node") {
+		t.Errorf("a move of the preview: %v", err)
+	}
 	manifest, err := c.admin.stacks().Export(t.Context(), connect.NewRequest(&pb.ExportRequest{Name: "shop-pr-12"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := manifest.Msg.GetManifest()
-	for _, wanted := range []string{"pull_request: 12", "secret: preview-db-password", "host: pr-12-shop.example.com", "db: started", "node: arch"} {
+	for _, wanted := range []string{"pull_request: 12", "secret: preview-db-password", "host: pr-12-shop.example.com", "db: started", "node: arch", "volume: data"} {
 		if !strings.Contains(text, wanted) {
 			t.Errorf("the preview has no %q", wanted)
 		}
 	}
-	for _, unwanted := range []string{"volume", "ports", "public_port", "report", "previews:"} {
+	for _, unwanted := range []string{"directory: /", "ports", "public_port", "report", "previews:"} {
 		if strings.Contains(text, unwanted) {
 			t.Errorf("the preview has %q", unwanted)
 		}
@@ -124,6 +161,9 @@ func TestPreviews(t *testing.T) {
 	// A new commit, more pull requests than previews, and a restart.
 	hub.propose(12, "open", "owner/shop", "d")
 	c.previewRuns("shop-pr-12", "dddd")
+	if text, err := os.ReadFile(filepath.Join(copied, "note")); string(text) != "copied" {
+		t.Errorf("a new commit lost the data of the preview: %q, %v", text, err)
+	}
 	hub.propose(13, "open", "owner/shop", "1")
 	c.stop()
 	c.startController()
@@ -131,15 +171,22 @@ func TestPreviews(t *testing.T) {
 	hub.propose(14, "open", "owner/shop", "2")
 	c.previewRuns("shop-pr-14", "2222")
 	c.previewStops("shop-pr-12")
+	closed := c.onlyVolume("shop-pr-14")
+	if err := os.WriteFile(filepath.Join(closed, "note"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	// The end of a pull request makes room, and the oldest one starts again.
 	hub.propose(14, "closed", "owner/shop", "2")
 	c.previewIsGone("shop-pr-14")
 	c.previewRuns("shop-pr-12", "dddd")
 
-	// A pull request that opens again gets a new preview.
+	// A pull request that opens again gets a new preview, and never the old data.
 	hub.propose(14, "open", "owner/shop", "2")
 	c.previewRuns("shop-pr-14", "2222")
+	if left, err := os.ReadDir(closed); err != nil || len(left) > 0 || c.onlyVolume("shop-pr-14") != closed {
+		t.Errorf("the new preview starts with %v, %v", left, err)
+	}
 	c.previewStops("shop-pr-12")
 	hub.propose(14, "closed", "owner/shop", "2")
 	c.previewIsGone("shop-pr-14")
@@ -147,12 +194,14 @@ func TestPreviews(t *testing.T) {
 
 	// A person removes a preview, and it stays away.
 	stack := c.stack("shop-pr-13")
+	removed := stack.GetVolumes()[0].GetDirectory()
 	if _, err := c.admin.stacks().Remove(t.Context(), connect.NewRequest(&pb.RemoveRequest{Change: change(), Stack: "shop-pr-13", Revision: stack.GetRevision()})); err != nil {
 		t.Fatal(err)
 	}
 	c.previewIsGone("shop-pr-13")
 	time.Sleep(500 * time.Millisecond)
 	c.previewIsGone("shop-pr-13")
+	c.isDeleted(removed)
 
 	// A change of the stack reaches its previews, and without the setting they stop.
 	if _, err := c.apply(c.admin, strings.Replace(previewedShop, "memory: 64Mi }\n    depends_on", "memory: 96Mi }\n    depends_on", 1)); err != nil {
@@ -166,8 +215,15 @@ func TestPreviews(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.previewStops("shop-pr-12")
+	if text, err := os.ReadFile(filepath.Join(copied, "note")); string(text) != "copied" {
+		t.Errorf("a stopped preview lost its data: %q, %v", text, err)
+	}
 	hub.propose(12, "closed", "owner/shop", "d")
 	c.previewIsGone("shop-pr-12")
+	c.isDeleted(copied)
+	if text, err := os.ReadFile(filepath.Join(real, "note")); string(text) != "real" {
+		t.Errorf("the end of a preview changed the data of the stack: %q, %v", text, err)
+	}
 	if web := c.stack("shop").GetWorkloads()[2]; web.GetDesired() != pb.DesiredState_DESIRED_STATE_RUNNING {
 		t.Error("the end of the previews stopped the stack itself")
 	}

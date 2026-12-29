@@ -55,6 +55,7 @@ type Engine struct {
 	stills  map[string]*stillness
 	wakes   []Wake
 	changed func()
+	removed func()
 }
 
 // Options are the parts that an engine works with.
@@ -67,13 +68,15 @@ type Options struct {
 	CheckVolume func(model.Volume) string
 	// Changed runs after each pass. It must not block.
 	Changed func()
+	// Removed runs after the end of a removal. It must not block.
+	Removed func()
 }
 
 // New returns an engine that does nothing until Run.
 func New(options Options) *Engine {
 	return &Engine{
 		store: options.Store, containers: options.Containers, vms: options.VMs, log: options.Log,
-		checkVolume: options.CheckVolume, changed: options.Changed,
+		checkVolume: options.CheckVolume, changed: options.Changed, removed: options.Removed,
 		wake: make(chan struct{}, 1), results: make(chan result, maximumChanges+maximumPulls),
 		busy: map[string]planner.Action{}, stoppingSince: map[string]time.Time{}, monitors: map[string]*monitor{}, statuses: map[string]model.WorkloadStatus{},
 		uses: map[string]int{}, lastUse: map[string]time.Time{}, naps: map[string]*nap{}, stills: map[string]*stillness{},

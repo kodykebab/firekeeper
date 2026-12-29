@@ -40,7 +40,7 @@ type backups struct {
 	ensureVolume    func(context.Context, model.Volume) error
 	filesystem      func(directory string) (uuid string, err error)
 	changed         func()
-	// due gets a value when the plan changed.
+	// due gets a value when there can be new work.
 	due chan struct{}
 
 	mutex sync.Mutex
@@ -64,11 +64,16 @@ func (b *backups) save(ctx context.Context, message *pb.BackupPlan) error {
 		b.endCheck()
 	}
 	b.mutex.Unlock()
+	b.wake()
+	return nil
+}
+
+// wake asks for a look at the work soon. It never blocks.
+func (b *backups) wake() {
 	select {
 	case b.due <- struct{}{}:
 	default:
 	}
-	return nil
 }
 
 // resume keeps the containers of an interrupted restore stopped. It runs before the engine.
@@ -160,7 +165,7 @@ func (b *backups) step(ctx context.Context) (worked bool, err error) {
 			return true, b.checkQuietly(ctx, stack)
 		}
 	}
-	return false, nil
+	return false, b.deleteVolumes(ctx)
 }
 
 // nextBackup returns when the next backup is due. A stack without one is due at once.

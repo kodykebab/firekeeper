@@ -690,3 +690,11 @@ test("a compose file becomes a manifest to check", async ({ page }) => {
   await expectUsable(page);
   expect(saved).toEqual(["shop-db-password=hunter2"]);
 });
+
+test("the removal of a preview says that its data goes too", async ({ page }) => {
+  const controller = clusterIn("fresh").on(StackService.method.get, () => ({ stack: { name: "shop-pr-12", node: "arch", previewOf: "shop", volumes: [{ name: "data", directory: "/var/lib/firekeeper-volumes/shop-pr-12/data", preview: true }] } }));
+  await controller.attach(page);
+  await page.goto("/stacks/shop-pr-12");
+  await page.getByRole("button", { name: "Remove stack" }).click();
+  await expect(page.getByRole("dialog").getByText("The volumes of this preview go too.")).toBeVisible();
+});

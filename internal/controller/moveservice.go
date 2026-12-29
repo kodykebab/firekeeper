@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -146,6 +147,9 @@ func checkMovable(intent model.Intent, from, to store.Node) error {
 func newPlaces(stack store.Stack, to store.Node) (volumes []model.Volume, err error) {
 	if len(stack.Volumes) == 0 {
 		return nil, nil
+	}
+	if slices.ContainsFunc(stack.Volumes, func(volume model.Volume) bool { return volume.Preview }) {
+		return nil, invalid("the stack %s is a preview with volumes, which stays on its node", stack.Name)
 	}
 	if stack.Backup == nil {
 		return nil, invalid("the data moves through a backup, and the stack %s has none. Add `backup` to its manifest first", stack.Name)

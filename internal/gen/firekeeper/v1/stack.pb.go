@@ -1816,7 +1816,9 @@ type Volume struct {
 	Directory      string                 `protobuf:"bytes,2,opt,name=directory,proto3" json:"directory,omitempty"`
 	FilesystemUuid string                 `protobuf:"bytes,3,opt,name=filesystem_uuid,json=filesystemUuid,proto3" json:"filesystem_uuid,omitempty"`
 	// The name of a volume in the runtime. It replaces the directory.
-	Existing      string `protobuf:"bytes,4,opt,name=existing,proto3" json:"existing,omitempty"`
+	Existing string `protobuf:"bytes,4,opt,name=existing,proto3" json:"existing,omitempty"`
+	// Firekeeper made it for a preview, and deletes it together with the preview.
+	Preview       bool `protobuf:"varint,5,opt,name=preview,proto3" json:"preview,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1877,6 +1879,13 @@ func (x *Volume) GetExisting() string {
 		return x.Existing
 	}
 	return ""
+}
+
+func (x *Volume) GetPreview() bool {
+	if x != nil {
+		return x.Preview
+	}
+	return false
 }
 
 type StackServiceGetRequest struct {
@@ -2405,12 +2414,13 @@ const file_firekeeper_v1_stack_proto_rawDesc = "" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x14\n" +
 	"\x05stack\x18\x02 \x01(\tR\x05stack\x12\x1a\n" +
 	"\brevision\x18\x03 \x01(\x04R\brevision\"\x18\n" +
-	"\x16UndoConversionResponse\"\x7f\n" +
+	"\x16UndoConversionResponse\"\x99\x01\n" +
 	"\x06Volume\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1c\n" +
 	"\tdirectory\x18\x02 \x01(\tR\tdirectory\x12'\n" +
 	"\x0ffilesystem_uuid\x18\x03 \x01(\tR\x0efilesystemUuid\x12\x1a\n" +
-	"\bexisting\x18\x04 \x01(\tR\bexisting\",\n" +
+	"\bexisting\x18\x04 \x01(\tR\bexisting\x12\x18\n" +
+	"\apreview\x18\x05 \x01(\bR\apreview\",\n" +
 	"\x16StackServiceGetRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"E\n" +
 	"\x17StackServiceGetResponse\x12*\n" +

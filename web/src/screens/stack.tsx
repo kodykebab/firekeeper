@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { DesiredState, type Workload } from "../gen/firekeeper/v1/common_pb";
+import type { Stack } from "../gen/firekeeper/v1/stack_pb";
 import { change, deadline, stacks, workloads } from "../api";
 import { Loaded, Notice, useLive } from "../live";
 import { Confirm, Facts, RouteLink, Rows, Screen, Section, useAction } from "../parts";
@@ -68,7 +69,7 @@ export function StackScreen() {
                 <>
                   <ConvertStack stack={stack} refresh={live.refresh} />
                   <MoveStack stack={stack} refresh={live.refresh} />
-                  <RemoveStack name={name} revision={stack.revision} />
+                  <RemoveStack stack={stack} />
                 </>
               }
             >
@@ -180,7 +181,7 @@ function WorkloadList({ list, receivedAt, refresh }: { list: Workload[]; receive
   );
 }
 
-function RemoveStack({ name, revision }: { name: string; revision: bigint }) {
+function RemoveStack({ stack: { name, revision, volumes } }: { stack: Stack }) {
   const navigate = useNavigate();
   return (
     <Confirm
@@ -192,7 +193,7 @@ function RemoveStack({ name, revision }: { name: string; revision: bigint }) {
       action={() => change((id) => stacks.remove({ change: id, stack: name, revision }, deadline()))}
       done={() => navigate("/stacks")}
     >
-      <p>Firekeeper stops the workloads and removes their containers and the VMs that it created. VMs and containers of other tools stay as they are. The data in the volumes and the disks stays on the node.</p>
+      <p>Firekeeper stops the workloads and removes their containers and the VMs that it created. VMs and containers of other tools stay as they are. {volumes.some(({ preview }) => preview) ? "The volumes of this preview go too." : "The data in the volumes and the disks stays on the node."}</p>
     </Confirm>
   );
 }

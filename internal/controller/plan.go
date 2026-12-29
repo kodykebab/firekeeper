@@ -99,7 +99,7 @@ func (c *Controller) planOn(ctx context.Context, tx *store.Tx, wanted manifest.S
 	if err != nil {
 		return stackPlan{}, err
 	}
-	if err := placeVolumes(&wanted, saved, node); err != nil {
+	if err := placeVolumes(&wanted, saved, node, ctx.Value(previewContext{}) != nil); err != nil {
 		return stackPlan{}, err
 	}
 	plan.volumes = keepVolumes(wanted, workloads)
@@ -163,7 +163,7 @@ func (c *Controller) planOn(ctx context.Context, tx *store.Tx, wanted manifest.S
 
 // placeVolumes gives a directory to each volume that has none. A saved volume keeps its directory. It copies what it changes,
 // because the same manifest can have a plan for each node.
-func placeVolumes(wanted *manifest.Stack, saved store.Stack, node store.Node) error {
+func placeVolumes(wanted *manifest.Stack, saved store.Stack, node store.Node, forPreview bool) error {
 	placed := map[string]model.Volume{}
 	wanted.Volumes, wanted.Workloads = slices.Clone(wanted.Volumes), slices.Clone(wanted.Workloads)
 	for index, volume := range wanted.Volumes {
@@ -180,7 +180,7 @@ func placeVolumes(wanted *manifest.Stack, saved store.Stack, node store.Node) er
 			return invalid("the node %s cannot create the volume %s, because its agent is too old or its disk has no UUID. Create a directory with `firekeeper-agent volume create`, and name it in the manifest", node.Name, volume.Name)
 		default:
 			volume.Directory = path.Join(node.Information.VolumeDirectory, wanted.Name, volume.Name)
-			volume.FilesystemUUID = node.Information.VolumeFilesystem
+			volume.FilesystemUUID, volume.Preview = node.Information.VolumeFilesystem, forPreview
 		}
 		wanted.Volumes[index], placed[volume.Name] = volume, volume
 	}

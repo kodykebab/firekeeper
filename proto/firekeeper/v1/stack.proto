@@ -263,6 +263,8 @@ message Volume {
   string filesystem_uuid = 3;
   // The name of a volume in the runtime. It replaces the directory.
   string existing = 4;
+  // Firekeeper made it for a preview, and deletes it together with the preview.
+  bool preview = 5;
 }
 
 message StackServiceGetRequest {

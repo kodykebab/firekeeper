@@ -127,6 +127,9 @@ func (c *Controller) openPreview(ctx context.Context, parent previewed, preview 
 	return c.savePreview(ctx, preview)
 }
 
+// previewContext marks the changes that Firekeeper itself makes to a preview. Only these create volumes that it can delete.
+type previewContext struct{}
+
 func (c *Controller) applyPreview(ctx context.Context, parent previewed, preview store.Preview, before manifest.Stack, exists bool) error {
 	if exists && !isPreview(before, preview) {
 		return invalid("another stack has the name %s", preview.Stack)
@@ -139,6 +142,7 @@ func (c *Controller) applyPreview(ctx context.Context, parent previewed, preview
 	if err != nil {
 		return err
 	}
+	ctx = context.WithValue(ctx, previewContext{}, true)
 	stacks := stackService{c}
 	plan, err := stacks.Plan(ctx, connect.NewRequest(&pb.PlanRequest{Manifest: string(text)}))
 	if err != nil {

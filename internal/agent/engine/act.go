@@ -33,7 +33,11 @@ func (e *Engine) act(ctx context.Context, workload store.Workload, input planner
 		return e.store.SaveRecord(ctx, workload.Intent, record.Reject(decision))
 	case planner.ActionFinish:
 		e.Wake()
-		return e.store.Finish(ctx, workload.Intent)
+		err := e.store.Finish(ctx, workload.Intent)
+		if e.removed != nil {
+			e.removed()
+		}
+		return err
 	case planner.ActionPull:
 		if e.count(planner.ActionPull) < maximumPulls {
 			e.launch(ctx, workload, decision, pullTimeout)

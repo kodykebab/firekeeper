@@ -88,6 +88,10 @@ CREATE TABLE disks (
 	image TEXT NOT NULL,
 	sha256 TEXT NOT NULL
 ) STRICT;
+`, `
+-- preview is the stack of the preview that the agent made the directory for. Only such a volume can be deleted.
+ALTER TABLE volumes ADD COLUMN preview TEXT NOT NULL DEFAULT '';
+ALTER TABLE volumes ADD COLUMN ended INTEGER NOT NULL DEFAULT 0;
 `}
 
 // ErrConflict means that the controller and the agent disagree about history.
@@ -236,11 +240,17 @@ func (s *Store) ForgetImage(ctx context.Context, intent model.Intent) error {
 	return err
 }
 
-// Finish marks a removal as complete, if the intent did not change since.
+// Finish marks a removal as complete, if the intent did not change since. The last removal of a preview also ends its
+// volumes, so a later stack with the same name never gets one that is about to go.
 func (s *Store) Finish(ctx context.Context, intent model.Intent) error {
-	_, err := s.database.ExecContext(ctx, "UPDATE intents SET finished = 1 WHERE workload_id = ? AND generation = ?",
-		intent.WorkloadID, intent.Generation)
-	return err
+	return sqlite.Transaction(ctx, s.database, func(transaction *sql.Tx) error {
+		if _, err := transaction.Exec("UPDATE intents SET finished = 1 WHERE workload_id = ? AND generation = ?", intent.WorkloadID, intent.Generation); err != nil {
+			return err
+		}
+		_, err := transaction.Exec(`UPDATE volumes SET ended = 1 WHERE preview = ? AND NOT EXISTS
+			(SELECT 1 FROM intents WHERE finished = 0 AND json_extract(CAST(content AS TEXT), '$.stack') = preview)`, intent.Stack)
+		return err
+	})
 }
 
 // SetLease keeps a workload awake until the time, and replaces its last lease.

@@ -137,7 +137,10 @@ func (s stackService) Remove(ctx context.Context, request *connect.Request[pb.Re
 		if err := tx.TouchStack(stack.Name, request.Msg.GetRevision()); err != nil {
 			return nil, err
 		}
-		found := false
+		found, removal := false, "removal requested, volume data stays"
+		if slices.ContainsFunc(stack.Volumes, func(volume model.Volume) bool { return volume.Preview }) {
+			removal = "removal requested. The volumes of the preview go with its last workload"
+		}
 		for _, workload := range workloads {
 			intent := workload.Intent
 			if request.Msg.GetWorkload() != "" && intent.Name != request.Msg.GetWorkload() {
@@ -154,7 +157,7 @@ func (s stackService) Remove(ctx context.Context, request *connect.Request[pb.Re
 				return nil, err
 			}
 			response.JobIds = append(response.JobIds, job)
-			if err := tx.AddEvent(store.Event{Kind: "workload.remove", Node: node.Name, Stack: stack.Name, Workload: intent.Name, Message: "removal requested, volume data stays"}); err != nil {
+			if err := tx.AddEvent(store.Event{Kind: "workload.remove", Node: node.Name, Stack: stack.Name, Workload: intent.Name, Message: removal}); err != nil {
 				return nil, err
 			}
 		}
@@ -206,7 +209,7 @@ func (s stackService) view(ctx context.Context, tx *store.Tx, name string) (*pb.
 		view.PreviewsProblem = problem.(string)
 	}
 	for _, volume := range stack.Volumes {
-		view.Volumes = append(view.Volumes, &pb.Volume{Name: volume.Name, Directory: volume.Directory, FilesystemUuid: volume.FilesystemUUID, Existing: volume.Existing})
+		view.Volumes = append(view.Volumes, &pb.Volume{Name: volume.Name, Directory: volume.Directory, FilesystemUuid: volume.FilesystemUUID, Existing: volume.Existing, Preview: volume.Preview})
 	}
 	for _, workload := range workloads {
 		view.Workloads = append(view.Workloads, s.workloadView(node, workload, facts))

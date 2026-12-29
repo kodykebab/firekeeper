@@ -289,4 +289,6 @@ CREATE TABLE conversions (
 `, `
 -- saving_suggestions counts the average use of memory instead of the highest one
 ALTER TABLE meta ADD COLUMN saving_suggestions INTEGER NOT NULL DEFAULT 0;
+`, `
+ALTER TABLE volumes ADD COLUMN preview INTEGER NOT NULL DEFAULT 0;
 `}

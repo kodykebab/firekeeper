@@ -187,6 +187,8 @@ type Volume struct {
 	Managed bool `json:"managed,omitempty"`
 	// Existing is the name of a volume that another tool created in the runtime. It replaces the directory.
 	Existing string `json:"existing,omitempty"`
+	// Preview means that the volume starts empty for a preview, and that the agent deletes it together with the preview.
+	Preview bool `json:"preview,omitempty"`
 }
 
 // Place says where the data is.

@@ -68,7 +68,7 @@ func removeCommand() *cobra.Command {
 	var yes bool
 	var waiting waitOptions
 	command := &cobra.Command{
-		Use: "rm STACK[/WORKLOAD]", Short: "Stop and remove workloads. Volume data stays", Args: arguments(1, 1),
+		Use: "rm STACK[/WORKLOAD]", Short: "Stop and remove workloads. Volume data stays, except that of a preview", Args: arguments(1, 1),
 		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
 			name, workload, _ := strings.Cut(given[0], "/")
 			response, err := read(command.Context(), c.stacks.Get, &pb.StackServiceGetRequest{Name: name})
@@ -93,7 +93,11 @@ func removeCommand() *cobra.Command {
 				}
 				fmt.Printf("  %s/%s: %s\n", name, target.GetName(), action)
 			}
-			if err := confirm("Volume data stays. Remove these workloads?", yes); err != nil {
+			question := "Volume data stays. Remove these workloads?"
+			if slices.ContainsFunc(stack.GetVolumes(), func(volume *pb.Volume) bool { return volume.GetPreview() }) {
+				question = "The volumes of this preview are deleted with its last workload. Remove these workloads?"
+			}
+			if err := confirm(question, yes); err != nil {
 				return err
 			}
 			removed, err := change(command.Context(), c, c.stacks.Remove, &pb.RemoveRequest{Stack: name, Workload: workload, Revision: stack.GetRevision()})

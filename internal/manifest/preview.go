@@ -52,8 +52,8 @@ func (s Stack) Repository() *model.Repository {
 	return nil
 }
 
-// Preview returns a copy of the stack for a pull request. It cannot reach the data, the secrets and the links of the
-// stack, it needs no port of the node, and it is not public.
+// Preview returns a copy of the stack for a pull request. It has empty volumes of its own. It cannot reach the data, the
+// secrets and the links of the stack, it needs no port of the node, and it is not public.
 func (s Stack) Preview(name string, pullRequest int) Stack {
 	preview := Stack{Name: name, Node: s.Node}
 	for _, workload := range s.Workloads {
@@ -75,14 +75,21 @@ func (s Stack) Preview(name string, pullRequest int) Stack {
 				container.Environment[name] = model.Value{Secret: PreviewSecret(value.Secret)}
 			}
 		}
-		container.Mounts = nil
-		for _, mount := range intent.Container.Mounts {
+		container.Mounts, intent.Volumes = slices.Clone(container.Mounts), nil
+		for index, mount := range container.Mounts {
 			if mount.Secret != "" {
-				mount.Secret = PreviewSecret(mount.Secret)
-				container.Mounts = append(container.Mounts, mount)
+				container.Mounts[index].Secret = PreviewSecret(mount.Secret)
+				continue
+			}
+			volume := model.Volume{Name: mount.Volume, Managed: true}
+			if !slices.Contains(intent.Volumes, volume) {
+				intent.Volumes = append(intent.Volumes, volume)
+			}
+			if !slices.Contains(preview.Volumes, volume) {
+				preview.Volumes = append(preview.Volumes, volume)
 			}
 		}
-		intent.Container, intent.Volumes = &container, nil
+		intent.Container = &container
 		if intent.Route != nil {
 			intent.Route = &model.Route{Host: fmt.Sprintf("pr-%d-%s", pullRequest, intent.Route.Host), Port: intent.Route.Port}
 		}
