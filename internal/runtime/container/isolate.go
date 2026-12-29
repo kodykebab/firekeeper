@@ -211,6 +211,8 @@ func (d *Driver) blockRoutes(ctx context.Context, id string) error {
 // keepFirewall loads the rules again while an isolated container exists. Another program can remove them, and
 // the name servers of the host can change.
 func (d *Driver) keepFirewall(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, firewallInterval)
+	defer cancel()
 	if rootless, err := d.isRootless(); err != nil || rootless {
 		return err
 	}
