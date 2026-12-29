@@ -82,7 +82,11 @@ func (s *session) considerSleep(ctx context.Context) {
 	case s.sleep.quietSince.IsZero():
 		s.sleep.quietSince = now
 	case now.Sub(s.sleep.quietSince) >= s.sleep.policy.After:
-		s.log.Info("the host goes to sleep, because nothing needs it", "wake_at", wakeAt)
+		log := s.log
+		if !wakeAt.IsZero() {
+			log = log.With("wake_at", wakeAt)
+		}
+		log.Info("the host goes to sleep, because nothing needs it")
 		s.suspend(ctx, wakeAt)
 	}
 }
