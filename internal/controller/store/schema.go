@@ -286,4 +286,7 @@ CREATE TABLE conversions (
 	stack TEXT PRIMARY KEY REFERENCES stacks ON DELETE CASCADE,
 	content TEXT NOT NULL
 ) STRICT;
+`, `
+-- saving_suggestions counts the average use of memory instead of the highest one
+ALTER TABLE meta ADD COLUMN saving_suggestions INTEGER NOT NULL DEFAULT 0;
 `}

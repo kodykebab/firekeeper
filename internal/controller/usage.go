@@ -19,6 +19,7 @@ const (
 // hourOfUse is what a workload used in one hour. A field is negative without a value.
 type hourOfUse struct {
 	start            time.Time
+	usedBytes        float64
 	peakBytes        float64
 	kills            float64
 	throttledPercent float64
@@ -67,7 +68,7 @@ func (c *Controller) usageOf(ctx context.Context, nodeID string, now time.Time) 
 func (u nodeUsage) add(start time.Time, frame metrics.Frame) {
 	for target, set := range frame {
 		if target != metrics.Node {
-			u.workloads[target] = append(u.workloads[target], hourOfUse{start, known(set, "memory.peak"), known(set, "memory.kills"), known(set, "cpu.throttled")})
+			u.workloads[target] = append(u.workloads[target], hourOfUse{start, known(set, "memory.used"), known(set, "memory.peak"), known(set, "memory.kills"), known(set, "cpu.throttled")})
 			continue
 		}
 		for name := range set {

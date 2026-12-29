@@ -44,8 +44,16 @@ func (s metricsService) ListInsights(ctx context.Context, _ *connect.Request[pb.
 	}
 	workloads := map[string][]candidate{} // by node ID
 	var nodes []store.Node
+	var moves []*pb.Insight
+	saving := false
 	err := s.store.Read(ctx, func(tx *store.Tx) (err error) {
 		if nodes, err = tx.Nodes(); err != nil {
+			return err
+		}
+		if saving, err = tx.SavingSuggestions(); err != nil {
+			return err
+		}
+		if moves, err = s.suggestMoves(ctx, tx, nodes); err != nil {
 			return err
 		}
 		all, err := tx.Workloads("")
@@ -67,7 +75,7 @@ func (s metricsService) ListInsights(ctx context.Context, _ *connect.Request[pb.
 	if err != nil {
 		return nil, err
 	}
-	response, now := &pb.ListInsightsResponse{}, time.Now()
+	response, now := &pb.ListInsightsResponse{Insights: moves}, time.Now()
 	for _, node := range nodes {
 		seesNode := callerOf(ctx).can(store.RoleViewer, node.ID, "")
 		if !seesNode && len(workloads[node.ID]) == 0 {
@@ -84,7 +92,7 @@ func (s metricsService) ListInsights(ctx context.Context, _ *connect.Request[pb.
 		}
 		for _, workload := range workloads[node.ID] {
 			intent := workload.Intent
-			found := append(suggestLimits(intent, usage.workloads[intent.WorkloadID], workload.changedAt), suggestIdle(intent, usage.idle[intent.WorkloadID], now.Sub(workload.changedAt))...)
+			found := append(suggestLimits(intent, usage.workloads[intent.WorkloadID], workload.changedAt, saving), suggestIdle(intent, usage.idle[intent.WorkloadID], now.Sub(workload.changedAt))...)
 			for _, one := range found {
 				response.Insights = append(response.Insights, &pb.Insight{
 					Kind: one.kind, Node: node.Name, Stack: intent.Stack, Workload: intent.Name, WorkloadId: intent.WorkloadID, Text: one.text, Change: one.change,
@@ -96,10 +104,10 @@ func (s metricsService) ListInsights(ctx context.Context, _ *connect.Request[pb.
 	return connect.NewResponse(response), nil
 }
 
-// suggestLimits looks only at whole hours with the present limits.
-func suggestLimits(intent model.Intent, hours []hourOfUse, changedAt time.Time) []suggestion {
+// suggestLimits looks only at whole hours with the present limits. A saving suggestion counts the average use, not the peak.
+func suggestLimits(intent model.Intent, hours []hourOfUse, changedAt time.Time, saving bool) []suggestion {
 	var found []suggestion
-	var peak, kills float64
+	var used, peak, kills float64
 	var measured, throttled int
 	for _, hour := range hours {
 		if hour.start.Before(changedAt) {
@@ -109,6 +117,7 @@ func suggestLimits(intent model.Intent, hours []hourOfUse, changedAt time.Time) 
 		if hour.peakBytes >= 0 {
 			measured++
 			peak = max(peak, hour.peakBytes)
+			used += max(0, hour.usedBytes)
 		}
 		if hour.throttledPercent >= throttledPercent {
 			throttled++
@@ -116,14 +125,22 @@ func suggestLimits(intent model.Intent, hours []hourOfUse, changedAt time.Time) 
 	}
 	limit := intent.Container.MemoryBytes
 	// The peak has the file cache too, so the app itself needs less.
-	enough := max(smallestLimit, (int64(peak*1.5)+memoryStepBytes-1)/memoryStepBytes*memoryStepBytes)
+	needed, reason := peak, fmt.Sprintf("It never used more than %d MiB", int64(peak)/mebibyte)
+	if saving && measured > 0 {
+		needed = used / float64(measured)
+		reason = fmt.Sprintf("It used %d MiB on average", int64(needed)/mebibyte)
+	}
+	enough := max(smallestLimit, (int64(needed*1.5)+memoryStepBytes-1)/memoryStepBytes*memoryStepBytes)
 	switch {
 	case kills > 0:
 		found = append(found, suggestion{pb.InsightKind_INSIGHT_KIND_MORE_MEMORY,
 			fmt.Sprintf("The system ended a process because %d MiB of memory are too little.", limit/mebibyte), fmt.Sprintf("container.memory: %dMi", 2*limit/mebibyte)})
 	case measured >= recordedHours && enough <= limit/2:
-		found = append(found, suggestion{pb.InsightKind_INSIGHT_KIND_LESS_MEMORY,
-			fmt.Sprintf("It never used more than %d MiB of its %d MiB of memory in %d days.", int64(peak)/mebibyte, limit/mebibyte, measured/24), fmt.Sprintf("container.memory: %dMi", enough/mebibyte)})
+		text := fmt.Sprintf("%s of its %d MiB of memory in %d days.", reason, limit/mebibyte, measured/24)
+		if int64(peak) > enough {
+			text += fmt.Sprintf(" At its peak, it needed %d MiB, so the system can end it then.", int64(peak)/mebibyte)
+		}
+		found = append(found, suggestion{pb.InsightKind_INSIGHT_KIND_LESS_MEMORY, text, fmt.Sprintf("container.memory: %dMi", enough/mebibyte)})
 	}
 	if processors := intent.Container.CPUs; processors > 0 && measured >= recordedHours && throttled*20 >= measured {
 		found = append(found, suggestion{pb.InsightKind_INSIGHT_KIND_MORE_PROCESSOR,
@@ -159,6 +176,34 @@ func minutes(period time.Duration) string {
 		return fmt.Sprintf("%dh", period/time.Hour)
 	}
 	return fmt.Sprintf("%dm", (period+time.Minute-1)/time.Minute)
+}
+
+// GetMemorySuggestions returns how much memory a suggestion leaves to a container.
+func (s metricsService) GetMemorySuggestions(ctx context.Context, _ *connect.Request[pb.GetMemorySuggestionsRequest]) (*connect.Response[pb.GetMemorySuggestionsResponse], error) {
+	response := &pb.GetMemorySuggestionsResponse{Suggestions: pb.MemorySuggestions_MEMORY_SUGGESTIONS_CAREFUL}
+	err := s.store.Read(ctx, func(tx *store.Tx) error {
+		saving, err := tx.SavingSuggestions()
+		if saving {
+			response.Suggestions = pb.MemorySuggestions_MEMORY_SUGGESTIONS_SAVING
+		}
+		return err
+	})
+	return connect.NewResponse(response), err
+}
+
+// SetMemorySuggestions saves the choice for the cluster.
+func (s metricsService) SetMemorySuggestions(ctx context.Context, request *connect.Request[pb.SetMemorySuggestionsRequest]) (*connect.Response[pb.SetMemorySuggestionsResponse], error) {
+	response := &pb.SetMemorySuggestionsResponse{}
+	err := s.change(ctx, request.Msg, response, func(tx *store.Tx) ([]string, error) {
+		switch request.Msg.GetSuggestions() {
+		case pb.MemorySuggestions_MEMORY_SUGGESTIONS_CAREFUL:
+			return nil, tx.SaveSuggestions(false)
+		case pb.MemorySuggestions_MEMORY_SUGGESTIONS_SAVING:
+			return nil, tx.SaveSuggestions(true)
+		}
+		return nil, invalid("choose careful or saving")
+	})
+	return connect.NewResponse(response), err
 }
 
 func suggestDisks(disks map[string][]freeSpace) []suggestion {

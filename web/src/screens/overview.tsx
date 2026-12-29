@@ -87,10 +87,16 @@ function Suggestions({ insights }: { insights: Insight[] }) {
           {
             title: "For",
             cell: ({ node, stack, workload, workloadId }) =>
-              workloadId ? <Link to={workloadPath({ id: workloadId })}>{`${stack}/${workload}`}</Link> : <Link to={`/nodes/${node}`}>{node}</Link>,
+              workloadId ? (
+                <Link to={workloadPath({ id: workloadId })}>{`${stack}/${workload}`}</Link>
+              ) : stack ? (
+                <Link to={`/stacks/${stack}`}>{stack}</Link>
+              ) : (
+                <Link to={`/nodes/${node}`}>{node}</Link>
+              ),
           },
           { title: "Why", cell: (insight) => insight.text },
-          { title: "Change in the manifest", cell: (insight) => (insight.change ? <code>{insight.change}</code> : "-") },
+          { title: "Change", cell: (insight) => (insight.change ? <code>{insight.change}</code> : "-") },
         ]}
       />
     </Section>

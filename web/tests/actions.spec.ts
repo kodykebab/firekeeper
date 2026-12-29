@@ -4,7 +4,7 @@ import { CatalogService } from "../src/gen/firekeeper/v1/catalog_pb";
 import { BackupService } from "../src/gen/firekeeper/v1/backup_pb";
 import { ChannelService } from "../src/gen/firekeeper/v1/channel_pb";
 import { Connectivity } from "../src/gen/firekeeper/v1/common_pb";
-import { DiscoveryService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
+import { DiscoveryService, MemorySuggestions, MetricsService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
 import { ConversionState, PlannedChange, StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { EventService, WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
 import { AccessService, IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
@@ -381,6 +381,25 @@ test("shells turn on only after a question", async ({ page }) => {
   await page.getByRole("button", { name: "Turn off", exact: true }).click();
   await expect(page.getByText("Shells are off.")).toBeVisible();
   expect(controller.sent("AllowShells")).toMatchObject([{ allowed: true }, { allowed: false }]);
+});
+
+test("saving suggestions name their risk first", async ({ page }) => {
+  let suggestions = MemorySuggestions.CAREFUL;
+  const controller = clusterIn("empty")
+    .on(MetricsService.method.getMemorySuggestions, () => ({ suggestions }))
+    .on(MetricsService.method.setMemorySuggestions, (request) => {
+      suggestions = request.suggestions;
+      return {};
+    });
+  await controller.attach(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Save more memory" }).click();
+  await expect(page.getByText("the system can end an app")).toBeVisible();
+  await expectUsable(page);
+  expect(controller.sent("SetMemorySuggestions")).toHaveLength(0);
+  await page.getByRole("dialog").getByRole("button", { name: "Save more memory" }).click();
+  await expect(page.getByText("Saving. Suggestions count the average use")).toBeVisible();
+  expect(controller.sent("SetMemorySuggestions")).toMatchObject([{ suggestions: MemorySuggestions.SAVING }]);
 });
 
 test("a terminal takes the keys and shows how the shell ended", async ({ page }) => {

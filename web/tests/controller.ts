@@ -6,7 +6,7 @@ import { CatalogService, UpdateState } from "../src/gen/firekeeper/v1/catalog_pb
 import { Connectivity, DesiredState, ObservedState, Role, Summary, WorkloadKind } from "../src/gen/firekeeper/v1/common_pb";
 import { DeployService } from "../src/gen/firekeeper/v1/deploy_pb";
 import { AccessService, IdentityService, SecretService } from "../src/gen/firekeeper/v1/identity_pb";
-import { DiscoveryService, InsightKind, MetricsService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
+import { DiscoveryService, InsightKind, MemorySuggestions, MetricsService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
 import { MoveState, PlannedChange, StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { BackupAction, BackupService } from "../src/gen/firekeeper/v1/backup_pb";
 import { ChannelKind, ChannelService } from "../src/gen/firekeeper/v1/channel_pb";
@@ -253,8 +253,10 @@ export function clusterIn(condition: Condition): FakeController {
         : [
             { kind: InsightKind.DISK_FULL, node: "arch", text: "The disk of /srv is full in about 12 days, if it goes on like this week." },
             { kind: InsightKind.LESS_MEMORY, node: "arch", stack: "notes", workload: "web", workloadId: "w-web", text: "It never used more than 92 MiB of its 512 MiB of memory in 6 days.", change: "container.memory: 160Mi" },
+            { kind: InsightKind.MOVE_STACK, node: "arch", stack: "notes", text: "arch has only 512 MiB of memory left after all limits. nas would still have 9216 MiB with this stack.", change: "fk move notes --to nas" },
           ],
     }))
+    .on(MetricsService.method.getMemorySuggestions, () => ({ suggestions: stale ? MemorySuggestions.SAVING : MemorySuggestions.CAREFUL }))
     .on(MetricsService.method.listIdle, ({ period }) => ({
       workloads: empty
         ? []

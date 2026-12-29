@@ -140,6 +140,45 @@ func TestFullDisk(t *testing.T) {
 	c.waitFor("the next message", func() bool { return service.got() == messages+strings.TrimPrefix(messages, "Firekeeper") })
 }
 
+// TestSuggestMove fills one of two nodes.
+func TestSuggestMove(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	c.addNode("arch")
+	c.addNode("attic")
+	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+	c.waitForNode("attic", pb.Connectivity_CONNECTIVITY_ONLINE)
+	apply := func(stack, memory, more string) {
+		t.Helper()
+		text := strings.Replace(manifestOf(stack, "arch", "web:1"), "64Mi", memory, 1)
+		if _, err := c.apply(c.admin, strings.Replace(text, "workloads:", more+"workloads:", 1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	apply("large", "4Gi", "")
+	apply("data", "1Gi", "volumes: { data: { directory: "+c.TempDir()+", filesystem: "+testFilesystem+" } }\n") // it has no backup, so it cannot move
+	if found := c.insights(c.admin); len(found) > 0 {
+		t.Errorf("arch has enough memory, but: %v", found)
+	}
+	apply("small", "1500Mi", "")
+	found := c.insights(c.deviceWith(pb.Role_ROLE_VIEWER))
+	if len(found) != 1 || found[0].GetKind() != pb.InsightKind_INSIGHT_KIND_MOVE_STACK || found[0].GetNode() != "arch" || found[0].GetChange() != "fk move small --to attic" {
+		t.Fatalf("the suggestions are %v", found)
+	}
+	if _, err := c.admin.stacks().PlanMove(t.Context(), connect.NewRequest(&pb.PlanMoveRequest{Stack: "small", Node: "attic"})); err != nil {
+		t.Errorf("the suggested move is refused: %v", err)
+	}
+
+	line := c.commandLine(pb.Role_ROLE_ADMIN)
+	for _, step := range []struct{ arguments, want string }{
+		{"insights", "fk move small --to attic"}, {"insights memory", "Careful."}, {"insights memory saving", "Saving."}, {"insights memory", "Saving."}, {"insights memory much", "use careful or saving"},
+	} {
+		if output, _ := line.command(strings.Fields(step.arguments)...).CombinedOutput(); !strings.Contains(string(output), step.want) {
+			t.Errorf("fk %s: want %q in %s", step.arguments, step.want, output)
+		}
+	}
+}
+
 // changeDatabase changes a database of the controller, which must be stopped.
 func (c *cluster) changeDatabase(file string, change func(*sql.DB) error) {
 	c.Helper()

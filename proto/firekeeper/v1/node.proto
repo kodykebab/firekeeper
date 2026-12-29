@@ -43,6 +43,9 @@ service MetricsService {
   rpc ListIdle(ListIdleRequest) returns (ListIdleResponse);
   // Suggests changes from the use of the last days, and makes none.
   rpc ListInsights(ListInsightsRequest) returns (ListInsightsResponse);
+  rpc GetMemorySuggestions(GetMemorySuggestionsRequest) returns (GetMemorySuggestionsResponse);
+  // Chooses for the cluster how much memory a suggestion leaves to a container.
+  rpc SetMemorySuggestions(SetMemorySuggestionsRequest) returns (SetMemorySuggestionsResponse);
 }
 
 message Node {
@@ -363,6 +366,8 @@ enum InsightKind {
   INSIGHT_KIND_LONGER_AWAKE = 4;
   INSIGHT_KIND_LESS_MEMORY = 5;
   INSIGHT_KIND_UNUSED = 6;
+  // The stack is set, and the workload is empty.
+  INSIGHT_KIND_MOVE_STACK = 7;
 }
 
 message Insight {
@@ -373,9 +378,30 @@ message Insight {
   string workload = 4;
   string workload_id = 5;
   string text = 6;
-  // What to set in the manifest, such as "container.memory: 256Mi". Can be empty.
+  // What to set in the manifest, such as "container.memory: 256Mi", or a command. Can be empty.
   string change = 7;
 }
+
+enum MemorySuggestions {
+  MEMORY_SUGGESTIONS_UNSPECIFIED = 0;
+  // By the highest use.
+  MEMORY_SUGGESTIONS_CAREFUL = 1;
+  // By the average use, so a peak can end a container.
+  MEMORY_SUGGESTIONS_SAVING = 2;
+}
+
+message GetMemorySuggestionsRequest {}
+
+message GetMemorySuggestionsResponse {
+  MemorySuggestions suggestions = 1;
+}
+
+message SetMemorySuggestionsRequest {
+  Change change = 1;
+  MemorySuggestions suggestions = 2;
+}
+
+message SetMemorySuggestionsResponse {}
 
 message ListInsightsRequest {}
 

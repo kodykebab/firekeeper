@@ -82,6 +82,12 @@ const (
 	// MetricsServiceListInsightsProcedure is the fully-qualified name of the MetricsService's
 	// ListInsights RPC.
 	MetricsServiceListInsightsProcedure = "/firekeeper.v1.MetricsService/ListInsights"
+	// MetricsServiceGetMemorySuggestionsProcedure is the fully-qualified name of the MetricsService's
+	// GetMemorySuggestions RPC.
+	MetricsServiceGetMemorySuggestionsProcedure = "/firekeeper.v1.MetricsService/GetMemorySuggestions"
+	// MetricsServiceSetMemorySuggestionsProcedure is the fully-qualified name of the MetricsService's
+	// SetMemorySuggestions RPC.
+	MetricsServiceSetMemorySuggestionsProcedure = "/firekeeper.v1.MetricsService/SetMemorySuggestions"
 )
 
 // NodeServiceClient is a client for the firekeeper.v1.NodeService service.
@@ -609,6 +615,9 @@ type MetricsServiceClient interface {
 	ListIdle(context.Context, *connect.Request[v1.ListIdleRequest]) (*connect.Response[v1.ListIdleResponse], error)
 	// Suggests changes from the use of the last days, and makes none.
 	ListInsights(context.Context, *connect.Request[v1.ListInsightsRequest]) (*connect.Response[v1.ListInsightsResponse], error)
+	GetMemorySuggestions(context.Context, *connect.Request[v1.GetMemorySuggestionsRequest]) (*connect.Response[v1.GetMemorySuggestionsResponse], error)
+	// Chooses for the cluster how much memory a suggestion leaves to a container.
+	SetMemorySuggestions(context.Context, *connect.Request[v1.SetMemorySuggestionsRequest]) (*connect.Response[v1.SetMemorySuggestionsResponse], error)
 }
 
 // NewMetricsServiceClient constructs a client for the firekeeper.v1.MetricsService service. By
@@ -640,14 +649,28 @@ func NewMetricsServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(metricsServiceMethods.ByName("ListInsights")),
 			connect.WithClientOptions(opts...),
 		),
+		getMemorySuggestions: connect.NewClient[v1.GetMemorySuggestionsRequest, v1.GetMemorySuggestionsResponse](
+			httpClient,
+			baseURL+MetricsServiceGetMemorySuggestionsProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("GetMemorySuggestions")),
+			connect.WithClientOptions(opts...),
+		),
+		setMemorySuggestions: connect.NewClient[v1.SetMemorySuggestionsRequest, v1.SetMemorySuggestionsResponse](
+			httpClient,
+			baseURL+MetricsServiceSetMemorySuggestionsProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("SetMemorySuggestions")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // metricsServiceClient implements MetricsServiceClient.
 type metricsServiceClient struct {
-	query        *connect.Client[v1.QueryRequest, v1.QueryResponse]
-	listIdle     *connect.Client[v1.ListIdleRequest, v1.ListIdleResponse]
-	listInsights *connect.Client[v1.ListInsightsRequest, v1.ListInsightsResponse]
+	query                *connect.Client[v1.QueryRequest, v1.QueryResponse]
+	listIdle             *connect.Client[v1.ListIdleRequest, v1.ListIdleResponse]
+	listInsights         *connect.Client[v1.ListInsightsRequest, v1.ListInsightsResponse]
+	getMemorySuggestions *connect.Client[v1.GetMemorySuggestionsRequest, v1.GetMemorySuggestionsResponse]
+	setMemorySuggestions *connect.Client[v1.SetMemorySuggestionsRequest, v1.SetMemorySuggestionsResponse]
 }
 
 // Query calls firekeeper.v1.MetricsService.Query.
@@ -665,6 +688,16 @@ func (c *metricsServiceClient) ListInsights(ctx context.Context, req *connect.Re
 	return c.listInsights.CallUnary(ctx, req)
 }
 
+// GetMemorySuggestions calls firekeeper.v1.MetricsService.GetMemorySuggestions.
+func (c *metricsServiceClient) GetMemorySuggestions(ctx context.Context, req *connect.Request[v1.GetMemorySuggestionsRequest]) (*connect.Response[v1.GetMemorySuggestionsResponse], error) {
+	return c.getMemorySuggestions.CallUnary(ctx, req)
+}
+
+// SetMemorySuggestions calls firekeeper.v1.MetricsService.SetMemorySuggestions.
+func (c *metricsServiceClient) SetMemorySuggestions(ctx context.Context, req *connect.Request[v1.SetMemorySuggestionsRequest]) (*connect.Response[v1.SetMemorySuggestionsResponse], error) {
+	return c.setMemorySuggestions.CallUnary(ctx, req)
+}
+
 // MetricsServiceHandler is an implementation of the firekeeper.v1.MetricsService service.
 type MetricsServiceHandler interface {
 	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
@@ -672,6 +705,9 @@ type MetricsServiceHandler interface {
 	ListIdle(context.Context, *connect.Request[v1.ListIdleRequest]) (*connect.Response[v1.ListIdleResponse], error)
 	// Suggests changes from the use of the last days, and makes none.
 	ListInsights(context.Context, *connect.Request[v1.ListInsightsRequest]) (*connect.Response[v1.ListInsightsResponse], error)
+	GetMemorySuggestions(context.Context, *connect.Request[v1.GetMemorySuggestionsRequest]) (*connect.Response[v1.GetMemorySuggestionsResponse], error)
+	// Chooses for the cluster how much memory a suggestion leaves to a container.
+	SetMemorySuggestions(context.Context, *connect.Request[v1.SetMemorySuggestionsRequest]) (*connect.Response[v1.SetMemorySuggestionsResponse], error)
 }
 
 // NewMetricsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -699,6 +735,18 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 		connect.WithSchema(metricsServiceMethods.ByName("ListInsights")),
 		connect.WithHandlerOptions(opts...),
 	)
+	metricsServiceGetMemorySuggestionsHandler := connect.NewUnaryHandler(
+		MetricsServiceGetMemorySuggestionsProcedure,
+		svc.GetMemorySuggestions,
+		connect.WithSchema(metricsServiceMethods.ByName("GetMemorySuggestions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceSetMemorySuggestionsHandler := connect.NewUnaryHandler(
+		MetricsServiceSetMemorySuggestionsProcedure,
+		svc.SetMemorySuggestions,
+		connect.WithSchema(metricsServiceMethods.ByName("SetMemorySuggestions")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/firekeeper.v1.MetricsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MetricsServiceQueryProcedure:
@@ -707,6 +755,10 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 			metricsServiceListIdleHandler.ServeHTTP(w, r)
 		case MetricsServiceListInsightsProcedure:
 			metricsServiceListInsightsHandler.ServeHTTP(w, r)
+		case MetricsServiceGetMemorySuggestionsProcedure:
+			metricsServiceGetMemorySuggestionsHandler.ServeHTTP(w, r)
+		case MetricsServiceSetMemorySuggestionsProcedure:
+			metricsServiceSetMemorySuggestionsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -726,4 +778,12 @@ func (UnimplementedMetricsServiceHandler) ListIdle(context.Context, *connect.Req
 
 func (UnimplementedMetricsServiceHandler) ListInsights(context.Context, *connect.Request[v1.ListInsightsRequest]) (*connect.Response[v1.ListInsightsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.MetricsService.ListInsights is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) GetMemorySuggestions(context.Context, *connect.Request[v1.GetMemorySuggestionsRequest]) (*connect.Response[v1.GetMemorySuggestionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.MetricsService.GetMemorySuggestions is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) SetMemorySuggestions(context.Context, *connect.Request[v1.SetMemorySuggestionsRequest]) (*connect.Response[v1.SetMemorySuggestionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.MetricsService.SetMemorySuggestions is not implemented"))
 }

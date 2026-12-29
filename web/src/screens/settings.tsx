@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Role } from "../gen/firekeeper/v1/common_pb";
 import type { Device, GrantEntry, Secret } from "../gen/firekeeper/v1/identity_pb";
 import type { Node } from "../gen/firekeeper/v1/node_pb";
-import { access, change, channels, cloudflare, deadline, github, identities, ifAllowed, nodes, secrets, tailnet } from "../api";
+import { access, change, channels, cloudflare, deadline, github, identities, ifAllowed, metrics, nodes, secrets, tailnet } from "../api";
 import { Channels } from "../channels";
 import { CloudflareAccount } from "../cloudflare";
 import { GitHubToken } from "../github";
@@ -14,11 +14,12 @@ import { Command, Confirm, Facts, Rows, Screen, Section } from "../parts";
 import { onTailnet, signOut } from "../session";
 import { Shells } from "../shells";
 import { State } from "../status";
+import { Suggestions } from "../suggestions";
 import { RemoteAccess } from "../tailnet";
 import { localTime, word } from "../words";
 
 const load = async () => {
-  const [me, deviceList, secretList, connection, account, repositories, channelList, shells, nodeList] = await Promise.all([
+  const [me, deviceList, secretList, connection, account, repositories, channelList, shells, suggestions, nodeList] = await Promise.all([
     identities.whoAmI({}, deadline()),
     ifAllowed(identities.list({}, deadline())),
     ifAllowed(secrets.list({}, deadline())),
@@ -27,9 +28,10 @@ const load = async () => {
     ifAllowed(github.get({}, deadline())),
     ifAllowed(channels.listChannels({}, deadline())),
     ifAllowed(access.getShellsAllowed({}, deadline())),
+    ifAllowed(metrics.getMemorySuggestions({}, deadline())),
     nodes.list({}, deadline()),
   ]);
-  return { me, devices: deviceList?.devices, secrets: secretList?.secrets, tailnet: connection?.tailnet, cloudflare: account?.cloudflare, github: repositories, channels: channelList?.channels, shells, nodes: nodeList.nodes };
+  return { me, devices: deviceList?.devices, secrets: secretList?.secrets, tailnet: connection?.tailnet, cloudflare: account?.cloudflare, github: repositories, channels: channelList?.channels, shells, suggestions, nodes: nodeList.nodes };
 };
 
 export function SettingsScreen() {
@@ -46,6 +48,7 @@ export function SettingsScreen() {
             {data.github && <GitHubToken connected={data.github.connected} refresh={live.refresh} />}
             {data.secrets && <Secrets secrets={data.secrets} refresh={live.refresh} />}
             {data.shells && <Shells allowed={data.shells.allowed} refresh={live.refresh} />}
+            {data.suggestions && <Suggestions memory={data.suggestions.suggestions} refresh={live.refresh} />}
             <Snapshots nodes={data.nodes} />
             <Section title="Versions">
               <Facts

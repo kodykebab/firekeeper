@@ -98,15 +98,21 @@ func (c *Controller) tryNode(ctx context.Context, tx *store.Tx, wanted manifest.
 	if option.diskProblem, err = c.diskProblem(ctx, node); err != nil {
 		return candidate{}, err
 	}
-	if plan.backup != nil {
-		targets, err := c.backupTargets(tx)
-		if err != nil {
-			return candidate{}, err
-		}
-		directory := targets[plan.backup.Target].Directory
-		option.keepsBackups = directory != nil && directory.NodeID == node.ID
+	option.keepsBackups, err = c.keepsBackups(tx, plan.backup, node)
+	return option, err
+}
+
+// keepsBackups reports whether the backups of a stack are on the node.
+func (c *Controller) keepsBackups(tx *store.Tx, backup *model.BackupPolicy, node store.Node) (bool, error) {
+	if backup == nil {
+		return false, nil
 	}
-	return option, nil
+	targets, err := c.backupTargets(tx)
+	if err != nil {
+		return false, err
+	}
+	directory := targets[backup.Target].Directory
+	return directory != nil && directory.NodeID == node.ID, nil
 }
 
 func needsAwakeHost(intent model.Intent) bool {
