@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
+import { Database, PlannedChange, StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { clusterIn } from "./controller";
 import { expectUsable } from "./usable";
 
@@ -55,4 +56,27 @@ test("several changes of variables need one save", async ({ page }) => {
   const [request] = controller.sent("SetVariables");
   expect(request.target).toMatchObject({ workloadId: "w-web", expectedGeneration: 3n });
   expect(request.changes.map(({ name, to }: { name: string; to: { case: string } }) => `${name} ${to.case}`).sort()).toEqual(["DATABASE_PASSWORD secretValue", "PUBLIC_URL remove", "SMTP_TOKEN secretValue"]);
+});
+
+test("an app that runs gets a database", async ({ page }) => {
+  let change = PlannedChange.NONE;
+  const controller = clusterIn("fresh").on(StackService.method.plan, () => ({ stacks: [{ stack: "notes", node: "arch", revision: 3n, workloads: [{ name: "web", change }] }] }));
+  await controller.attach(page);
+  await page.goto("/workloads/w-web?tab=variables");
+  await page.getByRole("button", { name: "Add database" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Add and restart" }).click();
+  await expect(dialog.getByText("Choose a database.")).toBeVisible();
+  await dialog.getByText("PostgreSQL").click();
+  await expect(dialog.getByText("gets the address in DATABASE_URL")).toBeVisible();
+  await dialog.getByLabel("Backup every night").selectOption("");
+  await expectUsable(page, "[role=dialog]");
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/${test.info().project.name}-database.png` });
+  await dialog.getByRole("button", { name: "Add and restart" }).click();
+  await expect(dialog.getByText("has this database already")).toBeVisible();
+  change = PlannedChange.UPDATE;
+  await dialog.getByRole("button", { name: "Add and restart" }).click();
+  await expect(dialog).toHaveCount(0);
+  const [request] = controller.sent("Apply");
+  expect(request).toMatchObject({ manifest: expect.stringContaining("name: notes"), revisions: { notes: 3n }, databases: [{ stack: "notes", workload: "web", database: Database.POSTGRES, backupTarget: "" }] });
 });

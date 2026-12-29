@@ -21,21 +21,43 @@ An app from the catalog is an ordinary stack. `fk export` shows its manifest, an
 
 ## Add a database to your app
 
-Install the database into the stack of your app:
+Firekeeper creates the database next to your app, makes its password and restarts the app once:
 
 ```sh
-fk app install postgres --stack shop
+fk database add shop/web postgres
 ```
 
-Your app then connects to the host `postgres` and gets the password from the secret `shop-postgres-password`:
+| Database | Variable with the address |
+| --- | --- |
+| `postgres` | `DATABASE_URL`, such as `postgresql://app:PASSWORD@postgres:5432/app?sslmode=disable` |
+| `redis` | `REDIS_URL`, such as `redis://default:PASSWORD@redis:6379/0`. The server is Valkey, the free version of Redis. |
+
+In the web UI, choose **Add database** in **Variables** on the page of the app.
+
+- The address is a [secret](manifest.md#secrets), and the app starts only after the database is healthy.
+- The first [backup target](backup.md) gets a backup of the database every night. `--backup NAME` chooses another one, and `--no-backup` creates none. A stack with backups keeps its target.
+- A second app of the same stack gets the same database.
+- Only an admin of the cluster can add a database, because it creates secrets.
+- A manifest in a file does not know the new variable. Run `fk export shop` for a manifest that has it.
+- A [preview](deploy.md#preview-a-pull-request) gets an empty database of its own. Set its secrets yourself, with the same password in both.
+
+### Another database
+
+The catalog also has MySQL and MariaDB. Install one into the stack of your app, and set the variables yourself:
+
+```sh
+fk app install mysql --stack shop
+```
+
+The app connects to the host `mysql` and gets the password from the secret `shop-mysql-password`:
 
 ```yaml
 env:
-  DATABASE_HOST: postgres
-  DATABASE_PASSWORD: { secret: shop-postgres-password }
+  DATABASE_HOST: mysql
+  DATABASE_PASSWORD: { secret: shop-mysql-password }
 ```
 
-The catalog has PostgreSQL, MySQL, MariaDB and Valkey, which is the free version of Redis. Each backup of the first three also contains a [dump](backup.md).
+Each backup of a stack with PostgreSQL, MySQL or MariaDB also contains a [dump](backup.md).
 
 ## Update
 

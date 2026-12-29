@@ -4,6 +4,7 @@ import { useState } from "react";
 import { DesiredState, type Workload } from "../gen/firekeeper/v1/common_pb";
 import type { Variable } from "../gen/firekeeper/v1/workload_pb";
 import { change, deadline, workloads } from "../api";
+import { AddDatabase } from "../databases";
 import { Loaded, Notice, useLive } from "../live";
 import { Confirm, Rows, Section, useAction } from "../parts";
 import { State } from "../status";
@@ -47,6 +48,13 @@ export function Variables({ workload, edits, setEdits, refresh }: VariablesProps
             action={
               !locked && (
                 <>
+                  <AddDatabase
+                    workload={workload}
+                    refresh={() => {
+                      live.refresh();
+                      refresh();
+                    }}
+                  />
                   <PasteVariables add={add} warn={setWarnings} />
                   <EditVariable label="Add variable" kind="tertiary" row={{ name: "" }} add={add} />
                 </>

@@ -70,10 +70,30 @@ message StackPlan {
   bool changes_replacement = 10;
 }
 
+enum Database {
+  DATABASE_UNSPECIFIED = 0;
+  // The variable DATABASE_URL gets the address.
+  DATABASE_POSTGRES = 1;
+  // Valkey, the free version of Redis. The variable REDIS_URL gets the address.
+  DATABASE_REDIS = 2;
+}
+
+// NewDatabase puts a database of the catalog into the stack of a workload, and its address with the password into a secret
+// variable of this workload. A stack has one database of a kind, so a second workload gets the address of the same one.
+message NewDatabase {
+  string stack = 1;
+  string workload = 2;
+  Database database = 3;
+  // Backs up a stack that has no backups yet. Empty means no backups.
+  string backup_target = 4;
+}
+
 message PlanRequest {
   string manifest = 1;
   // Resolve the image tags again.
   bool pull = 2;
+  // They join the stacks of the manifest. Only an admin of the cluster can add one, because it needs new secrets.
+  repeated NewDatabase databases = 3;
 }
 
 message PlanResponse {
@@ -88,6 +108,8 @@ message ApplyRequest {
   map<string, uint64> revisions = 4;
   // The node of each stack in this plan. It counts only when the manifest names no node.
   map<string, string> nodes = 5;
+  // The same ones as in the plan.
+  repeated NewDatabase databases = 6;
 }
 
 message ApplyResponse {

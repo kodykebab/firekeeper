@@ -163,8 +163,8 @@ func (c *client) apply(ctx context.Context, text string, pull, yes bool, waiting
 }
 
 // save applies a manifest when nothing changed since its plan. It returns the jobs.
-func (c *client) save(ctx context.Context, plan *pb.PlanResponse, text string, pull bool) ([]string, error) {
-	request := &pb.ApplyRequest{Manifest: text, Pull: pull, Revisions: map[string]uint64{}, Nodes: map[string]string{}}
+func (c *client) save(ctx context.Context, plan *pb.PlanResponse, text string, pull bool, databases ...*pb.NewDatabase) ([]string, error) {
+	request := &pb.ApplyRequest{Manifest: text, Pull: pull, Databases: databases, Revisions: map[string]uint64{}, Nodes: map[string]string{}}
 	for _, stack := range plan.GetStacks() {
 		request.Revisions[stack.GetStack()], request.Nodes[stack.GetStack()] = stack.GetRevision(), stack.GetNode()
 	}

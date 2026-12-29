@@ -23,6 +23,9 @@ func (s stackService) Plan(ctx context.Context, request *connect.Request[pb.Plan
 	response := &pb.PlanResponse{}
 	// Each stack counts for the next one, as in an apply.
 	err = s.store.Try(ctx, func(tx *store.Tx) error {
+		if err := s.addDatabases(ctx, tx, stacks, request.Msg.GetDatabases()); err != nil {
+			return err
+		}
 		for _, stack := range stacks {
 			plan, err := s.planStack(ctx, tx, stack, request.Msg.GetPull())
 			if err != nil {
@@ -49,6 +52,9 @@ func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.App
 	response := &pb.ApplyResponse{}
 	everyNode, newSource := false, false
 	err = s.change(ctx, request.Msg, response, func(tx *store.Tx) (nodeIDs []string, err error) {
+		if err := s.addDatabases(ctx, tx, stacks, request.Msg.GetDatabases()); err != nil {
+			return nil, err
+		}
 		for _, stack := range stacks {
 			if stack.Node == "" {
 				stack.Node = request.Msg.GetNodes()[stack.Name]

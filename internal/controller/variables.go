@@ -58,13 +58,21 @@ func variablesLocked(tx *store.Tx, intent model.Intent) (string, error) {
 	case intent.Desired == model.DesiredRemoved:
 		return "the workload is being removed", nil
 	}
-	previews, err := tx.Previews()
-	for _, preview := range previews {
-		if preview.Stack == intent.Stack {
-			return "a preview gets its variables from the stack " + preview.Parent, err
-		}
+	parent, err := previewParent(tx, intent.Stack)
+	if err != nil || parent == "" {
+		return "", err
 	}
-	return "", err
+	return "a preview gets its variables from the stack " + parent, nil
+}
+
+// previewParent returns the stack that this one is a preview of, or "".
+func previewParent(tx *store.Tx, stack string) (string, error) {
+	previews, err := tx.Previews()
+	index := slices.IndexFunc(previews, func(preview store.Preview) bool { return preview.Stack == stack })
+	if index < 0 {
+		return "", err
+	}
+	return previews[index].Parent, nil
 }
 
 // SetVariables saves all changes and their secrets together, so the workload never runs with a part of them.
