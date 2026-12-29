@@ -13,6 +13,24 @@ export function phrase(code: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** The controller and the runtimes send texts without a capital letter and a period. */
+export function sentence(text: string): string {
+  const start = text.charAt(0).toUpperCase() + text.slice(1);
+  return !text || /[.!?]$/.test(text) ? start : `${start}.`;
+}
+
+// The controller writes its advice for the terminal. The page of a workload has a button for each of these commands.
+const buttons = {
+  "run `fk retry`": "choose Retry",
+  "run `fk stop --force`": "choose Force stop",
+  "run `fk resolve`": "choose Mark as resolved",
+};
+
+/** Names the button instead of the command in an advice of the controller. */
+export function forButtons(advice: string): string {
+  return Object.entries(buttons).reduce((text, [command, button]) => text.replace(command, button), advice);
+}
+
 export function short(milliseconds: number): string {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000));
   if (seconds < 60) return `${seconds} s`;

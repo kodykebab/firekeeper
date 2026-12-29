@@ -12,7 +12,7 @@ import {
 import type { ComponentType } from "react";
 
 import { BackupAction, type StackBackups } from "./gen/firekeeper/v1/backup_pb";
-import { Connectivity, ObservedState, Summary, type Workload } from "./gen/firekeeper/v1/common_pb";
+import { Connectivity, ObservedState, Summary, type Workload, WorkloadKind } from "./gen/firekeeper/v1/common_pb";
 import type { Node } from "./gen/firekeeper/v1/node_pb";
 import { JobState } from "./gen/firekeeper/v1/workload_pb";
 import { useNow } from "./live";
@@ -58,6 +58,13 @@ export const summaryTones: Record<Summary, Tone> = {
   [Summary.READY]: "good",
   [Summary.FAILED]: "bad",
 };
+
+/** A person must look at this workload. */
+export const broken = ({ summary }: Workload) => [Summary.BLOCKED, Summary.UNHEALTHY, Summary.FAILED].includes(summary);
+
+/** The logs of a broken container are the first thing to read. One that was never created has none. */
+export const logsExplain = (workload: Workload) =>
+  broken(workload) && workload.kind === WorkloadKind.CONTAINER && workload.status?.state !== ObservedState.MISSING;
 
 /** An old observation is never shown as the current state. */
 export function WorkloadState({ workload, receivedAt }: { workload: Workload; receivedAt: number }) {

@@ -245,8 +245,22 @@ pre {
   border-block-start: 1px solid var(--cds-border-subtle-01);
   display: grid;
   gap: 4px 24px;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 2.4fr) 144px;
   padding-block: var(--row);
+}
+
+.problems__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.problems .cds--btn {
+  margin-block: -8px;
+}
+
+.verdict .state__icon {
+  margin-block-start: 6px;
 }
 
 /* Tables */
@@ -332,6 +346,11 @@ pre {
 
   .problems li {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .problems .cds--btn {
+    margin-block: 0;
+    margin-inline-start: -16px;
   }
 
   .actions:has(.cds--content-switcher),
