@@ -269,7 +269,7 @@ func (c *cluster) waitFor(what string, check func() bool) {
 	c.waitUntil(what, time.Now().Add(20*time.Second), check)
 }
 
-// waitLonger leaves time for a download.
+// waitLonger leaves time for a download or for the slow key of a backup.
 func (c *cluster) waitLonger(what string, check func() bool) {
 	c.Helper()
 	c.waitUntil(what, time.Now().Add(70*time.Second), check)

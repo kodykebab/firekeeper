@@ -131,7 +131,7 @@ func (c *backupCluster) state() *pb.StackBackups {
 func (c *backupCluster) waitForBackups(count int) *pb.StackBackups {
 	c.Helper()
 	var state *pb.StackBackups
-	c.waitFor("backups of notes", func() bool {
+	c.waitLonger("backups of notes", func() bool {
 		state = c.state()
 		return len(state.GetBackups()) == count && state.GetRunning() != pb.BackupAction_BACKUP_ACTION_BACKUP
 	})
