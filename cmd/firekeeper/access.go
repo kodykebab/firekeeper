@@ -152,7 +152,11 @@ func (c *client) forward(ctx context.Context, listener net.Listener, workloadID 
 	defer listener.Close()
 	slots := make(chan struct{}, maximumForwards)
 	for {
-		slots <- struct{}{}
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
+			return nil
+		}
 		local, err := listener.Accept()
 		if ctx.Err() != nil {
 			return nil
