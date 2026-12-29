@@ -110,6 +110,26 @@ func TestMove(t *testing.T) {
 	c.checkRules()
 }
 
+// TestForcedStopDuringMove ends an app that ignores the stop request, because the move would wait for it forever.
+func TestForcedStopDuringMove(t *testing.T) {
+	t.Parallel()
+	c := newMovable(t)
+	c.attic.containers.ServeHTTP(c.id, 200)
+	c.arch.containers.SetIgnoreStop(c.id)
+	if err := c.move(c.admin, "attic"); err != nil {
+		t.Fatal(err)
+	}
+	c.waitForMove(pb.MoveState_MOVE_STATE_STOPPING)
+	c.arch.containers.AllowForce(c.id)
+	_, err := c.admin.workloads().Stop(t.Context(), connect.NewRequest(&pb.StopRequest{Change: change(), Targets: []*pb.Target{target(c.workload("notes"))}, Force: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.waitForMove(pb.MoveState_MOVE_STATE_SUCCEEDED)
+	c.wantNote("attic", filepath.Join(c.attic.volumes(), "notes", "data"), "first")
+	c.checkRules()
+}
+
 // TestMoveReturns lets the app crash on the new node.
 func TestMoveReturns(t *testing.T) {
 	t.Parallel()

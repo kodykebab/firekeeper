@@ -90,6 +90,8 @@ type workloadChange struct {
 	targets []*pb.Target
 	// edit returns false when the workload needs no change.
 	edit func(*model.Intent) (bool, error)
+	// ofRemoval allows the change while a request, a move or a conversion removes the containers.
+	ofRemoval bool
 }
 
 func (s workloadService) Start(ctx context.Context, request *connect.Request[pb.StartRequest]) (*connect.Response[pb.StartResponse], error) {
@@ -112,9 +114,12 @@ func (s workloadService) Stop(ctx context.Context, request *connect.Request[pb.S
 		kind: "stop", role: store.RoleOperator, targets: request.Msg.GetTargets(),
 		edit: func(intent *model.Intent) (bool, error) {
 			changed := intent.Desired != model.DesiredStopped || force
-			intent.Desired, intent.ForceStop = model.DesiredStopped, force
+			if intent.ForceStop = force; intent.Desired != model.DesiredRemoved {
+				intent.Desired = model.DesiredStopped
+			}
 			return changed, nil
 		},
+		ofRemoval: force,
 	}
 	if force {
 		change.kind, change.role = "forced stop", store.RoleAdmin
@@ -270,13 +275,16 @@ func (c *Controller) changeWorkload(tx *store.Tx, node store.Node, intent model.
 	if err := c.checkHold(node); err != nil {
 		return "", err
 	}
-	if err := checkProcedures(tx, intent.Stack); err != nil {
-		return "", err
+	removed := intent.Desired == model.DesiredRemoved
+	if !removed || !change.ofRemoval {
+		if err := checkProcedures(tx, intent.Stack); err != nil {
+			return "", err
+		}
 	}
 	if intent.Generation != expected {
 		return "", store.ErrVersion
 	}
-	if intent.Desired == model.DesiredRemoved {
+	if removed && !change.ofRemoval {
 		return "", invalid("%s/%s is being removed", intent.Stack, intent.Name)
 	}
 	intent.ForceStop, intent.ResolveOperation = false, ""

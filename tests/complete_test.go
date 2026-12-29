@@ -161,6 +161,30 @@ func TestForcedStop(t *testing.T) {
 	}
 }
 
+// TestForcedStopOfARemoval lets the container ignore the request of the removal. Only the forced stop can end it then.
+func TestForcedStopOfARemoval(t *testing.T) {
+	c := newCluster(t)
+	containers, _ := c.addNode("arch")
+	workload := c.running("notes")
+	containers.SetIgnoreStop(workload.GetId())
+	if _, err := c.admin.stacks().Remove(t.Context(), connect.NewRequest(&pb.RemoveRequest{Change: change(), Stack: "notes", Revision: c.stack("notes").GetRevision()})); err != nil {
+		t.Fatal(err)
+	}
+	stop := func(force bool) error {
+		_, err := c.admin.workloads().Stop(t.Context(), connect.NewRequest(&pb.StopRequest{Change: change(), Targets: []*pb.Target{target(c.workload("notes"))}, Force: force}))
+		return err
+	}
+	wantCode(t, "a normal stop during the removal", stop(false), connect.CodeInvalidArgument)
+	containers.AllowForce(workload.GetId())
+	if err := stop(true); err != nil {
+		t.Fatal(err)
+	}
+	c.waitFor("the end of the removal", func() bool { return len(containers.Of(workload.GetId())) == 0 })
+	if violations := containers.Violations(); len(violations) > 0 {
+		t.Error(violations)
+	}
+}
+
 func TestLogs(t *testing.T) {
 	c := newCluster(t)
 	_, stopAgent := c.addNode("arch")
