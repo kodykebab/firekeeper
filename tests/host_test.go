@@ -132,6 +132,10 @@ func (h *host) clean() {
 	for range 50 {
 		left := h.instances()
 		if len(left) == 0 {
+			if os.Getuid() != 0 {
+				// The files of a rootless container belong to users that only Podman can remove. TempDir reports what stays.
+				exec.CommandContext(ctx, "podman", "unshare", "rm", "-rf", h.volumes).Run()
+			}
 			return
 		}
 		for _, instance := range left {
