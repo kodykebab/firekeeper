@@ -57,8 +57,13 @@ func TestCatalogInstall(t *testing.T) {
 	}
 	_, err = c.deviceWith(pb.Role_ROLE_OPERATOR).catalog().Draft(t.Context(), connect.NewRequest(&pb.CatalogServiceDraftRequest{App: "memos", Node: "arch"}))
 	wantCode(t, "an installation by an operator", err, connect.CodePermissionDenied)
-	_, err = c.admin.catalog().Draft(t.Context(), connect.NewRequest(&pb.CatalogServiceDraftRequest{App: "memos"}))
-	wantCode(t, "a new stack without a node", err, connect.CodeInvalidArgument)
+	open, err := c.admin.catalog().Draft(t.Context(), connect.NewRequest(&pb.CatalogServiceDraftRequest{App: "memos"}))
+	if err != nil || strings.Contains(open.Msg.GetManifest(), "node:") {
+		t.Fatalf("a new stack without a node: %v, %v", open, err)
+	}
+	if plan, err := c.plan(c.admin, open.Msg.GetManifest()); err != nil || plan.GetNode() != "arch" {
+		t.Errorf("the plan of this stack: %v, %v", plan, err)
+	}
 
 	if _, err := c.apply(c.admin, manifestOf("shop", "arch", "example/web:1")); err != nil {
 		t.Fatal(err)

@@ -49,6 +49,8 @@ message StackPlan {
   repeated string warnings = 5;
   // The manifest changes the backups of the stack. This needs no job.
   bool changes_backup = 6;
+  // Why Firekeeper chose this node for a new stack. Empty when the manifest names the node, or when the stack exists.
+  string placement = 7;
 }
 
 message PlanRequest {
@@ -67,6 +69,8 @@ message ApplyRequest {
   bool pull = 3;
   // The revision of each stack in the plan that the user saw.
   map<string, uint64> revisions = 4;
+  // The node of each stack in this plan. It counts only when the manifest names no node.
+  map<string, string> nodes = 5;
 }
 
 message ApplyResponse {

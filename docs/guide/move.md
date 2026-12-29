@@ -19,7 +19,7 @@ Nobody can change the stack during the move.
 
 ## After the move
 
-- Write the new node into your manifest, or get a new manifest with `fk export notes`. Each volume is now a [volume without a directory](manifest.md), which the agent creates.
+- Write the new node into your manifest, or get a new manifest with `fk export notes`. A manifest without `node` needs no change. Each volume is now a [volume without a directory](manifest.md), which the agent creates.
 - The old data stays on the old node. The command and the page of the stack name its directory. Delete it when you no longer need it.
 - [Routes](routes.md) follow by themselves. A published port has the address of the new node.
 

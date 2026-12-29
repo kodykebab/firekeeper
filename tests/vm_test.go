@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/kodykebab/firekeeper/internal/agent"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	"github.com/kodykebab/firekeeper/internal/model"
 	"github.com/kodykebab/firekeeper/internal/runtime/fake"
@@ -84,6 +85,11 @@ func TestNewVMStack(t *testing.T) {
 	} {
 		_, err := c.apply(c.admin, strings.Replace(manifest, change[0], change[1], 1))
 		wantCode(t, name, err, connect.CodeInvalidArgument)
+	}
+	c.addNode("attic", func(options *agent.Options) { options.VMs, options.Host.MemoryBytes = nil, 64<<30 })
+	c.waitForNode("attic", pb.Connectivity_CONNECTIVITY_ONLINE)
+	if plan, err := c.plan(c.admin, strings.NewReplacer("node: arch\n", "", "name: lab", "name: anywhere").Replace(manifest)); err != nil || plan.GetNode() != "arch" {
+		t.Errorf("a new VM needs a node with libvirt: %v, %v", plan, err)
 	}
 	planned, err := c.admin.stacks().Plan(t.Context(), connect.NewRequest(&pb.PlanRequest{Manifest: strings.Replace(manifest, "1Gi", "2Gi", 1)}))
 	if err != nil {

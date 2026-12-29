@@ -36,8 +36,6 @@ func (d document) stack() (Stack, error) {
 		return Stack{}, fmt.Errorf("kind must be %s", Kind)
 	case !namePattern.MatchString(d.Name):
 		return Stack{}, errors.New("name must have 1 to 32 lowercase letters, digits or hyphens")
-	case d.Node == "":
-		return Stack{}, errors.New("node is required")
 	case len(d.Workloads) == 0:
 		return Stack{}, errors.New("workloads is empty")
 	}
@@ -68,7 +66,27 @@ func (d document) stack() (Stack, error) {
 	if err := d.checkCycles(); err != nil {
 		return Stack{}, err
 	}
+	if stack.Node == "" {
+		if reason := stack.needsNode(); reason != "" {
+			return Stack{}, errors.New("node is required, because " + reason)
+		}
+	}
 	return stack, d.checkHostPorts()
+}
+
+// needsNode tells what exists on one node only.
+func (s Stack) needsNode() string {
+	for _, volume := range s.Volumes {
+		if !volume.Managed {
+			return "the volume " + volume.Name + " names a directory"
+		}
+	}
+	for _, workload := range s.Workloads {
+		if intent := workload.Intent; intent.TakesOver() || intent.IsVM() && !intent.CreatesVM() {
+			return intent.Name + " exists already"
+		}
+	}
+	return ""
 }
 
 func (v volume) model(name string) (model.Volume, error) {

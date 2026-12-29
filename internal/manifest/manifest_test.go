@@ -121,7 +121,7 @@ func TestRejected(t *testing.T) {
 		{"no memory", "      memory: 512Mi\n", "", "container.memory is required", false},
 		{"bad duration", "120s", "120", "\"120\" is not a duration", false},
 		{"two secret keys", "{ secret: notes-db-password }", "{ secret: a, value: b }", "use a text or { secret: NAME }", false},
-		{"no node", "node: arch\n", "", "node is required", false},
+		{"no node for a directory", "node: arch\n", "", "node is required, because the volume notes-db names a directory", onlyParser},
 		{"undeclared volume", "volume: notes-db,", "volume: other,", "volume \"other\" is not declared", onlyParser},
 		{"mount outside a volume", "{ volume: notes-db, path:", "{ path:", "set either volume or secret", false},
 		{"unknown dependency", "{ db: healthy }", "{ cache: healthy }", "\"cache\" is not in this stack", onlyParser},

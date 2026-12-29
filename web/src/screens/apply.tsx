@@ -13,7 +13,6 @@ import { ImportCompose } from "./import";
 const example = `apiVersion: firekeeper/v1
 kind: Stack
 name: notes
-node: my-node
 workloads:
   web:
     container:
@@ -91,7 +90,8 @@ function PlanAndApply({ start }: { start: string }) {
   const apply = (current: Plan) =>
     run("Apply", async () => {
       const revisions = Object.fromEntries(current.stacks.map((stack) => [stack.stack, stack.revision]));
-      setResult(await change((id) => stacks.apply({ change: id, manifest: current.text, pull: current.pull, revisions }, deadline())));
+      const nodes = Object.fromEntries(current.stacks.map((stack) => [stack.stack, stack.node]));
+      setResult(await change((id) => stacks.apply({ change: id, manifest: current.text, pull: current.pull, revisions, nodes }, deadline())));
       setPlan(undefined);
     });
   return (
@@ -124,6 +124,7 @@ function StackPlanView({ plan }: { plan: StackPlan }) {
       {plan.warnings.map((warning) => (
         <Notice key={warning} kind="warning" title="Warning" text={warning} />
       ))}
+      {plan.placement && <p>Firekeeper chose {plan.node}: {plan.placement}.</p>}
       {plan.changesBackup && <p>The backups of the stack change. No container is replaced for that.</p>}
       <Rows
         label={`Plan of ${plan.stack}`}

@@ -3,12 +3,12 @@
   "title": "Firekeeper stack",
   "type": "object",
   "additionalProperties": false,
-  "required": ["apiVersion", "kind", "name", "node", "workloads"],
+  "required": ["apiVersion", "kind", "name", "workloads"],
   "properties": {
     "apiVersion": { "const": "firekeeper/v1" },
     "kind": { "const": "Stack" },
     "name": { "$ref": "#/$defs/name" },
-    "node": { "type": "string", "minLength": 1, "description": "The node that runs the stack." },
+    "node": { "type": "string", "minLength": 1, "description": "The node that runs the stack. Without it, Firekeeper chooses one for a new stack." },
     "volumes": {
       "type": "object",
       "propertyNames": { "$ref": "#/$defs/name" },

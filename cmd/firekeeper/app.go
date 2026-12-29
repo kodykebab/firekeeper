@@ -70,7 +70,7 @@ func appInstallCommand() *cobra.Command {
 	}
 	flags := command.Flags()
 	flags.StringVar(&request.Stack, "stack", "", "name of a new or an existing stack (default: the name of the app)")
-	flags.StringVar(&request.Node, "node", "", "node that runs the app. An existing stack has one already")
+	flags.StringVar(&request.Node, "node", "", "node that runs the app (default: Firekeeper chooses one, and an existing stack keeps its node)")
 	flags.StringVar(&request.Host, "host", "", "address of the app for the browser, such as notes.local")
 	flags.StringVar(&request.BackupTarget, "backup", "", "back up the stack to this target every night")
 	flags.BoolVar(&draft, "manifest", false, "print the manifest and change nothing")

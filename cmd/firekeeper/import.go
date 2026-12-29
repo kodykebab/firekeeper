@@ -21,12 +21,9 @@ func importCommand() *cobra.Command {
 	var output string
 	var yes bool
 	command := &cobra.Command{
-		Use: "import COMPOSE_FILE --node NODE", Short: "Write a manifest from a compose file", Args: arguments(1, 1),
+		Use: "import COMPOSE_FILE", Short: "Write a manifest from a compose file", Args: arguments(1, 1),
 		Long: "Write a manifest from a compose file.\n\nThe command starts nothing. It lists each setting that it leaves out, and saves passwords as secrets when you agree.",
 		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
-			if options.Node == "" {
-				return usageError("name the node of the stack with --node")
-			}
 			draft, err := draftImport(given[0], options)
 			if err != nil {
 				return err
@@ -50,7 +47,7 @@ func importCommand() *cobra.Command {
 			return nil
 		}),
 	}
-	command.Flags().StringVar(&options.Node, "node", "", "node that runs the stack")
+	command.Flags().StringVar(&options.Node, "node", "", "node that runs the stack (default: Firekeeper chooses one)")
 	command.Flags().StringVar(&options.Name, "stack", "", "name of the stack (default: the name in the file, or its directory)")
 	command.Flags().StringVarP(&output, "output", "o", "", "the new file (default: NAME.firekeeper.yaml)")
 	command.Flags().BoolVarP(&yes, "yes", "y", false, "save the secrets without a question")

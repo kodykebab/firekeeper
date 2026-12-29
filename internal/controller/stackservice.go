@@ -46,6 +46,9 @@ func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.App
 	backupsChanged := false
 	err = s.change(ctx, request.Msg, response, func(tx *store.Tx) (nodeIDs []string, err error) {
 		for _, stack := range stacks {
+			if stack.Node == "" {
+				stack.Node = request.Msg.GetNodes()[stack.Name]
+			}
 			plan, err := s.planStack(ctx, tx, stack, request.Msg.GetPull())
 			if err != nil {
 				return nil, err

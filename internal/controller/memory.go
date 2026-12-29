@@ -40,7 +40,7 @@ func (c *Controller) checkMemory(ctx context.Context, tx *store.Tx, p *stackPlan
 	for _, name := range need.unknown {
 		p.warnings = append(p.warnings, "the memory limit of "+name+" is not known, so the check left it out")
 	}
-	if need.freeBytes() < 0 {
+	if p.freeBytes = need.freeBytes(); p.freeBytes < 0 {
 		return invalid("the node %s has %d MiB of memory. Its containers need %d MiB, its VMs %d MiB and its observed workloads %d MiB, and %d MiB stay reserved for the host",
 			p.node.Name, need.total>>20, need.containers>>20, need.domains>>20, need.observed>>20, need.reserve>>20)
 	}

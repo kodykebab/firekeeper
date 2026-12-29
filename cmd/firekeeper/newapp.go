@@ -29,7 +29,7 @@ type newApp struct {
 
 func (a *newApp) register(command *cobra.Command) {
 	command.Flags().StringVar(&a.memory, "memory", "", "create the app, with this memory limit, such as 256Mi")
-	command.Flags().StringVar(&a.node, "node", "", "node that runs the new app. An existing stack has one already")
+	command.Flags().StringVar(&a.node, "node", "", "node that runs the new app (default: Firekeeper chooses one, and an existing stack keeps its node)")
 	command.Flags().Uint16Var(&a.port, "port", 0, "port of the new app, for its health check")
 	command.Flags().StringVar(&a.host, "host", "", "address of the new app for the browser, such as shop.local")
 }
@@ -104,9 +104,6 @@ func (a *newApp) manifest(ctx context.Context, c *client, stack, workload string
 	saved, err := read(ctx, c.stacks.Export, &pb.ExportRequest{Name: stack})
 	switch connect.CodeOf(err) {
 	case connect.CodeNotFound, connect.CodePermissionDenied: // an admin of one node may not learn which stacks exist
-		if a.node == "" {
-			return "", usageError("the stack %s does not exist. Name the node that runs it with --node", stack)
-		}
 	default:
 		if err != nil {
 			return "", err

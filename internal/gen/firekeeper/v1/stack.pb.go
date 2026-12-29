@@ -231,6 +231,8 @@ type StackPlan struct {
 	Warnings  []string           `protobuf:"bytes,5,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	// The manifest changes the backups of the stack. This needs no job.
 	ChangesBackup bool `protobuf:"varint,6,opt,name=changes_backup,json=changesBackup,proto3" json:"changes_backup,omitempty"`
+	// Why Firekeeper chose this node for a new stack. Empty when the manifest names the node, or when the stack exists.
+	Placement     string `protobuf:"bytes,7,opt,name=placement,proto3" json:"placement,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -305,6 +307,13 @@ func (x *StackPlan) GetChangesBackup() bool {
 		return x.ChangesBackup
 	}
 	return false
+}
+
+func (x *StackPlan) GetPlacement() string {
+	if x != nil {
+		return x.Placement
+	}
+	return ""
 }
 
 type PlanRequest struct {
@@ -410,7 +419,9 @@ type ApplyRequest struct {
 	Manifest string                 `protobuf:"bytes,2,opt,name=manifest,proto3" json:"manifest,omitempty"`
 	Pull     bool                   `protobuf:"varint,3,opt,name=pull,proto3" json:"pull,omitempty"`
 	// The revision of each stack in the plan that the user saw.
-	Revisions     map[string]uint64 `protobuf:"bytes,4,rep,name=revisions,proto3" json:"revisions,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	Revisions map[string]uint64 `protobuf:"bytes,4,rep,name=revisions,proto3" json:"revisions,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	// The node of each stack in this plan. It counts only when the manifest names no node.
+	Nodes         map[string]string `protobuf:"bytes,5,rep,name=nodes,proto3" json:"nodes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -469,6 +480,13 @@ func (x *ApplyRequest) GetPull() bool {
 func (x *ApplyRequest) GetRevisions() map[string]uint64 {
 	if x != nil {
 		return x.Revisions
+	}
+	return nil
+}
+
+func (x *ApplyRequest) GetNodes() map[string]string {
+	if x != nil {
+		return x.Nodes
 	}
 	return nil
 }
@@ -1494,27 +1512,33 @@ const file_firekeeper_v1_stack_proto_rawDesc = "" +
 	"\x06change\x18\x02 \x01(\x0e2\x1c.firekeeper.v1.PlannedChangeR\x06change\x12-\n" +
 	"\x12replaces_container\x18\x03 \x01(\bR\x11replacesContainer\x125\n" +
 	"\adesired\x18\x04 \x01(\x0e2\x1b.firekeeper.v1.DesiredStateR\adesired\x12\x16\n" +
-	"\x06fields\x18\x05 \x03(\tR\x06fields\"\xd2\x01\n" +
+	"\x06fields\x18\x05 \x03(\tR\x06fields\"\xf0\x01\n" +
 	"\tStackPlan\x12\x14\n" +
 	"\x05stack\x18\x01 \x01(\tR\x05stack\x12\x12\n" +
 	"\x04node\x18\x02 \x01(\tR\x04node\x12\x1a\n" +
 	"\brevision\x18\x03 \x01(\x04R\brevision\x12<\n" +
 	"\tworkloads\x18\x04 \x03(\v2\x1e.firekeeper.v1.PlannedWorkloadR\tworkloads\x12\x1a\n" +
 	"\bwarnings\x18\x05 \x03(\tR\bwarnings\x12%\n" +
-	"\x0echanges_backup\x18\x06 \x01(\bR\rchangesBackup\"=\n" +
+	"\x0echanges_backup\x18\x06 \x01(\bR\rchangesBackup\x12\x1c\n" +
+	"\tplacement\x18\a \x01(\tR\tplacement\"=\n" +
 	"\vPlanRequest\x12\x1a\n" +
 	"\bmanifest\x18\x01 \x01(\tR\bmanifest\x12\x12\n" +
 	"\x04pull\x18\x02 \x01(\bR\x04pull\"@\n" +
 	"\fPlanResponse\x120\n" +
-	"\x06stacks\x18\x01 \x03(\v2\x18.firekeeper.v1.StackPlanR\x06stacks\"\xf5\x01\n" +
+	"\x06stacks\x18\x01 \x03(\v2\x18.firekeeper.v1.StackPlanR\x06stacks\"\xed\x02\n" +
 	"\fApplyRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x1a\n" +
 	"\bmanifest\x18\x02 \x01(\tR\bmanifest\x12\x12\n" +
 	"\x04pull\x18\x03 \x01(\bR\x04pull\x12H\n" +
-	"\trevisions\x18\x04 \x03(\v2*.firekeeper.v1.ApplyRequest.RevisionsEntryR\trevisions\x1a<\n" +
+	"\trevisions\x18\x04 \x03(\v2*.firekeeper.v1.ApplyRequest.RevisionsEntryR\trevisions\x12<\n" +
+	"\x05nodes\x18\x05 \x03(\v2&.firekeeper.v1.ApplyRequest.NodesEntryR\x05nodes\x1a<\n" +
 	"\x0eRevisionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"M\n" +
+	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\x1a8\n" +
+	"\n" +
+	"NodesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"M\n" +
 	"\rApplyResponse\x12\x17\n" +
 	"\ajob_ids\x18\x01 \x03(\tR\x06jobIds\x12#\n" +
 	"\roffline_nodes\x18\x02 \x03(\tR\fofflineNodes\"\x8c\x01\n" +
@@ -1620,7 +1644,7 @@ func file_firekeeper_v1_stack_proto_rawDescGZIP() []byte {
 }
 
 var file_firekeeper_v1_stack_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_firekeeper_v1_stack_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_firekeeper_v1_stack_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_firekeeper_v1_stack_proto_goTypes = []any{
 	(PlannedChange)(0),               // 0: firekeeper.v1.PlannedChange
 	(MoveState)(0),                   // 1: firekeeper.v1.MoveState
@@ -1648,53 +1672,55 @@ var file_firekeeper_v1_stack_proto_goTypes = []any{
 	(*DraftImportRequest)(nil),       // 23: firekeeper.v1.DraftImportRequest
 	(*DraftImportResponse)(nil),      // 24: firekeeper.v1.DraftImportResponse
 	nil,                              // 25: firekeeper.v1.ApplyRequest.RevisionsEntry
-	nil,                              // 26: firekeeper.v1.DraftImportResponse.SecretsEntry
-	(DesiredState)(0),                // 27: firekeeper.v1.DesiredState
-	(*Change)(nil),                   // 28: firekeeper.v1.Change
-	(*Workload)(nil),                 // 29: firekeeper.v1.Workload
-	(*timestamppb.Timestamp)(nil),    // 30: google.protobuf.Timestamp
+	nil,                              // 26: firekeeper.v1.ApplyRequest.NodesEntry
+	nil,                              // 27: firekeeper.v1.DraftImportResponse.SecretsEntry
+	(DesiredState)(0),                // 28: firekeeper.v1.DesiredState
+	(*Change)(nil),                   // 29: firekeeper.v1.Change
+	(*Workload)(nil),                 // 30: firekeeper.v1.Workload
+	(*timestamppb.Timestamp)(nil),    // 31: google.protobuf.Timestamp
 }
 var file_firekeeper_v1_stack_proto_depIdxs = []int32{
 	0,  // 0: firekeeper.v1.PlannedWorkload.change:type_name -> firekeeper.v1.PlannedChange
-	27, // 1: firekeeper.v1.PlannedWorkload.desired:type_name -> firekeeper.v1.DesiredState
+	28, // 1: firekeeper.v1.PlannedWorkload.desired:type_name -> firekeeper.v1.DesiredState
 	2,  // 2: firekeeper.v1.StackPlan.workloads:type_name -> firekeeper.v1.PlannedWorkload
 	3,  // 3: firekeeper.v1.PlanResponse.stacks:type_name -> firekeeper.v1.StackPlan
-	28, // 4: firekeeper.v1.ApplyRequest.change:type_name -> firekeeper.v1.Change
+	29, // 4: firekeeper.v1.ApplyRequest.change:type_name -> firekeeper.v1.Change
 	25, // 5: firekeeper.v1.ApplyRequest.revisions:type_name -> firekeeper.v1.ApplyRequest.RevisionsEntry
-	28, // 6: firekeeper.v1.RemoveRequest.change:type_name -> firekeeper.v1.Change
-	29, // 7: firekeeper.v1.Stack.workloads:type_name -> firekeeper.v1.Workload
-	16, // 8: firekeeper.v1.Stack.volumes:type_name -> firekeeper.v1.Volume
-	11, // 9: firekeeper.v1.Stack.move:type_name -> firekeeper.v1.Move
-	1,  // 10: firekeeper.v1.Move.state:type_name -> firekeeper.v1.MoveState
-	30, // 11: firekeeper.v1.Move.changed_at:type_name -> google.protobuf.Timestamp
-	16, // 12: firekeeper.v1.PlanMoveResponse.volumes:type_name -> firekeeper.v1.Volume
-	28, // 13: firekeeper.v1.StartMoveRequest.change:type_name -> firekeeper.v1.Change
-	10, // 14: firekeeper.v1.StackServiceGetResponse.stack:type_name -> firekeeper.v1.Stack
-	10, // 15: firekeeper.v1.StackServiceListResponse.stacks:type_name -> firekeeper.v1.Stack
-	26, // 16: firekeeper.v1.DraftImportResponse.secrets:type_name -> firekeeper.v1.DraftImportResponse.SecretsEntry
-	4,  // 17: firekeeper.v1.StackService.Plan:input_type -> firekeeper.v1.PlanRequest
-	6,  // 18: firekeeper.v1.StackService.Apply:input_type -> firekeeper.v1.ApplyRequest
-	8,  // 19: firekeeper.v1.StackService.Remove:input_type -> firekeeper.v1.RemoveRequest
-	17, // 20: firekeeper.v1.StackService.Get:input_type -> firekeeper.v1.StackServiceGetRequest
-	19, // 21: firekeeper.v1.StackService.List:input_type -> firekeeper.v1.StackServiceListRequest
-	21, // 22: firekeeper.v1.StackService.Export:input_type -> firekeeper.v1.ExportRequest
-	23, // 23: firekeeper.v1.StackService.DraftImport:input_type -> firekeeper.v1.DraftImportRequest
-	12, // 24: firekeeper.v1.StackService.PlanMove:input_type -> firekeeper.v1.PlanMoveRequest
-	14, // 25: firekeeper.v1.StackService.StartMove:input_type -> firekeeper.v1.StartMoveRequest
-	5,  // 26: firekeeper.v1.StackService.Plan:output_type -> firekeeper.v1.PlanResponse
-	7,  // 27: firekeeper.v1.StackService.Apply:output_type -> firekeeper.v1.ApplyResponse
-	9,  // 28: firekeeper.v1.StackService.Remove:output_type -> firekeeper.v1.RemoveResponse
-	18, // 29: firekeeper.v1.StackService.Get:output_type -> firekeeper.v1.StackServiceGetResponse
-	20, // 30: firekeeper.v1.StackService.List:output_type -> firekeeper.v1.StackServiceListResponse
-	22, // 31: firekeeper.v1.StackService.Export:output_type -> firekeeper.v1.ExportResponse
-	24, // 32: firekeeper.v1.StackService.DraftImport:output_type -> firekeeper.v1.DraftImportResponse
-	13, // 33: firekeeper.v1.StackService.PlanMove:output_type -> firekeeper.v1.PlanMoveResponse
-	15, // 34: firekeeper.v1.StackService.StartMove:output_type -> firekeeper.v1.StartMoveResponse
-	26, // [26:35] is the sub-list for method output_type
-	17, // [17:26] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	26, // 6: firekeeper.v1.ApplyRequest.nodes:type_name -> firekeeper.v1.ApplyRequest.NodesEntry
+	29, // 7: firekeeper.v1.RemoveRequest.change:type_name -> firekeeper.v1.Change
+	30, // 8: firekeeper.v1.Stack.workloads:type_name -> firekeeper.v1.Workload
+	16, // 9: firekeeper.v1.Stack.volumes:type_name -> firekeeper.v1.Volume
+	11, // 10: firekeeper.v1.Stack.move:type_name -> firekeeper.v1.Move
+	1,  // 11: firekeeper.v1.Move.state:type_name -> firekeeper.v1.MoveState
+	31, // 12: firekeeper.v1.Move.changed_at:type_name -> google.protobuf.Timestamp
+	16, // 13: firekeeper.v1.PlanMoveResponse.volumes:type_name -> firekeeper.v1.Volume
+	29, // 14: firekeeper.v1.StartMoveRequest.change:type_name -> firekeeper.v1.Change
+	10, // 15: firekeeper.v1.StackServiceGetResponse.stack:type_name -> firekeeper.v1.Stack
+	10, // 16: firekeeper.v1.StackServiceListResponse.stacks:type_name -> firekeeper.v1.Stack
+	27, // 17: firekeeper.v1.DraftImportResponse.secrets:type_name -> firekeeper.v1.DraftImportResponse.SecretsEntry
+	4,  // 18: firekeeper.v1.StackService.Plan:input_type -> firekeeper.v1.PlanRequest
+	6,  // 19: firekeeper.v1.StackService.Apply:input_type -> firekeeper.v1.ApplyRequest
+	8,  // 20: firekeeper.v1.StackService.Remove:input_type -> firekeeper.v1.RemoveRequest
+	17, // 21: firekeeper.v1.StackService.Get:input_type -> firekeeper.v1.StackServiceGetRequest
+	19, // 22: firekeeper.v1.StackService.List:input_type -> firekeeper.v1.StackServiceListRequest
+	21, // 23: firekeeper.v1.StackService.Export:input_type -> firekeeper.v1.ExportRequest
+	23, // 24: firekeeper.v1.StackService.DraftImport:input_type -> firekeeper.v1.DraftImportRequest
+	12, // 25: firekeeper.v1.StackService.PlanMove:input_type -> firekeeper.v1.PlanMoveRequest
+	14, // 26: firekeeper.v1.StackService.StartMove:input_type -> firekeeper.v1.StartMoveRequest
+	5,  // 27: firekeeper.v1.StackService.Plan:output_type -> firekeeper.v1.PlanResponse
+	7,  // 28: firekeeper.v1.StackService.Apply:output_type -> firekeeper.v1.ApplyResponse
+	9,  // 29: firekeeper.v1.StackService.Remove:output_type -> firekeeper.v1.RemoveResponse
+	18, // 30: firekeeper.v1.StackService.Get:output_type -> firekeeper.v1.StackServiceGetResponse
+	20, // 31: firekeeper.v1.StackService.List:output_type -> firekeeper.v1.StackServiceListResponse
+	22, // 32: firekeeper.v1.StackService.Export:output_type -> firekeeper.v1.ExportResponse
+	24, // 33: firekeeper.v1.StackService.DraftImport:output_type -> firekeeper.v1.DraftImportResponse
+	13, // 34: firekeeper.v1.StackService.PlanMove:output_type -> firekeeper.v1.PlanMoveResponse
+	15, // 35: firekeeper.v1.StackService.StartMove:output_type -> firekeeper.v1.StartMoveResponse
+	27, // [27:36] is the sub-list for method output_type
+	18, // [18:27] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_stack_proto_init() }
@@ -1709,7 +1735,7 @@ func file_firekeeper_v1_stack_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_firekeeper_v1_stack_proto_rawDesc), len(file_firekeeper_v1_stack_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   25,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

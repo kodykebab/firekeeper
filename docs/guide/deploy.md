@@ -29,7 +29,7 @@ fk deploy shop/web --node homelab --memory 256Mi --port 8080 --host shop.local
 | Flag | Meaning |
 | --- | --- |
 | `--memory` | The hard memory limit. Without this flag, `fk deploy` creates nothing. |
-| `--node` | The node that runs the app. An existing stack has one already. |
+| `--node` | The node that runs the app. Without it, [Firekeeper chooses one](manifest.md#automatic-choice-of-the-node), and an existing stack keeps its node. |
 | `--port` | The port of the app. The new version counts as healthy when this port answers. |
 | `--host` | An [address for the browser](routes.md). It needs `--port`. |
 

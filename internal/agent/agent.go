@@ -75,6 +75,8 @@ type Agent struct {
 	suspender Suspender
 	sendWake  func(context.Context, model.NetworkCard) error
 	volumes   *volumes
+	// createsVMs is false on a host without libvirt.
+	createsVMs bool
 	// networkCard is the option NetworkCard.
 	networkCard func() (model.NetworkCard, error)
 	// heard is the time of the last message of the controller. Only connect uses it.
@@ -212,7 +214,7 @@ func Run(ctx context.Context, options Options) error {
 		store:   database, containers: containers, key: key, log: options.Log, host: options.Host,
 		processID: uuid.NewString(), published: make(chan struct{}, 1), sleeping: make(chan announcement), connectNow: make(chan struct{}, 1),
 		directory: options.Directory, snapshots: snapshotDirectory(options.Directory), images: newImages(options, key, database), building: make(chan struct{}, 1),
-		suspender: options.Suspender, sendWake: options.SendWake, networkCard: options.NetworkCard,
+		suspender: options.Suspender, sendWake: options.SendWake, networkCard: options.NetworkCard, createsVMs: options.VMs != nil,
 	}
 	agent.engine = engine.New(engine.Options{
 		Store: database, Containers: containers, VMs: options.VMs, Log: options.Log, CheckVolume: volumes.problem, Changed: agent.publish,
@@ -355,7 +357,7 @@ func (a *Agent) register(ctx context.Context) (*pb.Register, error) {
 		ProtocolVersion: protocolVersion, BootId: a.host.BootID, ProcessId: a.processID, Authority: wire.FromAuthority(authority),
 		AgentVersion: Version, MemoryBytes: a.host.MemoryBytes, Addresses: a.access.listen(ctx), OperatingSystem: a.host.OperatingSystem,
 		Architecture: goruntime.GOARCH, KeepsImages: a.images.open(), RouterAddress: a.routes.address,
-		PublicAddresses: a.routes.publicAddresses(ctx),
+		PublicAddresses: a.routes.publicAddresses(ctx), CreatesVms: a.createsVMs,
 	}
 	if card, err := a.networkCard(); err != nil {
 		a.log.Debug("no other host can wake this one", "error", err)

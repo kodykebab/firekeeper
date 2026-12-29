@@ -487,6 +487,8 @@ test("an app of another catalog asks before it reads a secret", async ({ page })
   await dialog.getByLabel("Stack", { exact: true }).fill("pages");
   await dialog.getByRole("button", { name: "Install", exact: true }).click();
   await expect(dialog.getByText("Show the stack pages")).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Wiki starts on arch" })).toBeVisible();
+  expect(controller.sent("Apply")[0]).toMatchObject({ nodes: { pages: "arch" } });
 });
 
 test("a catalog of somebody else", async ({ page }) => {
@@ -566,6 +568,7 @@ test("a compose file becomes a manifest to check", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "Compose file" }).fill("services: {}");
   await dialog.getByLabel("Content of .env").fill("A=b");
+  await dialog.getByLabel("Node").selectOption("arch");
   await expectUsable(page, "[role=dialog]");
   await dialog.getByRole("button", { name: "Import", exact: true }).click();
   await expect(dialog).toHaveCount(0);

@@ -9,7 +9,7 @@ fk app install memos --node homelab --host memos.local --backup nas
 
 | Flag | Meaning |
 | --- | --- |
-| `--node` | The node that runs the app. An existing stack has one already |
+| `--node` | The node that runs the app. Without it, [Firekeeper chooses one](manifest.md#automatic-choice-of-the-node), and an existing stack keeps its node |
 | `--stack` | The name of a new or an existing stack. Without it, the stack has the name of the app |
 | `--host` | The [address for the browser](routes.md). Without it, `fk forward` opens the app |
 | `--backup` | The [target](backup.md) for a backup every night |

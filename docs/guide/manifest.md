@@ -11,10 +11,25 @@ The [JSON Schema](../../internal/manifest/schema.json) covers the same format. A
 | `apiVersion` | Yes | `firekeeper/v1` |
 | `kind` | Yes | `Stack` |
 | `name` | Yes | 1 to 32 lowercase letters, digits or hyphens |
-| `node` | Yes | The node that runs the stack. Only [`fk move`](move.md) changes it. |
+| `node` | No | The node that runs the stack. Without it, [Firekeeper chooses one](#automatic-choice-of-the-node). Only [`fk move`](move.md) changes it later. |
 | `volumes` | No | Directories on the node, by name |
 | `backup` | No | [A copy of the volumes](#backups) every night |
 | `workloads` | Yes | Containers and VMs, by name |
+
+### Automatic choice of the node
+
+Leave out `node`, and Firekeeper chooses one for a new stack. `fk diff` and `fk apply` show the node and the reason. An existing stack stays on its node.
+
+Only a node that is online, or that Firekeeper let sleep, can get the stack. It must have enough memory and free ports, and libvirt for a new VM. Among these, Firekeeper prefers in this order:
+
+1. A host that never sleeps, for a stack that runs all the time. The stack would keep a [sleeping host](host-sleep.md) awake.
+2. A node that does not keep the backups of the stack
+3. A host that is awake now
+4. The node with the most free memory after all limits
+
+Firekeeper does not check which processors an image supports. It warns when your nodes have different ones.
+
+A stack needs `node` when it has a volume with a `directory`, an existing container or an existing VM.
 
 Workloads that you remove from the manifest continue to run, and the stack keeps their volumes. Only `fk rm` removes them.
 

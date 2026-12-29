@@ -104,7 +104,7 @@ func (s catalogService) appHome(ctx context.Context, tx *store.Tx, name, nodeNam
 		return stack, node, nil, err
 	}
 	if nodeName == "" {
-		return stack, node, nil, invalid("the stack %s does not exist, so name the node that runs it", name)
+		return store.Stack{Name: name}, node, nil, nil // the plan chooses the node
 	}
 	if node, err = tx.Node(nodeName); errors.Is(err, store.ErrNotFound) {
 		return stack, node, nil, invalid("the node %q does not exist", nodeName)

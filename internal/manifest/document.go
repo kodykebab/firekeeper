@@ -15,7 +15,7 @@ type document struct {
 	APIVersion string              `yaml:"apiVersion"`
 	Kind       string              `yaml:"kind"`
 	Name       string              `yaml:"name"`
-	Node       string              `yaml:"node"`
+	Node       string              `yaml:"node,omitempty"`
 	Volumes    map[string]volume   `yaml:"volumes,omitempty"`
 	Backup     *backup             `yaml:"backup,omitempty"`
 	Workloads  map[string]workload `yaml:"workloads"`

@@ -110,6 +110,7 @@ function Update({ update, refresh }: { update: AppUpdate; refresh: () => void })
 /** The new passwords exist only here, so the dialog closes only when the user says so. */
 interface Installed {
   stack: string;
+  node: string;
   notes: string;
   warnings: string[];
   passwords: [string, string][];
@@ -120,7 +121,7 @@ function Install({ app, places }: { app: App; places: Places }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const [stack, setStack] = useState(shortName);
-  const [node, setNode] = useState(places.nodes[0] ?? "");
+  const [node, setNode] = useState("");
   const [host, setHost] = useState("");
   const [target, setTarget] = useState("");
   const [installed, setInstalled] = useState<Installed>();
@@ -148,7 +149,7 @@ function Install({ app, places }: { app: App; places: Places }) {
       {open && (
         <Modal
           open
-          modalHeading={installed ? `${app.title} starts` : `Install ${app.title}`}
+          modalHeading={installed ? `${app.title} starts on ${installed.node}` : `Install ${app.title}`}
           primaryButtonText={installed ? "Done" : "Install"}
           secondaryButtonText={installed ? undefined : "Cancel"}
           primaryButtonDisabled={running || !stack || (app.needsHost && !host)}
@@ -165,6 +166,7 @@ function Install({ app, places }: { app: App; places: Places }) {
                 {accepted && <Notice kind="warning" title="The app can read secrets that exist already" text={`${accepted}. Install again to agree, or choose another name for the stack.`} />}
                 <TextInput id={`${field}stack`} labelText="Stack" helperText="A new name, or a stack that gets this app too." value={stack} onChange={(event) => setStack(event.target.value)} data-modal-primary-focus />
                 <Select id={`${field}node`} labelText="Node" value={node} onChange={(event) => setNode(event.target.value)}>
+                  <SelectItem value="" text="Firekeeper chooses" />
                   {places.nodes.map((name) => <SelectItem key={name} value={name} text={name} />)}
                 </Select>
                 {app.hasPage && (
@@ -201,13 +203,13 @@ function Result({ installed }: { installed: Installed }) {
 }
 
 /** Saves the new secrets before the stack that needs them. */
-async function apply(draft: CatalogServiceDraftResponse): Promise<Pick<Installed, "warnings" | "passwords">> {
+async function apply(draft: CatalogServiceDraftResponse): Promise<Pick<Installed, "node" | "warnings" | "passwords">> {
   const passwords = draft.missingSecrets.map((name): [string, string] => [name, newPassword()]);
   for (const [name, value] of passwords) await change((id) => secrets.set({ change: id, name, value: new TextEncoder().encode(value) }, deadline()));
   try {
     const plan = (await stacks.plan({ manifest: draft.manifest }, deadline())).stacks[0];
-    await change((id) => stacks.apply({ change: id, manifest: draft.manifest, revisions: { [plan.stack]: plan.revision } }, deadline()));
-    return { warnings: plan.warnings, passwords };
+    await change((id) => stacks.apply({ change: id, manifest: draft.manifest, revisions: { [plan.stack]: plan.revision }, nodes: { [plan.stack]: plan.node } }, deadline()));
+    return { node: plan.node, warnings: plan.warnings, passwords };
   } catch (failure) {
     // The controller keeps a secret that a stack uses, such as after a lost reply.
     for (const [name] of passwords) await change((id) => secrets.remove({ change: id, name }, deadline())).catch(() => {});

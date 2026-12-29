@@ -324,7 +324,6 @@ func TestDeployNewApp(t *testing.T) {
 	writeSource(t, source, "one")
 	run("also needs --memory", "shop/web", source, "--node", "arch")
 	run("STACK/WORKLOAD", "shop", source, "--node", "arch", "--memory", "64Mi")
-	run("with --node", "shop/web", source, "--memory", "64Mi")
 	run("is not a size", "shop/web", source, "--node", "arch", "--memory", "64")
 	if stacks, err := c.admin.stacks().List(t.Context(), connect.NewRequest(&pb.StackServiceListRequest{})); err != nil || len(stacks.Msg.GetStacks()) != 0 {
 		t.Fatalf("a refused command left %v, %v", stacks, err)

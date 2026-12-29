@@ -31,6 +31,7 @@ type NodeInformation struct {
 	// VolumeDirectory is where the agent creates volumes, on the filesystem VolumeFilesystem. Both can be empty.
 	VolumeDirectory  string `json:"volume_directory,omitempty"`
 	VolumeFilesystem string `json:"volume_filesystem,omitempty"`
+	CreatesVMs       bool   `json:"creates_vms,omitempty"`
 }
 
 // Machine is a machine in the tailnet. Its ID stays when its name or its address changes.

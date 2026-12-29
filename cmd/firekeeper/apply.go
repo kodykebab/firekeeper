@@ -56,6 +56,9 @@ func diffCommand() *cobra.Command {
 func printPlan(plan *pb.PlanResponse) (changes bool) {
 	for _, stack := range plan.GetStacks() {
 		fmt.Printf("%s on %s\n", stack.GetStack(), stack.GetNode())
+		if stack.GetPlacement() != "" {
+			fmt.Printf("  Firekeeper chose %s: %s\n", stack.GetNode(), stack.GetPlacement())
+		}
 		for _, workload := range stack.GetWorkloads() {
 			line := fmt.Sprintf("  %-8s %s", word(workload.GetChange(), "PLANNED_CHANGE_"), workload.GetName())
 			switch workload.GetChange() {
@@ -140,9 +143,9 @@ func (c *client) apply(ctx context.Context, text string, pull, yes bool, waiting
 
 // save applies a manifest when nothing changed since its plan. It returns the jobs.
 func (c *client) save(ctx context.Context, plan *pb.PlanResponse, text string, pull bool) ([]string, error) {
-	request := &pb.ApplyRequest{Manifest: text, Pull: pull, Revisions: map[string]uint64{}}
+	request := &pb.ApplyRequest{Manifest: text, Pull: pull, Revisions: map[string]uint64{}, Nodes: map[string]string{}}
 	for _, stack := range plan.GetStacks() {
-		request.Revisions[stack.GetStack()] = stack.GetRevision()
+		request.Revisions[stack.GetStack()], request.Nodes[stack.GetStack()] = stack.GetRevision(), stack.GetNode()
 	}
 	response, err := change(ctx, c, c.stacks.Apply, request)
 	if err != nil {

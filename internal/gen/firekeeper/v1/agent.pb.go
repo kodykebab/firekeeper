@@ -805,8 +805,10 @@ type Register struct {
 	// Where the agent creates the volumes for which a manifest names no directory. Empty when the host has no such place.
 	VolumeDirectory  string `protobuf:"bytes,15,opt,name=volume_directory,json=volumeDirectory,proto3" json:"volume_directory,omitempty"`
 	VolumeFilesystem string `protobuf:"bytes,16,opt,name=volume_filesystem,json=volumeFilesystem,proto3" json:"volume_filesystem,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// This node has libvirt.
+	CreatesVms    bool `protobuf:"varint,17,opt,name=creates_vms,json=createsVms,proto3" json:"creates_vms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Register) Reset() {
@@ -949,6 +951,13 @@ func (x *Register) GetVolumeFilesystem() string {
 		return x.VolumeFilesystem
 	}
 	return ""
+}
+
+func (x *Register) GetCreatesVms() bool {
+	if x != nil {
+		return x.CreatesVms
+	}
+	return false
 }
 
 // NetworkCard is where a Wake-on-LAN packet for a host must arrive.
@@ -3374,7 +3383,7 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	" \x01(\v2\x1a.firekeeper.v1.ObservedSetH\x00R\vobservedSetB\t\n" +
 	"\amessage\"/\n" +
 	"\x13ControllerAddresses\x12\x18\n" +
-	"\atailnet\x18\x01 \x03(\tR\atailnet\"\xa2\x05\n" +
+	"\atailnet\x18\x01 \x03(\tR\atailnet\"\xc3\x05\n" +
 	"\bRegister\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\x12\x17\n" +
 	"\aboot_id\x18\x02 \x01(\tR\x06bootId\x12\x1d\n" +
@@ -3393,7 +3402,9 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	"\x10public_addresses\x18\r \x03(\tR\x0fpublicAddresses\x12=\n" +
 	"\fnetwork_card\x18\x0e \x01(\v2\x1a.firekeeper.v1.NetworkCardR\vnetworkCard\x12)\n" +
 	"\x10volume_directory\x18\x0f \x01(\tR\x0fvolumeDirectory\x12+\n" +
-	"\x11volume_filesystem\x18\x10 \x01(\tR\x10volumeFilesystem\"A\n" +
+	"\x11volume_filesystem\x18\x10 \x01(\tR\x10volumeFilesystem\x12\x1f\n" +
+	"\vcreates_vms\x18\x11 \x01(\bR\n" +
+	"createsVms\"A\n" +
 	"\vNetworkCard\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\fR\aaddress\x12\x18\n" +
 	"\anetwork\x18\x02 \x01(\tR\anetwork\"d\n" +

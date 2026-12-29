@@ -30,6 +30,10 @@ type stackPlan struct {
 	// backup is nil for a stack without backups.
 	backup        *model.BackupPolicy
 	backupChanged bool
+	// placement says why Firekeeper chose the node. It is empty when a person did.
+	placement string
+	// freeBytes is the memory that is left on the node after the plan.
+	freeBytes int64
 	// cloudflare is the last known state of the account.
 	cloudflare *pb.Cloudflare
 }
@@ -52,6 +56,9 @@ func parseManifest(text string) ([]manifest.Stack, error) {
 }
 
 func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifest.Stack, pull bool) (stackPlan, error) {
+	if wanted.Node == "" {
+		return c.placeStack(ctx, tx, wanted, pull)
+	}
 	node, err := tx.Node(wanted.Node)
 	if errors.Is(err, store.ErrNotFound) {
 		return stackPlan{}, invalid("the node %q does not exist", wanted.Node)
@@ -59,6 +66,10 @@ func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifes
 	if err != nil {
 		return stackPlan{}, err
 	}
+	return c.planOn(ctx, tx, wanted, node, pull)
+}
+
+func (c *Controller) planOn(ctx context.Context, tx *store.Tx, wanted manifest.Stack, node store.Node, pull bool) (stackPlan, error) {
 	if !node.Approved {
 		return stackPlan{}, invalid("the node %s is not approved", node.Name)
 	}
@@ -78,7 +89,7 @@ func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifes
 	if err != nil {
 		return stackPlan{}, err
 	}
-	if err := placeVolumes(wanted, saved, node); err != nil {
+	if err := placeVolumes(&wanted, saved, node); err != nil {
 		return stackPlan{}, err
 	}
 	plan.volumes = keepVolumes(wanted, workloads)
@@ -127,9 +138,11 @@ func (c *Controller) planStack(ctx context.Context, tx *store.Tx, wanted manifes
 	return plan, c.checkMemory(ctx, tx, &plan)
 }
 
-// placeVolumes gives a directory to each volume that has none. A saved volume keeps its directory.
-func placeVolumes(wanted manifest.Stack, saved store.Stack, node store.Node) error {
+// placeVolumes gives a directory to each volume that has none. A saved volume keeps its directory. It copies what it changes,
+// because the same manifest can have a plan for each node.
+func placeVolumes(wanted *manifest.Stack, saved store.Stack, node store.Node) error {
 	placed := map[string]model.Volume{}
+	wanted.Volumes, wanted.Workloads = slices.Clone(wanted.Volumes), slices.Clone(wanted.Workloads)
 	for index, volume := range wanted.Volumes {
 		if !volume.Managed {
 			continue
@@ -148,10 +161,12 @@ func placeVolumes(wanted manifest.Stack, saved store.Stack, node store.Node) err
 		}
 		wanted.Volumes[index], placed[volume.Name] = volume, volume
 	}
-	for _, workload := range wanted.Workloads {
-		for index, volume := range workload.Intent.Volumes {
+	for position := range wanted.Workloads {
+		intent := &wanted.Workloads[position].Intent
+		intent.Volumes = slices.Clone(intent.Volumes)
+		for index, volume := range intent.Volumes {
 			if volume.Managed {
-				workload.Intent.Volumes[index] = placed[volume.Name]
+				intent.Volumes[index] = placed[volume.Name]
 			}
 		}
 	}
@@ -380,7 +395,7 @@ func (p stackPlan) save(tx *store.Tx) ([]string, error) {
 }
 
 func (p stackPlan) message() *pb.StackPlan {
-	message := &pb.StackPlan{Stack: p.name, Node: p.node.Name, Revision: p.revision, Warnings: p.warnings, ChangesBackup: p.backupChanged}
+	message := &pb.StackPlan{Stack: p.name, Node: p.node.Name, Revision: p.revision, Warnings: p.warnings, ChangesBackup: p.backupChanged, Placement: p.placement}
 	for _, change := range p.changes {
 		message.Workloads = append(message.Workloads, &pb.PlannedWorkload{
 			Name: change.intent.Name, Change: change.kind, Fields: change.fields, Desired: desiredState(change.intent.Desired),
