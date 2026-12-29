@@ -79,10 +79,21 @@ func (t *Tx) ChangedAt(intent model.Intent) (time.Time, error) {
 
 // Jobs returns the newest jobs first.
 func (t *Tx) Jobs(filter JobFilter) ([]Job, error) {
-	rows, err := t.tx.Query(selectJob+`
-		WHERE ? IN ('', id) AND ? IN ('', workload_id) AND (NOT ? OR finished_at = 0) AND (? = 0 OR sequence < ?)
-		ORDER BY sequence DESC LIMIT ?`,
-		filter.ID, filter.WorkloadID, filter.Unfinished, filter.Before, filter.Before, limit(filter.Limit))
+	// Only the needed conditions are in the statement, because SQLite then uses an index.
+	conditions, values := "sequence > 0", []any{}
+	if filter.ID != "" {
+		conditions, values = conditions+" AND id = ?", append(values, filter.ID)
+	}
+	if filter.WorkloadID != "" {
+		conditions, values = conditions+" AND workload_id = ?", append(values, filter.WorkloadID)
+	}
+	if filter.Unfinished {
+		conditions += " AND finished_at = 0"
+	}
+	if filter.Before > 0 {
+		conditions, values = conditions+" AND sequence < ?", append(values, filter.Before)
+	}
+	rows, err := t.tx.Query(selectJob+"WHERE "+conditions+" ORDER BY sequence DESC LIMIT ?", append(values, limit(filter.Limit))...)
 	if err != nil {
 		return nil, err
 	}
