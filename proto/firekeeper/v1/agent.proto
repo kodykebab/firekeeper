@@ -359,6 +359,8 @@ message OpenBuild {
   BuildLimits limits = 4;
   // Cloud Native Buildpacks replace the Dockerfile.
   bool buildpacks = 5;
+  // Settings for the buildpacks.
+  map<string, string> environment = 6;
 }
 
 message BuildRequest {

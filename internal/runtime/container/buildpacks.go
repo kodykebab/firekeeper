@@ -6,6 +6,8 @@ import (
 	"context"
 	_ "embed"
 	"io"
+	"maps"
+	"slices"
 
 	"github.com/moby/moby/client"
 )
@@ -18,19 +20,27 @@ var buildpacksDockerfile []byte
 const (
 	// buildpacksName is where the Dockerfile is in the archive. The build deletes it from the app.
 	buildpacksName = ".firekeeper.Dockerfile"
+	// platformName is the directory of the settings in the archive. Each file has the name of a variable.
+	platformName = ".firekeeper.platform/env/"
 	// labelStage marks the first stage of such a build. Docker keeps its layers without a name.
 	labelStage = "io.firekeeper.buildpacks=stage"
 )
 
-// withBuildpacks puts the Dockerfile in front of the source.
-func withBuildpacks(source io.Reader) (io.Reader, error) {
+// withBuildpacks puts the Dockerfile and the settings in front of the source.
+func withBuildpacks(source io.Reader, environment map[string]string) (io.Reader, error) {
+	files := map[string][]byte{buildpacksName: buildpacksDockerfile}
+	for name, text := range environment {
+		files[platformName+name] = []byte(text)
+	}
 	var first bytes.Buffer
 	archive := tar.NewWriter(&first)
-	if err := archive.WriteHeader(&tar.Header{Name: buildpacksName, Typeflag: tar.TypeReg, Mode: 0o644, Size: int64(len(buildpacksDockerfile))}); err != nil {
-		return nil, err
-	}
-	if _, err := archive.Write(buildpacksDockerfile); err != nil {
-		return nil, err
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		if err := archive.WriteHeader(&tar.Header{Name: name, Typeflag: tar.TypeReg, Mode: 0o644, Size: int64(len(files[name]))}); err != nil {
+			return nil, err
+		}
+		if _, err := archive.Write(files[name]); err != nil {
+			return nil, err
+		}
 	}
 	// Close would write the end of the archive, and the source follows.
 	if err := archive.Flush(); err != nil {

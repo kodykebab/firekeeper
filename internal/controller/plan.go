@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/kodykebab/firekeeper/internal/compose"
 	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	"github.com/kodykebab/firekeeper/internal/manifest"
@@ -127,6 +128,13 @@ func (c *Controller) planOn(ctx context.Context, tx *store.Tx, wanted manifest.S
 		}
 		if warning := vmWarning(existing[workload.Intent.Name], change.intent); warning != "" {
 			plan.warnings = append(plan.warnings, warning)
+		}
+		if container := workload.Intent.Container; container != nil && container.Build != nil {
+			for _, name := range slices.Sorted(maps.Keys(container.Build.Environment)) {
+				if compose.IsSecret(name, container.Build.Environment[name]) {
+					plan.warnings = append(plan.warnings, name+" in the build settings of "+workload.Intent.Name+" looks like a secret. Everybody who sees the stack can read it, and it can stay in the image")
+				}
+			}
 		}
 		if policy := change.takesPolicy(); policy != "" {
 			plan.warnings = append(plan.warnings, "Firekeeper switches off the restart policy "+policy+" of "+workload.Intent.Name+", because it starts the container itself. `fk rm` puts it back")

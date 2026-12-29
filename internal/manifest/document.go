@@ -86,12 +86,13 @@ type container struct {
 }
 
 type build struct {
-	Dockerfile  string `yaml:"dockerfile,omitempty"`
-	Buildpacks  bool   `yaml:"buildpacks,omitempty"`
-	GitHub      string `yaml:"github,omitempty"`
-	Branch      string `yaml:"branch,omitempty"`
-	PullRequest int    `yaml:"pull_request,omitempty"`
-	Directory   string `yaml:"directory,omitempty"`
+	Dockerfile  string           `yaml:"dockerfile,omitempty"`
+	Buildpacks  bool             `yaml:"buildpacks,omitempty"`
+	Env         map[string]value `yaml:"env,omitempty"`
+	GitHub      string           `yaml:"github,omitempty"`
+	Branch      string           `yaml:"branch,omitempty"`
+	PullRequest int              `yaml:"pull_request,omitempty"`
+	Directory   string           `yaml:"directory,omitempty"`
 }
 
 type mount struct {

@@ -262,7 +262,7 @@ func (c *Containers) Build(ctx context.Context, request runtime.BuildRequest) (s
 		return "", err
 	}
 	if request.Buildpacks {
-		request.Dockerfile = "buildpacks"
+		request.Dockerfile = fmt.Sprint("buildpacks ", request.Environment)
 	}
 	fmt.Fprintf(request.Log, "building %s for %s with %d MiB\n", request.Dockerfile, request.WorkloadID, request.MemoryBytes>>20)
 	var digest string

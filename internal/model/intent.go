@@ -107,6 +107,8 @@ type Build struct {
 	Dockerfile string `json:"dockerfile"`
 	// Buildpacks find out how to build an app without a Dockerfile.
 	Buildpacks bool `json:"buildpacks,omitempty"`
+	// Environment has the settings for buildpacks. The app does not see them.
+	Environment map[string]string `json:"environment,omitempty"`
 	// GitHub is the repository whose new commits Firekeeper deploys, or nil.
 	GitHub *Repository `json:"github,omitempty"`
 }

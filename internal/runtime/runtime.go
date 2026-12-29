@@ -107,7 +107,9 @@ type BuildRequest struct {
 	Archive    io.Reader
 	Dockerfile string
 	// Buildpacks replaces the Dockerfile.
-	Buildpacks  bool
+	Buildpacks bool
+	// Environment has the settings for the buildpacks.
+	Environment map[string]string
 	MemoryBytes int64
 	Log         io.Writer
 }

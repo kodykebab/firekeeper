@@ -331,6 +331,9 @@ func (c container) source() (image string, built *model.Build, err error) {
 
 var repositoryName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$`)
 
+// buildVariable is a name that can also be the name of a file.
+var buildVariable = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
+
 func (b build) model() (*model.Build, error) {
 	result := &model.Build{Buildpacks: b.Buildpacks}
 	switch {
@@ -340,6 +343,21 @@ func (b build) model() (*model.Build, error) {
 		if result.Dockerfile = cmp.Or(b.Dockerfile, "Dockerfile"); !cleanPath(result.Dockerfile) {
 			return nil, errors.New("container.build.dockerfile must be a clean path inside the source")
 		}
+	}
+	if len(b.Env) > 0 && !b.Buildpacks {
+		return nil, errors.New("container.build.env needs buildpacks: true. A Dockerfile has its own settings")
+	}
+	for name, value := range b.Env {
+		if !buildVariable.MatchString(name) {
+			return nil, fmt.Errorf("container.build.env: %q is not a valid name", name)
+		}
+		if value.Secret != "" {
+			return nil, fmt.Errorf("container.build.env: %s cannot be a secret, because a build keeps no secrets", name)
+		}
+		if result.Environment == nil {
+			result.Environment = map[string]string{}
+		}
+		result.Environment[name] = value.Text
 	}
 	switch {
 	case b.GitHub == "" && (b.Branch != "" || b.Directory != "" || b.PullRequest != 0):

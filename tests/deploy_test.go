@@ -361,7 +361,7 @@ func TestDeployWithoutDockerfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	output, err := line.command("deploy", "shop/web", source, "--node", "arch", "--memory", "64Mi", "--port", "8080").CombinedOutput()
-	if !strings.Contains(string(output), "building buildpacks for") {
+	if !strings.Contains(string(output), "building buildpacks map[] for") {
 		t.Fatalf("deploy: %v, %s", err, output)
 	}
 	exported, err := c.admin.stacks().Export(t.Context(), connect.NewRequest(&pb.ExportRequest{Name: "shop"}))
@@ -373,6 +373,19 @@ func TestDeployWithoutDockerfile(t *testing.T) {
 	}
 	if output, err := line.command("deploy", "other/web", source).CombinedOutput(); err == nil || !strings.Contains(string(output), "buildpacks: true") {
 		t.Errorf("a manifest that wants a Dockerfile: %v, %s", err, output)
+	}
+
+	// The settings of the build reach the node, and the container does not get them.
+	settings := strings.Replace(strings.ReplaceAll(appManifest("arch"), "shop", "other"), "build: {}", "build: { buildpacks: true, env: { BP_GO_VERSION: 1.27, NPM_TOKEN: hidden } }", 1)
+	plan, err := c.plan(c.admin, settings)
+	if err != nil || !strings.Contains(strings.Join(plan.GetWarnings(), " "), "NPM_TOKEN in the build settings of web looks like a secret") {
+		t.Errorf("the plan is %v, %v", plan, err)
+	}
+	if _, err := c.apply(c.admin, settings); err != nil {
+		t.Fatal(err)
+	}
+	if output, err := line.command("deploy", "other/web", source).CombinedOutput(); err != nil || !strings.Contains(string(output), "map[BP_GO_VERSION:1.27 NPM_TOKEN:hidden]") {
+		t.Errorf("a build with settings: %v, %s", err, output)
 	}
 }
 

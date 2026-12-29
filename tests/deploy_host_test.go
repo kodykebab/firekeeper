@@ -156,7 +156,7 @@ func TestHostBuildpacks(t *testing.T) {
 	if os.Getenv("FIREKEEPER_TEST_BUILDPACKS") == "" {
 		t.Skip("FIREKEEPER_TEST_BUILDPACKS is not set")
 	}
-	h.applyWorkloads("", "  web:\n    container: { build: { buildpacks: true }, memory: 128Mi, env: { PORT: \"8080\" } }\n    health: { http: { port: 8080, path: / }, interval: 1s }\n")
+	h.applyWorkloads("", "  web:\n    container: { build: { buildpacks: true, env: { BP_GO_BUILD_LDFLAGS: \"-X main.setting=works\" } }, memory: 128Mi, env: { PORT: \"8080\" } }\n    health: { http: { port: 8080, path: / }, interval: 1s }\n")
 	id := h.only().GetId()
 	_, log, err := h.deploy(t.Context(), h.admin, id, "", packed(t, map[string]string{"notes.txt": "no app"}))
 	if err == nil || !strings.Contains(log, "No buildpack knows this app") {
@@ -164,7 +164,7 @@ func TestHostBuildpacks(t *testing.T) {
 	}
 	source := packed(t, map[string]string{
 		"go.mod":  "module example.com/web\n\ngo 1.24\n",
-		"main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"net/http\"\n\t\"os\"\n)\n\nfunc main() {\n\thttp.ListenAndServe(\":\"+os.Getenv(\"PORT\"), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, \"user \", os.Getuid()) }))\n}\n",
+		"main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"net/http\"\n\t\"os\"\n)\n\nvar setting = \"is missing\"\n\nfunc main() {\n\thttp.ListenAndServe(\":\"+os.Getenv(\"PORT\"), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, \"user \", os.Getuid(), \" \", setting) }))\n}\n",
 	})
 	result, log, err := h.deploy(t.Context(), h.admin, id, "", source)
 	if err != nil {
@@ -173,7 +173,7 @@ func TestHostBuildpacks(t *testing.T) {
 	if state := h.finished(result.GetJobIds()[0], 3*time.Minute); state != pb.JobState_JOB_STATE_SUCCEEDED {
 		t.Fatalf("the deploy is %s: %v", state, h.only().GetStatus())
 	}
-	if got, err := h.getAt(t.Context(), id, 8080); err != nil || got != "user 1002" {
+	if got, err := h.getAt(t.Context(), id, 8080); err != nil || got != "user 1002 works" {
 		t.Errorf("the app answers %q, %v", got, err)
 	}
 }

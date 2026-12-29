@@ -32,7 +32,7 @@ func (d *Driver) Build(ctx context.Context, request runtime.BuildRequest) (strin
 	image := repository + ":" + request.ID
 	source, dockerfile := request.Archive, request.Dockerfile
 	if request.Buildpacks {
-		withDockerfile, err := withBuildpacks(source)
+		withDockerfile, err := withBuildpacks(source, request.Environment)
 		if err != nil {
 			return "", err
 		}

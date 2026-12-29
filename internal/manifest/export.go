@@ -99,6 +99,12 @@ func exportContainer(source model.Container) *container {
 	}
 	if source.Build != nil {
 		result.Image, result.Build = "", &build{Dockerfile: source.Build.Dockerfile, Buildpacks: source.Build.Buildpacks}
+		for name, text := range source.Build.Environment {
+			if result.Build.Env == nil {
+				result.Build.Env = map[string]value{}
+			}
+			result.Build.Env[name] = value{Text: text}
+		}
 		if repository := source.Build.GitHub; repository != nil {
 			result.Build.GitHub, result.Build.Branch, result.Build.PullRequest, result.Build.Directory = repository.Name, repository.Branch, repository.PullRequest, repository.Directory
 		}

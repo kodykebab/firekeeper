@@ -66,6 +66,7 @@ A new app without a Dockerfile gets `build: { buildpacks: true }` in its manifes
 
 - `--port` also sets the variable `PORT`, because most of these apps listen there. In a manifest, set it with `env`.
 - When the start command is not clear, add a file `Procfile` with a line such as `web: gunicorn --bind 0.0.0.0:$PORT app:app`.
+- `env` below `build` sets [variables for the buildpacks](https://paketo.io/docs/howto/configuration/), such as `build: { buildpacks: true, env: { BP_NODE_VERSION: "22" } }`. The app does not see them, and they count from the next build on. Do not put secrets there, because everybody who sees the stack can read them.
 - The first build downloads 1.7 GB, and the node keeps these 6 GB for the next ones. Each build downloads the packages of the app again.
 
 Add a Dockerfile for full control, and change the manifest to `build: {}`.
