@@ -15,7 +15,7 @@ const screens: { path: string; title: string; says: Record<Condition, string[]> 
     path: "/nodes/arch", title: "arch",
     says: { fresh: ["Awake and asleep", "Memory used", "At most 90 min and 16.0 GiB"], stale: ["Unreachable", "was running 47 min ago"], blocked: ["Choose what to keep", "notes-db-password"], empty: ["arch does not exist"] },
   },
-  { path: "/stacks", title: "Stacks", says: { fresh: ["Running"], stale: ["Unknown"], blocked: ["Blocked"], empty: ["No stacks yet"] } },
+  { path: "/stacks", title: "Stacks", says: { fresh: ["Running", "4 running, 1 ready, 1 asleep"], stale: ["Unknown"], blocked: ["Blocked"], empty: ["No stacks yet"] } },
   { path: "/stacks/notes", title: "notes", says: { fresh: ["Running", "Asleep", "nas.example.ts.net", "/srv/firekeeper/notes-db", "/srv/old/notes-db on attic"], stale: ["was running 47 min ago", "Moving from attic to arch"], blocked: ["Crash loop", "The move to attic failed"], empty: ["This stack has no workloads"] } },
   {
     path: "/workloads/w-web", title: "notes/web",

@@ -15,10 +15,11 @@ const load = async () => (await stacks.list({}, deadline())).stacks;
 const worstFirst = [Summary.BLOCKED, Summary.FAILED, Summary.UNHEALTHY, Summary.UNKNOWN, Summary.WAITING, Summary.WORKING, Summary.RUNNING, Summary.READY, Summary.ASLEEP, Summary.STOPPED];
 
 export function StackHealth({ stack }: { stack: Stack }) {
-  const worst = worstFirst.find((summary) => stack.workloads.some((workload) => workload.summary === summary));
-  if (worst === undefined) return <State tone="quiet" text="Empty" />;
-  const count = stack.workloads.filter((workload) => workload.summary === worst).length;
-  return <State tone={summaryTones[worst]} text={word(Summary, worst)} detail={`${count} of ${stack.workloads.length}`} />;
+  const count = (summary: Summary) => stack.workloads.filter((workload) => workload.summary === summary).length;
+  const present = worstFirst.filter((summary) => count(summary) > 0);
+  if (present.length === 0) return <State tone="quiet" text="Empty" />;
+  const detail = present.map((summary) => `${count(summary)} ${word(Summary, summary).toLowerCase()}`).join(", ");
+  return <State tone={summaryTones[present[0]]} text={word(Summary, present[0])} detail={detail} />;
 }
 
 export function StacksScreen() {
