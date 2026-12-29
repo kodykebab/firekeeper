@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -88,6 +89,13 @@ func chooseWinners(differences []*pb.Difference, keep []string) (map[string]pb.W
 			return nil, usageError("--keep %s: choose agent or controller", choice)
 		}
 		chosen[workload] = names[side]
+	}
+	for name := range chosen {
+		if name != "" && !slices.ContainsFunc(differences, func(difference *pb.Difference) bool {
+			return difference.GetStack()+"/"+difference.GetWorkload() == name
+		}) {
+			return nil, usageError("--keep names %s, which has no difference", name)
+		}
 	}
 	winners := map[string]pb.Winner{}
 	for _, difference := range differences {
