@@ -86,6 +86,7 @@ A workload has either `container` or `vm`.
 | `stop_timeout` | `30s`, or `120s` for a VM | How long a graceful stop may take. A VM gets the shutdown request every 10 seconds until then. Firekeeper never forces the stop after it. |
 | `idle` | None | [Sleep when nobody uses the workload](#idle-workloads) |
 | `task` | None | `{ schedule: "30 3 * * *", timeout: 1h }` [runs the container at set times](tasks.md) instead of all the time. |
+| `calls` | None | `[{ path: /cleanup, schedule: "30 3 * * *" }]` [sends a request to the workload at set times](tasks.md#call-an-app-that-already-runs). |
 | `route` | None | `{ host: notes.local, port: 8080 }` gives the workload an [address for the browser](routes.md). `public_port` or `public_host` [opens it to the internet](routes.md#open-an-app-to-the-internet). |
 | `backup` | None | `{ dump: [pg_dump, -U, postgres, app] }` saves the output of a command in each [backup](backup.md#databases). |
 | `ssh` | None | `{ user: dev, port: 22 }` allows `fk ssh`. The default port is 22. |

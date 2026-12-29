@@ -136,11 +136,13 @@ func (c *Controller) findings(tx *store.Tx, startedAt, now time.Time) ([]finding
 			return nil, err
 		}
 		for _, workload := range workloads {
-			found := workloadFinding(c.workloadView(node, workload, facts))
-			if slices.Contains(c.fleet.node(node.ID).reasons, string(model.ReasonMaintenance)) {
-				found.condition = conditionUnknown
+			view := c.workloadView(node, workload, facts)
+			for _, found := range append(callFindings(view), workloadFinding(view)) {
+				if slices.Contains(c.fleet.node(node.ID).reasons, string(model.ReasonMaintenance)) {
+					found.condition = conditionUnknown
+				}
+				findings = append(findings, found)
 			}
-			findings = append(findings, found)
 		}
 	}
 	commits, err := commitFindings(tx)
@@ -197,6 +199,23 @@ func workloadFinding(view *pb.Workload) finding {
 		found.condition = conditionGood
 	}
 	return found
+}
+
+func callFindings(view *pb.Workload) (findings []finding) {
+	for _, call := range view.GetStatus().GetCalls() {
+		found := finding{id: "call/" + view.GetId() + "/" + call.GetSchedule() + call.GetPath(), problem: model.Problem{
+			Name: "The call of " + call.GetPath() + " in " + view.GetStack() + "/" + view.GetName(), Node: view.GetNode(), Stack: view.GetStack(), Workload: view.GetName(),
+		}}
+		switch {
+		case !view.GetFresh() || call.GetNextAt() == nil:
+		case call.GetLast().GetProblem() != "":
+			found.condition, found.problem.Text = conditionBad, "failed: "+call.GetLast().GetProblem()
+		default:
+			found.condition = conditionGood
+		}
+		findings = append(findings, found)
+	}
+	return findings
 }
 
 func backupFindings(tx *store.Tx, now time.Time) ([]finding, error) {

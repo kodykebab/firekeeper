@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	"github.com/kodykebab/firekeeper/internal/model"
@@ -67,6 +69,26 @@ func TestWorkloadFinding(t *testing.T) {
 	} {
 		if got := workloadFinding(test.view); got.condition != test.want || got.condition == conditionBad && got.problem.Text == "" {
 			t.Errorf("%v: %+v", test.view, got)
+		}
+	}
+}
+
+func TestCallFinding(t *testing.T) {
+	next := timestamppb.Now()
+	for _, test := range []struct {
+		what  string
+		fresh bool
+		call  *pb.CallStatus
+		want  condition
+	}{
+		{"before the first call", true, &pb.CallStatus{NextAt: next}, conditionGood},
+		{"a failure", true, &pb.CallStatus{NextAt: next, Last: &pb.TaskRun{Problem: "it answered with status 500"}}, conditionBad},
+		{"a failure and a stop", true, &pb.CallStatus{Last: &pb.TaskRun{Problem: "it answered with status 500"}}, conditionUnknown},
+		{"an old report", false, &pb.CallStatus{NextAt: next, Last: &pb.TaskRun{Problem: "it answered with status 500"}}, conditionUnknown},
+	} {
+		found := callFindings(&pb.Workload{Fresh: test.fresh, Status: &pb.WorkloadStatus{Calls: []*pb.CallStatus{test.call}}})
+		if len(found) != 1 || found[0].condition != test.want {
+			t.Errorf("%s: %+v", test.what, found)
 		}
 	}
 }

@@ -19,6 +19,7 @@ The controller and an agent can share one host.
 - [Quick start](docs/guide/quick-start.md)
 - [Install apps and databases](docs/guide/apps.md)
 - [Deploy an app](docs/guide/deploy.md)
+- [Deploy functions](docs/guide/deploy.md#deploy-functions)
 - [Manage containers that you already have](docs/guide/adopt.md)
 - [Turn a compose file into a stack](docs/guide/import.md)
 - [Run a task on a schedule](docs/guide/tasks.md)

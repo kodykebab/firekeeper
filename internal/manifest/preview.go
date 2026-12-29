@@ -53,7 +53,7 @@ func (s Stack) Repository() *model.Repository {
 }
 
 // Preview returns a copy of the stack for a pull request. It has empty volumes of its own. It cannot reach the data, the
-// secrets and the links of the stack, it needs no port of the node, and it is not public.
+// secrets and the links of the stack, it needs no port of the node, it is not public, and nothing in it starts at set times.
 func (s Stack) Preview(name string, pullRequest int) Stack {
 	preview := Stack{Name: name, Node: s.Node}
 	for _, workload := range s.Workloads {
@@ -95,7 +95,7 @@ func (s Stack) Preview(name string, pullRequest int) Stack {
 		}
 		intent.DependsOn = maps.Clone(intent.DependsOn)
 		maps.DeleteFunc(intent.DependsOn, func(name string, _ model.Condition) bool { return s.isTask(name) })
-		intent.Desired = model.DesiredRunning
+		intent.Desired, intent.Calls = model.DesiredRunning, nil
 		preview.Workloads = append(preview.Workloads, Workload{Intent: intent})
 	}
 	return preview

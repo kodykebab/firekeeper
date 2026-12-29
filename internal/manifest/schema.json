@@ -137,6 +137,22 @@
             "timeout": { "$ref": "#/$defs/duration", "default": "1h", "description": "The agent stops a run that takes longer." }
           }
         },
+        "calls": {
+          "type": "array",
+          "maxItems": 16,
+          "description": "Requests that the agent sends to the workload at set times.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "schedule"],
+            "properties": {
+              "path": { "type": "string", "pattern": "^/[^?#]*$", "description": "The agent sends a POST request without a body to this path." },
+              "schedule": { "type": "string", "description": "A cron expression with five fields in the local time of the node." },
+              "port": { "$ref": "#/$defs/port", "description": "The port inside the container or VM. Without it, the agent uses the port of the route." },
+              "timeout": { "$ref": "#/$defs/duration", "default": "5m", "description": "The time for the answer, with the time to wake the workload." }
+            }
+          }
+        },
         "state": { "enum": ["running", "stopped"] },
         "stop_timeout": { "$ref": "#/$defs/duration" },
         "backup": {

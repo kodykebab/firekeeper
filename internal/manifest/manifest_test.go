@@ -69,7 +69,7 @@ func TestExampleOfTheSpec(t *testing.T) {
 func TestExportGivesTheSameStack(t *testing.T) {
 	stacks, err := Parse(strings.NewReader(strings.NewReplacer(
 		"      memory: 512Mi\n", "      memory: 512Mi\n      lan: true\n",
-		"    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: { freeze_after: 10m }\n    route: { host: notes-db.local, port: 5432 }\n    backup: { dump: [pg_dump, app] }\n",
+		"    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: { freeze_after: 10m }\n    route: { host: notes-db.local, port: 5432 }\n    calls: [{ path: /cleanup, schedule: \"@daily\" }, { path: /report, schedule: \"30 3 * * *\", port: 9000, timeout: 1m }]\n    backup: { dump: [pg_dump, app] }\n",
 		"workloads:\n", "workloads:\n  shop:\n    container: { build: { buildpacks: true, env: { BP_NODE_VERSION: \"22\" }, github: mira/shop, branch: main, directory: apps/web }, memory: 64Mi }\n  report:\n    container: { image: example/report, memory: 64Mi }\n    depends_on: { db: healthy }\n    task: { schedule: \"30 3 * * 1-5\", timeout: 10m }\n  tools:\n    container: { build: { functions: true }, memory: 64Mi }\n",
 		"  devbox:\n", "  lab:\n    vm: { image: debian-13, memory: 1Gi, disk: 8Gi, keys: [\"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPnFGdxqDiLJgyxCmtnsiHSRGBV2pN1XX35EYnXaI15J me@laptop\"] }\n    ssh: { user: me }\n  devbox:\n",
 		"node: arch\n", "node: arch\nlinks: { shop-db: { workload: shop/postgres, port: 5432 } }\nbackup: { target: nas, at: \"04:30\", exclude: [notes-db], keep: { daily: 2, weekly: 0, monthly: 1 }, freeze_limit: 5m, check: false }\n",
@@ -90,6 +90,11 @@ func TestExportGivesTheSameStack(t *testing.T) {
 	}
 	if route := stacks[0].Workloads[0].Intent.Route; route == nil || *route != (model.Route{Host: "notes-db.local", Port: 5432}) {
 		t.Errorf("route %v", route)
+	}
+	if calls, want := stacks[0].Workloads[0].Intent.Calls, []model.Call{
+		{Path: "/cleanup", Port: 5432, Schedule: "@daily", Timeout: model.Duration(5 * time.Minute)}, {Path: "/report", Port: 9000, Schedule: "30 3 * * *", Timeout: model.Duration(time.Minute)},
+	}; !reflect.DeepEqual(calls, want) {
+		t.Errorf("calls %+v", calls)
 	}
 	if policy, want := stacks[0].Backup, (&model.BackupPolicy{
 		Target: "nas", At: "04:30", Exclude: []string{"notes-db"}, Keep: model.Keep{Daily: 2, Monthly: 1}, FreezeLimit: model.Duration(5 * time.Minute), SkipCheck: true,
@@ -169,6 +174,13 @@ func TestRejected(t *testing.T) {
 		{"task with an interval", "    health: { tcp: 5432 }\n", "    task: { schedule: \"@every 5m\" }\n", "cron expression with five fields", onlyParser},
 		{"task on a day that never comes", "    health: { tcp: 5432 }\n", "    task: { schedule: \"0 3 30 2 *\" }\n", "a day that does not exist", onlyParser},
 		{"task as a dependency", "    health: { tcp: 5432 }\n", "    task: { schedule: \"@daily\" }\n", "db is a task", onlyParser},
+		{"call without a port", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    calls: [{ path: /a, schedule: \"@daily\" }]\n", "needs a port, because the workload has no route", onlyParser},
+		{"call without a schedule", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    calls: [{ path: /a, port: 80 }]\n", "needs a schedule", false},
+		{"call with a query", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    calls: [{ path: \"/a?key=1\", port: 80, schedule: \"@daily\" }]\n", "have no query", false},
+		{"call to another host", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    calls: [{ path: //other/a, port: 80, schedule: \"@daily\" }]\n", "start with one /", onlyParser},
+		{"call with an interval", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    calls: [{ path: /a, port: 80, schedule: \"@every 5m\" }]\n", "cron expression with five fields", onlyParser},
+		{"same call twice", "    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    calls: [{ path: /a, port: 80, schedule: \"@daily\" }, { path: /a, port: 81, schedule: \"@daily\" }]\n", "is listed twice", onlyParser},
+		{"task with a call", "    health: { tcp: 5432 }\n", "    task: {}\n    calls: [{ path: /a, port: 80, schedule: \"@daily\" }]\n", "a task is a container without", onlyParser},
 		{"wrong version", "firekeeper/v1", "firekeeper/v2", "apiVersion must be", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {

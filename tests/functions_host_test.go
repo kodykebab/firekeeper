@@ -85,6 +85,7 @@ func TestHostFunctions(t *testing.T) {
 	if state := h.finished(result.GetJobIds()[0], 3*time.Minute); state != pb.JobState_JOB_STATE_SUCCEEDED {
 		t.Fatalf("the deploy is %s: %v", state, h.only().GetStatus())
 	}
+	h.applyWorkloads("", "  tools:\n    container: { build: { functions: true }, memory: 128Mi }\n    health: { tcp: 8080, interval: 1s }\n    calls: [{ path: /user, port: 8080, schedule: \"* * * * *\" }, { path: /broken, port: 8080, schedule: \"* * * * *\" }]\n")
 	large := strings.Repeat("0123456789", 100_000)
 	for _, test := range []struct{ method, address, body, want string }{
 		{"GET", "/", "", "201 cookie cookie home"},
@@ -109,6 +110,13 @@ func TestHostFunctions(t *testing.T) {
 	if got := h.call(id, "POST", "/echo", large); !strings.Contains(got, large[:1000]) || len(got) < len(large) {
 		t.Errorf("a large body came back with %d bytes", len(got))
 	}
+	lastProblem := func(index int) string {
+		if calls := h.only().GetStatus().GetCalls(); len(calls) == 2 && calls[index].GetLast() != nil {
+			return strings.TrimSpace("ended " + calls[index].GetLast().GetProblem())
+		}
+		return "no call yet"
+	}
+	h.waitUntil("both calls end", time.Now().Add(100*time.Second), func() bool { return lastProblem(0) == "ended" && lastProblem(1) == "ended it answered with status 500" })
 	var output strings.Builder
 	h.runtime.Logs(t.Context(), h.byWorkload()[id].RuntimeID, false, 100, &output, &output)
 	if !strings.Contains(output.String(), "the inner reason") || !strings.Contains(output.String(), "number.js has no function as its default export") {

@@ -56,7 +56,7 @@ The service gets a POST request:
 
 - A node does not answer, or it cannot manage its containers.
 - An app is blocked, unhealthy, or has no volume.
-- A run of a [task](tasks.md) failed.
+- A run of a [task](tasks.md) or a [call](tasks.md#call-an-app-that-already-runs) failed.
 - A backup failed, or the newest one is older than two days.
 - A disk is full within a week, if it goes on like the last days. You get one message, and another one only after the disk had enough room again.
 - An app did not start in the [weekly check of its backup](backup.md#3-check-that-a-backup-works).

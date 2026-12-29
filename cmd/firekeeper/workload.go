@@ -148,6 +148,9 @@ func printWorkload(workload *pb.Workload) {
 	if workload.GetTask() != nil {
 		rows = append(rows, taskRows(workload)...)
 	}
+	for _, call := range workload.GetStatus().GetCalls() {
+		add("Call "+call.GetPath(), describeCall(call))
+	}
 	if workload.GetIsolated() {
 		add("Local network", "blocked")
 	}
@@ -157,6 +160,27 @@ func printWorkload(workload *pb.Workload) {
 	add("Next step", workload.GetAdvice())
 	add("Warning", workload.GetWarning())
 	table(rows...)
+}
+
+func describeCall(call *pb.CallStatus) string {
+	parts := []string{call.GetSchedule()}
+	if call.GetNextAt() != nil {
+		parts = append(parts, "next "+localTime(call.GetNextAt()))
+	}
+	if last := call.GetLast(); last != nil {
+		parts = append(parts, "last "+localTime(last.GetWantedAt())+" "+runResult(last))
+	}
+	if call.GetMissedAt() != nil {
+		parts = append(parts, "missed "+localTime(call.GetMissedAt()))
+	}
+	return strings.Join(parts, ", ")
+}
+
+func runResult(run *pb.TaskRun) string {
+	if run.GetProblem() != "" {
+		return "FAILED: " + run.GetProblem()
+	}
+	return "complete"
 }
 
 func taskRows(workload *pb.Workload) [][]string {
@@ -170,11 +194,7 @@ func taskRows(workload *pb.Workload) [][]string {
 		rows = append(rows, []string{"Next run", localTime(status.GetNextAt())})
 	}
 	if last := status.GetLast(); last != nil {
-		result := "complete"
-		if last.GetProblem() != "" {
-			result = "FAILED: " + last.GetProblem()
-		}
-		rows = append(rows, []string{"Last run", localTime(last.GetWantedAt()) + ", " + result})
+		rows = append(rows, []string{"Last run", localTime(last.GetWantedAt()) + ", " + runResult(last)})
 	}
 	if status.GetMissedAt() != nil {
 		rows = append(rows, []string{"Missed run", localTime(status.GetMissedAt())})

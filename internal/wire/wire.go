@@ -72,6 +72,7 @@ func FromStatus(status model.WorkloadStatus) *pb.WorkloadStatus {
 		StartedAt: FromTime(status.Instance.StartedAt), ImageDigest: status.Instance.ImageDigest,
 		SecretVersions: status.Instance.Secrets, MemoryBytes: status.Instance.MemoryBytes, ImageVolumes: status.Instance.ImageVolumes,
 		LeaseId: status.LeaseID, AwakeUntil: FromTime(status.AwakeUntil), Task: fromTask(status.Task),
+		Calls: fromCalls(status.Calls),
 	}
 }
 
@@ -83,6 +84,7 @@ func ToStatus(message *pb.WorkloadStatus) model.WorkloadStatus {
 		Health: Name[model.Health](message.GetHealth(), "HEALTH_"),
 		Action: message.GetAction(), Blocked: message.GetBlocked(), Reason: model.Reason(message.GetReason()), Detail: message.GetDetail(),
 		Operation: message.GetOperationId(), LeaseID: message.GetLeaseId(), AwakeUntil: ToTime(message.GetAwakeUntil()), Task: toTask(message.GetTask()),
+		Calls: toCalls(message.GetCalls()),
 		Instance: model.Instance{
 			RuntimeID: message.GetRuntimeId(), WorkloadID: message.GetWorkloadId(), Generation: message.GetInstanceGeneration(),
 			RawState: message.GetRawState(), ExitCode: int(message.GetExitCode()), StartedAt: ToTime(message.GetStartedAt()), ImageDigest: message.GetImageDigest(),
@@ -100,21 +102,41 @@ func fromTask(task *model.TaskStatus) *pb.TaskStatus {
 	if task == nil {
 		return nil
 	}
-	message := &pb.TaskStatus{NextAt: FromTime(task.NextAt), MissedAt: FromTime(task.MissedAt)}
-	if last := task.Last; !last.WantedAt.IsZero() {
-		message.Last = &pb.TaskRun{WantedAt: FromTime(last.WantedAt), StartedAt: FromTime(last.StartedAt), FinishedAt: FromTime(last.FinishedAt), Problem: last.Problem}
+	return &pb.TaskStatus{NextAt: FromTime(task.NextAt), MissedAt: FromTime(task.MissedAt), Last: fromRun(task.Last)}
+}
+
+func fromRun(run model.TaskRun) *pb.TaskRun {
+	if run.WantedAt.IsZero() {
+		return nil
 	}
-	return message
+	return &pb.TaskRun{WantedAt: FromTime(run.WantedAt), StartedAt: FromTime(run.StartedAt), FinishedAt: FromTime(run.FinishedAt), Problem: run.Problem}
+}
+
+func toRun(message *pb.TaskRun) model.TaskRun {
+	return model.TaskRun{WantedAt: ToTime(message.GetWantedAt()), StartedAt: ToTime(message.GetStartedAt()), FinishedAt: ToTime(message.GetFinishedAt()), Problem: message.GetProblem()}
+}
+
+func fromCalls(calls []model.CallStatus) (messages []*pb.CallStatus) {
+	for _, call := range calls {
+		messages = append(messages, &pb.CallStatus{Path: call.Path, Schedule: call.Schedule, NextAt: FromTime(call.NextAt), MissedAt: FromTime(call.MissedAt), Last: fromRun(call.Last)})
+	}
+	return messages
+}
+
+func toCalls(messages []*pb.CallStatus) (calls []model.CallStatus) {
+	for _, message := range messages {
+		calls = append(calls, model.CallStatus{
+			Path: message.GetPath(), Schedule: message.GetSchedule(), NextAt: ToTime(message.GetNextAt()), MissedAt: ToTime(message.GetMissedAt()), Last: toRun(message.GetLast()),
+		})
+	}
+	return calls
 }
 
 func toTask(message *pb.TaskStatus) *model.TaskStatus {
 	if message == nil {
 		return nil
 	}
-	last := message.GetLast()
-	return &model.TaskStatus{NextAt: ToTime(message.GetNextAt()), MissedAt: ToTime(message.GetMissedAt()), Last: model.TaskRun{
-		WantedAt: ToTime(last.GetWantedAt()), StartedAt: ToTime(last.GetStartedAt()), FinishedAt: ToTime(last.GetFinishedAt()), Problem: last.GetProblem(),
-	}}
+	return &model.TaskStatus{NextAt: ToTime(message.GetNextAt()), MissedAt: ToTime(message.GetMissedAt()), Last: toRun(message.GetLast())}
 }
 
 // FromBuildLimits returns the message for the limits of a build.

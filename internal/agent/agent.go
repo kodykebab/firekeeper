@@ -67,6 +67,7 @@ type Agent struct {
 	routes     *routes
 	links      *links
 	backups    *backups
+	calls      *calls
 	// building holds a token while a build runs.
 	building chan struct{}
 	// connectNow gets a value when the controller moved or the host resumed, so the next session does not wait.
@@ -223,6 +224,7 @@ func Run(ctx context.Context, options Options) error {
 	agent.observer = observe.New(observe.Options{
 		Authority: authority.ID, Runtimes: options.Observed, Domains: options.Domains, Managed: agent.managed, Log: options.Log, Changed: agent.publish,
 	})
+	agent.calls = newCalls(database, agent.engine.Dial, options.Log, agent.publish)
 	// SetController can replace the file while the agent runs.
 	controllerKey := func() (identity.PublicKey, error) {
 		controller, err := remote.Load(filepath.Join(options.Directory, controllerFile))
@@ -274,6 +276,7 @@ func (a *Agent) run(ctx context.Context, watchHost func(context.Context, logind.
 	workers.Go(func() { a.routes.serve(ctx) })
 	workers.Go(func() { a.links.run(ctx) })
 	workers.Go(func() { a.backups.run(ctx) })
+	workers.Go(func() { a.calls.run(ctx) })
 	if watchHost != nil {
 		workers.Go(func() { watchHost(ctx, &power{Agent: a}) })
 	}

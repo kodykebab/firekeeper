@@ -108,6 +108,21 @@ message WorkloadStatus {
   google.protobuf.Timestamp awake_until = 22;
   // Set only for a task.
   TaskStatus task = 23;
+  // One entry for each call of the workload.
+  repeated CallStatus calls = 24;
+}
+
+// CallStatus describes the requests that the agent sends to one path at set times.
+message CallStatus {
+  string path = 1;
+  // A cron expression in the local time of the node.
+  string schedule = 2;
+  // Not set while the workload is stopped.
+  google.protobuf.Timestamp next_at = 3;
+  // The last time of the schedule without a call.
+  google.protobuf.Timestamp missed_at = 4;
+  // The last call that ended.
+  TaskRun last = 5;
 }
 
 message TaskStatus {

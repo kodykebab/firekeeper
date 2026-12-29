@@ -112,6 +112,7 @@ fk deploy tools/functions ./functions --memory 128Mi --host tools.local
 - A mistake in the syntax fails the build. An error in a call gives the status 500, and `fk logs tools/functions` shows the reason.
 - All functions of the directory share the memory limit and the [variables](manifest.md#variables).
 - Everybody who reaches the address can call a function. Check a secret in the function before you make it [public](routes.md).
+- `calls` in the manifest [starts a function at set times](tasks.md#call-an-app-that-already-runs).
 - The node needs a 64-bit processor.
 
 `fk deploy` finds out by itself that a directory has functions when it has such files, no Dockerfile and no start command. `--functions` says so explicitly. In a manifest, use `build: { functions: true }`, also together with `github`.

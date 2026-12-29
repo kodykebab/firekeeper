@@ -22,6 +22,7 @@ import (
 const (
 	minimumIdle        = 10 * time.Second
 	defaultTaskTimeout = time.Hour
+	defaultCallTimeout = 5 * time.Minute
 )
 
 var (
@@ -194,6 +195,16 @@ func (w workload) intent(d document) (model.Intent, error) {
 			return intent, errors.New("a route to an existing container needs container.lan: true, because Firekeeper cannot keep this container away from your local network")
 		}
 		intent.Route = &route
+	}
+	for _, entry := range w.Calls {
+		result := model.Call{Path: entry.Path, Port: entry.Port, Schedule: entry.Schedule, Timeout: model.Duration(cmp.Or(time.Duration(entry.Timeout), defaultCallTimeout))}
+		if result.Port == 0 && intent.Route != nil {
+			result.Port = intent.Route.Port
+		}
+		intent.Calls = append(intent.Calls, result)
+	}
+	if problem := intent.CallProblem(); problem != "" {
+		return intent, errors.New("calls: " + problem)
 	}
 	if w.Task != nil {
 		intent.Task = &model.Task{Schedule: w.Task.Schedule, Timeout: model.Duration(cmp.Or(time.Duration(w.Task.Timeout), defaultTaskTimeout))}

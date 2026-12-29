@@ -123,7 +123,14 @@ export function clusterIn(condition: Condition): FakeController {
   };
   const reports = {
     ...database, id: "w-reports", name: "reports", image: "ghcr.io/example/reports:2.0", summary: stale ? Summary.UNKNOWN : Summary.ASLEEP,
-    status: { ...database.status, state: ObservedState.PAUSED }, freezeAfter: { seconds: 600n, nanos: 0 }, stopAfter: { seconds: 86_400n, nanos: 0 },
+    status: {
+      ...database.status, state: ObservedState.PAUSED,
+      calls: [
+        { path: "/reports/daily", schedule: "30 3 * * *", nextAt: ago(-9 * 60 * minute), last: { wantedAt: ago(15 * 60 * minute), finishedAt: ago(15 * 60 * minute), problem: blocked ? "it answered with status 500" : "" } },
+        { path: "/cache/refresh", schedule: "*/15 8-18 * * 1-5", nextAt: ago(-14 * minute), missedAt: blocked ? ago(39 * 60 * minute) : undefined },
+      ],
+    },
+    freezeAfter: { seconds: 600n, nanos: 0 }, stopAfter: { seconds: 86_400n, nanos: 0 },
   };
   const deployed = { workloadId: "w-shop", stack: "notes", workload: "shop", node: "arch", actor: "laptop", state: DeployState.SUCCEEDED };
   const versions = [

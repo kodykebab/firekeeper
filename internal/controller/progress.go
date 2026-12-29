@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"reflect"
+	"slices"
 	"time"
 
 	"github.com/kodykebab/firekeeper/internal/controller/store"
@@ -77,6 +78,9 @@ func (s *agentSession) observe(tx *store.Tx, workload store.Workload, status mod
 	if err := addTaskEvents(tx, event, workload.Status.Task, status.Task); err != nil {
 		return err
 	}
+	if err := addCallEvents(tx, event, workload.Status.Calls, status.Calls); err != nil {
+		return err
+	}
 	if status.ObservedGeneration != intent.Generation {
 		return nil
 	}
@@ -116,6 +120,37 @@ func addTaskEvents(tx *store.Tx, event store.Event, before, now *model.TaskStatu
 	event.Kind, event.Severity = "task.missed", store.SeverityWarning
 	event.Message = "a run did not happen, because the node was off or the run before was not over"
 	return tx.AddEvent(event)
+}
+
+// addCallEvents notes when a call begins to fail and when it works again. A call can happen each minute, so the log does not
+// get every result.
+func addCallEvents(tx *store.Tx, event store.Event, before, now []model.CallStatus) error {
+	for _, call := range now {
+		var old model.CallStatus
+		if index := slices.IndexFunc(before, func(other model.CallStatus) bool { return other.Path == call.Path && other.Schedule == call.Schedule }); index >= 0 {
+			old = before[index]
+		}
+		var events []store.Event
+		add := func(kind string, severity store.Severity, message string) {
+			event.Kind, event.Severity, event.Message = kind, severity, message
+			events = append(events, event)
+		}
+		switch failed, failedBefore := call.Last.Problem != "", old.Last.Problem != ""; {
+		case failed && !failedBefore:
+			add("call.failed", store.SeverityError, "the call of "+call.Path+" failed: "+call.Last.Problem)
+		case failedBefore && !failed:
+			add("call.succeeded", store.SeverityInfo, "the call of "+call.Path+" works again")
+		}
+		if !call.MissedAt.IsZero() && !call.MissedAt.Equal(old.MissedAt) {
+			add("call.missed", store.SeverityWarning, "a call of "+call.Path+" did not happen, because the node was off or the call before was not over")
+		}
+		for _, event := range events {
+			if err := tx.AddEvent(event); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func moveJob(tx *store.Tx, event store.Event, status model.WorkloadStatus) error {

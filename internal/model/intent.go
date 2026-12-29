@@ -66,6 +66,8 @@ type Intent struct {
 	Route     *Route   `json:"route,omitempty"`
 	// Task is set for a container that ends by itself.
 	Task *Task `json:"task,omitempty"`
+	// Calls are the requests that the agent sends to the workload at set times.
+	Calls []Call `json:"calls,omitempty"`
 
 	// Replaces is the ID of the existing container whose place this one took. Both have the same data, so the new one must
 	// not run while the old one does.
@@ -237,8 +239,8 @@ func (i Intent) Isolated() bool {
 
 // TaskProblem returns why the workload cannot be a task, or "".
 func (i Intent) TaskProblem() string {
-	if i.IsVM() || i.TakesOver() || len(i.Container.Ports) > 0 || i.Health != nil || i.FreezeAfter != 0 || i.Route != nil || i.SSH != nil {
-		return "a task is a container without ports, health, idle, route and ssh"
+	if i.IsVM() || i.TakesOver() || len(i.Container.Ports) > 0 || i.Health != nil || i.FreezeAfter != 0 || i.Route != nil || len(i.Calls) > 0 || i.SSH != nil {
+		return "a task is a container without ports, health, idle, route, calls and ssh"
 	}
 	return i.Task.Problem()
 }
@@ -313,6 +315,9 @@ func (i Intent) Validate() error {
 		if problem := i.TaskProblem(); problem != "" {
 			return fmt.Errorf("workload %s: %s", i.WorkloadID, problem)
 		}
+	}
+	if problem := i.CallProblem(); problem != "" {
+		return fmt.Errorf("workload %s: %s", i.WorkloadID, problem)
 	}
 	if i.Route != nil && i.Route.Problem() != "" {
 		return fmt.Errorf("workload %s: %s", i.WorkloadID, i.Route.Problem())

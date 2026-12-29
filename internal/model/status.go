@@ -22,6 +22,8 @@ type WorkloadStatus struct {
 	SampledAt time.Time `json:"sampled_at"`
 	// Task is nil for a workload that runs all the time.
 	Task *TaskStatus `json:"task,omitempty"`
+	// Calls has one entry for each call of the intent.
+	Calls []CallStatus `json:"calls,omitempty"`
 	// FailedID is the container of a new version that failed while the old one stays. Only the agent uses it.
 	FailedID string `json:"-"`
 	// Stopping means that the running instance got a stop request, so a new connection must wait. Only the agent uses it.

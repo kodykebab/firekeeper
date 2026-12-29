@@ -84,18 +84,31 @@ func (r Record) runProblem(intent model.Intent, instance model.Instance) string 
 	return ""
 }
 
+// Due returns the first time of the schedule since the last check, and the first one that is not too late. Both are zero
+// when nothing is due.
+func Due(schedule string, checkedAt, now time.Time) (first, wanted time.Time) {
+	first = model.NextTime(schedule, checkedAt)
+	if first.IsZero() || first.After(now) {
+		return time.Time{}, time.Time{}
+	}
+	oldest := now.Add(-TaskLateness)
+	if checkedAt.After(oldest) {
+		oldest = checkedAt
+	}
+	if wanted = model.NextTime(schedule, oldest); wanted.After(now) {
+		wanted = time.Time{}
+	}
+	return first, wanted
+}
+
 func (r Record) wantRun(intent model.Intent, now time.Time) Record {
-	var wanted time.Time
-	if next := intent.Task.Next(r.Task.CheckedAt); !next.IsZero() && !next.After(now) {
-		oldest := now.Add(-TaskLateness)
-		if r.Task.CheckedAt.After(oldest) {
-			oldest = r.Task.CheckedAt
-		}
-		wanted, r.Task.CheckedAt = intent.Task.Next(oldest), now
-		if late := wanted.IsZero() || wanted.After(now); late || !r.Task.WantedAt.IsZero() {
+	first, wanted := Due(intent.Task.Schedule, r.Task.CheckedAt, now)
+	if !first.IsZero() {
+		r.Task.CheckedAt = now
+		if wanted.IsZero() || !r.Task.WantedAt.IsZero() {
 			wanted = time.Time{}
 			if intent.Desired == model.DesiredRunning {
-				r.Task.MissedAt = next
+				r.Task.MissedAt = first
 			}
 		}
 	}

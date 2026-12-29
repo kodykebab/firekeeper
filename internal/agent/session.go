@@ -197,6 +197,7 @@ func (s *session) accept(ctx context.Context, message *pb.NodeIntent) error {
 	switch {
 	case err == nil:
 		s.engine.Wake()
+		s.calls.wake() // before the host can sleep, because its clock needs the time of the next call
 	case errors.Is(err, store.ErrOldEpoch), ctx.Err() != nil:
 		return err
 	default:
@@ -239,6 +240,7 @@ func (s *session) report(ctx context.Context) error {
 	var age time.Duration
 	for _, status := range statuses {
 		age = max(age, model.Age(status.SampledAt))
+		status.Calls = s.calls.of(status.WorkloadID)
 		message.Workloads = append(message.Workloads, wire.FromStatus(status))
 	}
 	message.SampleAge = durationpb.New(age)

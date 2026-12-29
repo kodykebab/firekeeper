@@ -16,12 +16,15 @@ type Task struct {
 }
 
 // Next returns the first time of the schedule after the given one, or zero.
-func (t Task) Next(after time.Time) time.Time {
-	schedule, err := cron.ParseStandard(t.Schedule)
-	if t.Schedule == "" || err != nil {
+func (t Task) Next(after time.Time) time.Time { return NextTime(t.Schedule, after) }
+
+// NextTime returns the first time of a cron expression after the given one, or zero.
+func NextTime(schedule string, after time.Time) time.Time {
+	parsed, err := cron.ParseStandard(schedule)
+	if schedule == "" || err != nil {
 		return time.Time{}
 	}
-	return schedule.Next(after.Local())
+	return parsed.Next(after.Local())
 }
 
 // Problem returns what is wrong with the task, or "".
@@ -32,11 +35,15 @@ func (t Task) Problem() string {
 	case t.Schedule == "":
 		return ""
 	}
+	return scheduleProblem(t.Schedule)
+}
+
+func scheduleProblem(schedule string) string {
 	// An interval has no fixed times, so nobody could say whether a run was missed.
-	if _, err := cron.ParseStandard(t.Schedule); err != nil || strings.HasPrefix(t.Schedule, "@every") || strings.Contains(t.Schedule, "TZ=") {
+	if _, err := cron.ParseStandard(schedule); err != nil || strings.HasPrefix(schedule, "@every") || strings.Contains(schedule, "TZ=") {
 		return "the schedule must be a cron expression with five fields, such as \"30 3 * * *\" for each day at 3:30"
 	}
-	if t.Next(time.Now()).IsZero() {
+	if NextTime(schedule, time.Now()).IsZero() {
 		return "the schedule names a day that does not exist"
 	}
 	return ""

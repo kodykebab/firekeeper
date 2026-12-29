@@ -54,7 +54,7 @@ The page of the node in the web UI has the same actions.
 
 `fk node show attic` lists the reasons. These things keep a host awake:
 
-- An app that runs, a build, a backup, a restore, or a backup in the next 10 minutes
+- An app that runs, a build, a backup, a restore, or a backup, a [task or a call](tasks.md) in the next 10 minutes
 - An open `fk forward`, `fk ssh`, `fk shell` or `fk logs -f`
 - A person who is logged in, or a program that asked the system not to sleep
 - `fk node hold`, and a problem of the node
@@ -64,7 +64,7 @@ The page of the node in the web UI has the same actions.
 
 - A visit to one of its apps. The router sends the packet itself, so this also works without the controller. After 3 seconds the browser shows a page that says so, and then opens the app by itself. A program that calls the app waits for up to 90 seconds instead.
 - A change of its apps, `fk deploy`, `fk forward`, `fk ssh`, `fk shell`, `fk keep-awake` and `fk upgrade`
-- The next backup, through the clock of the host
+- The next backup, task or call, through the clock of the host
 - `fk node wake attic`, also when you suspended the host yourself
 
 A [public app](routes.md#open-an-app-to-the-internet) gets visits from strangers and bots. Each one can wake the host.

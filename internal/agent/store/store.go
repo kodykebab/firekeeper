@@ -99,6 +99,14 @@ CREATE TABLE bases (
 	name TEXT PRIMARY KEY,
 	sha256 TEXT NOT NULL
 ) STRICT;
+`, `
+CREATE TABLE calls (
+	workload_id TEXT NOT NULL REFERENCES intents ON DELETE CASCADE,
+	path TEXT NOT NULL,
+	schedule TEXT NOT NULL,
+	record TEXT NOT NULL,
+	PRIMARY KEY (workload_id, path, schedule)
+) STRICT;
 `}
 
 // ErrConflict means that the controller and the agent disagree about history.

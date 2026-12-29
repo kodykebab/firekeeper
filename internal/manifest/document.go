@@ -42,6 +42,7 @@ type workload struct {
 	Idle        *idle             `yaml:"idle,omitempty"`
 	Route       *route            `yaml:"route,omitempty"`
 	Task        *task             `yaml:"task,omitempty"`
+	Calls       []call            `yaml:"calls,omitempty"`
 	State       string            `yaml:"state,omitempty"`
 	StopTimeout duration          `yaml:"stop_timeout,omitempty"`
 	Backup      *workloadBackup   `yaml:"backup,omitempty"`
@@ -54,6 +55,13 @@ type idle struct {
 
 type task struct {
 	Schedule string   `yaml:"schedule,omitempty"`
+	Timeout  duration `yaml:"timeout,omitempty"`
+}
+
+type call struct {
+	Path     string   `yaml:"path"`
+	Schedule string   `yaml:"schedule"`
+	Port     uint16   `yaml:"port,omitempty"`
 	Timeout  duration `yaml:"timeout,omitempty"`
 }
 

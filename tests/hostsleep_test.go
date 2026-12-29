@@ -3,6 +3,7 @@ package tests
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
@@ -181,7 +182,8 @@ func TestHostSleep(t *testing.T) {
 	run("between 1s and", "node", "sleep-after", "attic", "10ms")
 
 	// Each of these keeps the host awake.
-	if _, err := c.apply(c.admin, manifestOf("notes", "attic", "web:1")+"    idle: { freeze_after: 10s }\n"); err != nil {
+	call := time.Now().Add(3 * time.Hour).Truncate(time.Minute)
+	if _, err := c.apply(c.admin, manifestOf("notes", "attic", "web:1")+fmt.Sprintf("    idle: { freeze_after: 10s }\n    calls: [{ path: /, port: 80, schedule: \"%d %d * * *\" }]\n", call.Minute(), call.Hour())); err != nil {
 		t.Fatal(err)
 	}
 	c.waitForSummary("notes", pb.Summary_SUMMARY_RUNNING)
@@ -202,6 +204,11 @@ func TestHostSleep(t *testing.T) {
 	}
 	c.attic.set(func() { c.attic.obstacles = nil })
 	c.waitForNode("attic", pb.Connectivity_CONNECTIVITY_SLEEPING)
+	c.attic.set(func() {
+		if !c.attic.wakeAt.Equal(call) {
+			t.Errorf("the clock wakes the host at %s, and the next call is at %s", c.attic.wakeAt, call)
+		}
+	})
 
 	// A new controller remembers the sleep, and nothing wakes the host without a need.
 	packets := c.lan.sent()

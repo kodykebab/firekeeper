@@ -63,6 +63,13 @@ func exportWorkload(entry Workload) workload {
 	if intent.Task != nil {
 		result.Task = &task{Schedule: intent.Task.Schedule, Timeout: duration(intent.Task.Timeout)}
 	}
+	for _, entry := range intent.Calls {
+		exported := call{Path: entry.Path, Schedule: entry.Schedule, Port: entry.Port, Timeout: duration(entry.Timeout)}
+		if intent.Route != nil && intent.Route.Port == entry.Port {
+			exported.Port = 0
+		}
+		result.Calls = append(result.Calls, exported)
+	}
 	if intent.SSH != nil {
 		result.SSH = &ssh{User: intent.SSH.User, Port: intent.SSH.Port}
 	}

@@ -3,13 +3,13 @@ import { lazy, Suspense, useState } from "react";
 import { durationFromMs, durationMs, timestampDate } from "@bufbuild/protobuf/wkt";
 import { Link, useParams } from "react-router";
 
-import { DesiredState, Health, ObservedState, Summary, type Workload, WorkloadKind } from "../gen/firekeeper/v1/common_pb";
+import { type CallStatus, DesiredState, Health, ObservedState, Summary, type Workload, WorkloadKind } from "../gen/firekeeper/v1/common_pb";
 import { change, deadline, deploys, events, ifAllowed, workloads } from "../api";
 import { Loaded, Notice, Text, useLive, useNow } from "../live";
 import { Metrics } from "../metrics";
 import { type Panel, Panels } from "../panels";
-import { Command, Confirm, Facts, RouteLink, Screen, Section, useAction } from "../parts";
-import { logsExplain, WorkloadState } from "../status";
+import { Command, Confirm, Facts, RouteLink, Rows, Screen, Section, useAction } from "../parts";
+import { logsExplain, State, WorkloadState } from "../status";
 import { bytes, forButtons, localTime, sentence, short, word } from "../words";
 import { EventRows } from "./activity";
 import { Deployments } from "./deploys";
@@ -67,6 +67,7 @@ function panelsOf({ workload, configuration, events, deploys, commit, switchWarn
       content: (
         <>
           <MainFacts workload={workload} />
+          <Calls calls={workload.status?.calls ?? []} />
           <Section title="Events">
             <EventRows events={events} empty="Nothing happened to this workload yet." />
           </Section>
@@ -95,6 +96,27 @@ function panelsOf({ workload, configuration, events, deploys, commit, switchWarn
       ),
     },
   ];
+}
+
+/** The requests that the node sends to the workload at set times. */
+function Calls({ calls }: { calls: CallStatus[] }) {
+  if (calls.length === 0) return null;
+  return (
+    <Section title="Calls">
+      <Rows
+        label="Calls"
+        rows={calls}
+        id={(call) => `${call.schedule} ${call.path}`}
+        empty=""
+        columns={[
+          { title: "Path", cell: (call) => <><code>{call.path}</code><span className="state__detail">{call.schedule}</span></> },
+          { title: "Next call", cell: (call) => (call.nextAt ? localTime(call.nextAt) : "None") },
+          { title: "Last call", cell: (call) => (call.last ? <State tone={call.last.problem ? "bad" : "good"} text={localTime(call.last.wantedAt)} detail={call.last.problem || "complete"} /> : "None yet") },
+          { title: "Missed call", cell: (call) => (call.missedAt ? localTime(call.missedAt) : "None") },
+        ]}
+      />
+    </Section>
+  );
 }
 
 function Connect({ workload }: { workload: Workload }) {
