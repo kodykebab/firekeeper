@@ -4,8 +4,12 @@ import { durationMs, timestampDate } from "@bufbuild/protobuf/wkt";
 /** Turns an enum name such as NOT_IN_MANIFEST into "Not in manifest". */
 export function word(names: Record<number, string>, value: number): string {
   const name = names[value] ?? "";
-  if (value === 0 || !name) return "-";
-  const text = name.toLowerCase().replaceAll("_", " ");
+  return value === 0 || !name ? "-" : phrase(name);
+}
+
+/** Turns a code such as CRASH_LOOP into "Crash loop". */
+export function phrase(code: string): string {
+  const text = code.toLowerCase().replaceAll("_", " ");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 

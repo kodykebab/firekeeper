@@ -7,7 +7,7 @@ import { deadline, events, jobs } from "../api";
 import { Loaded, useLive } from "../live";
 import { Rows, Screen, Section } from "../parts";
 import { JobStatus, State } from "../status";
-import { localTime } from "../words";
+import { localTime, phrase } from "../words";
 
 const firstPage = 25;
 
@@ -75,7 +75,7 @@ function JobRows({ jobs }: { jobs: Job[] }) {
       columns={[
         { title: "Time", cell: (job) => localTime(job.createdAt) },
         { title: "Job", cell: (job) => <>{job.kind} <Link to={`/workloads/${job.workloadId}`}>{job.stack}/{job.workload}</Link></> },
-        { title: "State", cell: (job) => <JobStatus state={job.state} reason={[job.reason, job.detail].filter(Boolean).join(": ")} /> },
+        { title: "State", cell: (job) => <JobStatus state={job.state} reason={[job.reason && phrase(job.reason), job.detail].filter(Boolean).join(": ")} /> },
         { title: "By", cell: (job) => job.actor },
       ]}
     />

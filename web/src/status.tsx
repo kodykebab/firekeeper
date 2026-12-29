@@ -16,7 +16,7 @@ import { Connectivity, ObservedState, Summary, type Workload } from "./gen/firek
 import type { Node } from "./gen/firekeeper/v1/node_pb";
 import { JobState } from "./gen/firekeeper/v1/workload_pb";
 import { useNow } from "./live";
-import { ageAt, localTime, word } from "./words";
+import { ageAt, localTime, phrase, word } from "./words";
 
 export type Tone = "good" | "warning" | "bad" | "active" | "quiet" | "asleep" | "unknown" | "info";
 
@@ -68,7 +68,7 @@ export function WorkloadState({ workload, receivedAt }: { workload: Workload; re
       ? `was ${word(ObservedState, workload.status.state).toLowerCase()} ${ageAt(workload.age, receivedAt, now)}`
       : "never seen";
   } else if (workload.status?.reason) {
-    detail = workload.status.reason;
+    detail = phrase(workload.status.reason);
   } else if (workload.secretChanged) {
     detail = "restart needed, a secret changed";
   }
@@ -94,7 +94,7 @@ export function NodeState({ node, receivedAt }: { node: Node; receivedAt: number
   if (!node.approved) return <State tone="warning" text="Waits for approval" />;
   const online = node.connectivity === Connectivity.ONLINE;
   if (!online && node.refusedMachine) return <State tone="bad" text="Refused" detail="another Tailscale machine" />;
-  if (online && !node.ready) return <State tone="warning" text="Online, not ready" detail={node.reasons.join(", ")} />;
+  if (online && !node.ready) return <State tone="warning" text="Online, not ready" detail={node.reasons.map(phrase).join(", ")} />;
   const heard = node.lastHeartbeatAge ? `heard ${ageAt(node.lastHeartbeatAge, receivedAt, now)}` : "not heard since the controller started";
   const detail = node.connectivity === Connectivity.SLEEPING ? `since ${localTime(node.announcedSleepAt)}` : heard;
   return <State tone={connectivityTones[node.connectivity]} text={word(Connectivity, node.connectivity)} detail={online ? undefined : detail} />;

@@ -8,7 +8,7 @@ import { expectUsable } from "./usable";
 const screens: { path: string; title: string; says: Record<Condition, string[]> }[] = [
   {
     path: "/", title: "Overview",
-    says: { fresh: ["Nothing needs you", "arch", "is full in about 12 days", "container.memory: 160Mi"], stale: ["Unreachable", "heard 47 min ago"], blocked: ["CRASH_LOOP", "Read the logs", "The image keeps data in /data", "Waits for approval", "Backups of notes"], empty: ["No nodes yet", "No stacks yet"] },
+    says: { fresh: ["Nothing needs you", "arch", "is full in about 12 days", "container.memory: 160Mi"], stale: ["Unreachable", "heard 47 min ago"], blocked: ["Crash loop", "Read the logs", "The image keeps data in /data", "Waits for approval", "Backups of notes"], empty: ["No nodes yet", "No stacks yet"] },
   },
   { path: "/nodes", title: "Nodes", says: { fresh: ["Online"], stale: ["Unreachable"], blocked: ["Online, not ready", "Waits for approval"], empty: ["No nodes yet"] } },
   {
@@ -16,14 +16,14 @@ const screens: { path: string; title: string; says: Record<Condition, string[]> 
     says: { fresh: ["Awake and asleep", "Memory used", "At most 90 min and 16.0 GiB"], stale: ["Unreachable", "was running 47 min ago"], blocked: ["Choose what to keep", "notes-db-password"], empty: ["arch does not exist"] },
   },
   { path: "/stacks", title: "Stacks", says: { fresh: ["Running"], stale: ["Unknown"], blocked: ["Blocked"], empty: ["No stacks yet"] } },
-  { path: "/stacks/notes", title: "notes", says: { fresh: ["Running", "Asleep", "nas.example.ts.net", "/srv/firekeeper/notes-db", "/srv/old/notes-db on attic"], stale: ["was running 47 min ago", "Moving from attic to arch"], blocked: ["CRASH_LOOP", "The move to attic failed"], empty: ["This stack has no workloads"] } },
+  { path: "/stacks/notes", title: "notes", says: { fresh: ["Running", "Asleep", "nas.example.ts.net", "/srv/firekeeper/notes-db", "/srv/old/notes-db on attic"], stale: ["was running 47 min ago", "Moving from attic to arch"], blocked: ["Crash loop", "The move to attic failed"], empty: ["This stack has no workloads"] } },
   {
     path: "/workloads/w-web", title: "notes/web",
     says: { fresh: ["Running", "notes.local", "nas.example.ts.net", "fk forward notes/web 8080"], stale: ["Unknown", "was running 47 min ago"], blocked: ["The container ended 5 times", "Read the logs", "The image keeps data in /data", "sudo firekeeper-agent-setup public 443"], empty: ["w-web does not exist"] },
   },
   {
     path: "/workloads/w-shop", title: "notes/shop",
-    says: { fresh: ["9f2c41d07be3", "Current version", "Roll back", "fk deploy notes/shop"], stale: ["was running 47 min ago"], blocked: ["This app has no version yet", "NOT_DEPLOYED"], empty: ["w-shop does not exist"] },
+    says: { fresh: ["9f2c41d07be3", "Current version", "Roll back", "fk deploy notes/shop"], stale: ["was running 47 min ago"], blocked: ["This app has no version yet", "Not deployed"], empty: ["w-shop does not exist"] },
   },
   { path: "/workloads/w-cleanup", title: "notes/cleanup", says: { fresh: ["Ready", "next run", "30 3 * * *"], stale: ["Unknown"], blocked: ["Failed", "it ran longer than 1h", "Missed run"], empty: ["w-cleanup does not exist"] } },
   { path: "/apps", title: "Apps", says: { fresh: ["Memos", "PostgreSQL", "512 MiB", "25.2.0 to 26.11.3", "friends, not checked"], stale: ["Memos"], blocked: ["The old version and its data are back", "answered with the status 404"], empty: ["The catalog is empty", "Nobody checks their apps"] } },
@@ -34,7 +34,7 @@ const screens: { path: string; title: string; says: Record<Condition, string[]> 
     says: { fresh: ["Protected", "1,204", "Backup on arch, complete since", "the apps started from the backup"], stale: ["Backup on arch, not complete yet"], blocked: ["connection refused", "The apps did not start from the newest backup", "The volumes still hold the old data"], empty: ["The stack notes does not exist"] },
   },
   { path: "/discovered", title: "Discovered", says: { fresh: ["immich", "Stop observing"], stale: ["was running 9 min ago"], blocked: ["Observe", "podman (alex) on arch did not answer"], empty: ["Nothing found"] } },
-  { path: "/activity", title: "Activity", says: { fresh: ["restart requested"], stale: ["NODE_OFFLINE"], blocked: ["CRASH_LOOP"], empty: ["No jobs match", "No events match"] } },
+  { path: "/activity", title: "Activity", says: { fresh: ["restart requested"], stale: ["Node offline"], blocked: ["Crash loop"], empty: ["No jobs match", "No events match"] } },
   { path: "/settings", title: "Settings", says: { fresh: ["laptop (this device)", "Viewer on stack notes", "Ntfy at ntfy.sh", "firekeeper.example.ts.net", "The tunnel is online", "In Cloudflare", "Shells are on", "fk prometheus DIRECTORY", "fk upgrade"], stale: ["None", "The certificate failed", "Cloudflare does not answer"], blocked: ["Waits for approval", "ntfy.sh refused the message", "Sign in to Tailscale", "The tunnel is offline", "A record with that host already exists"], empty: ["No secrets", "Nobody hears about a failure", "Shells are off", "fk tailnet connect", "in your own domain"] } },
 ];
 
