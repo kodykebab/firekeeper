@@ -118,12 +118,22 @@ func TestDeploy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if warning := list.Msg.GetSwitchWarning(); warning != "" {
+		t.Errorf("a switch with enough memory warns: %s", warning)
+	}
 	if deploys := list.Msg.GetDeploys(); len(deploys) != 2 || deploys[0].GetCurrent() || !deploys[1].GetCurrent() || deploys[1].GetActor() != "mac" {
 		t.Errorf("deploys %v", deploys)
 	}
 	target.ExpectedGeneration = c.workload("shop").GetGeneration()
 	_, err = c.admin.deploys().Rollback(t.Context(), connect.NewRequest(&pb.RollbackRequest{Change: change(), Target: target}))
 	wantCode(t, "no earlier image", err, connect.CodeInvalidArgument)
+	if _, err := c.apply(c.admin, strings.Replace(appManifest("arch"), "64Mi", "5Gi", 1)); err != nil {
+		t.Fatal(err)
+	}
+	list, err = c.admin.deploys().List(t.Context(), connect.NewRequest(&pb.DeployServiceListRequest{WorkloadId: id}))
+	if err != nil || !strings.Contains(list.Msg.GetSwitchWarning(), "can use 5120 MiB") {
+		t.Errorf("a switch without enough memory: %v, %v", list, err)
+	}
 	if violations := containers.Violations(); len(violations) > 0 {
 		t.Errorf("broken rules: %q", violations)
 	}

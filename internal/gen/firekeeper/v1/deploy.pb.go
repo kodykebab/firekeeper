@@ -483,7 +483,9 @@ type DeployServiceListResponse struct {
 	// The newest first.
 	Deploys []*Deploy `protobuf:"bytes,1,rep,name=deploys,proto3" json:"deploys,omitempty"`
 	// Absent for an app without a repository.
-	Commit        *Commit `protobuf:"bytes,2,opt,name=commit,proto3" json:"commit,omitempty"`
+	Commit *Commit `protobuf:"bytes,2,opt,name=commit,proto3" json:"commit,omitempty"`
+	// Says that the node has too little memory to run two versions during a switch, such as a rollback.
+	SwitchWarning string `protobuf:"bytes,3,opt,name=switch_warning,json=switchWarning,proto3" json:"switch_warning,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -530,6 +532,13 @@ func (x *DeployServiceListResponse) GetCommit() *Commit {
 		return x.Commit
 	}
 	return nil
+}
+
+func (x *DeployServiceListResponse) GetSwitchWarning() string {
+	if x != nil {
+		return x.SwitchWarning
+	}
+	return ""
 }
 
 // Commit is the newest commit that Firekeeper tried to deploy.
@@ -929,10 +938,11 @@ const file_firekeeper_v1_deploy_proto_rawDesc = "" +
 	"\x05image\x18\x02 \x01(\tR\x05image\";\n" +
 	"\x18DeployServiceListRequest\x12\x1f\n" +
 	"\vworkload_id\x18\x01 \x01(\tR\n" +
-	"workloadId\"{\n" +
+	"workloadId\"\xa2\x01\n" +
 	"\x19DeployServiceListResponse\x12/\n" +
 	"\adeploys\x18\x01 \x03(\v2\x15.firekeeper.v1.DeployR\adeploys\x12-\n" +
-	"\x06commit\x18\x02 \x01(\v2\x15.firekeeper.v1.CommitR\x06commit\"\xb5\x02\n" +
+	"\x06commit\x18\x02 \x01(\v2\x15.firekeeper.v1.CommitR\x06commit\x12%\n" +
+	"\x0eswitch_warning\x18\x03 \x01(\tR\rswitchWarning\"\xb5\x02\n" +
 	"\x06Commit\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +

@@ -292,8 +292,11 @@ func rollbackImage(tx *store.Tx, intent model.Intent, wanted string) (string, er
 func (s deployService) List(ctx context.Context, request *connect.Request[pb.DeployServiceListRequest]) (*connect.Response[pb.DeployServiceListResponse], error) {
 	response := &pb.DeployServiceListResponse{}
 	err := s.store.Read(ctx, func(tx *store.Tx) error {
-		workload, _, err := s.workload(ctx, tx, request.Msg.GetWorkloadId(), store.RoleViewer)
+		workload, node, err := s.workload(ctx, tx, request.Msg.GetWorkloadId(), store.RoleViewer)
 		if err != nil || workload.Intent.Container == nil || workload.Intent.Container.Build == nil {
+			return err
+		}
+		if response.SwitchWarning, err = s.switchWarning(ctx, tx, node, workload.Intent); err != nil {
 			return err
 		}
 		if response.Commit, err = s.commitView(tx, workload.Intent); err != nil {

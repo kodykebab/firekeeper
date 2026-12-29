@@ -26,7 +26,7 @@ export function WorkloadScreen() {
     const { workload, configuration } = await workloads.get({ id }, deadline());
     const history = await ifAllowed(events.list({ stack: workload!.stack, workload: workload!.name, page: { limit: 20 } }, deadline()));
     const versions = await deploys.list({ workloadId: id }, deadline());
-    return { workload: workload!, configuration, events: history?.events, deploys: versions.deploys, commit: versions.commit };
+    return { workload: workload!, configuration, events: history?.events, deploys: versions.deploys, commit: versions.commit, switchWarning: versions.switchWarning };
   }, id);
   const workload = live.data?.workload;
   return (
@@ -37,7 +37,7 @@ export function WorkloadScreen() {
             <Status workload={data.workload} receivedAt={live.receivedAt} refresh={live.refresh} />
             {data.workload.kind === WorkloadKind.CONTAINER && (
               <>
-                <Deploys workload={data.workload} deploys={data.deploys} commit={data.commit} refresh={live.refresh} />
+                <Deploys workload={data.workload} deploys={data.deploys} commit={data.commit} warning={data.switchWarning} refresh={live.refresh} />
                 <Section title="Logs">
                   <Logs workloadId={id} />
                 </Section>

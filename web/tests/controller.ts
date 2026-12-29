@@ -219,7 +219,7 @@ export function clusterIn(condition: Condition): FakeController {
       const workload = workloads.find((workload) => workload.id === id);
       return workload ? { workload, configuration: "container:\n  image: ghcr.io/example/notes:1.4\n  memory: 256Mi\n" } : missing(id);
     })
-    .on(DeployService.method.list, ({ workloadId }) => ({ deploys: workloadId === "w-shop" && !blocked ? versions : [] }))
+    .on(DeployService.method.list, ({ workloadId }) => ({ deploys: workloadId === "w-shop" && !blocked ? versions : [], switchWarning: "the old and the new version run together during the switch" }))
     .on(DeployService.method.rollback, ({ image }) => ({ jobIds: ["j-5"], image }))
     .on(WorkloadService.method.keepAwake, () => ({}))
     .on(WorkloadService.method.restart, () => ({ jobIds: ["j-4"] }))

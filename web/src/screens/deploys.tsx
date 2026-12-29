@@ -1,6 +1,7 @@
 import type { Commit, Deploy } from "../gen/firekeeper/v1/deploy_pb";
 import type { Workload } from "../gen/firekeeper/v1/common_pb";
 import { change, deadline, deploys as service } from "../api";
+import { Notice } from "../live";
 import { Command, Confirm, Rows, Section } from "../parts";
 import { localTime } from "../words";
 import { Repository } from "./repository";
@@ -10,7 +11,7 @@ import { targetOf } from "./workload";
 const version = (image: string) => image.split("@sha256:")[1]?.slice(0, 12) ?? image;
 
 /** The versions that Firekeeper built. A workload with a ready image has none. */
-export function Deploys({ workload, deploys, commit, refresh }: { workload: Workload; deploys: Deploy[]; commit?: Commit; refresh: () => void }) {
+export function Deploys({ workload, deploys, commit, warning, refresh }: { workload: Workload; deploys: Deploy[]; commit?: Commit; warning: string; refresh: () => void }) {
   if (deploys.length === 0 && workload.image && !commit) return null;
   const name = `${workload.stack}/${workload.name}`;
   return (
@@ -39,6 +40,7 @@ export function Deploys({ workload, deploys, commit, refresh }: { workload: Work
                   done={refresh}
                 >
                   <p>The workload runs the version of {localTime(deploy.at)} again. Its configuration and its data stay as they are now.</p>
+                  {warning && <Notice kind="warning" title="Warning" text={warning} />}
                 </Confirm>
               ),
           },

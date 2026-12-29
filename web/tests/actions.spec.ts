@@ -60,6 +60,7 @@ test("a rollback names the version that the user chose", async ({ page }) => {
   await page.goto("/workloads/w-shop");
   await page.getByRole("button", { name: "Roll back" }).click();
   await expect(page.getByRole("heading", { name: "Roll notes/shop back to 51ab7e90c2d4?" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("run together during the switch")).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Roll back" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   const [request] = controller.sent("Rollback");

@@ -174,6 +174,13 @@ func rollbackCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			deploys, err := read(command.Context(), c.deploys.List, &pb.DeployServiceListRequest{WorkloadId: workload.GetId()})
+			if err != nil {
+				return err
+			}
+			if warning := deploys.GetSwitchWarning(); warning != "" {
+				fmt.Fprintln(os.Stderr, "warning:", warning)
+			}
 			response, err := change(command.Context(), c, c.deploys.Rollback, &pb.RollbackRequest{Target: targets([]*pb.Workload{workload})[0], Image: image})
 			if err != nil {
 				return err
