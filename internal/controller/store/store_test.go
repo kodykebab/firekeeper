@@ -200,3 +200,22 @@ func TestTrimKeepsUnfinishedJobs(t *testing.T) {
 		return nil
 	})
 }
+
+func TestTrimKeepsTheSleepOfANode(t *testing.T) {
+	store, _ := newStore(t)
+	fellAsleep := time.Now().Add(-100 * 24 * time.Hour)
+	write(t, store, func(tx *Tx) error {
+		tx.now = fellAsleep
+		return errors.Join(tx.AddEvent(Event{Kind: "node.connected", Node: "attic"}), tx.AddEvent(Event{Kind: "node.sleep", Node: "attic"}),
+			tx.AddEvent(Event{Kind: "node.sleep", Node: "arch"}), tx.AddEvent(Event{Kind: "node.connected", Node: "arch"}))
+	})
+	write(t, store, func(tx *Tx) error { return tx.Trim() })
+	write(t, store, func(tx *Tx) error {
+		attic, err := tx.AnnouncedSleep("attic")
+		arch, archErr := tx.AnnouncedSleep("arch")
+		if milliseconds(attic) != milliseconds(fellAsleep) || !arch.IsZero() {
+			t.Errorf("attic sleeps since %s, and arch since %s", attic, arch)
+		}
+		return errors.Join(err, archErr)
+	})
+}

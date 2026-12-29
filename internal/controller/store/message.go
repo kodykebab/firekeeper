@@ -154,12 +154,14 @@ func (t *Tx) SaveDelivery(message WaitingMessage, problem string) error {
 	return t.exec(nil, "UPDATE channels SET problem = '', sent_at = ? WHERE name = ?", milliseconds(t.now), message.Channel)
 }
 
+// sleepKinds are the events that say whether a node sleeps.
+const sleepKinds = "('node.sleep', 'node.connected', 'node.wake_failed')"
+
 // AnnouncedSleep returns when a node said that it goes to sleep, or zero when something else happened since.
 func (t *Tx) AnnouncedSleep(node string) (time.Time, error) {
 	var kind string
 	var at int64
-	err := t.tx.QueryRow(`SELECT kind, time FROM events WHERE node = ? AND kind IN ('node.sleep', 'node.connected', 'node.wake_failed')
-		ORDER BY id DESC LIMIT 1`, node).Scan(&kind, &at)
+	err := t.tx.QueryRow("SELECT kind, time FROM events WHERE node = ? AND kind IN "+sleepKinds+" ORDER BY id DESC LIMIT 1", node).Scan(&kind, &at)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && kind != "node.sleep" {
 		return time.Time{}, nil
 	}

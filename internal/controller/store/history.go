@@ -198,7 +198,7 @@ const (
 	historyRows = 50_000
 )
 
-// Trim deletes old history. It never deletes an unfinished job.
+// Trim deletes old history. It never deletes an unfinished job, or the last news about the sleep of a node.
 func (t *Tx) Trim() error {
 	oldest := milliseconds(t.now.Add(-historyAge))
 	for _, step := range []struct {
@@ -207,7 +207,8 @@ func (t *Tx) Trim() error {
 	}{
 		{"DELETE FROM backup_requests WHERE finished_at BETWEEN 1 AND ?", []any{oldest}},
 		{"DELETE FROM messages WHERE created_at < ?", []any{milliseconds(t.now.Add(-messageAge))}},
-		{"DELETE FROM events WHERE time < ? OR id <= (SELECT max(id) FROM events) - ?", []any{oldest, historyRows}},
+		{`DELETE FROM events WHERE (time < ? OR id <= (SELECT max(id) FROM events) - ?)
+			AND id NOT IN (SELECT max(id) FROM events WHERE kind IN ` + sleepKinds + ` GROUP BY node)`, []any{oldest, historyRows}},
 		{"DELETE FROM jobs WHERE finished_at > 0 AND (finished_at < ? OR sequence <= (SELECT max(sequence) FROM jobs) - ?)", []any{oldest, historyRows}},
 		{"DELETE FROM requests WHERE created_at < ?", []any{milliseconds(t.now.Add(-requestAge))}},
 		{"DELETE FROM invites WHERE expires_at < ?", []any{oldest}},

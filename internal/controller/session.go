@@ -319,9 +319,10 @@ func (s *agentSession) handle(ctx context.Context, message *pb.SessionRequest) e
 	case *pb.SessionRequest_Metrics:
 		return s.takeMetrics(content.Metrics)
 	case *pb.SessionRequest_SleepAnnounced:
+		// A restarted controller finds the sleep in the activity log, so nobody sees it before it is saved.
+		s.nodeEvent(ctx, s.node.ID, store.Event{Kind: "node.sleep", Message: "the host announced sleep"})
 		s.fleet.announceSleep(s.live)
 		s.metrics.Announce(s.node.ID, time.Now())
-		s.nodeEvent(ctx, s.node.ID, store.Event{Kind: "node.sleep", Message: "the host announced sleep"})
 	case *pb.SessionRequest_SuspendFailed:
 		s.fleet.suspendFailed(s.live, content.SuspendFailed.GetError())
 	case *pb.SessionRequest_SavedIntents:
