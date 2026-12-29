@@ -104,6 +104,9 @@ function OldCopies({ workloads }: { workloads: Workload[] }) {
   );
 }
 
+/** The start of a digest is enough to tell two images apart. */
+const shortDigest = (image: string) => image.replace(/(@sha256:[0-9a-f]{12})[0-9a-f]+$/, "$1");
+
 type Action = "Start" | "Stop" | "Restart" | "Retry";
 
 const calls = { Start: workloads.start, Stop: workloads.stop, Restart: workloads.restart, Retry: workloads.retry };
@@ -157,7 +160,7 @@ function WorkloadList({ list, receivedAt, refresh }: { list: Workload[]; receive
           { title: "State", cell: (workload) => <WorkloadState workload={workload} receivedAt={receivedAt} /> },
           { title: "Wanted", cell: (workload) => (workload.desired === DesiredState.STOPPED ? "Stopped" : "Running") },
           { title: "Address", cell: ({ url, publicUrl }) => (publicUrl || url) && <RouteLink url={publicUrl || url} /> },
-          { title: "Image", cell: (workload) => (workload.image ? <code>{workload.image}</code> : "VM") },
+          { title: "Image", cell: (workload) => (workload.image ? <code title={workload.image}>{shortDigest(workload.image)}</code> : "VM") },
         ]}
       />
       {asked && (
