@@ -2,7 +2,7 @@
 
 Firekeeper runs containers and VMs on your own machines. You describe a stack in a file, and Firekeeper keeps the stack in that state. It continues when the controller is offline, and it never shows an old state as if it were current.
 
-v0.3.0 is the first release. Try it first on machines that you can set up again.
+Firekeeper is young. Try it first on machines that you can set up again.
 
 ## Parts
 
