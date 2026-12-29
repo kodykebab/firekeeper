@@ -47,7 +47,7 @@ type Configuration struct {
 	// LANAddress is the address for ports with `bind: lan`. The default is the address of the main route.
 	LANAddress string `yaml:"lan_address,omitempty"`
 	// Listen holds the private addresses for `fk ssh` and `fk forward`. The default is port 7444 of the LAN address and
-	// of the address in the tailnet.
+	// of the addresses in the networks of Tailscale and NetBird.
 	Listen []string `yaml:"listen,omitempty"`
 	// Volumes is the directory for volumes that the agent creates. The user of the agent must own it.
 	Volumes string `yaml:"volumes,omitempty"`
@@ -119,8 +119,8 @@ func (c Configuration) NetworkCard() (model.NetworkCard, error) {
 	return wake.Card(address)
 }
 
-// ListenAddresses returns the addresses for tunnels, in the LAN and in the tailnet. An error about one of them does not
-// remove the other one.
+// ListenAddresses returns the addresses for tunnels, in the LAN and in the networks of Tailscale and NetBird. An error
+// about one of them does not remove the others.
 func (c Configuration) ListenAddresses(ctx context.Context) ([]string, error) {
 	if len(c.Listen) > 0 {
 		return c.Listen, nil
@@ -134,6 +134,10 @@ func (c Configuration) ListenAddresses(ctx context.Context) ([]string, error) {
 	if inTailnet.IsValid() {
 		addresses = append(addresses, net.JoinHostPort(inTailnet.String(), accessPort))
 		lanErr = nil // a server with a public address has only the tailnet
+	}
+	if network := transport.NetBird(); network.IsValid() {
+		addresses = append(addresses, net.JoinHostPort(network.Addr().String(), accessPort))
+		lanErr = nil
 	}
 	return addresses, errors.Join(lanErr, tailnetErr)
 }

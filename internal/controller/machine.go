@@ -85,6 +85,9 @@ func (c *Controller) saveTailnetAddresses(status *pb.Tailnet) {
 	if len(addresses) == 0 && status.GetState() != pb.TailnetState_TAILNET_STATE_OFF {
 		return // it starts, so the old addresses can still be right
 	}
+	if address, _ := c.netBirdAddress.Load().(string); address != "" && !slices.Contains(c.configuration.Listen, address) {
+		addresses = append(slices.Clone(addresses), address)
+	}
 	before := c.tailnetAddresses.Swap(&addresses)
 	if before == nil || !slices.Equal(*before, addresses) {
 		c.fleet.allIntentsChanged()
@@ -93,7 +96,7 @@ func (c *Controller) saveTailnetAddresses(status *pb.Tailnet) {
 
 // dial reaches a node. The host of the controller needs no Tailscale of its own.
 func (c *Controller) dial(ctx context.Context, network, address string) (net.Conn, error) {
-	if parsed, err := netip.ParseAddrPort(address); err == nil && transport.InTailnet(parsed.Addr()) {
+	if parsed, err := netip.ParseAddrPort(address); err == nil && transport.InTailnet(parsed.Addr()) && !transport.NetBird().Contains(parsed.Addr()) {
 		return c.tailnet.Dial(ctx, network, address)
 	}
 	return (&net.Dialer{}).DialContext(ctx, network, address)

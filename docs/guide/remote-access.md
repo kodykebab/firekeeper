@@ -49,6 +49,16 @@ The controller leaves your Tailscale network and forgets its login. The passkeys
 
 **Caution:** nodes and computers outside your home network lose the controller. Their workloads continue. After you connect again, they usually find the controller by its name. This needs MagicDNS on their host.
 
+## Use NetBird instead
+
+[NetBird](https://netbird.io) also connects your nodes and your computers with `fk`, and you can host it yourself. Install it on the host of the controller, on each node and on each computer, and connect them to one network.
+
+Firekeeper needs no setting. It uses the NetBird interface `wt0` of a Linux host by itself, within a few seconds. Nodes and computers that you added before learn the new address at home. The rules of your NetBird network must let in TCP port 7443 on the controller and TCP port 7444 on the nodes.
+
+For another private network, such as your own WireGuard, or another name of the interface, name the addresses yourself. Add the one of the controller to `listen` in `controller.yaml`, and the one of a node to `listen` in its `agent.yaml`, next to its address in the LAN.
+
+Two things need Tailscale: the web UI in a browser without `fk`, because its passkeys need a certificate, and the check that a node still connects from the same machine. With NetBird, open the UI with `fk ui`.
+
 ## Limits
 
 - A Tailscale without its own network interface (`--tun=userspace-networking`) can reach the controller only through its proxy, which Firekeeper does not use.

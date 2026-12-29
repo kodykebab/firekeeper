@@ -40,7 +40,9 @@ type Controller struct {
 	snapshots     *snapshotter
 	tailnet       Tailnet
 	epoch         uint64
-	// tailnetAddresses is nil until the state of the tailnet is known.
+	// netBirdAddress is where the controller listens in its NetBird network, or empty.
+	netBirdAddress atomic.Value
+	// tailnetAddresses is nil until the state of the tailnet is known. It has the address in the NetBird network too.
 	tailnetAddresses atomic.Pointer[[]string]
 	publicNames      publicNames
 	// wakeNow makes the loop wakeHosts look at once.
@@ -145,6 +147,7 @@ func (c *Controller) Run(ctx context.Context) error {
 		c.tailnet.Run(ctx, newBrowserServer(c, api, web.Files()), fromTailnet(withPeerKey(api)), security)
 	})
 	workers.Go(func() { c.watchTailnet(ctx) })
+	workers.Go(func() { c.serveNetBird(ctx, server) })
 	workers.Go(func() { c.keepPublicNames(ctx) })
 	workers.Go(func() { c.sendMessages(ctx) })
 	workers.Go(func() { c.wakeHosts(ctx) })
