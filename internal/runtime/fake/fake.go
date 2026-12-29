@@ -279,6 +279,9 @@ func (c *Containers) Build(ctx context.Context, request runtime.BuildRequest) (s
 // RemoveHelpers implements runtime.Containers. A helper leaves nothing here.
 func (c *Containers) RemoveHelpers(context.Context) error { return nil }
 
+// CleanSecrets implements runtime.Containers. The secrets are only in memory here.
+func (c *Containers) CleanSecrets(context.Context) error { return nil }
+
 // CleanBuilds implements runtime.Containers. A build leaves nothing here.
 func (c *Containers) CleanBuilds(context.Context) error { return nil }
 

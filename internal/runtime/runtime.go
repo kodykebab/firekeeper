@@ -51,6 +51,8 @@ type Containers interface {
 	RemoveHelpers(ctx context.Context) error
 	// CleanBuilds ends and deletes what a build left. It must not run during a build.
 	CleanBuilds(ctx context.Context) error
+	// CleanSecrets deletes the secret files of containers that are gone. It must not run during a call of Create.
+	CleanSecrets(ctx context.Context) error
 	// HasVolume reports whether the runtime has a volume with this name. The start of a container would create it empty.
 	HasVolume(ctx context.Context, name string) (bool, error)
 	// Settings reads how another tool configured a container, with the values of its environment. It changes nothing.

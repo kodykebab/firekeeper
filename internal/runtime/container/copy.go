@@ -3,8 +3,6 @@ package container
 import (
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -73,11 +71,10 @@ func (d *Driver) RemoveCopies(ctx context.Context) error {
 		if err := d.removeHelper(ctx, item.ID); err != nil {
 			return err
 		}
-		for _, name := range item.Names {
-			if err := os.RemoveAll(filepath.Join(d.secretDirectory, strings.TrimPrefix(name, "/"))); err != nil {
-				return err
-			}
-		}
+	}
+	// A copy that nobody could create has files too.
+	if err := d.deleteSecrets(func(container string) bool { return !strings.HasSuffix(container, copySuffix) }); err != nil {
+		return err
 	}
 	own, err := d.ownNetworks(ctx)
 	if err != nil {

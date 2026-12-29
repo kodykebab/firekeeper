@@ -3,6 +3,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 	"time"
@@ -104,6 +105,15 @@ func (e *Engine) Statuses() (map[string]model.WorkloadStatus, model.Reason) {
 	return copied, e.problem
 }
 
+// cleanSecrets runs once at the start, because a crash or a user can end a container without its files.
+func (e *Engine) cleanSecrets(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, listTimeout)
+	defer cancel()
+	if err := e.containers.CleanSecrets(ctx); err != nil && !errors.Is(err, context.Canceled) {
+		e.log.Warn("cannot delete the secret files of old containers", "error", err)
+	}
+}
+
 // Run reconciles until the context ends. It then waits for the calls in progress.
 func (e *Engine) Run(ctx context.Context) error {
 	authority, err := e.store.Authority(ctx)
@@ -112,6 +122,7 @@ func (e *Engine) Run(ctx context.Context) error {
 	}
 	e.authority = authority.ID
 	defer e.drain()
+	e.cleanSecrets(ctx)
 	e.workers.Go(func() { e.watch(ctx, e.containers.Watch) })
 	if e.vms != nil {
 		e.workers.Go(func() { e.watch(ctx, e.vms.Watch) })

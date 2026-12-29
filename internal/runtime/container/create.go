@@ -3,6 +3,7 @@ package container
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"net/netip"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/containerd/errdefs"
 	"github.com/moby/moby/api/types/container"
@@ -178,6 +180,37 @@ func (d *Driver) writeSecret(container string, wanted model.Mount, content []byt
 		return "", err
 	}
 	return path, nil
+}
+
+// CleanSecrets implements runtime.Containers. The labels give the names, because a user can rename a container.
+func (d *Driver) CleanSecrets(ctx context.Context) error {
+	filters := client.Filters{}.Add("label", labelAuthority+"="+d.authority)
+	list, err := d.client.ContainerList(ctx, client.ContainerListOptions{All: true, Filters: filters})
+	if err != nil {
+		return err
+	}
+	needed := map[string]bool{}
+	for _, item := range list.Items {
+		stack, name, _ := strings.Cut(item.Labels[labelName], "/")
+		needed["fk-"+stack+"."+name+"-"+item.Labels[labelGeneration]] = true
+	}
+	return d.deleteSecrets(func(container string) bool { return needed[container] || strings.HasSuffix(container, copySuffix) })
+}
+
+func (d *Driver) deleteSecrets(isNeeded func(container string) bool) error {
+	directories, err := os.ReadDir(d.secretDirectory)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	for _, directory := range directories {
+		if isNeeded(directory.Name()) {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(d.secretDirectory, directory.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (d *Driver) ports(ports []model.Port) (network.PortMap, network.PortSet, error) {

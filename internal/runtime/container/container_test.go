@@ -165,6 +165,16 @@ func TestLifecycle(t *testing.T) {
 	if err := driver.Logs(ctx, id, false, 100, &logs, &logs); err != nil || !strings.HasPrefix(logs.String(), "ready\n") {
 		t.Errorf("logs: %q, %v", logs.String(), err)
 	}
+	orphan := filepath.Join(driver.secretDirectory, "fk-gone.web-1")
+	if err := os.Mkdir(orphan, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := driver.CleanSecrets(ctx); err != nil {
+		t.Error(err)
+	}
+	if left, _ := os.ReadDir(driver.secretDirectory); len(left) != 1 || left[0].Name() != runtime.ContainerName(wanted.Intent) {
+		t.Errorf("secret files after the cleanup: %v", left)
+	}
 	if err := driver.Delete(ctx, id); err != nil {
 		t.Fatal(err)
 	}
