@@ -2,6 +2,24 @@
 
 `fk --help` lists the commands by topic. `fk apply --help` explains one command.
 
+## Dashboard
+
+`fk` without a command opens a dashboard with the apps, the nodes and the last events. It reads the cluster again every 2 seconds. Apps with a problem come first.
+
+| Key | Effect |
+| --- | --- |
+| Tab, or 1 to 3 | Change between apps, nodes and events. |
+| ↑ and ↓ | Select a row. |
+| Enter and Esc | Open the details, and go back. |
+| `l` | Follow the output of the app. |
+| `s` | Open a [shell](shell.md) in the app. |
+| `a`, `x`, `r` | Start, stop or restart the app. |
+| `t` | Try again after a failure. |
+| `b` | Go back to the image before the present one. |
+| `q` | Close the dashboard. |
+
+The last line shows only the keys that fit the selected app. `fk` asks before it stops or restarts an app.
+
 ## In a terminal
 
 `fk` marks each state with a symbol and a color:

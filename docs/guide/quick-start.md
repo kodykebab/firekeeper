@@ -84,6 +84,7 @@ curl http://localhost:8080
 
 | Command | Shows |
 | --- | --- |
+| `fk` | A [dashboard](command-line.md#dashboard) with apps, nodes and events |
 | `fk status` | Nodes, workloads and problems |
 | `fk logs -f hello/web` | The output of the container |
 | `fk top` | CPU, memory, network and disk use |
