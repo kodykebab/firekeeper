@@ -69,7 +69,7 @@ Once a week, right after a backup, the node checks that the app starts from it:
 
 A copy of a [task](tasks.md) or a VM does not start. A volume that the backup leaves out is empty in the check, as it would be after the loss of the host.
 
-`fk backup show notes` and the web UI show the last check. `fk backup check notes --wait` starts one now. Firekeeper can [send you a message](messages.md) when a check fails.
+`fk backup show notes` and the web UI show the last check. `fk backup check notes` starts one now. Firekeeper can [send you a message](messages.md) when a check fails.
 
 The check needs free memory for all containers of the stack and free disk space for the whole backup. When the node has too little, it says so and tries again after the next backup. A target in the internet sends the whole backup each time, which can cost money.
 
@@ -82,7 +82,7 @@ When a check fails, restore the backup [into a directory](#get-all-files-or-a-se
 ### Go back to a backup
 
 ```sh
-fk backup restore notes latest --wait
+fk backup restore notes latest
 ```
 
 The app runs until the data is copied, and then stops for a moment. The volumes need free space for a second copy.
@@ -115,7 +115,7 @@ sudo install -d -o firekeeper -m 700 /srv/data/restored
 Then restore into it from your computer:
 
 ```sh
-fk backup restore notes latest --node homelab --directory /srv/data/restored --wait
+fk backup restore notes latest --node homelab --directory /srv/data/restored
 ```
 
 | In the directory | Content |

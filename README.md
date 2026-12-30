@@ -17,6 +17,7 @@ The controller and an agent can share one host.
 ## Guides
 
 - [Quick start](docs/guide/quick-start.md)
+- [Use the command line](docs/guide/command-line.md)
 - [Install apps and databases](docs/guide/apps.md)
 - [Deploy an app](docs/guide/deploy.md)
 - [Deploy functions](docs/guide/deploy.md#deploy-functions)

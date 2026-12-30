@@ -74,11 +74,11 @@ workloads:
 ```
 
 ```sh
-fk apply -f hello.yaml --wait
+fk apply -f hello.yaml
 curl http://localhost:8080
 ```
 
-`fk apply` shows its plan and asks before it changes something. The port is open only on the host itself. Add `bind: lan` to the port to open it for your network.
+`fk apply` shows its plan, asks before it changes something, and [waits](command-line.md) until the app runs. The port is open only on the host itself. Add `bind: lan` to the port to open it for your network.
 
 ## 5. Look around
 
