@@ -59,6 +59,8 @@ Run `fk ui` on the computer with your browser or use the [dashboard](command-lin
 
 Run `fk doctor` as the original user. It checks installed program versions, services and device access. On an agent, sudo runs a read-only runtime check as the service user. For a local controller, these commands expect the default listener on 127.0.0.1 port 7443.
 
+If Podman starts but the first container fails with a netavark error on Ubuntu 24.04, check `dpkg -s iptables`. If the package is missing, install it with `sudo apt install iptables`, then run `fk retry hello/web` for the sample.
+
 Run `fk setup` again to continue with the roles installed on the host. It keeps existing configurations and asks before starting inactive services. It never upgrades an older installation. If the package manager reports a partial installation, fix that first.
 
 If the agent saved only part of an enrollment, check the controller's node list before doing anything else. Reuse the original invitation with the same agent key when retrying enrollment. Do not delete either identity. For a lost controller, follow [controller recovery](restore.md).

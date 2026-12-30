@@ -32,7 +32,7 @@ Open a terminal in that directory. Enter the version from the release tag withou
     awk -v file="$file" '$2 == file' checksums.txt | sha256sum --check --strict
     set -- "$@" "./$file"
   done
-  sudo apt install podman "$@"
+  sudo apt install podman uidmap netavark iptables dbus-user-session "$@"
 )
 ```
 
