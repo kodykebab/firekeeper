@@ -12,6 +12,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/containerd/errdefs"
 	"github.com/moby/moby/api/types/container"
@@ -265,6 +266,9 @@ func (d *Driver) CleanBuilds(ctx context.Context) error {
 		if err := d.removeHelper(ctx, item.ID); err != nil {
 			return err
 		}
+	}
+	if err := d.deleteSecrets(func(container string) bool { return !strings.HasPrefix(container, d.testName()) }); err != nil {
+		return err
 	}
 	return d.removeTestNetwork(ctx)
 }

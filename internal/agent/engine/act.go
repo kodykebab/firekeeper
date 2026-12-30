@@ -134,7 +134,11 @@ func (e *Engine) call(ctx context.Context, workload store.Workload, decision pla
 }
 
 func (e *Engine) create(ctx context.Context, workload store.Workload) error {
-	request, err := e.request(ctx, workload)
+	secrets, err := e.store.Secrets(ctx)
+	if err != nil {
+		return err
+	}
+	request, err := e.request(workload.Intent, workload.Digest, secrets)
 	if err != nil {
 		return err
 	}
@@ -143,13 +147,9 @@ func (e *Engine) create(ctx context.Context, workload store.Workload) error {
 }
 
 // request adds the values of the secrets to the settings of a container.
-func (e *Engine) request(ctx context.Context, workload store.Workload) (request runtime.CreateRequest, err error) {
-	secrets, err := e.store.Secrets(ctx)
-	if err != nil {
-		return request, err
-	}
+func (e *Engine) request(intent model.Intent, image string, secrets map[string]model.Secret) (request runtime.CreateRequest, err error) {
 	request = runtime.CreateRequest{
-		Authority: e.authority, Intent: workload.Intent, Image: workload.Digest,
+		Authority: e.authority, Intent: intent, Image: image,
 		Environment: map[string]string{}, SecretFiles: map[string][]byte{}, Secrets: map[string]uint64{},
 	}
 	secret := func(name string) ([]byte, error) {
@@ -160,7 +160,7 @@ func (e *Engine) request(ctx context.Context, workload store.Workload) (request 
 		request.Secrets[name] = value.Version
 		return value.Value, nil
 	}
-	for name, value := range workload.Intent.Container.Environment {
+	for name, value := range intent.Container.Environment {
 		request.Environment[name] = value.Text
 		if value.Secret != "" {
 			content, err := secret(value.Secret)
@@ -170,7 +170,7 @@ func (e *Engine) request(ctx context.Context, workload store.Workload) (request 
 			request.Environment[name] = string(content)
 		}
 	}
-	for _, mount := range workload.Intent.Container.Mounts {
+	for _, mount := range intent.Container.Mounts {
 		if mount.Secret != "" {
 			if request.SecretFiles[mount.Path], err = secret(mount.Secret); err != nil {
 				return request, err

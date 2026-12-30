@@ -111,7 +111,7 @@ func exportContainer(source model.Container) *container {
 		}
 		result.Build.Env = exportBuildVariables(source.Build.Environment)
 		if wanted := source.Build.Tests; wanted != nil {
-			result.Build.Tests = &tests{Image: wanted.Image, Run: wanted.Commands, Env: exportBuildVariables(wanted.Environment)}
+			result.Build.Tests = &tests{Image: wanted.Image, Run: wanted.Commands, Env: exportBuildVariables(wanted.Environment), Databases: wanted.Databases}
 		}
 		if repository := source.Build.GitHub; repository != nil {
 			result.Build.GitHub, result.Build.Branch, result.Build.PullRequest, result.Build.Directory = repository.Name, repository.Branch, repository.PullRequest, repository.Directory

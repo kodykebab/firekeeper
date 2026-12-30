@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router";
 import type { InspectResponse } from "../gen/firekeeper/v1/github_pb";
 import { PlannedChange } from "../gen/firekeeper/v1/stack_pb";
 import { deadline, github, nodes, stacks } from "../api";
-import { applyNow, type DatabaseChoice, DatabaseFields, databasesFor, useTargets } from "../databases";
+import { applyNow, type DatabaseChoice, DatabaseFields, databaseNames, databasesFor, useTargets } from "../databases";
 import { useLive } from "../live";
 import { Command, Screen, Section, useAction } from "../parts";
 import type { ComposeSource } from "./import";
@@ -124,7 +124,7 @@ function AppForm({ found }: { found: Found }) {
     run("Deploy", async () => {
       if (host && !port) throw new Error("An address needs the port of the app.");
       if (!tests.commands.trim() !== !tests.image.trim()) throw new Error("Tests need both the commands and an image.");
-      const manifest = manifestOf({ name, port: Number(port), memory, node, host, source, tests, build: app.hasDockerfile ? "dockerfile" : app.functions ? "functions" : "buildpacks" });
+      const manifest = manifestOf({ name, port: Number(port), memory, node, host, source, tests, databases: databaseNames(choice.databases), build: app.hasDockerfile ? "dockerfile" : app.functions ? "functions" : "buildpacks" });
       await applyNow(manifest, databasesFor(choice, targets ?? [], name, workloadName), ({ revision, workloads }) => {
         if (revision > 0n || workloads.some(({ change }) => change !== PlannedChange.CREATE)) throw new Error(`The stack ${name} exists already. Choose another name.`);
       });
@@ -162,6 +162,7 @@ function AppForm({ found }: { found: Found }) {
           <TextInput id="app-test-image" labelText="Image for the tests" placeholder="node:26" helperText="It needs the tools that the commands use." value={tests.image} onChange={(event) => setTests({ ...tests, image: event.target.value })} />
         </div>
         <DatabaseFields choice={choice} setChoice={setChoice} targets={targets} reasons={Object.fromEntries(app.needs.map(({ database, file }) => [database, file]))} />
+        {tests.commands.trim() && choice.databases.length > 0 && <p>Each run of the tests gets an empty database of its own.</p>}
         <p>You can add other variables on the page of the app after this step.</p>
         <div className="actions">
           <Button type="submit" size="md" disabled={running || !name || !memory || !targets}>
@@ -198,11 +199,12 @@ interface NewApp {
   host: string;
   source: Source;
   tests: Tests;
+  databases: string[];
   build: "dockerfile" | "functions" | "buildpacks";
 }
 
 /** JSON is also YAML, and it needs no quotes by hand. */
-function manifestOf({ name, port, memory, node, host, source, tests, build }: NewApp): string {
+function manifestOf({ name, port, memory, node, host, source, tests, databases, build }: NewApp): string {
   const commands = tests.commands.split("\n").map((command) => command.trim()).filter(Boolean);
   return JSON.stringify({
     apiVersion: "firekeeper/v1",
@@ -216,7 +218,7 @@ function manifestOf({ name, port, memory, node, host, source, tests, build }: Ne
             github: source.repository,
             branch: source.branch || undefined,
             directory: source.directory || undefined,
-            tests: commands.length > 0 ? { image: tests.image.trim(), run: commands } : undefined,
+            tests: commands.length > 0 ? { image: tests.image.trim(), run: commands, databases: databases.length > 0 ? databases : undefined } : undefined,
             ...(build !== "dockerfile" && { [build]: true }),
           },
           memory,

@@ -50,7 +50,7 @@ func (a *newApp) register(command *cobra.Command) {
 	command.Flags().BoolVar(&a.functions, "functions", false, "run each JavaScript or TypeScript file of the directory as a function")
 	command.Flags().StringVar(&a.testImage, "test-image", "", "image that runs the tests of the new app, such as node:26")
 	command.Flags().StringArrayVar(&a.tests, "test", nil, "command that must succeed before each build, such as \"npm test\". Repeat it for more commands")
-	command.Flags().StringSliceVar(&a.databases.names, "database", nil, "create a database for the app: postgres or redis")
+	command.Flags().StringSliceVar(&a.databases.names, "database", nil, "create a database for the app: postgres or redis. The tests of the app get an empty copy")
 	a.databases.registerBackup(command)
 }
 
@@ -150,7 +150,15 @@ func (a *newApp) workload() map[string]any {
 		}
 	}
 	if len(a.tests) > 0 {
-		build["tests"] = map[string]any{"image": a.testImage, "run": a.tests}
+		tests := map[string]any{"image": a.testImage, "run": a.tests}
+		var databases []string // their workloads have the same names
+		for _, name := range a.databases.names {
+			databases = append(databases, databaseName(databaseNamed(name)))
+		}
+		if len(databases) > 0 {
+			tests["databases"] = databases
+		}
+		build["tests"] = tests
 	}
 	container := map[string]any{"build": build, "memory": a.memory}
 	if (a.buildpacks || a.functions) && a.port != 0 {

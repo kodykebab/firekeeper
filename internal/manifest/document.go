@@ -106,9 +106,10 @@ type build struct {
 }
 
 type tests struct {
-	Image string           `yaml:"image"`
-	Run   []string         `yaml:"run"`
-	Env   map[string]value `yaml:"env,omitempty"`
+	Image     string           `yaml:"image"`
+	Run       []string         `yaml:"run"`
+	Env       map[string]value `yaml:"env,omitempty"`
+	Databases []string         `yaml:"databases,omitempty"`
 }
 
 type mount struct {

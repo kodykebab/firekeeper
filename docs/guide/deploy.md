@@ -111,12 +111,31 @@ For a new app, `fk deploy` has the flags `--test-image node:26 --test "npm ci" -
 - Each command starts in the directory of the app, in a shell of its own. The commands share their files, and the first one that fails ends the build. Its output is in the [log of the build](#follow-a-build).
 - The image needs a shell and the tools of the tests. The commands run as root.
 - The tests see the same files as the build, so a line such as `tests/` in `.dockerignore` hides them. Some tools then report success, although no test ran. Look at the log of the first run. Files that the tests write do not get into the image of the app.
-- The tests reach the internet, but not the node or your local network. They do not get the variables and the secrets of the app. `env` has their own variables, which everybody who sees the stack can read.
+- The tests reach the internet, but not the node or your local network. They do not get the variables and the secrets of the app, except the addresses of [their databases](#give-the-tests-a-database). `env` has their own variables, which everybody who sees the stack can read.
 - The tests and the build together have the [time limit of a build](#change-the-limits-of-a-build). The tests can use the same memory as a build.
 - A commit that fails its tests does not run again by itself. `fk deploy shop/web` tests it again, and so does a change of the tests in the manifest.
 - An update of the agents must come first. An older agent does not know tests, and Firekeeper then refuses its image.
 
-The node keeps the image of the tests for the next run. `docker image prune --all` removes it, together with every other image that no container uses.
+The node keeps the images of the tests and of their databases for the next run. `docker image prune --all` removes them, together with every other image that no container uses.
+
+### Give the tests a database
+
+Name the databases of the stack that the tests need. Each run starts an empty copy of them and deletes it afterwards. The tests never reach the real database:
+
+```yaml
+tests:
+  image: node:26
+  run: [npm ci, npm run migrate, npm test]
+  databases: [postgres]
+```
+
+When you create a new app with a database and with tests, Firekeeper adds this line.
+
+- A name in `databases` is a workload of the same stack that runs an image, such as the ones from `fk database add`. It cannot be a task or an app with `build`.
+- The copy has the image, the settings and the memory limit of the workload, but empty volumes. All its secrets get new random values, which exist only for this run.
+- The tests get each variable of the app that holds a password of the database or its address, such as `DATABASE_URL`, with the new password in it. An address counts only when it is a URL with the name of the workload as its host. Firekeeper reads only variables that come from a secret. Set others in `env`, such as `DB_HOST: postgres`.
+- The tests start when each copy passes its health check. A copy that does not work ends the build.
+- In a [preview](#preview-a-pull-request), the variables come from the secrets of the preview. Without these secrets, the tests get no address.
 
 ## Deploy functions
 

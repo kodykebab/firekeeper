@@ -63,13 +63,17 @@ func (s deployService) deploy(ctx context.Context, start *pb.DeployStart, commit
 	if err != nil {
 		return nil, err
 	}
+	tests, err := s.buildTests(ctx, intent)
+	if err != nil {
+		return nil, err
+	}
 	limits := node.BuildLimits.OrDefault(node.Information.MemoryBytes)
 	building, cancel := context.WithTimeout(ctx, limits.Time+deployMargin)
 	defer cancel()
 	if err := s.awaken(building, node); err != nil {
 		return nil, err
 	}
-	open, err := s.fleet.openBuild(node, intent.WorkloadID, *intent.Container.Build)
+	open, err := s.fleet.openBuild(node, intent.WorkloadID, *intent.Container.Build, tests)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}

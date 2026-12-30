@@ -90,9 +90,9 @@ func (b *build) pass(part []byte) error {
 }
 
 // openBuild asks an agent to build. A workload has one build at a time, and so has a node.
-func (f *fleet) openBuild(node store.Node, workloadID string, source model.Build) (*build, error) {
+func (f *fleet) openBuild(node store.Node, workloadID string, source model.Build, tests *pb.BuildTests) (*build, error) {
 	open := &build{
-		id: rand.Text(), nodeID: node.ID, workloadID: workloadID, hasTests: source.Tests != nil, archive: make(chan []byte), output: make(chan *pb.BuildRequest),
+		id: rand.Text(), nodeID: node.ID, workloadID: workloadID, hasTests: tests != nil, archive: make(chan []byte), output: make(chan *pb.BuildRequest),
 		failed: make(chan error, 1), taken: make(chan struct{}), ended: make(chan struct{}), log: buildLog{more: make(chan struct{})},
 	}
 	f.mutex.Lock()
@@ -106,9 +106,7 @@ func (f *fleet) openBuild(node store.Node, workloadID string, source model.Build
 	f.mutex.Unlock()
 	request := &pb.OpenBuild{
 		BuildId: open.id, WorkloadId: workloadID, Dockerfile: source.Dockerfile, Buildpacks: source.Buildpacks, Environment: source.Environment, Limits: wire.FromBuildLimits(node.BuildLimits),
-	}
-	if tests := source.Tests; tests != nil {
-		request.Tests = &pb.BuildTests{Image: tests.Image, Commands: tests.Commands, Environment: tests.Environment}
+		Tests: tests,
 	}
 	err := f.send(node.ID, &pb.SessionResponse{Message: &pb.SessionResponse_OpenBuild{OpenBuild: request}})
 	if err != nil {

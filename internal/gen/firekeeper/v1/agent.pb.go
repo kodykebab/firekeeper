@@ -3087,10 +3087,15 @@ func (x *OpenBuild) GetTests() *BuildTests {
 
 // BuildTests run before the build. A test that fails ends it.
 type BuildTests struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Image         string                 `protobuf:"bytes,1,opt,name=image,proto3" json:"image,omitempty"`
-	Commands      []string               `protobuf:"bytes,2,rep,name=commands,proto3" json:"commands,omitempty"`
-	Environment   map[string]string      `protobuf:"bytes,3,rep,name=environment,proto3" json:"environment,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Image    string                 `protobuf:"bytes,1,opt,name=image,proto3" json:"image,omitempty"`
+	Commands []string               `protobuf:"bytes,2,rep,name=commands,proto3" json:"commands,omitempty"`
+	// It can hold the addresses of the databases.
+	Environment map[string]string `protobuf:"bytes,3,rep,name=environment,proto3" json:"environment,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The node runs an empty copy of each one next to the tests.
+	Databases []*WorkloadIntent `protobuf:"bytes,4,rep,name=databases,proto3" json:"databases,omitempty"`
+	// What the databases need. The values are only for this run.
+	Secrets       []*SecretValue `protobuf:"bytes,5,rep,name=secrets,proto3" json:"secrets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3142,6 +3147,20 @@ func (x *BuildTests) GetCommands() []string {
 func (x *BuildTests) GetEnvironment() map[string]string {
 	if x != nil {
 		return x.Environment
+	}
+	return nil
+}
+
+func (x *BuildTests) GetDatabases() []*WorkloadIntent {
+	if x != nil {
+		return x.Databases
+	}
+	return nil
+}
+
+func (x *BuildTests) GetSecrets() []*SecretValue {
+	if x != nil {
+		return x.Secrets
 	}
 	return nil
 }
@@ -3927,12 +3946,14 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	"\x05tests\x18\a \x01(\v2\x19.firekeeper.v1.BuildTestsR\x05tests\x1a>\n" +
 	"\x10EnvironmentEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xcc\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc4\x02\n" +
 	"\n" +
 	"BuildTests\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12\x1a\n" +
-	"\bcommands\x18\x02 \x03(\tR\bcommands\x12L\n" +
-	"\venvironment\x18\x03 \x03(\v2*.firekeeper.v1.BuildTests.EnvironmentEntryR\venvironment\x1a>\n" +
+	"\bcommands\x18\x02 \x03(\tR\bcommands\x12Q\n" +
+	"\venvironment\x18\x03 \x03(\v2*.firekeeper.v1.BuildTests.EnvironmentEntryB\x03\x80\x01\x01R\venvironment\x12;\n" +
+	"\tdatabases\x18\x04 \x03(\v2\x1d.firekeeper.v1.WorkloadIntentR\tdatabases\x124\n" +
+	"\asecrets\x18\x05 \x03(\v2\x1a.firekeeper.v1.SecretValueR\asecrets\x1a>\n" +
 	"\x10EnvironmentEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x7f\n" +
@@ -4121,25 +4142,27 @@ var file_firekeeper_v1_agent_proto_depIdxs = []int32{
 	52, // 62: firekeeper.v1.OpenBuild.environment:type_name -> firekeeper.v1.OpenBuild.EnvironmentEntry
 	41, // 63: firekeeper.v1.OpenBuild.tests:type_name -> firekeeper.v1.BuildTests
 	53, // 64: firekeeper.v1.BuildTests.environment:type_name -> firekeeper.v1.BuildTests.EnvironmentEntry
-	11, // 65: firekeeper.v1.SavedIntents.workloads:type_name -> firekeeper.v1.WorkloadIntent
-	54, // 66: firekeeper.v1.SavedIntents.secret_versions:type_name -> firekeeper.v1.SavedIntents.SecretVersionsEntry
-	57, // 67: firekeeper.v1.SnapshotAvailable.at:type_name -> google.protobuf.Timestamp
-	57, // 68: firekeeper.v1.FetchSnapshotRequest.at:type_name -> google.protobuf.Timestamp
-	1,  // 69: firekeeper.v1.AgentService.Enroll:input_type -> firekeeper.v1.EnrollRequest
-	3,  // 70: firekeeper.v1.AgentService.Session:input_type -> firekeeper.v1.SessionRequest
-	45, // 71: firekeeper.v1.AgentService.SendStream:input_type -> firekeeper.v1.SendStreamRequest
-	42, // 72: firekeeper.v1.AgentService.Build:input_type -> firekeeper.v1.BuildRequest
-	50, // 73: firekeeper.v1.AgentService.FetchSnapshot:input_type -> firekeeper.v1.FetchSnapshotRequest
-	2,  // 74: firekeeper.v1.AgentService.Enroll:output_type -> firekeeper.v1.EnrollResponse
-	4,  // 75: firekeeper.v1.AgentService.Session:output_type -> firekeeper.v1.SessionResponse
-	46, // 76: firekeeper.v1.AgentService.SendStream:output_type -> firekeeper.v1.SendStreamResponse
-	43, // 77: firekeeper.v1.AgentService.Build:output_type -> firekeeper.v1.BuildResponse
-	51, // 78: firekeeper.v1.AgentService.FetchSnapshot:output_type -> firekeeper.v1.FetchSnapshotResponse
-	74, // [74:79] is the sub-list for method output_type
-	69, // [69:74] is the sub-list for method input_type
-	69, // [69:69] is the sub-list for extension type_name
-	69, // [69:69] is the sub-list for extension extendee
-	0,  // [0:69] is the sub-list for field type_name
+	11, // 65: firekeeper.v1.BuildTests.databases:type_name -> firekeeper.v1.WorkloadIntent
+	12, // 66: firekeeper.v1.BuildTests.secrets:type_name -> firekeeper.v1.SecretValue
+	11, // 67: firekeeper.v1.SavedIntents.workloads:type_name -> firekeeper.v1.WorkloadIntent
+	54, // 68: firekeeper.v1.SavedIntents.secret_versions:type_name -> firekeeper.v1.SavedIntents.SecretVersionsEntry
+	57, // 69: firekeeper.v1.SnapshotAvailable.at:type_name -> google.protobuf.Timestamp
+	57, // 70: firekeeper.v1.FetchSnapshotRequest.at:type_name -> google.protobuf.Timestamp
+	1,  // 71: firekeeper.v1.AgentService.Enroll:input_type -> firekeeper.v1.EnrollRequest
+	3,  // 72: firekeeper.v1.AgentService.Session:input_type -> firekeeper.v1.SessionRequest
+	45, // 73: firekeeper.v1.AgentService.SendStream:input_type -> firekeeper.v1.SendStreamRequest
+	42, // 74: firekeeper.v1.AgentService.Build:input_type -> firekeeper.v1.BuildRequest
+	50, // 75: firekeeper.v1.AgentService.FetchSnapshot:input_type -> firekeeper.v1.FetchSnapshotRequest
+	2,  // 76: firekeeper.v1.AgentService.Enroll:output_type -> firekeeper.v1.EnrollResponse
+	4,  // 77: firekeeper.v1.AgentService.Session:output_type -> firekeeper.v1.SessionResponse
+	46, // 78: firekeeper.v1.AgentService.SendStream:output_type -> firekeeper.v1.SendStreamResponse
+	43, // 79: firekeeper.v1.AgentService.Build:output_type -> firekeeper.v1.BuildResponse
+	51, // 80: firekeeper.v1.AgentService.FetchSnapshot:output_type -> firekeeper.v1.FetchSnapshotResponse
+	76, // [76:81] is the sub-list for method output_type
+	71, // [71:76] is the sub-list for method input_type
+	71, // [71:71] is the sub-list for extension type_name
+	71, // [71:71] is the sub-list for extension extendee
+	0,  // [0:71] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_agent_proto_init() }
