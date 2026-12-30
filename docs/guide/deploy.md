@@ -32,6 +32,7 @@ fk deploy shop/web --node homelab --memory 256Mi --port 8080 --host shop.local
 | `--node` | The node that runs the app. Without it, [Firekeeper chooses one](manifest.md#automatic-choice-of-the-node), and an existing stack keeps its node. |
 | `--port` | The port of the app. The new version counts as healthy when this port answers. |
 | `--host` | An [address for the browser](routes.md). It needs `--port`. |
+| `--test`, `--test-image` | Commands that [must succeed before each build](#test-each-version-before-the-build), and the image that runs them. |
 | `--database` | Creates a [database](apps.md#add-a-database-to-your-app) for the app, `postgres` or `redis`. |
 
 Without `--port`, the port in the `EXPOSE` line of the Dockerfile counts. `fk deploy` also names each database that your source has a client for.
@@ -88,6 +89,34 @@ fk forward shop/web 8080
 An app without volumes and `ports` runs twice for a short time, the old version and the new one. `fk deploy` warns when the node has no memory for both, and continues.
 
 A later `fk apply` keeps the deployed image. A changed file in the directory needs a new `fk deploy`.
+
+## Test each version before the build
+
+Firekeeper can run the tests of the app before each build. When a test fails, nothing is built and the old version continues to run. Add an image and the commands to the [manifest](manifest.md#containers):
+
+```yaml
+container:
+  build:
+    github: mira/shop
+    tests:
+      image: node:26
+      run: [npm ci, npm test]
+      env: { LOG_LEVEL: warn, CI: true }
+  memory: 256Mi
+```
+
+For a new app, `fk deploy` has the flags `--test-image node:26 --test "npm ci" --test "npm test"`, and the page **New app** has the same fields.
+
+- The tests run before each build: for `fk deploy DIRECTORY`, for a new commit, and for a [preview](#preview-a-pull-request). A rollback needs no build, so it runs no tests.
+- Each command starts in the directory of the app, in a shell of its own. The commands share their files, and the first one that fails ends the build. Its output is in the [log of the build](#follow-a-build).
+- The image needs a shell and the tools of the tests. The commands run as root.
+- The tests see the same files as the build, so a line such as `tests/` in `.dockerignore` hides them. Files that the tests write do not get into the image of the app.
+- The tests reach the internet, but not the node or your local network. They do not get the variables and the secrets of the app. `env` has their own variables, which everybody who sees the stack can read.
+- The tests and the build together have the [time limit of a build](#change-the-limits-of-a-build). The tests can use the same memory as a build.
+- A commit that fails its tests does not run again by itself. `fk deploy shop/web` tests it again, and so does a change of the tests in the manifest.
+- An update of the agents must come first. An older agent does not know tests, and Firekeeper then refuses its image.
+
+The node keeps the image of the tests for the next run. `docker image prune --all` removes it, together with every other image that no container uses.
 
 ## Deploy functions
 
