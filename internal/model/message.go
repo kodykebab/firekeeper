@@ -12,7 +12,7 @@ type Problem struct {
 	Workload string `json:"workload,omitempty"`
 }
 
-// Message goes to every channel. A webhook gets it in this form.
+// Message contains one channel's changes. A webhook gets it in this form.
 type Message struct {
 	// ID is the same when a message arrives twice.
 	ID       string    `json:"id"`

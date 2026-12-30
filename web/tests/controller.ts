@@ -345,6 +345,7 @@ export function clusterIn(condition: Condition): FakeController {
       }[condition],
     }))
     .on(ChannelService.method.listChannels, () => ({
+      supportsFilters: true,
       channels: empty ? [] : [{ name: "phone", kind: ChannelKind.NTFY, host: "ntfy.sh", sentAt: ago(90 * minute), problem: blocked ? "ntfy.sh refused the message: 403 Forbidden" : "" }],
     }))
     .on(BackupService.method.listBackups, () => ({ stacks: empty ? [] : [stackBackups, photos] }))

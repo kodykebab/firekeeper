@@ -68,20 +68,34 @@ func TestMessages(t *testing.T) {
 		t.Helper()
 		command := line.command(arguments...)
 		command.Stdin = strings.NewReader(input)
-		if output, _ := command.CombinedOutput(); !strings.Contains(string(output), want) || strings.Contains(string(output), "hidden") {
+		if output, err := command.CombinedOutput(); want == "" && err != nil || !strings.Contains(string(output), want) || strings.Contains(string(output), "hidden") {
 			t.Errorf("%v: want %q in %s", arguments, want, output)
 		}
 	}
 	run(server.URL+"/?key=not-hidden\n", "refused the message: 403", "channel", "set", "webhook", "phone")
 	run("not a url\n", "must start with https://", "channel", "set", "webhook", "phone")
-	run(server.URL+"/?key=hidden\n", "The first message arrived", "channel", "set", "webhook", "phone")
+	run(server.URL+"/?key=hidden\n", "The first message arrived", "channel", "set", "webhook", "phone", "--category", "tasks", "--stack", "notes")
+	run("", "tasks / stacks notes", "channel", "list")
 	run("", strings.TrimPrefix(server.URL, "http://"), "channel", "list")
+	run("", "choose nodes", "channel", "filter", "phone", "--category", "invalid")
+	run("", "a stack name", "channel", "filter", "phone", "--stack", "NotValid")
+	run("", "storage forecasts are warnings", "channel", "filter", "phone", "--category", "storage", "--errors-only")
+	run("", "no stack", "channel", "filter", "phone", "--stack", "notes", "--category", "storage")
+	run("", "", "channel", "filter", "phone", "--stack", "notes", "--category", "backups", "--errors-only")
+	run("", "errors only / backups / stacks notes", "channel", "list")
 
 	c.applyNotes("backup: { target: disk }\n", "    backup: { dump: [exit, \"3\"] }\n")
 	c.waitFor("the problem", func() bool { return service.got() == "Firekeeper, The backup of notes failed" })
 
+	other := &inbox{}
+	destination := httptest.NewServer(other)
+	defer destination.Close()
+	run(destination.URL+"/?key=hidden\n", "pending messages", "channel", "set", "webhook", "phone")
+	run("", "", "channel", "filter", "phone", "--category", "deployments")
+	run("", "deployments", "channel", "list")
 	service.close(true)
 	c.applyNotes("backup: { target: disk }\n", "")
+	c.waitForBackups(1)
 	c.waitFor("a failed delivery", func() bool { return c.eventText("channel.failed") != "" })
 	response, err := c.admin.channels().ListChannels(t.Context(), connect.NewRequest(&pb.ListChannelsRequest{}))
 	if err != nil || len(response.Msg.GetChannels()) != 1 || !strings.Contains(response.Msg.GetChannels()[0].GetProblem(), "403") {
@@ -100,6 +114,11 @@ func TestMessages(t *testing.T) {
 	if got := service.got(); strings.Count(got, ",") != 2 {
 		t.Errorf("too many messages: %s", got)
 	}
+	if got := other.got(); got != "Firekeeper" {
+		t.Fatalf("replacement got a private message: %s", got)
+	}
+	run("", "", "channel", "filter", "phone", "--all")
+	run("", "all", "channel", "list")
 	run("", "", "channel", "rm", "phone")
 	run("", "not found", "channel", "rm", "phone")
 }

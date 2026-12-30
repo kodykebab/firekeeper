@@ -91,7 +91,8 @@ type Channel struct {
 	Host   string                 `protobuf:"bytes,3,opt,name=host,proto3" json:"host,omitempty"`
 	SentAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=sent_at,json=sentAt,proto3" json:"sent_at,omitempty"`
 	// Why the last message did not arrive. The controller tries again.
-	Problem       string `protobuf:"bytes,5,opt,name=problem,proto3" json:"problem,omitempty"`
+	Problem       string         `protobuf:"bytes,5,opt,name=problem,proto3" json:"problem,omitempty"`
+	Filter        *ChannelFilter `protobuf:"bytes,6,opt,name=filter,proto3" json:"filter,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -161,6 +162,170 @@ func (x *Channel) GetProblem() string {
 	return ""
 }
 
+func (x *Channel) GetFilter() *ChannelFilter {
+	if x != nil {
+		return x.Filter
+	}
+	return nil
+}
+
+// Empty selections include all severities, categories and stacks.
+type ChannelFilter struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ErrorsOnly    bool                   `protobuf:"varint,1,opt,name=errors_only,json=errorsOnly,proto3" json:"errors_only,omitempty"`
+	Categories    []string               `protobuf:"bytes,2,rep,name=categories,proto3" json:"categories,omitempty"`
+	Stacks        []string               `protobuf:"bytes,3,rep,name=stacks,proto3" json:"stacks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelFilter) Reset() {
+	*x = ChannelFilter{}
+	mi := &file_firekeeper_v1_channel_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelFilter) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelFilter) ProtoMessage() {}
+
+func (x *ChannelFilter) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_channel_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelFilter.ProtoReflect.Descriptor instead.
+func (*ChannelFilter) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_channel_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ChannelFilter) GetErrorsOnly() bool {
+	if x != nil {
+		return x.ErrorsOnly
+	}
+	return false
+}
+
+func (x *ChannelFilter) GetCategories() []string {
+	if x != nil {
+		return x.Categories
+	}
+	return nil
+}
+
+func (x *ChannelFilter) GetStacks() []string {
+	if x != nil {
+		return x.Stacks
+	}
+	return nil
+}
+
+type FilterChannelRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Change        *Change                `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Filter        *ChannelFilter         `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FilterChannelRequest) Reset() {
+	*x = FilterChannelRequest{}
+	mi := &file_firekeeper_v1_channel_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FilterChannelRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FilterChannelRequest) ProtoMessage() {}
+
+func (x *FilterChannelRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_channel_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FilterChannelRequest.ProtoReflect.Descriptor instead.
+func (*FilterChannelRequest) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_channel_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *FilterChannelRequest) GetChange() *Change {
+	if x != nil {
+		return x.Change
+	}
+	return nil
+}
+
+func (x *FilterChannelRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *FilterChannelRequest) GetFilter() *ChannelFilter {
+	if x != nil {
+		return x.Filter
+	}
+	return nil
+}
+
+type FilterChannelResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FilterChannelResponse) Reset() {
+	*x = FilterChannelResponse{}
+	mi := &file_firekeeper_v1_channel_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FilterChannelResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FilterChannelResponse) ProtoMessage() {}
+
+func (x *FilterChannelResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_firekeeper_v1_channel_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FilterChannelResponse.ProtoReflect.Descriptor instead.
+func (*FilterChannelResponse) Descriptor() ([]byte, []int) {
+	return file_firekeeper_v1_channel_proto_rawDescGZIP(), []int{3}
+}
+
 type ListChannelsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -169,7 +334,7 @@ type ListChannelsRequest struct {
 
 func (x *ListChannelsRequest) Reset() {
 	*x = ListChannelsRequest{}
-	mi := &file_firekeeper_v1_channel_proto_msgTypes[1]
+	mi := &file_firekeeper_v1_channel_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -181,7 +346,7 @@ func (x *ListChannelsRequest) String() string {
 func (*ListChannelsRequest) ProtoMessage() {}
 
 func (x *ListChannelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_channel_proto_msgTypes[1]
+	mi := &file_firekeeper_v1_channel_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -194,19 +359,21 @@ func (x *ListChannelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChannelsRequest.ProtoReflect.Descriptor instead.
 func (*ListChannelsRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_channel_proto_rawDescGZIP(), []int{1}
+	return file_firekeeper_v1_channel_proto_rawDescGZIP(), []int{4}
 }
 
 type ListChannelsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Channels      []*Channel             `protobuf:"bytes,1,rep,name=channels,proto3" json:"channels,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Channels []*Channel             `protobuf:"bytes,1,rep,name=channels,proto3" json:"channels,omitempty"`
+	// Earlier controllers would silently ignore a filter on SetChannel.
+	SupportsFilters bool `protobuf:"varint,2,opt,name=supports_filters,json=supportsFilters,proto3" json:"supports_filters,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ListChannelsResponse) Reset() {
 	*x = ListChannelsResponse{}
-	mi := &file_firekeeper_v1_channel_proto_msgTypes[2]
+	mi := &file_firekeeper_v1_channel_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -218,7 +385,7 @@ func (x *ListChannelsResponse) String() string {
 func (*ListChannelsResponse) ProtoMessage() {}
 
 func (x *ListChannelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_channel_proto_msgTypes[2]
+	mi := &file_firekeeper_v1_channel_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -231,7 +398,7 @@ func (x *ListChannelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChannelsResponse.ProtoReflect.Descriptor instead.
 func (*ListChannelsResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_channel_proto_rawDescGZIP(), []int{2}
+	return file_firekeeper_v1_channel_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListChannelsResponse) GetChannels() []*Channel {
@@ -239,6 +406,13 @@ func (x *ListChannelsResponse) GetChannels() []*Channel {
 		return x.Channels
 	}
 	return nil
+}
+
+func (x *ListChannelsResponse) GetSupportsFilters() bool {
+	if x != nil {
+		return x.SupportsFilters
+	}
+	return false
 }
 
 type SetChannelRequest struct {
@@ -255,14 +429,16 @@ type SetChannelRequest struct {
 	// Only for email.
 	Sender string `protobuf:"bytes,7,opt,name=sender,proto3" json:"sender,omitempty"`
 	// The name for the login at the mail server. Without it, the sender is the name.
-	User          string `protobuf:"bytes,8,opt,name=user,proto3" json:"user,omitempty"`
+	User string `protobuf:"bytes,8,opt,name=user,proto3" json:"user,omitempty"`
+	// Omission keeps an existing filter on credential updates.
+	Filter        *ChannelFilter `protobuf:"bytes,9,opt,name=filter,proto3" json:"filter,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SetChannelRequest) Reset() {
 	*x = SetChannelRequest{}
-	mi := &file_firekeeper_v1_channel_proto_msgTypes[3]
+	mi := &file_firekeeper_v1_channel_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -274,7 +450,7 @@ func (x *SetChannelRequest) String() string {
 func (*SetChannelRequest) ProtoMessage() {}
 
 func (x *SetChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_channel_proto_msgTypes[3]
+	mi := &file_firekeeper_v1_channel_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -287,7 +463,7 @@ func (x *SetChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetChannelRequest.ProtoReflect.Descriptor instead.
 func (*SetChannelRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_channel_proto_rawDescGZIP(), []int{3}
+	return file_firekeeper_v1_channel_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *SetChannelRequest) GetChange() *Change {
@@ -346,6 +522,13 @@ func (x *SetChannelRequest) GetUser() string {
 	return ""
 }
 
+func (x *SetChannelRequest) GetFilter() *ChannelFilter {
+	if x != nil {
+		return x.Filter
+	}
+	return nil
+}
+
 type SetChannelResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -354,7 +537,7 @@ type SetChannelResponse struct {
 
 func (x *SetChannelResponse) Reset() {
 	*x = SetChannelResponse{}
-	mi := &file_firekeeper_v1_channel_proto_msgTypes[4]
+	mi := &file_firekeeper_v1_channel_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -366,7 +549,7 @@ func (x *SetChannelResponse) String() string {
 func (*SetChannelResponse) ProtoMessage() {}
 
 func (x *SetChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_channel_proto_msgTypes[4]
+	mi := &file_firekeeper_v1_channel_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -379,7 +562,7 @@ func (x *SetChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetChannelResponse.ProtoReflect.Descriptor instead.
 func (*SetChannelResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_channel_proto_rawDescGZIP(), []int{4}
+	return file_firekeeper_v1_channel_proto_rawDescGZIP(), []int{7}
 }
 
 type RemoveChannelRequest struct {
@@ -392,7 +575,7 @@ type RemoveChannelRequest struct {
 
 func (x *RemoveChannelRequest) Reset() {
 	*x = RemoveChannelRequest{}
-	mi := &file_firekeeper_v1_channel_proto_msgTypes[5]
+	mi := &file_firekeeper_v1_channel_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -404,7 +587,7 @@ func (x *RemoveChannelRequest) String() string {
 func (*RemoveChannelRequest) ProtoMessage() {}
 
 func (x *RemoveChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_channel_proto_msgTypes[5]
+	mi := &file_firekeeper_v1_channel_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -417,7 +600,7 @@ func (x *RemoveChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveChannelRequest.ProtoReflect.Descriptor instead.
 func (*RemoveChannelRequest) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_channel_proto_rawDescGZIP(), []int{5}
+	return file_firekeeper_v1_channel_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *RemoveChannelRequest) GetChange() *Change {
@@ -442,7 +625,7 @@ type RemoveChannelResponse struct {
 
 func (x *RemoveChannelResponse) Reset() {
 	*x = RemoveChannelResponse{}
-	mi := &file_firekeeper_v1_channel_proto_msgTypes[6]
+	mi := &file_firekeeper_v1_channel_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -454,7 +637,7 @@ func (x *RemoveChannelResponse) String() string {
 func (*RemoveChannelResponse) ProtoMessage() {}
 
 func (x *RemoveChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_firekeeper_v1_channel_proto_msgTypes[6]
+	mi := &file_firekeeper_v1_channel_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -467,23 +650,37 @@ func (x *RemoveChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveChannelResponse.ProtoReflect.Descriptor instead.
 func (*RemoveChannelResponse) Descriptor() ([]byte, []int) {
-	return file_firekeeper_v1_channel_proto_rawDescGZIP(), []int{6}
+	return file_firekeeper_v1_channel_proto_rawDescGZIP(), []int{9}
 }
 
 var File_firekeeper_v1_channel_proto protoreflect.FileDescriptor
 
 const file_firekeeper_v1_channel_proto_rawDesc = "" +
 	"\n" +
-	"\x1bfirekeeper/v1/channel.proto\x12\rfirekeeper.v1\x1a\x1afirekeeper/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb0\x01\n" +
+	"\x1bfirekeeper/v1/channel.proto\x12\rfirekeeper.v1\x1a\x1afirekeeper/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe6\x01\n" +
 	"\aChannel\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12.\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1a.firekeeper.v1.ChannelKindR\x04kind\x12\x12\n" +
 	"\x04host\x18\x03 \x01(\tR\x04host\x123\n" +
 	"\asent_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06sentAt\x12\x18\n" +
-	"\aproblem\x18\x05 \x01(\tR\aproblem\"\x15\n" +
-	"\x13ListChannelsRequest\"J\n" +
+	"\aproblem\x18\x05 \x01(\tR\aproblem\x124\n" +
+	"\x06filter\x18\x06 \x01(\v2\x1c.firekeeper.v1.ChannelFilterR\x06filter\"h\n" +
+	"\rChannelFilter\x12\x1f\n" +
+	"\verrors_only\x18\x01 \x01(\bR\n" +
+	"errorsOnly\x12\x1e\n" +
+	"\n" +
+	"categories\x18\x02 \x03(\tR\n" +
+	"categories\x12\x16\n" +
+	"\x06stacks\x18\x03 \x03(\tR\x06stacks\"\x8f\x01\n" +
+	"\x14FilterChannelRequest\x12-\n" +
+	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x124\n" +
+	"\x06filter\x18\x03 \x01(\v2\x1c.firekeeper.v1.ChannelFilterR\x06filter\"\x17\n" +
+	"\x15FilterChannelResponse\"\x15\n" +
+	"\x13ListChannelsRequest\"u\n" +
 	"\x14ListChannelsResponse\x122\n" +
-	"\bchannels\x18\x01 \x03(\v2\x16.firekeeper.v1.ChannelR\bchannels\"\x82\x02\n" +
+	"\bchannels\x18\x01 \x03(\v2\x16.firekeeper.v1.ChannelR\bchannels\x12)\n" +
+	"\x10supports_filters\x18\x02 \x01(\bR\x0fsupportsFilters\"\xb8\x02\n" +
 	"\x11SetChannelRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12.\n" +
@@ -492,7 +689,8 @@ const file_firekeeper_v1_channel_proto_rawDesc = "" +
 	"\x05token\x18\x05 \x01(\tB\x03\x80\x01\x01R\x05token\x12\x1c\n" +
 	"\trecipient\x18\x06 \x01(\tR\trecipient\x12\x16\n" +
 	"\x06sender\x18\a \x01(\tR\x06sender\x12\x12\n" +
-	"\x04user\x18\b \x01(\tR\x04user\"\x14\n" +
+	"\x04user\x18\b \x01(\tR\x04user\x124\n" +
+	"\x06filter\x18\t \x01(\v2\x1c.firekeeper.v1.ChannelFilterR\x06filter\"\x14\n" +
 	"\x12SetChannelResponse\"Y\n" +
 	"\x14RemoveChannelRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x12\n" +
@@ -505,11 +703,12 @@ const file_firekeeper_v1_channel_proto_rawDesc = "" +
 	"\x13CHANNEL_KIND_GOTIFY\x10\x03\x12\x18\n" +
 	"\x14CHANNEL_KIND_DISCORD\x10\x04\x12\x19\n" +
 	"\x15CHANNEL_KIND_TELEGRAM\x10\x05\x12\x16\n" +
-	"\x12CHANNEL_KIND_EMAIL\x10\x062\x98\x02\n" +
+	"\x12CHANNEL_KIND_EMAIL\x10\x062\xf4\x02\n" +
 	"\x0eChannelService\x12W\n" +
 	"\fListChannels\x12\".firekeeper.v1.ListChannelsRequest\x1a#.firekeeper.v1.ListChannelsResponse\x12Q\n" +
 	"\n" +
 	"SetChannel\x12 .firekeeper.v1.SetChannelRequest\x1a!.firekeeper.v1.SetChannelResponse\x12Z\n" +
+	"\rFilterChannel\x12#.firekeeper.v1.FilterChannelRequest\x1a$.firekeeper.v1.FilterChannelResponse\x12Z\n" +
 	"\rRemoveChannel\x12#.firekeeper.v1.RemoveChannelRequest\x1a$.firekeeper.v1.RemoveChannelResponseBIZGgithub.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1b\x06proto3"
 
 var (
@@ -525,37 +724,46 @@ func file_firekeeper_v1_channel_proto_rawDescGZIP() []byte {
 }
 
 var file_firekeeper_v1_channel_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_firekeeper_v1_channel_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_firekeeper_v1_channel_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_firekeeper_v1_channel_proto_goTypes = []any{
 	(ChannelKind)(0),              // 0: firekeeper.v1.ChannelKind
 	(*Channel)(nil),               // 1: firekeeper.v1.Channel
-	(*ListChannelsRequest)(nil),   // 2: firekeeper.v1.ListChannelsRequest
-	(*ListChannelsResponse)(nil),  // 3: firekeeper.v1.ListChannelsResponse
-	(*SetChannelRequest)(nil),     // 4: firekeeper.v1.SetChannelRequest
-	(*SetChannelResponse)(nil),    // 5: firekeeper.v1.SetChannelResponse
-	(*RemoveChannelRequest)(nil),  // 6: firekeeper.v1.RemoveChannelRequest
-	(*RemoveChannelResponse)(nil), // 7: firekeeper.v1.RemoveChannelResponse
-	(*timestamppb.Timestamp)(nil), // 8: google.protobuf.Timestamp
-	(*Change)(nil),                // 9: firekeeper.v1.Change
+	(*ChannelFilter)(nil),         // 2: firekeeper.v1.ChannelFilter
+	(*FilterChannelRequest)(nil),  // 3: firekeeper.v1.FilterChannelRequest
+	(*FilterChannelResponse)(nil), // 4: firekeeper.v1.FilterChannelResponse
+	(*ListChannelsRequest)(nil),   // 5: firekeeper.v1.ListChannelsRequest
+	(*ListChannelsResponse)(nil),  // 6: firekeeper.v1.ListChannelsResponse
+	(*SetChannelRequest)(nil),     // 7: firekeeper.v1.SetChannelRequest
+	(*SetChannelResponse)(nil),    // 8: firekeeper.v1.SetChannelResponse
+	(*RemoveChannelRequest)(nil),  // 9: firekeeper.v1.RemoveChannelRequest
+	(*RemoveChannelResponse)(nil), // 10: firekeeper.v1.RemoveChannelResponse
+	(*timestamppb.Timestamp)(nil), // 11: google.protobuf.Timestamp
+	(*Change)(nil),                // 12: firekeeper.v1.Change
 }
 var file_firekeeper_v1_channel_proto_depIdxs = []int32{
-	0, // 0: firekeeper.v1.Channel.kind:type_name -> firekeeper.v1.ChannelKind
-	8, // 1: firekeeper.v1.Channel.sent_at:type_name -> google.protobuf.Timestamp
-	1, // 2: firekeeper.v1.ListChannelsResponse.channels:type_name -> firekeeper.v1.Channel
-	9, // 3: firekeeper.v1.SetChannelRequest.change:type_name -> firekeeper.v1.Change
-	0, // 4: firekeeper.v1.SetChannelRequest.kind:type_name -> firekeeper.v1.ChannelKind
-	9, // 5: firekeeper.v1.RemoveChannelRequest.change:type_name -> firekeeper.v1.Change
-	2, // 6: firekeeper.v1.ChannelService.ListChannels:input_type -> firekeeper.v1.ListChannelsRequest
-	4, // 7: firekeeper.v1.ChannelService.SetChannel:input_type -> firekeeper.v1.SetChannelRequest
-	6, // 8: firekeeper.v1.ChannelService.RemoveChannel:input_type -> firekeeper.v1.RemoveChannelRequest
-	3, // 9: firekeeper.v1.ChannelService.ListChannels:output_type -> firekeeper.v1.ListChannelsResponse
-	5, // 10: firekeeper.v1.ChannelService.SetChannel:output_type -> firekeeper.v1.SetChannelResponse
-	7, // 11: firekeeper.v1.ChannelService.RemoveChannel:output_type -> firekeeper.v1.RemoveChannelResponse
-	9, // [9:12] is the sub-list for method output_type
-	6, // [6:9] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	0,  // 0: firekeeper.v1.Channel.kind:type_name -> firekeeper.v1.ChannelKind
+	11, // 1: firekeeper.v1.Channel.sent_at:type_name -> google.protobuf.Timestamp
+	2,  // 2: firekeeper.v1.Channel.filter:type_name -> firekeeper.v1.ChannelFilter
+	12, // 3: firekeeper.v1.FilterChannelRequest.change:type_name -> firekeeper.v1.Change
+	2,  // 4: firekeeper.v1.FilterChannelRequest.filter:type_name -> firekeeper.v1.ChannelFilter
+	1,  // 5: firekeeper.v1.ListChannelsResponse.channels:type_name -> firekeeper.v1.Channel
+	12, // 6: firekeeper.v1.SetChannelRequest.change:type_name -> firekeeper.v1.Change
+	0,  // 7: firekeeper.v1.SetChannelRequest.kind:type_name -> firekeeper.v1.ChannelKind
+	2,  // 8: firekeeper.v1.SetChannelRequest.filter:type_name -> firekeeper.v1.ChannelFilter
+	12, // 9: firekeeper.v1.RemoveChannelRequest.change:type_name -> firekeeper.v1.Change
+	5,  // 10: firekeeper.v1.ChannelService.ListChannels:input_type -> firekeeper.v1.ListChannelsRequest
+	7,  // 11: firekeeper.v1.ChannelService.SetChannel:input_type -> firekeeper.v1.SetChannelRequest
+	3,  // 12: firekeeper.v1.ChannelService.FilterChannel:input_type -> firekeeper.v1.FilterChannelRequest
+	9,  // 13: firekeeper.v1.ChannelService.RemoveChannel:input_type -> firekeeper.v1.RemoveChannelRequest
+	6,  // 14: firekeeper.v1.ChannelService.ListChannels:output_type -> firekeeper.v1.ListChannelsResponse
+	8,  // 15: firekeeper.v1.ChannelService.SetChannel:output_type -> firekeeper.v1.SetChannelResponse
+	4,  // 16: firekeeper.v1.ChannelService.FilterChannel:output_type -> firekeeper.v1.FilterChannelResponse
+	10, // 17: firekeeper.v1.ChannelService.RemoveChannel:output_type -> firekeeper.v1.RemoveChannelResponse
+	14, // [14:18] is the sub-list for method output_type
+	10, // [10:14] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_channel_proto_init() }
@@ -570,7 +778,7 @@ func file_firekeeper_v1_channel_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_firekeeper_v1_channel_proto_rawDesc), len(file_firekeeper_v1_channel_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   7,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

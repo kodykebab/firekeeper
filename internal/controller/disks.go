@@ -7,7 +7,7 @@ import (
 	"math"
 	"path"
 	"slices"
-	"strings"
+
 	"time"
 
 	"github.com/kodykebab/firekeeper/internal/controller/store"
@@ -121,7 +121,7 @@ func (c *Controller) diskFindings(ctx context.Context, now time.Time) ([]finding
 }
 
 func diskFinding(node store.Node, disk diskForecast) finding {
-	found := finding{id: diskPrefix + node.ID + disk.directory, problem: model.Problem{Name: "The disk of " + disk.directory + " on " + node.Name, Node: node.Name}}
+	found := finding{category: "storage", warning: true, id: diskPrefix + node.ID + disk.directory, problem: model.Problem{Name: "The disk of " + disk.directory + " on " + node.Name, Node: node.Name}}
 	switch {
 	case !disk.measured:
 	case disk.daysLeft <= fullSoonDays:
@@ -131,6 +131,3 @@ func diskFinding(node store.Node, disk diskForecast) finding {
 	}
 	return found
 }
-
-// isForecast reports whether a problem did not happen yet, so its end needs no message.
-func isForecast(id string) bool { return strings.HasPrefix(id, diskPrefix) }

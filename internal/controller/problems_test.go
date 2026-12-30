@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -137,4 +138,120 @@ func TestNodeFinding(t *testing.T) {
 	check("silence during maintenance", time.Hour, conditionUnknown)
 	live.reasons, live.sleepAnnounced = nil, time.Now()
 	check("sleep", time.Hour, conditionUnknown)
+}
+
+func TestChannelRecipients(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "controller.db")
+	db, err := store.Create(path, model.Authority{ID: "home", Epoch: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { db.Close() }()
+	write := func(action func(*store.Tx) error) {
+		t.Helper()
+		if err := db.Write(t.Context(), actorController, action); err != nil {
+			t.Fatal(err)
+		}
+	}
+	filters := map[string]store.ChannelFilter{
+		"all":     {},
+		"shop":    {Stacks: []string{"shop"}},
+		"phone":   {ErrorsOnly: true, Categories: []string{"nodes", "backups"}, Stacks: []string{"shop"}},
+		"storage": {Categories: []string{"storage"}},
+		"none":    {Stacks: []string{"missing"}},
+	}
+	write(func(tx *store.Tx) error {
+		for name, filter := range filters {
+			if err := tx.SaveChannel(name, []byte("saved")); err != nil {
+				return err
+			}
+			if err := tx.FilterChannel(name, filter); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	c := &Controller{}
+	found := []finding{
+		{id: "backup", category: "backups", condition: conditionBad, problem: model.Problem{Name: "copy", Stack: "shop", Text: "failed"}},
+		{id: "other", category: "workloads", condition: conditionBad, problem: model.Problem{Name: "private", Stack: "elsewhere", Text: "failed"}},
+		{id: "node", category: "nodes", condition: conditionBad, problem: model.Problem{Name: "host", Text: "failed"}},
+		{id: "disk", category: "storage", condition: conditionBad, warning: true, problem: model.Problem{Name: "disk", Text: "fills soon"}},
+		{id: "old", category: "backups", condition: conditionBad, warning: true, problem: model.Problem{Name: "old", Stack: "shop", Text: "is late"}},
+	}
+	now := time.Now()
+	pass := func() {
+		write(func(tx *store.Tx) error { return c.routeProblems(tx, found, now) })
+		now = now.Add(3 * time.Minute)
+	}
+	pass()
+	pass()
+	pass()
+	check := func(want map[string]string, solved bool) {
+		t.Helper()
+		write(func(tx *store.Tx) error {
+			waiting, err := tx.WaitingMessages()
+			if err != nil {
+				return err
+			}
+			if len(waiting) != len(want) {
+				t.Errorf("got %d messages, want %d", len(waiting), len(want))
+			}
+			for _, m := range waiting {
+				var names []string
+				for _, problem := range append(m.Problems, m.Solved...) {
+					names = append(names, problem.Name)
+				}
+				if (len(m.Solved) > 0) != solved || strings.Join(names, ",") != want[m.Channel] || m.Channel != "all" && strings.Contains(m.Title+m.Text, "private") {
+					t.Errorf("wrong batch for %s: %+v", m.Channel, m.Message)
+				}
+				if err := tx.SaveDelivery(m, ""); err != nil {
+					return err
+				}
+				delete(want, m.Channel)
+			}
+			if len(want) > 0 {
+				t.Errorf("missing recipients %v", want)
+			}
+			return nil
+		})
+	}
+	check(map[string]string{"all": "copy,private,host,disk,old", "shop": "copy,old", "phone": "copy,host", "storage": "disk"}, false)
+	write(func(tx *store.Tx) error {
+		if err := tx.FilterChannel("none", store.ChannelFilter{}); err != nil {
+			return err
+		}
+		if err := tx.FilterChannel("phone", store.ChannelFilter{Categories: []string{"deployments"}}); err != nil {
+			return err
+		}
+		if err := tx.RemoveChannel("shop"); err != nil {
+			return err
+		}
+		return tx.SaveChannel("shop", []byte("replacement"))
+	})
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db, err = store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range found {
+		found[i].condition = conditionGood
+	}
+	pass()
+	pass()
+	pass()
+	check(map[string]string{"all": "copy,private,host,old", "phone": "copy,host"}, true)
+}
+
+func TestFindingCategories(t *testing.T) {
+	task := workloadFinding(&pb.Workload{Task: &pb.Task{}, Summary: pb.Summary_SUMMARY_FAILED, Stack: "notes"})
+	if !task.matches(store.ChannelFilter{Categories: []string{"tasks"}}) || task.matches(store.ChannelFilter{Categories: []string{"workloads"}}) {
+		t.Fatal("task classified as an app")
+	}
+	disk := diskFinding(store.Node{}, diskForecast{measured: true, daysLeft: 1})
+	if disk.matches(store.ChannelFilter{ErrorsOnly: true}) || disk.matches(store.ChannelFilter{Stacks: []string{"notes"}}) {
+		t.Fatal("forecast reached errors or a stack")
+	}
 }

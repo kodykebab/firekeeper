@@ -7,11 +7,13 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1";
 
-// The controller sends a message to every channel when something fails, and again when it works.
+// The controller sends failures and their recoveries to matching channels.
 service ChannelService {
   rpc ListChannels(ListChannelsRequest) returns (ListChannelsResponse);
   // Sends a first message, and saves the channel only when it arrives.
   rpc SetChannel(SetChannelRequest) returns (SetChannelResponse);
+  // Replaces the filter without reading or changing credentials.
+  rpc FilterChannel(FilterChannelRequest) returns (FilterChannelResponse);
   rpc RemoveChannel(RemoveChannelRequest) returns (RemoveChannelResponse);
 }
 
@@ -33,12 +35,30 @@ message Channel {
   google.protobuf.Timestamp sent_at = 4;
   // Why the last message did not arrive. The controller tries again.
   string problem = 5;
+  ChannelFilter filter = 6;
 }
+
+// Empty selections include all severities, categories and stacks.
+message ChannelFilter {
+  bool errors_only = 1;
+  repeated string categories = 2;
+  repeated string stacks = 3;
+}
+
+message FilterChannelRequest {
+  Change change = 1;
+  string name = 2;
+  ChannelFilter filter = 3;
+}
+
+message FilterChannelResponse {}
 
 message ListChannelsRequest {}
 
 message ListChannelsResponse {
   repeated Channel channels = 1;
+  // Earlier controllers would silently ignore a filter on SetChannel.
+  bool supports_filters = 2;
 }
 
 message SetChannelRequest {
@@ -55,6 +75,8 @@ message SetChannelRequest {
   string sender = 7;
   // The name for the login at the mail server. Without it, the sender is the name.
   string user = 8;
+  // Omission keeps an existing filter on credential updates.
+  ChannelFilter filter = 9;
 }
 
 message SetChannelResponse {}
