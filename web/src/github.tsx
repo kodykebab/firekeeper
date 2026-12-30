@@ -59,7 +59,9 @@ function Connect({ refresh }: { refresh: () => void }) {
         refresh();
       }}
     >
-      <p>Create a fine-grained token in the developer settings of GitHub. Select only the repositories of your apps, with the permission Contents, read-only. For required workflows or commit statuses, add read access to Actions or Commit statuses respectively.</p>
+      <p>Create a fine-grained token in GitHub. Select only your app repositories and grant read access to Contents.</p>
+      <p>For pull request tests or previews, grant read access to Pull requests. To wait for workflows, grant read access to Actions.</p>
+      <p>To wait for commit statuses, grant read access to Commit statuses. Choose Read and write only to publish results on GitHub.</p>
       <PasswordInput id="github-token" labelText="Token" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} />
       <p>Firekeeper reads the repositories and never changes their files.</p>
     </Confirm>

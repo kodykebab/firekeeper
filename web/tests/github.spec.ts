@@ -235,6 +235,8 @@ test("the settings save a token for GitHub", async ({ page }) => {
   await page.goto("/settings");
   await page.getByRole("button", { name: "Add token" }).click();
   const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/read access to Pull requests/)).toBeVisible();
+  await expect(dialog.getByText(/Read and write only to publish/)).toBeVisible();
   await dialog.getByLabel("Token").fill("example-token");
   await expectUsable(page);
   await dialog.getByRole("button", { name: "Save" }).click();
