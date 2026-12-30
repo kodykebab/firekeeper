@@ -84,11 +84,34 @@ fk deploy shop/web
 fk forward shop/web 8080
 ```
 
-`fk deploy` sends the directory to a node, shows the log of the build, and waits until the new version runs. A failed build changes nothing. When the new version does not start, the old one [continues to run](manifest.md#updates).
+`fk deploy` sends the directory to a node, shows the log of the build, and waits until the new version runs. A failed build changes nothing. [How Firekeeper switches versions](manifest.md#updates) depends on the volumes and host ports of the app.
 
 An app without volumes and `ports` runs twice for a short time, the old version and the new one. `fk deploy` warns when the node has no memory for both, and continues.
 
 A later `fk apply` keeps the deployed image. A changed file in the directory needs a new `fk deploy`.
+
+## Run a command before switching versions
+
+Use `before_deploy` for a database migration that works with both versions of the app. Update the agent on the app node first. Firekeeper refuses the deployment if that agent cannot run the command.
+
+```yaml
+container:
+  memory: 256Mi
+  build:
+    before_deploy:
+      run: [npm, run, migrate]
+      timeout: 10m
+```
+
+For a new app, use `fk deploy shop/web --memory 256Mi --before-deploy npm --before-deploy-arg run --before-deploy-arg migrate --before-deploy-timeout 10m`. In the web UI, enter the executable and each argument on separate lines. Firekeeper runs them directly without a shell. Keep secrets out of the command.
+
+- After the build, the app node runs one temporary container with the new image. The old app keeps serving. Allow memory for both. The command gets the app’s environment, secrets and network, without host ports or data mounts. A preview uses only its own settings. Pull request tests without a preview run no command.
+- Exit code zero allows the [usual switch](manifest.md#updates). For an app with a volume or host port, the old container stops only after the command succeeds. A build of the current image and a rollback skip the command.
+- A nonzero exit or a timeout leaves the current image in place. The default ten minutes includes fetching the image. The agent requests a graceful stop. If the command keeps running, check the app node. Firekeeper never forces the stop.
+- `fk deploys shop/web` and **Deployments** show the result. The build log omits command output because the command can read secrets. Once the command starts, stopping the build cannot cancel it.
+- If the controller cannot confirm the result, automatic GitHub deploys pause for the app. Check the command container and the database migration history. Only when another run is safe, request a fresh deploy with `fk deploy shop/web` or **Build the newest commit**. For a local directory, send it again explicitly.
+
+**A failed deployment can leave database changes behind.** A command can change data before it fails. It can also succeed before a GitHub check changes or the new version fails its health check. Rolling back the image leaves those changes in place. Make migrations safe to repeat and keep the old version compatible until the rollout succeeds.
 
 ## Test each version before the build
 
@@ -317,7 +340,7 @@ fk deploys shop/web --stop
 
 The page of the app in the web UI has the same list in **Deployments**, and the **Overview** shows the newest ones of all apps. While a build runs, its log grows there. This is the way to follow a build that a new commit started.
 
-- Firekeeper keeps the last 20 builds of each app, with up to 256 KiB from the end of each log. A commit that fails again for the same reason stays one entry.
+- Firekeeper keeps the last 20 builds of each app, with up to 256 KiB from the end of each log. Repeated failures of the same build stay one entry. Each pre-deploy command keeps its own entry.
 - A stopped build changes nothing. Firekeeper does not try the same commit again by itself.
 - An interrupted build lost its caller or its controller before the end. It has no log.
 - A log can contain what the build prints about its settings, so only an operator can read it. A viewer sees the list.

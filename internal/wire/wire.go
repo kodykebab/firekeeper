@@ -72,7 +72,7 @@ func FromStatus(status model.WorkloadStatus) *pb.WorkloadStatus {
 		StartedAt: FromTime(status.Instance.StartedAt), ImageDigest: status.Instance.ImageDigest,
 		SecretVersions: status.Instance.Secrets, MemoryBytes: status.Instance.MemoryBytes, ImageVolumes: status.Instance.ImageVolumes,
 		LeaseId: status.LeaseID, AwakeUntil: FromTime(status.AwakeUntil), Task: fromTask(status.Task),
-		Calls: fromCalls(status.Calls),
+		Calls: fromCalls(status.Calls), PreparationId: status.PreparationID, PreparationResult: status.PreparationResult,
 	}
 }
 
@@ -84,7 +84,7 @@ func ToStatus(message *pb.WorkloadStatus) model.WorkloadStatus {
 		Health: Name[model.Health](message.GetHealth(), "HEALTH_"),
 		Action: message.GetAction(), Blocked: message.GetBlocked(), Reason: model.Reason(message.GetReason()), Detail: message.GetDetail(),
 		Operation: message.GetOperationId(), LeaseID: message.GetLeaseId(), AwakeUntil: ToTime(message.GetAwakeUntil()), Task: toTask(message.GetTask()),
-		Calls: toCalls(message.GetCalls()),
+		Calls: toCalls(message.GetCalls()), PreparationID: message.GetPreparationId(), PreparationResult: message.GetPreparationResult(),
 		Instance: model.Instance{
 			RuntimeID: message.GetRuntimeId(), WorkloadID: message.GetWorkloadId(), Generation: message.GetInstanceGeneration(),
 			RawState: message.GetRawState(), ExitCode: int(message.GetExitCode()), StartedAt: ToTime(message.GetStartedAt()), ImageDigest: message.GetImageDigest(),

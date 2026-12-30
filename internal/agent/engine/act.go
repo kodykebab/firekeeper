@@ -85,7 +85,7 @@ func (e *Engine) launch(ctx context.Context, workload store.Workload, decision p
 	e.log.Info("change", "workload", workload.Intent.Stack+"/"+workload.Intent.Name, "generation", workload.Intent.Generation, "action", decision.Action)
 	e.workers.Go(func() {
 		callContext := ctx
-		if decision.Action != planner.ActionPull {
+		if decision.Action != planner.ActionPull && decision.Action != prepareAction {
 			// A stop of the agent must not cut off a change, because its result would be unknown.
 			callContext = context.WithoutCancel(ctx)
 		}
@@ -108,6 +108,8 @@ func (e *Engine) call(ctx context.Context, workload store.Workload, decision pla
 		return "", e.callVM(ctx, workload.Intent, decision)
 	}
 	switch decision.Action {
+	case prepareAction:
+		return "", e.startPreparation(ctx, workload.Intent, decision.Target, workload.Record.Preparation.ID)
 	case planner.ActionPull:
 		if workload.Digest != "" {
 			return e.containers.Pull(ctx, workload.Digest)
@@ -185,6 +187,13 @@ func (e *Engine) request(intent model.Intent, image string, secrets map[string]m
 func (e *Engine) finish(ctx context.Context, finished result) {
 	intent, record := finished.workload.Intent, finished.workload.Record
 	delete(e.busy, intent.WorkloadID)
+	if p := record.Preparation; p != nil && !p.Done {
+		// Only a fresh observation can settle a lost reply, including one from Delete.
+		if finished.err != nil {
+			e.log.Warn("pre-deploy call failed", "action", finished.action, "workload", intent.WorkloadID)
+		}
+		return
+	}
 	var err error
 	switch {
 	case finished.err != nil:

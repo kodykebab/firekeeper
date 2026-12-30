@@ -38,3 +38,29 @@ func TestRequiredGitHubChecks(t *testing.T) {
 		t.Error(output)
 	}
 }
+
+func TestBeforeDeployCommand(t *testing.T) {
+	var app newApp
+	command := &cobra.Command{}
+	app.register(command)
+	if err := command.ParseFlags([]string{"--memory", "64Mi", "--before-deploy", "npm", "--before-deploy-arg", "run", "--before-deploy-arg", "migrate", "--before-deploy-timeout", "5m"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.check("shop/web"); err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(app.workload())
+	if err != nil || !strings.Contains(string(data), `"before_deploy":{"run":["npm","run","migrate"],"timeout":"5m"}`) {
+		t.Fatalf("manifest %s, %v", data, err)
+	}
+	app.beforeDeploy = ""
+	if app.check("shop/web") == nil {
+		t.Error("accepted arguments without a command")
+	}
+	output := captureOutput(t, func() {
+		printDeploys(&pb.DeployServiceListResponse{Deploys: []*pb.Deploy{{Id: "d", BeforeDeploy: "succeeded", At: timestamppb.Now(), Current: true}}}, false)
+	})
+	if !strings.Contains(output, "Pre-deploy command succeeded") || !strings.Contains(output, "database changes") {
+		t.Error(output)
+	}
+}

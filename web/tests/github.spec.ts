@@ -76,6 +76,23 @@ test("pull request tests have their own results and logs without a version", asy
   await expectUsable(page);
 });
 
+test("a failed rollout keeps the database warning after command success", async ({ page }) => {
+  const deploy = { id: "d-4", current: true, image: "app", beforeDeploy: "succeeded", state: DeployState.SUCCEEDED, at: timestampFromMs(Date.now()) };
+  await clusterIn("blocked").on(DeployService.method.list, () => ({ deploys: [deploy] })).attach(page);
+  await page.goto("/workloads/w-shop?tab=deployments");
+  await expect(page.getByText(/Rolling back the image cannot undo them/)).toBeVisible();
+  await expectUsable(page);
+});
+
+test("an interrupted pre-deploy command warns about the database", async ({ page }) => {
+  const deploy = { id: "d-5", beforeDeploy: "unknown", state: DeployState.INTERRUPTED, problem: "The command may have run. Check the database before another deploy.", at: timestampFromMs(Date.now()) };
+  await clusterIn("fresh").on(DeployService.method.list, () => ({ deploys: [deploy] })).attach(page);
+  await page.goto("/workloads/w-shop?tab=deployments");
+  await expect(page.getByText(/Check the database before another deploy/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Roll back" })).toBeHidden();
+  await expectUsable(page);
+});
+
 test("a wait for GitHub shows the missing result and its deadline", async ({ page }) => {
   const commit = { repository: "mira/shop", id, waitingFor: "workflow ci.yml (queued)", waitUntil: timestampFromMs(Date.now() + 60_000) };
   await clusterIn("fresh").on(DeployService.method.list, () => ({ commit })).attach(page);
@@ -149,6 +166,8 @@ test("an app without a Dockerfile gets its port", async ({ page }) => {
   await page.getByLabel("Required GitHub workflows").fill("ci.yml\n lint.yaml");
   await page.getByLabel("Required commit statuses").fill("external-tests");
   await page.getByLabel("GitHub timeout").fill("45m");
+  await page.getByLabel("Pre-deploy command").fill("npm\nrun\nmigrate");
+  await page.getByLabel("Command timeout").fill("2m");
   await expect(page.getByText("gets an empty database of its own")).toBeVisible();
   await expectUsable(page);
   if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/${test.info().project.name}-newapp-tests.png`, fullPage: true });
@@ -156,7 +175,7 @@ test("an app without a Dockerfile gets its port", async ({ page }) => {
   await expect.poll(() => controller.sent("Apply").length).toBe(1);
   const [request] = controller.sent("Apply");
   expect(request.databases).toMatchObject([{ database: Database.REDIS, backupTarget: "" }]);
-  expect(JSON.parse(request.manifest).workloads.web).toMatchObject({ container: { build: { buildpacks: true, wait_for: { workflows: ["ci.yml", "lint.yaml"], statuses: ["external-tests"], timeout: "45m" }, tests: { image: "golang:1.27", run: ["go vet ./...", "go test ./..."], databases: ["redis"] } }, env: { PORT: "8080" } }, route: { host: "api.local", port: 8080 } });
+  expect(JSON.parse(request.manifest).workloads.web).toMatchObject({ container: { build: { buildpacks: true, before_deploy: { run: ["npm", "run", "migrate"], timeout: "2m" }, wait_for: { workflows: ["ci.yml", "lint.yaml"], statuses: ["external-tests"], timeout: "45m" }, tests: { image: "golang:1.27", run: ["go vet ./...", "go test ./..."], databases: ["redis"] } }, env: { PORT: "8080" } }, route: { host: "api.local", port: 8080 } });
 });
 
 test("a compose file of a repository opens the import", async ({ page }) => {

@@ -33,7 +33,7 @@ func (lists pullLists) requests(ctx context.Context, account github.Account, rep
 // A deploy requirement does not change the tests of a pull request.
 func pullTestSource(intent model.Intent) string {
 	build := *intent.Container.Build
-	build.WaitFor = nil
+	build.WaitFor, build.BeforeDeploy = nil, nil
 	return buildSource(&build)
 }
 

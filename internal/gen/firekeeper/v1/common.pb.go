@@ -469,9 +469,12 @@ type WorkloadStatus struct {
 	// Set only for a task.
 	Task *TaskStatus `protobuf:"bytes,23,opt,name=task,proto3" json:"task,omitempty"`
 	// One entry for each call of the workload.
-	Calls         []*CallStatus `protobuf:"bytes,24,rep,name=calls,proto3" json:"calls,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Calls []*CallStatus `protobuf:"bytes,24,rep,name=calls,proto3" json:"calls,omitempty"`
+	// The last pre-deploy command. The result is empty while it runs.
+	PreparationId     string `protobuf:"bytes,25,opt,name=preparation_id,json=preparationId,proto3" json:"preparation_id,omitempty"`
+	PreparationResult string `protobuf:"bytes,26,opt,name=preparation_result,json=preparationResult,proto3" json:"preparation_result,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *WorkloadStatus) Reset() {
@@ -670,6 +673,20 @@ func (x *WorkloadStatus) GetCalls() []*CallStatus {
 		return x.Calls
 	}
 	return nil
+}
+
+func (x *WorkloadStatus) GetPreparationId() string {
+	if x != nil {
+		return x.PreparationId
+	}
+	return ""
+}
+
+func (x *WorkloadStatus) GetPreparationResult() string {
+	if x != nil {
+		return x.PreparationResult
+	}
+	return ""
 }
 
 // CallStatus describes the requests that the agent sends to one path at set times.
@@ -1318,7 +1335,7 @@ var File_firekeeper_v1_common_proto protoreflect.FileDescriptor
 
 const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\n" +
-	"\x1afirekeeper/v1/common.proto\x12\rfirekeeper.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa0\b\n" +
+	"\x1afirekeeper/v1/common.proto\x12\rfirekeeper.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf6\b\n" +
 	"\x0eWorkloadStatus\x12\x1f\n" +
 	"\vworkload_id\x18\x01 \x01(\tR\n" +
 	"workloadId\x12/\n" +
@@ -1348,7 +1365,9 @@ const file_firekeeper_v1_common_proto_rawDesc = "" +
 	"\vawake_until\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"awakeUntil\x12-\n" +
 	"\x04task\x18\x17 \x01(\v2\x19.firekeeper.v1.TaskStatusR\x04task\x12/\n" +
-	"\x05calls\x18\x18 \x03(\v2\x19.firekeeper.v1.CallStatusR\x05calls\x1aA\n" +
+	"\x05calls\x18\x18 \x03(\v2\x19.firekeeper.v1.CallStatusR\x05calls\x12%\n" +
+	"\x0epreparation_id\x18\x19 \x01(\tR\rpreparationId\x12-\n" +
+	"\x12preparation_result\x18\x1a \x01(\tR\x11preparationResult\x1aA\n" +
 	"\x13SecretVersionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xd6\x01\n" +

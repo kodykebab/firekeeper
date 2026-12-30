@@ -15,6 +15,15 @@ type Operation struct {
 	Target string `json:"target,omitempty"`
 }
 
+// Preparation survives a lost start reply. Only the pass that first saves it can start the command.
+type Preparation struct {
+	ID       string    `json:"id"`
+	Deadline time.Time `json:"deadline"`
+	// Exit is saved before deleting the container. Done means cleanup finished.
+	Exit string `json:"exit,omitempty"`
+	Done bool   `json:"done,omitempty"`
+}
+
 // Record is what the agent remembers about its work on one generation of the container.
 type Record struct {
 	Starts      []time.Time `json:"starts,omitempty"`
@@ -41,9 +50,10 @@ type Record struct {
 	// RestingID names the container that the agent stops, or stopped, because nobody uses it.
 	RestingID string `json:"resting_id,omitempty"`
 	// Rejection is set when the container of this generation failed next to an older one.
-	Rejection *Rejection `json:"rejection,omitempty"`
-	Operation *Operation `json:"operation,omitempty"`
-	Task      TaskRecord `json:"task,omitzero"`
+	Rejection   *Rejection   `json:"rejection,omitempty"`
+	Operation   *Operation   `json:"operation,omitempty"`
+	Preparation *Preparation `json:"preparation,omitempty"`
+	Task        TaskRecord   `json:"task,omitzero"`
 }
 
 // Rejection names the older container that stays, and why the new one failed.
@@ -54,7 +64,7 @@ type Rejection struct {
 
 // ForNewGeneration returns the record with new limits. An unresolved operation stays.
 func (r Record) ForNewGeneration() Record {
-	return Record{CompletedRestart: r.CompletedRestart, FrozenID: r.FrozenID, FrozenForBackup: r.FrozenForBackup, Operation: r.Operation, Task: r.Task}
+	return Record{CompletedRestart: r.CompletedRestart, FrozenID: r.FrozenID, FrozenForBackup: r.FrozenForBackup, Operation: r.Operation, Task: r.Task, Preparation: r.Preparation}
 }
 
 // Reject notes that the new container failed and that the target of the decision stays.

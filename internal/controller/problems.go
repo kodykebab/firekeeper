@@ -145,7 +145,7 @@ func (c *Controller) findings(tx *store.Tx, startedAt, now time.Time) ([]finding
 			}
 		}
 	}
-	commits, err := commitFindings(tx)
+	commits, err := c.commitFindings(tx)
 	if err != nil {
 		return nil, err
 	}

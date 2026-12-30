@@ -166,12 +166,17 @@ func isRefusal(err error) bool {
 	return refused || errors.Is(err, github.ErrToken)
 }
 
+func (c *Controller) buildingCommit(id string) bool {
+	_, building := c.commits.building.Load(id)
+	return building
+}
+
 // followCommit starts a build only after the configured GitHub results pass for this head.
 func (c *Controller) followCommit(ctx context.Context, builds *sync.WaitGroup, account github.Account, app followed, commit string, problem error) error {
 	id, refusal := app.intent.WorkloadID, ""
 	saved, wanted := app.commit, sourceOf(app.intent)
 	checks := app.intent.Container.Build.WaitFor
-	if _, runs := c.commits.building.Load(id); runs {
+	if saved.Unconfirmed || c.buildingCommit(id) {
 		return nil
 	}
 	if problem != nil && checks != nil && saved.Source == wanted && saved.WaitingFor != "" {
@@ -249,7 +254,7 @@ func (c *Controller) saveRefusal(ctx context.Context, workloadID, refusal string
 	})
 }
 
-// deployCommit builds and deploys a commit, and saves the result. A controller that stops here builds it again.
+// deployCommit builds and deploys a commit, and saves the result. A recorded command prevents replay after a crash.
 func (c *Controller) deployCommit(ctx context.Context, account github.Account, app followed, id string) error {
 	intent := app.intent
 	repository := intent.Container.Build.GitHub
@@ -341,6 +346,9 @@ func (c *Controller) saveCommitResult(ctx context.Context, app followed, commit 
 			return err
 		}
 		old := before[intent.WorkloadID]
+		if old.Unconfirmed && !old.TriedAt.Equal(commit.TriedAt) {
+			return nil // a stale poll cannot clear a later command
+		}
 		if app.commit.Source != "" && old.Source == "" {
 			return nil // a manual retry arrived while GitHub answered
 		}
@@ -458,7 +466,7 @@ func buildSource(build *model.Build) string {
 }
 
 // commitFindings reports each app whose newest commit does not run.
-func commitFindings(tx *store.Tx) ([]finding, error) {
+func (c *Controller) commitFindings(tx *store.Tx) ([]finding, error) {
 	commits, err := tx.Commits()
 	if err != nil {
 		return nil, err
@@ -479,7 +487,7 @@ func commitFindings(tx *store.Tx) ([]finding, error) {
 		switch {
 		case commit.Refusal != "":
 			found.condition, found.problem.Text = conditionBad, "cannot read its repository"
-		case commit.Stopped || commit.WaitingFor != "":
+		case commit.Unconfirmed && c.buildingCommit(intent.WorkloadID), commit.Stopped, commit.WaitingFor != "":
 			found.condition = conditionUnknown
 		case commit.Problem != "":
 			found.condition, found.problem.Text = conditionBad, "failed"
