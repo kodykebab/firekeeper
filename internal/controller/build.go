@@ -23,6 +23,8 @@ const buildOpenTimeout = 15 * time.Second
 type build struct {
 	id, nodeID, workloadID string
 	hasTests, testsOnly    bool
+	// A stop still belongs to the original build settings after an edit.
+	configuration string
 
 	size    int                   // of the source so far
 	archive chan []byte           // closes after the last part
@@ -71,10 +73,10 @@ type failedBuild string
 
 func (f failedBuild) Error() string { return string(f) }
 
-// stoppedBuild has the name of the person who ended the build.
+// stoppedBuild is the recorded reason for a user stop.
 type stoppedBuild string
 
-func (s stoppedBuild) Error() string { return string(s) + " stopped this build" }
+func (s stoppedBuild) Error() string { return string(s) }
 
 // pass gives a part of the source to the node. Only one goroutine calls it.
 func (b *build) pass(part []byte) error {
@@ -90,19 +92,25 @@ func (b *build) pass(part []byte) error {
 }
 
 // openBuild asks an agent to build. A workload has one build at a time, and so has a node.
-func (f *fleet) openBuild(ctx context.Context, node store.Node, workloadID string, source model.Build, tests *pb.BuildTests, testsOnly bool) (*build, error) {
+func (f *fleet) openBuild(ctx context.Context, node store.Node, intent model.Intent, tests *pb.BuildTests, testsOnly bool) (*build, error) {
 	open := &build{
-		id: rand.Text(), nodeID: node.ID, workloadID: workloadID, hasTests: tests != nil, testsOnly: testsOnly, archive: make(chan []byte), output: make(chan *pb.BuildRequest),
+		id: rand.Text(), nodeID: node.ID, workloadID: intent.WorkloadID, hasTests: tests != nil, testsOnly: testsOnly, archive: make(chan []byte), output: make(chan *pb.BuildRequest),
 		failed: make(chan error, 1), taken: make(chan struct{}), ended: make(chan struct{}), log: buildLog{more: make(chan struct{})},
+	}
+	if testsOnly {
+		open.configuration = pullTestSource(intent)
+	} else {
+		open.configuration = sourceOf(intent)
 	}
 	if err := f.reserveBuild(ctx, open); err != nil {
 		return nil, err
 	}
-	request := &pb.OpenBuild{BuildId: open.id, WorkloadId: workloadID, Limits: wire.FromBuildLimits(node.BuildLimits), Tests: tests}
+	request := &pb.OpenBuild{BuildId: open.id, WorkloadId: open.workloadID, Limits: wire.FromBuildLimits(node.BuildLimits), Tests: tests}
 	message := &pb.SessionResponse{}
 	if testsOnly {
 		message.Message = &pb.SessionResponse_OpenTests{OpenTests: request}
 	} else {
+		source := intent.Container.Build
 		request.Dockerfile, request.Buildpacks, request.Environment = source.Dockerfile, source.Buildpacks, source.Environment
 		message.Message = &pb.SessionResponse_OpenBuild{OpenBuild: request}
 	}

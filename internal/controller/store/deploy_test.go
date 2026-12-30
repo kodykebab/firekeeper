@@ -119,3 +119,24 @@ func TestOldDeploys(t *testing.T) {
 		t.Errorf("the deploys are %+v", deploys)
 	}
 }
+
+func TestStoppedPullTestIgnoresLateSuccess(t *testing.T) {
+	store := newWorkload(t)
+	attempt := PullTest{Deploy: Deploy{ID: "run", WorkloadID: "w1", Source: &DeployedCommit{PullRequest: 7, ID: "head"}}}
+	write(t, store, func(tx *Tx) error { return tx.StartPullTest(attempt) })
+	stopped := attempt
+	stopped.Stopped = true
+	write(t, store, func(tx *Tx) error { return tx.EndPullTest(stopped, []byte("stopped")) })
+	write(t, store, func(tx *Tx) error { return tx.EndPullTest(attempt, []byte("passed")) })
+	write(t, store, func(tx *Tx) error {
+		saved, err := tx.Deploy(attempt.ID)
+		if err != nil {
+			return err
+		}
+		log, err := tx.DeployLog(attempt.ID)
+		if !saved.Stopped || string(log) != "stopped" {
+			t.Errorf("late result replaced stop: %v, %q", saved, log)
+		}
+		return err
+	})
+}

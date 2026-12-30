@@ -56,7 +56,7 @@ func (t *Tx) EndPullTest(test PullTest, log []byte) error {
 	if err != nil {
 		return err
 	}
-	return t.exec(nil, "UPDATE pull_tests SET content = ?, log = ? WHERE id = ?", string(content), compressed, test.ID)
+	return t.exec(nil, "UPDATE pull_tests SET content = ?, log = ? WHERE id = ? AND content ->> 'stopped' IS NULL", string(content), compressed, test.ID)
 }
 
 // ForgetPullTest drops the result and log when the pull request goes away.

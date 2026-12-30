@@ -51,6 +51,9 @@ func (s deployService) runBeforeDeploy(ctx context.Context, start *pb.DeployStar
 	request := store.Request{Actor: "before-deploy/" + actor.ID, ActorName: actor.Name, ID: start.GetChange().GetRequestId(), Content: []byte(intent.WorkloadID)}
 	var previous string
 	err := s.store.Change(ctx, request, &previous, func(tx *store.Tx) error {
+		if err := checkStopped(tx, deploy.ID); err != nil {
+			return err
+		}
 		workload, target, err := s.deployable(ctx, tx, intent.WorkloadID, store.RoleAdmin)
 		if err != nil {
 			return err

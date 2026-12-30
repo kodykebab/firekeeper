@@ -164,7 +164,7 @@ func (c *Controller) startPullTest(ctx context.Context, builds *sync.WaitGroup, 
 		c.commits.pullProblems.Store(id, textOf(err))
 		return err
 	}
-	open, err := c.fleet.openBuild(ctx, node, id, *current.Container.Build, tests, true)
+	open, err := c.fleet.openBuild(ctx, node, current, tests, true)
 	if errors.Is(err, errBusy) {
 		return nil
 	}
@@ -174,7 +174,7 @@ func (c *Controller) startPullTest(ctx context.Context, builds *sync.WaitGroup, 
 	test := store.PullTest{
 		Deploy: store.Deploy{ID: open.id, WorkloadID: id, Node: node.Name,
 			Source: &store.DeployedCommit{Repository: repository, PullRequest: request.Number, ID: request.Head.SHA, Title: request.Title}},
-		Configuration: pullTestSource(current),
+		Configuration: open.configuration,
 	}
 	if err := c.store.Write(ctx, actorController, func(tx *store.Tx) error { return tx.StartPullTest(test) }); err != nil {
 		c.fleet.closeBuild(open)
@@ -195,8 +195,10 @@ func (c *Controller) startPullTest(ctx context.Context, builds *sync.WaitGroup, 
 		}
 		if err != nil {
 			test.Problem = textOf(err)
-			_, test.Stopped = errors.AsType[stoppedBuild](err)
-			if !test.Stopped && retryBuild(err) {
+			if _, stopped := errors.AsType[stoppedBuild](err); stopped {
+				return
+			}
+			if retryBuild(err) {
 				test.RetryAt = time.Now().Add(commitRetry)
 			}
 		}

@@ -164,6 +164,55 @@ func TestGitHubChecksChangeDuringBuild(t *testing.T) {
 	c.statusIs(hub, "a", appRuns)
 }
 
+// Stop after the agent returned the image, while the last GitHub check is in flight.
+func TestStopDuringGitHubCheck(t *testing.T) {
+	c, hub, _ := newGitHub(t)
+	c.connectGitHub()
+	hub.results("a", "completed", "success")
+	checking, resume := make(chan struct{}), make(chan struct{})
+	hub.set(func() {
+		results := hub.checks
+		hub.checks = func(w http.ResponseWriter, r *http.Request) {
+			if hub.downloads > 0 {
+				hub.checks = results
+				close(checking)
+				select {
+				case <-resume:
+				case <-r.Context().Done():
+				case <-time.After(10 * time.Second):
+					t.Error("the stop did not finish")
+				}
+			}
+			results(w, r)
+		}
+	})
+	if _, err := c.apply(c.admin, withChecks(repositoryManifest("main"), "1h")); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-checking:
+	case <-time.After(20 * time.Second):
+		t.Fatal("no final check")
+	}
+	id := c.workload("shop").GetId()
+	running := c.history(c.admin, id)[0]
+	if _, err := c.admin.deploys().StopDeploy(t.Context(), connect.NewRequest(&pb.StopDeployRequest{DeployId: running.GetId()})); err != nil {
+		t.Fatal(err)
+	}
+	if saved := c.commit(); !strings.Contains(saved.GetProblem(), "stopped this build") {
+		t.Fatalf("stop not saved before reply: %v", saved)
+	}
+	close(resume)
+	c.commitIs("aaaa", "stopped this build")
+	c.stop()
+	c.startController()
+	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+	c.commitIs("aaaa", "stopped this build")
+	if c.workload("shop").GetImage() != "" || c.history(c.admin, id)[0].GetState() != pb.DeployState_DEPLOY_STATE_STOPPED {
+		t.Fatalf("the stop was ignored: %v", c.history(c.admin, id))
+	}
+}
+
 func TestGitHubChecksAndPullTests(t *testing.T) {
 	c, hub, _ := newGitHub(t)
 	c.connectGitHub()

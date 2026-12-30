@@ -143,17 +143,32 @@ func (s deployService) findDeploy(ctx context.Context, tx *store.Tx, id string) 
 func (s deployService) StopDeploy(ctx context.Context, request *connect.Request[pb.StopDeployRequest]) (*connect.Response[pb.StopDeployResponse], error) {
 	response := connect.NewResponse(&pb.StopDeployResponse{})
 	name := callerOf(ctx).Name
+	stopped := stoppedBuild(name + " stopped this build")
 	err := s.store.Write(ctx, name, func(tx *store.Tx) error {
 		deploy, workload, node, err := s.findDeploy(ctx, tx, request.Msg.GetDeployId())
 		open := s.fleet.build(request.Msg.GetDeployId())
-		if err != nil || open == nil {
+		if err != nil || open == nil || !deploy.EndedAt.IsZero() {
 			return err
 		}
 		if deploy.BeforeDeploy != "" {
 			return invalid("the pre-deploy command may already be running. Check its result before another deploy")
 		}
+		deploy.Stopped, deploy.Problem = true, stopped.Error()
 		if open.testsOnly {
+			test := store.PullTest{Deploy: deploy, Configuration: open.configuration}
+			if err := tx.EndPullTest(test, open.log.end()); err != nil {
+				return err
+			}
 			return tx.AddEvent(store.Event{Kind: "tests.stopped", Node: node.Name, Stack: workload.Intent.Stack, Workload: workload.Intent.Name, Message: "stopped the pull request tests"})
+		}
+		if err := tx.EndDeploy(deploy, open.log.end()); err != nil {
+			return err
+		}
+		if deploy.Source != nil {
+			commit := store.Commit{WorkloadID: deploy.WorkloadID, ID: deploy.Source.ID, Source: open.configuration, TriedAt: deploy.At, Stopped: true, Problem: deploy.Problem}
+			if err := tx.SaveCommit(commit); err != nil {
+				return err
+			}
 		}
 		return tx.AddEvent(store.Event{Kind: "deploy.stopped", Node: node.Name, Stack: workload.Intent.Stack, Workload: workload.Intent.Name, Message: "stopped the build"})
 	})
@@ -161,7 +176,7 @@ func (s deployService) StopDeploy(ctx context.Context, request *connect.Request[
 		return nil, err
 	}
 	if open := s.fleet.build(request.Msg.GetDeployId()); open != nil {
-		open.fail(connect.NewError(connect.CodeAborted, stoppedBuild(name)))
+		open.fail(connect.NewError(connect.CodeAborted, stopped))
 	}
 	return response, nil
 }
