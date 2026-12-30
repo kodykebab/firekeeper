@@ -34,7 +34,6 @@ func newKillable(t *testing.T) *killable {
 // program for a host without Go.
 func (c *cluster) runApart() *killable {
 	c.Helper()
-	c.stop()
 	k := &killable{cluster: c, program: os.Getenv("FIREKEEPER_TEST_CONTROLLER"), path: filepath.Join(c.TempDir(), "controller.yaml")}
 	if k.program == "" {
 		k.program = filepath.Join(c.TempDir(), "controller")
@@ -42,6 +41,8 @@ func (c *cluster) runApart() *killable {
 			c.Fatalf("%v: %s", err, output)
 		}
 	}
+	// The build can take long. Without a controller, the agent would wait longer and longer between its attempts.
+	c.stop()
 	if err := c.configuration.Save(k.path); err != nil {
 		c.Fatal(err)
 	}
