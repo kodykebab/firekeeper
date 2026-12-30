@@ -7,6 +7,10 @@ The workflow [release.yml](../.github/workflows/release.yml) keeps a pull reques
 - Look at the list before you merge. You can edit the notes on GitHub after the release.
 - When the run fails, start it again. Nobody sees a release before all its files are there.
 
+## Guided installer
+
+The release job renders `packaging/install.sh` with the version and public key, signs the script separately and uploads it and its signature to the draft. Before publishing, the job checks the script syntax. After publication, verify the script and try [guided installation](guide/installation.md) on a fresh host.
+
 ## The release key
 
 Each `fk` contains the public key [release.pub](../cmd/firekeeper/release.pub) and refuses a download without a signature of the private one. Create the pair once, on your own computer. This needs OpenSSL 3, and `openssl version` shows yours:

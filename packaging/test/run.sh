@@ -24,6 +24,7 @@ until docker exec $name systemctl is-system-running 2>/dev/null | grep -qE 'runn
 	sleep 1
 done
 on_host install
+docker exec -u alex $name fk doctor
 on_host disk
 on_host stack
 on_host check

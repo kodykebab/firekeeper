@@ -125,6 +125,10 @@ func newClient() (*client, error) {
 	if err != nil {
 		return nil, err
 	}
+	return deviceClient(path, controller)
+}
+
+func deviceClient(path string, controller remote.Controller) (*client, error) {
 	key, err := identity.LoadKey(filepath.Join(path, keyFile))
 	if err != nil {
 		return nil, err

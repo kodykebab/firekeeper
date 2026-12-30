@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/godbus/dbus/v5"
+	"github.com/moby/moby/client"
 
 	"github.com/kodykebab/firekeeper/internal/agent"
 	"github.com/kodykebab/firekeeper/internal/agent/volume"
@@ -29,7 +31,8 @@ import (
 )
 
 const usage = `Usage:
-  firekeeper-agent [-config FILE] enroll TOKEN   join a controller
+  firekeeper-agent [-config FILE] enroll TOKEN   join a controller, or use - to read the token from standard input
+  firekeeper-agent [-config FILE] check          test runtime access and print the enrolled fingerprint
   firekeeper-agent [-config FILE] run            keep the workloads in their saved state
   firekeeper-agent [-config FILE] hold           observe only, also without the controller
   firekeeper-agent [-config FILE] unhold         end the maintenance hold
@@ -88,7 +91,17 @@ func command(ctx context.Context, path string, arguments []string) error {
 	}
 	switch {
 	case len(arguments) == 2 && arguments[0] == "enroll":
-		return enroll(ctx, configuration, arguments[1])
+		token := arguments[1]
+		if token == "-" {
+			input, err := io.ReadAll(io.LimitReader(os.Stdin, 128<<10))
+			if err != nil {
+				return err
+			}
+			token = string(input)
+		}
+		return enroll(ctx, configuration, token)
+	case len(arguments) == 1 && arguments[0] == "check":
+		return checkAgent(ctx, configuration)
 	case len(arguments) == 1 && (arguments[0] == "hold" || arguments[0] == "unhold"):
 		return agent.SetHold(ctx, configuration.Directory, arguments[0] == "hold")
 	case len(arguments) == 3 && arguments[0] == "snapshot" && arguments[1] == "export":
@@ -102,6 +115,29 @@ func command(ctx context.Context, path string, arguments []string) error {
 	}
 	flag.Usage()
 	os.Exit(2)
+	return nil
+}
+
+func checkAgent(ctx context.Context, configuration agent.Configuration) error {
+	runtime, err := client.New(client.WithHost(configuration.Runtime))
+	if err != nil {
+		return err
+	}
+	defer runtime.Close()
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if _, err := runtime.Ping(ctx, client.PingOptions{}); err != nil {
+		return fmt.Errorf("the agent cannot reach its container runtime: %w", err)
+	}
+	fingerprint, err := agent.EnrollmentFingerprint(configuration.Directory)
+	if err != nil {
+		return err
+	}
+	if fingerprint == "" {
+		fmt.Println("unenrolled")
+	} else {
+		fmt.Println(fingerprint)
+	}
 	return nil
 }
 

@@ -124,7 +124,7 @@ func (u *upgrade) perform(ctx context.Context, step upgradeStep) error {
 		return err
 	}
 	if err := working(ctx, step.name()+": waiting for version "+version, func(ctx context.Context, _ io.Writer) error {
-		return u.waitUntil(ctx, func() error { return u.check(ctx, step) })
+		return waitUntil(ctx, func() error { return u.check(ctx, step) })
 	}); err != nil {
 		return err
 	}
@@ -139,7 +139,7 @@ func (u *upgrade) keepSnapshot(ctx context.Context) error {
 		return fmt.Errorf("cannot save a snapshot: %w", err)
 	}
 	return working(ctx, "controller: waiting until a node has the snapshot", func(ctx context.Context, output io.Writer) error {
-		return u.waitUntil(ctx, func() error { return u.copied(ctx, taken, output) })
+		return waitUntil(ctx, func() error { return u.copied(ctx, taken, output) })
 	})
 }
 
@@ -236,7 +236,7 @@ func (u *upgrade) compare(changed string, nodes []*pb.Node, workloads []*pb.Work
 	return nil
 }
 
-func (u *upgrade) waitUntil(ctx context.Context, check func() error) error {
+func waitUntil(ctx context.Context, check func() error) error {
 	deadline := time.Now().Add(settleTimeout)
 	for {
 		err := check()

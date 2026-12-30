@@ -139,6 +139,8 @@ jobs:
         with:
           version: "~> v2"
           args: release --snapshot --clean --skip=sign,docker
+      - if: matrix.distribution == 'debian'
+        run: bash packaging/test/installer.sh
       - run: sh packaging/test/run.sh ${{ matrix.distribution }}
       - run: mv .tmp/release .tmp/old
       - uses: goreleaser/goreleaser-action@v7

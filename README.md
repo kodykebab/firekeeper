@@ -22,6 +22,7 @@ The controller and an agent can share one host.
 
 ## Guides
 
+- [Guided installation](docs/guide/installation.md) (from v0.5.0)
 - [Quick start](docs/guide/quick-start.md)
 - [Use the command line](docs/guide/command-line.md)
 - [Install apps and databases](docs/guide/apps.md)
