@@ -39,7 +39,7 @@ func printBackups(stacks []*pb.StackBackups) {
 			newest := stack.GetBackups()[0]
 			last, size = short(time.Since(newest.GetAt().AsTime()))+" ago", amount(float64(newest.GetSizeBytes()), "bytes")
 		}
-		rows = append(rows, []string{stack.GetStack(), orDash(stack.GetNode()), orDash(stack.GetTarget()), last, size, backupState(stack)})
+		rows = append(rows, []string{stack.GetStack(), orDash(stack.GetNode()), orDash(stack.GetTarget()), last, size, markBackup(stack)})
 	}
 	table(rows...)
 }
@@ -69,6 +69,23 @@ func backupState(stack *pb.StackBackups) string {
 		return "ok, and still holds the data that a restore replaced"
 	}
 	return "ok"
+}
+
+func markBackup(stack *pb.StackBackups) string {
+	as := good
+	switch {
+	case stack.GetRunning() != pb.BackupAction_BACKUP_ACTION_UNSPECIFIED:
+		as = active
+	case stack.GetNode() == "":
+		as = quiet
+	case stack.GetTarget() == "":
+		as = warning
+	case stack.GetError() != "", checkFailed(stack):
+		as = bad
+	case len(stack.GetBackups()) == 0:
+		as = quiet
+	}
+	return mark(as, prose(backupState(stack)))
 }
 
 func checkFailed(stack *pb.StackBackups) bool {
@@ -114,7 +131,7 @@ func backupShowCommand() *cobra.Command {
 }
 
 func printStackBackups(stack *pb.StackBackups) {
-	rows := [][]string{{"State", backupState(stack)}, {"Target", orDash(stack.GetTarget())}, {"Next", localTime(stack.GetNextAt())}, {"Last check", checkState(stack)}}
+	rows := [][]string{{"State", markBackup(stack)}, {"Target", orDash(stack.GetTarget())}, {"Next", localTime(stack.GetNextAt())}, {"Last check", checkState(stack)}}
 	if len(stack.GetExcludedVolumes()) > 0 {
 		rows = append(rows, []string{"Not included", strings.Join(stack.GetExcludedVolumes(), ", ")})
 	}
@@ -124,7 +141,7 @@ func printStackBackups(stack *pb.StackBackups) {
 	if request := stack.GetRequest(); request != nil {
 		rows = append(rows, []string{"Last request", requestState(request)})
 	}
-	table(rows...)
+	facts(rows...)
 	fmt.Println()
 	rows = [][]string{{"BACKUP", "TIME", "FILES", "SIZE", "VOLUMES", "DUMPS", "TARGET"}}
 	for _, backup := range stack.GetBackups() {
@@ -267,32 +284,29 @@ func backupDiscardCommand() *cobra.Command {
 
 // finishBackup waits for a request when the user asked for it.
 func (c *client) finishBackup(ctx context.Context, name, id string, waiting waitOptions) error {
-	if !waiting.wait {
+	if !waiting.waits() {
 		fmt.Printf("Requested. Follow it with: fk backup show %s\n", name)
 		return nil
 	}
-	deadline := time.Now().Add(waiting.timeout)
-	for {
+	return follow(ctx, waiting.limit(), "fk backup show "+name, func(ctx context.Context) (progress, error) {
 		stack, err := c.stackBackups(ctx, name)
 		if err != nil {
-			return err
+			return progress{}, err
 		}
 		request := stack.GetRequest()
+		now := step{name: name, tone: active, text: word(request.GetAction(), "BACKUP_ACTION_") + " on " + request.GetNode()}
+		result := progress{late: exitError{exitUnfinished, fmt.Errorf("the request continues. Follow it with: fk backup show %s", name)}}
 		switch {
 		case request.GetId() != id:
-			return exitError{exitUnfinished, errors.New("another request followed. Run: fk backup show " + name)}
+			now.tone, now.text = warning, "Another request followed."
+			result.err = exitError{exitUnfinished, errors.New("another request followed. Run: fk backup show " + name)}
 		case request.GetError() != "":
-			return exitError{exitUnfinished, errors.New(requestState(request))}
+			now.tone, now.text = bad, requestState(request)
+			result.err = exitError{exitUnfinished, errors.New(requestState(request))}
 		case request.GetFinishedAt() != nil:
-			fmt.Println(requestState(request))
-			return nil
-		case time.Now().After(deadline):
-			return exitError{exitUnfinished, fmt.Errorf("the request continues. Follow it with: fk backup show %s", name)}
+			now.tone, now.text, now.report, result.done = good, requestState(request), requestState(request), true
 		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(time.Second):
-		}
-	}
+		result.steps = []step{now}
+		return result, nil
+	})
 }

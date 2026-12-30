@@ -43,7 +43,7 @@ func printNodes(nodes []*pb.Node) {
 	rows := [][]string{{"NODE", "STATE", "HEARD", "NOT READY", "SYSTEM", "FINGERPRINT"}}
 	for _, node := range nodes {
 		rows = append(rows, []string{
-			node.GetName(), nodeState(node), age(node.GetLastHeartbeatAge()), strings.Join(node.GetReasons(), ", "),
+			node.GetName(), markNode(node), age(node.GetLastHeartbeatAge()), strings.Join(node.GetReasons(), ", "),
 			node.GetOperatingSystem(), node.GetFingerprint(),
 		})
 	}
@@ -95,8 +95,8 @@ func nodeShowCommand() *cobra.Command {
 			}
 			node := response.GetNode()
 			return show(command, response, func() {
-				table(
-					[]string{"Node", node.GetName()}, []string{"ID", node.GetId()}, []string{"State", nodeState(node)},
+				facts(
+					[]string{"Node", node.GetName()}, []string{"ID", node.GetId()}, []string{"State", markNode(node)},
 					[]string{"Heard", age(node.GetLastHeartbeatAge())}, []string{"Not ready", strings.Join(node.GetReasons(), ", ")},
 					[]string{"System", node.GetOperatingSystem()}, []string{"Memory", fmt.Sprintf("%d MiB", node.GetMemoryBytes()>>20)},
 					[]string{"Addresses", strings.Join(node.GetAddresses(), ", ")}, []string{"Agent", node.GetAgentVersion()},

@@ -65,9 +65,9 @@ func printDeploys(response *pb.DeployServiceListResponse, ofAllApps bool) {
 	}
 	rows := [][]string{header}
 	for _, deploy := range response.GetDeploys() {
-		state := word(deploy.GetState(), "DEPLOY_STATE_")
+		state := mark(deployTones[deploy.GetState()], word(deploy.GetState(), "DEPLOY_STATE_"))
 		if deploy.GetCurrent() {
-			state = "current"
+			state = mark(good, "current")
 		}
 		about, _, _ := strings.Cut(cmp.Or(deploy.GetProblem(), deploy.GetCommit().GetTitle()), "\n")
 		row := []string{shortDeploy(deploy), localTime(deploy.GetAt()), state, deploy.GetActor(), orDash(about), orDash(deploy.GetImage())}

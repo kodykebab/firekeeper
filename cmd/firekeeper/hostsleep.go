@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 
@@ -61,7 +62,11 @@ func nodeTestWakeCommand() *cobra.Command {
 			if _, err := change(command.Context(), c, c.nodes.TestWake, &pb.TestWakeRequest{Id: given[0]}); err != nil {
 				return err
 			}
-			node, err := c.awaitNode(command.Context(), given[0], wakeTestTimeout, func(node *pb.Node) bool { return !node.GetSleep().GetTest().GetRunning() })
+			var node *pb.Node
+			err := working(command.Context(), "Testing the sleep of "+given[0], func(ctx context.Context, _ io.Writer) (err error) {
+				node, err = c.awaitNode(ctx, given[0], wakeTestTimeout, func(node *pb.Node) bool { return !node.GetSleep().GetTest().GetRunning() })
+				return err
+			})
 			if err != nil {
 				return err
 			}
@@ -90,11 +95,15 @@ func nodeWakeCommand() *cobra.Command {
 }
 
 // wakeHost wakes the host of a node and waits for its agent.
-func (c *client) wakeHost(ctx context.Context, name string) (*pb.Node, error) {
+func (c *client) wakeHost(ctx context.Context, name string) (node *pb.Node, err error) {
 	if _, err := change(ctx, c, c.nodes.WakeHost, &pb.WakeHostRequest{Id: name}); err != nil {
 		return nil, err
 	}
-	return c.awaitNode(ctx, name, hostWakeTimeout, func(node *pb.Node) bool { return node.GetConnectivity() == pb.Connectivity_CONNECTIVITY_ONLINE })
+	err = working(ctx, "Waking "+name, func(ctx context.Context, _ io.Writer) (err error) {
+		node, err = c.awaitNode(ctx, name, hostWakeTimeout, func(node *pb.Node) bool { return node.GetConnectivity() == pb.Connectivity_CONNECTIVITY_ONLINE })
+		return err
+	})
+	return node, err
 }
 
 func (c *client) awaitNode(ctx context.Context, name string, timeout time.Duration, done func(*pb.Node) bool) (*pb.Node, error) {

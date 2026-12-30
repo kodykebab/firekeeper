@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/spf13/cobra"
@@ -16,6 +18,12 @@ func printEvent(event *pb.Event) {
 	}
 	if event.GetWorkload() != "" {
 		place += "/" + event.GetWorkload()
+	}
+	if isTerminal {
+		as := severityTones[event.GetSeverity()]
+		start := paint(faint, localTime(event.GetTime())) + "  " + paint(as, symbols[as]) + " "
+		fmt.Print(hanging(start, strings.TrimSpace(place)+": "+event.GetMessage()+paint(faint, " ("+event.GetActor()+")"), terminalWidth()))
+		return
 	}
 	fmt.Printf("%s  %-7s  %-20s  %s: %s (%s)\n", localTime(event.GetTime()), event.GetSeverity(), event.GetKind(), place, event.GetMessage(), event.GetActor())
 }
@@ -87,9 +95,13 @@ func jobCommand() *cobra.Command {
 func printJobs(jobs []*pb.Job) {
 	rows := [][]string{{"JOB", "KIND", "WORKLOAD", "STATE", "CREATED", "BY", "REASON"}}
 	for _, job := range jobs {
+		created, why := localTime(job.GetCreatedAt()), job.GetReason()+" "+job.GetDetail()
+		if isTerminal {
+			created, why = short(time.Since(job.GetCreatedAt().AsTime()))+" ago", sentence(job.GetReason(), job.GetDetail())
+		}
 		rows = append(rows, []string{
-			job.GetId(), job.GetKind(), job.GetStack() + "/" + job.GetWorkload(), word(job.GetState(), "JOB_STATE_"),
-			localTime(job.GetCreatedAt()), job.GetActor(), job.GetReason() + " " + job.GetDetail(),
+			job.GetId(), job.GetKind(), job.GetStack() + "/" + job.GetWorkload(), mark(jobTones[job.GetState()], word(job.GetState(), "JOB_STATE_")),
+			created, job.GetActor(), why,
 		})
 	}
 	table(rows...)

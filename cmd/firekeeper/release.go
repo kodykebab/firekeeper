@@ -89,9 +89,13 @@ func (r *release) fetch(ctx context.Context, name string) (path string, err erro
 	if err != nil {
 		return "", err
 	}
-	fmt.Println("downloading " + name)
+	if !isTerminal {
+		fmt.Println("downloading " + name)
+	}
 	hash := sha256.New()
-	err = r.download(ctx, name, io.MultiWriter(file, hash), maximumPackageBytes)
+	err = working(ctx, "downloading "+name, func(ctx context.Context, _ io.Writer) error {
+		return r.download(ctx, name, io.MultiWriter(file, hash), maximumPackageBytes)
+	})
 	if err := cmp.Or(err, file.Close()); err != nil {
 		return "", err
 	}

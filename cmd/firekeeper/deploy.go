@@ -87,9 +87,12 @@ func (c *client) deploy(ctx context.Context, workloadID, node, directory string)
 	if err != nil {
 		return nil, err
 	}
-	fmt.Println("Building on", first.GetAccepted().GetNode())
-	for _, warning := range first.GetAccepted().GetWarnings() {
-		fmt.Println("warning:", warning)
+	builder := first.GetAccepted().GetNode()
+	if !isTerminal {
+		fmt.Println("Building on", builder)
+	}
+	for _, text := range first.GetAccepted().GetWarnings() {
+		fmt.Println(warned(text))
 	}
 	go func() {
 		if err := sendSource(stream, directory, first.GetAccepted().GetDockerfile()); err != nil {
@@ -97,22 +100,28 @@ func (c *client) deploy(ctx context.Context, workloadID, node, directory string)
 		}
 	}()
 	var result *pb.DeployResult
-	ended := make(chan error, 1)
-	go func() {
-		var err error
-		result, err = followDeploy(stream)
-		ended <- err
-	}()
-	// Receive does not see the end of the context while the request is open.
-	select {
-	case err := <-ended:
-		return result, err
-	case <-ctx.Done():
-		return nil, context.Cause(ctx)
+	err = working(ctx, "Building on "+builder, func(ctx context.Context, output io.Writer) error {
+		ended := make(chan error, 1)
+		go func() {
+			var err error
+			result, err = followDeploy(stream, output)
+			ended <- err
+		}()
+		// Receive does not see the end of the context while the request is open.
+		select {
+		case err := <-ended:
+			return err
+		case <-ctx.Done():
+			return context.Cause(ctx)
+		}
+	})
+	if err != nil {
+		return nil, err
 	}
+	return result, nil
 }
 
-func followDeploy(stream *deployStream) (*pb.DeployResult, error) {
+func followDeploy(stream *deployStream, output io.Writer) (*pb.DeployResult, error) {
 	for {
 		response, err := stream.Receive()
 		if err != nil {
@@ -121,7 +130,7 @@ func followDeploy(stream *deployStream) (*pb.DeployResult, error) {
 		if response.GetResult() != nil {
 			return response.GetResult(), nil
 		}
-		if _, err := os.Stdout.Write(response.GetLog()); err != nil {
+		if _, err := output.Write(response.GetLog()); err != nil {
 			return nil, err
 		}
 	}

@@ -129,6 +129,6 @@ func showCommit(commit *pb.Commit) {
 	if commit.GetRetryAt() != nil {
 		rows = append(rows, []string{"Next try", localTime(commit.GetRetryAt())})
 	}
-	table(rows...)
+	facts(rows...)
 	fmt.Println()
 }

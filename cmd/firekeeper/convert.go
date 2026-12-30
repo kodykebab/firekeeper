@@ -7,7 +7,6 @@ import (
 	"os"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -84,7 +83,7 @@ func printPlannedConversion(output *os.File, plan *pb.PlanConversionResponse) {
 		fmt.Fprintf(output, "  %s\n", note)
 	}
 	for _, warning := range plan.GetWarnings() {
-		fmt.Fprintf(output, "  warning: %s\n", warning)
+		fmt.Fprintln(output, "  "+warned(warning))
 	}
 	if names := plan.GetNewSecrets(); len(names) > 0 {
 		fmt.Fprintf(output, "  new secrets: %s\n", strings.Join(names, ", "))
@@ -113,35 +112,28 @@ func (c *client) undoConversion(ctx context.Context, stack *pb.Stack, yes bool, 
 }
 
 func (c *client) followConversion(ctx context.Context, stack string, wanted pb.ConversionState, waiting waitOptions) error {
-	if !waiting.wait {
+	if !waiting.waits() {
 		fmt.Printf("The change runs. Follow it with: fk convert %s\n", stack)
 		return nil
 	}
-	state, deadline := pb.ConversionState_CONVERSION_STATE_UNSPECIFIED, time.Now().Add(waiting.timeout)
-	for {
+	return follow(ctx, waiting.limit(), "fk convert "+stack, func(ctx context.Context) (progress, error) {
 		response, err := read(ctx, c.stacks.Get, &pb.StackServiceGetRequest{Name: stack})
 		if err != nil {
-			return err
+			return progress{}, err
 		}
 		conversion := response.GetStack().GetConversion()
-		if conversion.GetState() != state {
-			state = conversion.GetState()
-			fmt.Println(conversionText(conversion))
+		result := progress{
+			steps: []step{{name: stack, tone: active, text: conversionText(conversion), report: conversionText(conversion)}},
+			late:  exitError{exitUnfinished, fmt.Errorf("the change continues. `fk convert %s` shows its state", stack)},
 		}
-		switch {
-		case state == wanted:
-			return nil
-		case state == pb.ConversionState_CONVERSION_STATE_FAILED:
-			return exitError{exitUnfinished, errors.New("the stack has its old containers")}
-		case time.Now().After(deadline):
-			return exitError{exitUnfinished, fmt.Errorf("the change continues. `fk convert %s` shows its state", stack)}
+		switch conversion.GetState() {
+		case wanted:
+			result.steps[0].tone, result.done = good, true
+		case pb.ConversionState_CONVERSION_STATE_FAILED:
+			result.steps[0].tone, result.err = bad, exitError{exitUnfinished, errors.New("the stack has its old containers")}
 		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(time.Second):
-		}
-	}
+		return result, nil
+	})
 }
 
 func conversionText(conversion *pb.Conversion) string {

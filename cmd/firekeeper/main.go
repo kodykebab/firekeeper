@@ -22,6 +22,8 @@ const (
 	exitNotAllowed = 3
 	exitUnknown    = 4
 	exitUnfinished = 5
+	// exitInterrupted is what a shell reports after Ctrl-C.
+	exitInterrupted = 130
 )
 
 // exitError carries the exit code of a failure that no API error describes. Without an error, a command in a container
@@ -40,7 +42,11 @@ func main() {
 	defer stop()
 	if err := newRoot().ExecuteContext(ctx); err != nil {
 		if exit, ok := errors.AsType[exitError](err); !ok || exit.error != nil {
-			fmt.Fprintln(os.Stderr, "fk:", message(err))
+			name := "fk:"
+			if canAsk() {
+				name = paint(bad, name)
+			}
+			fmt.Fprintln(os.Stderr, name, message(err))
 		}
 		os.Exit(exitCode(err))
 	}
@@ -51,6 +57,11 @@ func newRoot() *cobra.Command {
 	root := &cobra.Command{
 		Use: "fk", Short: "Run containers and VMs on your own machines", SilenceUsage: true, SilenceErrors: true,
 		CompletionOptions: cobra.CompletionOptions{HiddenDefaultCmd: true},
+		PersistentPreRun: func(command *cobra.Command, _ []string) {
+			if asJSON, _ := command.Flags().GetBool("json"); asJSON {
+				isTerminal = false
+			}
+		},
 	}
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return exitError{exitUsage, err} })
 	root.PersistentFlags().Bool("json", false, "print JSON")

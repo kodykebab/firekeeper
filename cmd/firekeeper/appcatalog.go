@@ -26,9 +26,9 @@ func catalogListCommand() *cobra.Command {
 			return show(command, response, func() {
 				rows := [][]string{{"CATALOG", "APPS", "LAST DOWNLOAD", "STATE", "URL"}}
 				for _, catalog := range response.GetCatalogs() {
-					state := "ok"
+					state := mark(good, "ok")
 					if catalog.GetProblem() != "" {
-						state = "FAILED: " + catalog.GetProblem()
+						state = mark(bad, "FAILED: "+catalog.GetProblem())
 					}
 					rows = append(rows, []string{catalog.GetName(), fmt.Sprint(catalog.GetApps()), localTime(catalog.GetTriedAt()), state, catalog.GetUrl()})
 				}

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -122,7 +123,9 @@ func (u *upgrade) perform(ctx context.Context, step upgradeStep) error {
 	if err := step.host.install(ctx, step.kind, step.files); err != nil {
 		return err
 	}
-	if err := u.waitUntil(ctx, func() error { return u.check(ctx, step) }); err != nil {
+	if err := working(ctx, step.name()+": waiting for version "+version, func(ctx context.Context, _ io.Writer) error {
+		return u.waitUntil(ctx, func() error { return u.check(ctx, step) })
+	}); err != nil {
 		return err
 	}
 	fmt.Printf("%s: works with version %s\n", step.name(), version)
@@ -135,19 +138,24 @@ func (u *upgrade) keepSnapshot(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("cannot save a snapshot: %w", err)
 	}
-	return u.waitUntil(ctx, func() error {
-		response, err := read(ctx, u.client.nodes.List, &pb.NodeServiceListRequest{})
-		if err != nil {
-			return err
-		}
-		for _, node := range response.GetNodes() {
-			if at := node.GetSnapshotAt(); at != nil && !at.AsTime().Before(taken) {
-				fmt.Printf("controller: %s has the snapshot too\n", node.GetName())
-				return nil
-			}
-		}
-		return errors.New("no node has the new snapshot of the controller")
+	return working(ctx, "controller: waiting until a node has the snapshot", func(ctx context.Context, output io.Writer) error {
+		return u.waitUntil(ctx, func() error { return u.copied(ctx, taken, output) })
 	})
+}
+
+// copied returns nil when a node has the snapshot of that time.
+func (u *upgrade) copied(ctx context.Context, taken time.Time, output io.Writer) error {
+	response, err := read(ctx, u.client.nodes.List, &pb.NodeServiceListRequest{})
+	if err != nil {
+		return err
+	}
+	for _, node := range response.GetNodes() {
+		if at := node.GetSnapshotAt(); at != nil && !at.AsTime().Before(taken) {
+			fmt.Fprintf(output, "controller: %s has the snapshot too\n", node.GetName())
+			return nil
+		}
+	}
+	return errors.New("no node has the new snapshot of the controller")
 }
 
 func (u *upgrade) saveSnapshot(ctx context.Context) (at time.Time, err error) {

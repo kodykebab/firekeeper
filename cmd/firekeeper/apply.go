@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -55,17 +54,17 @@ func diffCommand() *cobra.Command {
 // printPlan reports whether the plan changes anything.
 func printPlan(plan *pb.PlanResponse) (changes bool) {
 	for _, stack := range plan.GetStacks() {
-		fmt.Printf("%s on %s\n", stack.GetStack(), stack.GetNode())
+		fmt.Printf("%s on %s\n", paint(strong, stack.GetStack()), stack.GetNode())
 		if stack.GetPlacement() != "" {
 			fmt.Printf("  Firekeeper chose %s: %s\n", stack.GetNode(), stack.GetPlacement())
 		}
 		for _, workload := range stack.GetWorkloads() {
-			line := fmt.Sprintf("  %-8s %s", word(workload.GetChange(), "PLANNED_CHANGE_"), workload.GetName())
+			line := "  " + paint(changeTones[workload.GetChange()], fmt.Sprintf("%-8s", word(workload.GetChange(), "PLANNED_CHANGE_"))) + " " + workload.GetName()
 			switch workload.GetChange() {
 			case pb.PlannedChange_PLANNED_CHANGE_NONE:
-				line = "  no change " + workload.GetName()
+				line = paint(faint, "  no change "+workload.GetName())
 			case pb.PlannedChange_PLANNED_CHANGE_NOT_IN_MANIFEST:
-				line = "  not in manifest, stays as it is: " + workload.GetName()
+				line = paint(faint, "  not in manifest, stays as it is: "+workload.GetName())
 			default:
 				changes = true
 			}
@@ -82,22 +81,22 @@ func printPlan(plan *pb.PlanResponse) (changes bool) {
 		}
 		if stack.GetChangesBackup() {
 			changes = true
-			fmt.Println("  update   the backups of the stack")
+			fmt.Println("  " + paint(active, "update") + "   the backups of the stack")
 		}
 		if stack.GetChangesLinks() {
 			changes = true
-			fmt.Println("  update   the links of the stack")
+			fmt.Println("  " + paint(active, "update") + "   the links of the stack")
 		}
 		if stack.GetChangesPreviews() {
 			changes = true
-			fmt.Println("  update   the previews of the stack")
+			fmt.Println("  " + paint(active, "update") + "   the previews of the stack")
 		}
 		if stack.GetChangesReplacement() {
 			changes = true
-			fmt.Println("  update   replace_on_unreachable of the stack")
+			fmt.Println("  " + paint(active, "update") + "   replace_on_unreachable of the stack")
 		}
 		for _, warning := range stack.GetWarnings() {
-			fmt.Println("  warning:", warning)
+			fmt.Println("  " + warned(warning))
 		}
 	}
 	return changes
@@ -107,16 +106,6 @@ func printVariables(verb string, names []string) {
 	if len(names) > 0 {
 		fmt.Printf("           %s the variables %s\n", verb, strings.Join(names, ", "))
 	}
-}
-
-type waitOptions struct {
-	wait    bool
-	timeout time.Duration
-}
-
-func (o *waitOptions) register(command *cobra.Command) {
-	command.Flags().BoolVar(&o.wait, "wait", false, "wait until the change is complete")
-	command.Flags().DurationVar(&o.timeout, "timeout", 2*time.Minute, "longest wait")
 }
 
 func applyCommand() *cobra.Command {
@@ -176,49 +165,4 @@ func (c *client) save(ctx context.Context, plan *pb.PlanResponse, text string, p
 		fmt.Printf("%s is offline. The change waits until it connects.\n", node)
 	}
 	return response.GetJobIds(), nil
-}
-
-// finish prints the jobs, and waits for them when the user asked for it.
-func (c *client) finish(ctx context.Context, jobs []string, waiting waitOptions) error {
-	if len(jobs) == 0 {
-		fmt.Println("Nothing to change.")
-		return nil
-	}
-	if !waiting.wait {
-		fmt.Printf("Saved. Follow it with: fk job %s\n", jobs[0])
-		return nil
-	}
-	deadline := time.Now().Add(waiting.timeout)
-	for _, id := range jobs {
-		if err := c.wait(ctx, id, deadline); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (c *client) wait(ctx context.Context, id string, deadline time.Time) error {
-	for {
-		response, err := read(ctx, c.jobs.Get, &pb.JobServiceGetRequest{Id: id})
-		if err != nil {
-			return err
-		}
-		job := response.GetJob()
-		name := fmt.Sprintf("%s of %s/%s", job.GetKind(), job.GetStack(), job.GetWorkload())
-		switch job.GetState() {
-		case pb.JobState_JOB_STATE_SUCCEEDED:
-			fmt.Println(name, "is complete")
-			return nil
-		case pb.JobState_JOB_STATE_BLOCKED, pb.JobState_JOB_STATE_FAILED, pb.JobState_JOB_STATE_SUPERSEDED:
-			return exitError{exitUnfinished, fmt.Errorf("%s is %s: %s %s", name, word(job.GetState(), "JOB_STATE_"), job.GetReason(), job.GetDetail())}
-		}
-		if time.Now().After(deadline) {
-			return exitError{exitUnfinished, fmt.Errorf("%s is still %s and continues. `fk status` shows the reason", name, word(job.GetState(), "JOB_STATE_"))}
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(300 * time.Millisecond):
-		}
-	}
 }

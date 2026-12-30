@@ -39,7 +39,7 @@ func printIdle(workloads []*pb.IdleWorkload) {
 	for _, idle := range workloads {
 		workload := idle.GetWorkload()
 		rows = append(rows, []string{
-			workload.GetStack() + "/" + workload.GetName(), workload.GetNode(), state(workload), sleepShare(idle),
+			workload.GetStack() + "/" + workload.GetName(), workload.GetNode(), markWorkload(workload), sleepShare(idle),
 			strconv.FormatUint(uint64(idle.GetWakes()), 10), wakeTime(idle.GetWakeP50()), wakeTime(idle.GetWakeP95()),
 		})
 	}

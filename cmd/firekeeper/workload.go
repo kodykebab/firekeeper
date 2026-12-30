@@ -62,12 +62,25 @@ func targets(workloads []*pb.Workload) []*pb.Target {
 }
 
 func printWorkloads(workloads []*pb.Workload) {
+	if isTerminal {
+		showWorkloads(workloads)
+		return
+	}
 	rows := [][]string{{"WORKLOAD", "NODE", "STATE", "GENERATION", "REASON"}}
 	for _, workload := range workloads {
 		rows = append(rows, []string{
 			workload.GetStack() + "/" + workload.GetName(), workload.GetNode(), state(workload),
 			strconv.FormatUint(workload.GetGeneration(), 10), reason(workload),
 		})
+	}
+	table(rows...)
+}
+
+// showWorkloads says in words what the table for scripts says with codes.
+func showWorkloads(workloads []*pb.Workload) {
+	rows := [][]string{{"WORKLOAD", "NODE", "STATE", "REASON"}}
+	for _, workload := range workloads {
+		rows = append(rows, []string{workload.GetStack() + "/" + workload.GetName(), workload.GetNode(), markWorkload(workload), explanation(workload)})
 	}
 	table(rows...)
 }
@@ -115,7 +128,7 @@ func printWorkload(workload *pb.Workload) {
 		{"Workload", workload.GetStack() + "/" + workload.GetName()},
 		{"ID", workload.GetId()},
 		{"Node", workload.GetNode()},
-		{"State", state(workload)},
+		{"State", markWorkload(workload)},
 		{"Observed", age(workload.GetAge()) + " ago"},
 		{"Wanted", word(workload.GetDesired(), "DESIRED_STATE_")},
 		{"Generation", fmt.Sprintf("%d wanted, %d accepted, %d observed", workload.GetGeneration(), status.GetAcceptedGeneration(), status.GetObservedGeneration())},
@@ -159,7 +172,7 @@ func printWorkload(workload *pb.Workload) {
 	add("Reason", reason(workload))
 	add("Next step", workload.GetAdvice())
 	add("Warning", workload.GetWarning())
-	table(rows...)
+	facts(rows...)
 }
 
 func describeCall(call *pb.CallStatus) string {
@@ -248,7 +261,7 @@ func changeCommand(use, summary string, run func(context.Context, *client, []*pb
 			}
 			for _, workload := range workloads {
 				if workload.GetWarning() != "" {
-					fmt.Printf("warning: %s/%s: %s\n", workload.GetStack(), workload.GetName(), workload.GetWarning())
+					fmt.Println(warned(workload.GetStack() + "/" + workload.GetName() + ": " + workload.GetWarning()))
 				}
 			}
 			jobs, err := run(command.Context(), c, workloads)

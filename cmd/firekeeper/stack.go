@@ -40,15 +40,24 @@ func statusCommand() *cobra.Command {
 func printProblems(workloads []*pb.Workload) {
 	for _, workload := range workloads {
 		if workload.GetAdvice() != "" {
-			fmt.Printf("\n%s/%s: %s\n  %s\n", workload.GetStack(), workload.GetName(), reason(workload), workload.GetAdvice())
+			printProblem(bad, workload, reason(workload), workload.GetAdvice())
 		}
 		if workload.GetWarning() != "" {
-			fmt.Printf("\n%s/%s: warning\n  %s\n", workload.GetStack(), workload.GetName(), workload.GetWarning())
+			printProblem(warning, workload, "warning", workload.GetWarning())
 		}
 		if nodes := workload.GetOldNodes(); len(nodes) > 0 {
-			fmt.Printf("\n%s/%s: warning\n  An old copy can still run on %s. The node deletes it when it is back.\n", workload.GetStack(), workload.GetName(), strings.Join(nodes, " and "))
+			printProblem(warning, workload, "warning", "An old copy can still run on "+strings.Join(nodes, " and ")+". The node deletes it when it is back.")
 		}
 	}
+}
+
+func printProblem(as tone, workload *pb.Workload, title, text string) {
+	name := workload.GetStack() + "/" + workload.GetName()
+	if !isTerminal {
+		fmt.Printf("\n%s: %s\n  %s\n", name, title, text)
+		return
+	}
+	fmt.Print("\n" + hanging(paint(as, symbols[as])+" "+paint(strong, name)+"  ", prose(text), terminalWidth()))
 }
 
 func exportCommand() *cobra.Command {

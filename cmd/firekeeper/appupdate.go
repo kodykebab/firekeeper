@@ -2,8 +2,8 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -25,7 +25,7 @@ func appUpdatesCommand() *cobra.Command {
 				}
 				rows := [][]string{{"STACK", "APP", "FROM", "TO", "STATE"}}
 				for _, update := range response.GetUpdates() {
-					rows = append(rows, []string{update.GetStack(), update.GetApp(), update.GetFrom(), update.GetTo(), word(update.GetState(), "UPDATE_STATE_")})
+					rows = append(rows, []string{update.GetStack(), update.GetApp(), update.GetFrom(), update.GetTo(), mark(updateTones[update.GetState()], word(update.GetState(), "UPDATE_STATE_"))})
 				}
 				table(rows...)
 				for _, update := range response.GetUpdates() {
@@ -51,10 +51,10 @@ func appUpdateCommand() *cobra.Command {
 			}
 			fmt.Printf("%s in %s: %s to %s\n", update.GetTitle(), update.GetStack(), update.GetFrom(), update.GetTo())
 			if update.GetMajor() {
-				fmt.Printf("  warning: this is a new major version. Read what changed first: %s\n", update.GetHomepage())
+				fmt.Println("  " + warned("this is a new major version. Read what changed first: "+update.GetHomepage()))
 			}
 			if update.GetWithoutBackup() && withoutBackup {
-				fmt.Println("  warning: the stack has no backups, so its data cannot come back after a failed update")
+				fmt.Println("  " + warned("the stack has no backups, so its data cannot come back after a failed update"))
 			}
 			if err := agree(command.Context(), update.GetNewRights(), agreed, yes); err != nil {
 				return err
@@ -68,11 +68,11 @@ func appUpdateCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if !waiting.wait {
+			if !waiting.waits() {
 				fmt.Println("The update runs. Follow it with: fk app updates")
 				return nil
 			}
-			return c.waitForUpdate(command.Context(), update.GetStack(), time.Now().Add(waiting.timeout))
+			return follow(command.Context(), waiting.limit(), "fk app updates", func(ctx context.Context) (progress, error) { return c.updateProgress(ctx, update.GetStack()) })
 		}),
 	}
 	command.Flags().BoolVar(&withoutBackup, "without-backup", false, "update a stack without backups. Its data cannot come back after a failure")
@@ -103,29 +103,31 @@ func (c *client) findUpdate(ctx context.Context, given []string) (*pb.AppUpdate,
 	return nil, usageError("the stack %s has more than one app with a newer version. Name one of them, as `fk app updates` shows", given[0])
 }
 
-func (c *client) waitForUpdate(ctx context.Context, stack string, deadline time.Time) error {
-	for {
-		response, err := read(ctx, c.catalog.ListUpdates, &pb.ListUpdatesRequest{})
-		if err != nil {
-			return err
+func (c *client) updateProgress(ctx context.Context, stack string) (progress, error) {
+	response, err := read(ctx, c.catalog.ListUpdates, &pb.ListUpdatesRequest{})
+	if err != nil {
+		return progress{}, err
+	}
+	now := step{name: stack, tone: active, text: "Waiting for the update."}
+	result := progress{late: exitError{exitUnfinished, errors.New("the update continues. `fk app updates` shows its state")}}
+	for _, update := range response.GetUpdates() {
+		if update.GetStack() != stack {
+			continue
 		}
-		for _, update := range response.GetUpdates() {
-			switch {
-			case update.GetStack() != stack:
-			case update.GetState() == pb.UpdateState_UPDATE_STATE_SUCCEEDED:
-				fmt.Println("The new version runs.")
-				return nil
-			case update.GetState() == pb.UpdateState_UPDATE_STATE_FAILED:
-				return exitError{exitUnfinished, fmt.Errorf("the update failed: %s", update.GetError())}
-			}
-		}
-		if time.Now().After(deadline) {
-			return exitError{exitUnfinished, fmt.Errorf("the update continues. `fk app updates` shows its state")}
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(time.Second):
+		switch update.GetState() {
+		case pb.UpdateState_UPDATE_STATE_BACKING_UP:
+			now.text = "Backing up. The old version still runs."
+		case pb.UpdateState_UPDATE_STATE_STARTING:
+			now.text = "Starting " + update.GetTo() + "."
+		case pb.UpdateState_UPDATE_STATE_RETURNING:
+			now.text = "The new version does not work, so " + update.GetFrom() + " comes back."
+		case pb.UpdateState_UPDATE_STATE_SUCCEEDED:
+			now.tone, now.text, now.report, result.done = good, "The new version runs.", "The new version runs.", true
+		case pb.UpdateState_UPDATE_STATE_FAILED:
+			now.tone, now.text = bad, "The update failed. "+sentence("", update.GetError())
+			result.err = exitError{exitUnfinished, fmt.Errorf("the update failed: %s", update.GetError())}
 		}
 	}
+	result.steps = []step{now}
+	return result, nil
 }

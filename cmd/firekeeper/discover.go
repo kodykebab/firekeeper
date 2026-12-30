@@ -59,7 +59,7 @@ func printDetails(workload *pb.Discovered) {
 		limit = amount(float64(bytes), "bytes")
 	}
 	list := func(values []string) string { return strings.Join(values, ", ") }
-	table(
+	facts(
 		[]string{"Name", workload.GetName()}, []string{"Node", workload.GetNode()}, []string{"Runtime", workload.GetRuntime()},
 		[]string{"State", discoveredState(workload)}, []string{"Started", localTime(workload.GetStartedAt())}, []string{"Image", workload.GetImage()},
 		[]string{"Origin", origin(workload)}, []string{"Ports", list(workload.GetPorts())}, []string{"Mounts", list(workload.GetMounts())},

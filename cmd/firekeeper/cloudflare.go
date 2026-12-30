@@ -72,7 +72,7 @@ func showCloudflare(status *pb.Cloudflare) {
 		}
 		rows = append(rows, []string{name.GetHost(), state})
 	}
-	table(rows...)
+	facts(rows...)
 }
 
 func cloudflareDisconnectCommand() *cobra.Command {

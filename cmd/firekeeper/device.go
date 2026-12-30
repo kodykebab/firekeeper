@@ -97,9 +97,9 @@ func deviceListCommand() *cobra.Command {
 			return show(command, response, func() {
 				rows := [][]string{{"DEVICE", "NAME", "STATE", "ROLES", "FINGERPRINT"}}
 				for _, device := range response.GetDevices() {
-					state := "approved"
+					state := mark(good, "approved")
 					if !device.GetApproved() {
-						state = "waits for approval"
+						state = mark(warning, "waits for approval")
 					}
 					var roles []string
 					for _, grant := range device.GetGrants() {

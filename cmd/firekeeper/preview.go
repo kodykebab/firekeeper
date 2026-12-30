@@ -1,7 +1,6 @@
 package main
 
 import (
-	"cmp"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -23,18 +22,21 @@ func previewsCommand() *cobra.Command {
 					fmt.Println("The stack makes no previews. Add `previews: 3` to its manifest.")
 				}
 				if stack.GetPreviewsProblem() != "" {
-					fmt.Println("warning: Firekeeper cannot see the pull requests:", stack.GetPreviewsProblem())
+					fmt.Println(warned("Firekeeper cannot see the pull requests: " + stack.GetPreviewsProblem()))
 				}
 				if len(stack.GetPreviews()) == 0 {
 					return
 				}
 				rows := [][]string{{"PULL REQUEST", "STACK", "STATE", "ADDRESS", "TITLE"}}
 				for _, preview := range stack.GetPreviews() {
-					state := "open"
+					state := mark(good, "open")
 					if preview.GetClosed() {
-						state = "stopped"
+						state = mark(quiet, "stopped")
 					}
-					rows = append(rows, []string{fmt.Sprintf("#%d", preview.GetPullRequest()), preview.GetStack(), cmp.Or(preview.GetProblem(), state), orDash(preview.GetUrl()), preview.GetTitle()})
+					if preview.GetProblem() != "" {
+						state = mark(bad, preview.GetProblem())
+					}
+					rows = append(rows, []string{fmt.Sprintf("#%d", preview.GetPullRequest()), preview.GetStack(), state, orDash(preview.GetUrl()), preview.GetTitle()})
 				}
 				table(rows...)
 			})

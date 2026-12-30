@@ -89,7 +89,7 @@ func shellCommand() *cobra.Command {
 			}()
 			exitCode, err := shell.Output(os.Stdout, os.Stderr)
 			if command.Context().Err() != nil {
-				return exitError{code: 130} // what a shell reports after Ctrl-C
+				return exitError{code: exitInterrupted}
 			}
 			if err != nil {
 				return exitError{exitUnknown, err}

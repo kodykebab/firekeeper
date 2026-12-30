@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -32,7 +31,7 @@ func moveCommand() *cobra.Command {
 				fmt.Printf("  volume %s: %s\n", volume.GetName(), volume.GetDirectory())
 			}
 			for _, warning := range plan.GetWarnings() {
-				fmt.Printf("  warning: %s\n", warning)
+				fmt.Println("  " + warned(warning))
 			}
 			if err := confirm(command.Context(), "The apps stop while their data moves. Move now?", yes); err != nil {
 				return err
@@ -40,11 +39,11 @@ func moveCommand() *cobra.Command {
 			if _, err := change(command.Context(), c, c.stacks.StartMove, &pb.StartMoveRequest{Stack: given[0], Node: node, Revision: plan.GetRevision()}); err != nil {
 				return err
 			}
-			if !waiting.wait {
+			if !waiting.waits() {
 				fmt.Printf("The move runs. Follow it with: fk move %s\n", given[0])
 				return nil
 			}
-			return c.waitForMove(command.Context(), given[0], time.Now().Add(waiting.timeout))
+			return follow(command.Context(), waiting.limit(), "fk move "+given[0], func(ctx context.Context) (progress, error) { return c.moveProgress(ctx, given[0]) })
 		}),
 	}
 	command.Flags().StringVar(&node, "to", "", "name of the new node")
@@ -65,32 +64,23 @@ func (c *client) showMove(command *cobra.Command, stack string) error {
 	return show(command, move, func() { fmt.Println(moveText(move)) })
 }
 
-func (c *client) waitForMove(ctx context.Context, stack string, deadline time.Time) error {
-	state := pb.MoveState_MOVE_STATE_UNSPECIFIED
-	for {
-		response, err := read(ctx, c.stacks.Get, &pb.StackServiceGetRequest{Name: stack})
-		if err != nil {
-			return err
-		}
-		move := response.GetStack().GetMove()
-		if move.GetState() != state {
-			state = move.GetState()
-			fmt.Println(moveText(move))
-		}
-		switch {
-		case state == pb.MoveState_MOVE_STATE_SUCCEEDED:
-			return nil
-		case state == pb.MoveState_MOVE_STATE_FAILED:
-			return exitError{exitUnfinished, errors.New("the stack did not move")}
-		case time.Now().After(deadline):
-			return exitError{exitUnfinished, fmt.Errorf("the move continues. `fk move %s` shows its state", stack)}
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(time.Second):
-		}
+func (c *client) moveProgress(ctx context.Context, stack string) (progress, error) {
+	response, err := read(ctx, c.stacks.Get, &pb.StackServiceGetRequest{Name: stack})
+	if err != nil {
+		return progress{}, err
 	}
+	move := response.GetStack().GetMove()
+	result := progress{
+		steps: []step{{name: stack, tone: active, text: moveText(move), report: moveText(move)}},
+		late:  exitError{exitUnfinished, fmt.Errorf("the move continues. `fk move %s` shows its state", stack)},
+	}
+	switch move.GetState() {
+	case pb.MoveState_MOVE_STATE_SUCCEEDED:
+		result.steps[0].tone, result.done = good, true
+	case pb.MoveState_MOVE_STATE_FAILED:
+		result.steps[0].tone, result.err = bad, exitError{exitUnfinished, errors.New("the stack did not move")}
+	}
+	return result, nil
 }
 
 func moveText(move *pb.Move) string {

@@ -29,9 +29,9 @@ func channelListCommand() *cobra.Command {
 			return show(command, response, func() {
 				rows := [][]string{{"CHANNEL", "KIND", "HOST", "LAST MESSAGE", "STATE"}}
 				for _, channel := range response.GetChannels() {
-					state := "ok"
+					state := mark(good, "ok")
 					if channel.GetProblem() != "" {
-						state = "FAILED: " + channel.GetProblem()
+						state = mark(bad, "FAILED: "+channel.GetProblem())
 					}
 					rows = append(rows, []string{channel.GetName(), strings.ToLower(word(channel.GetKind(), "CHANNEL_KIND_")), channel.GetHost(), localTime(channel.GetSentAt()), state})
 				}

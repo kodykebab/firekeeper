@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -34,11 +35,41 @@ func show(command *cobra.Command, message proto.Message, print func()) error {
 
 // table prints rows in columns. The first row is the header.
 func table(rows ...[]string) {
+	if isTerminal {
+		showTable(rows)
+		return
+	}
 	writer := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	for _, row := range rows {
 		fmt.Fprintln(writer, strings.TrimRight(strings.Join(row, "\t"), "\t"))
 	}
 	writer.Flush()
+}
+
+// showTable leaves out the columns without a value.
+func showTable(rows [][]string) {
+	if len(rows) == 1 {
+		fmt.Println(paint(faint, "None."))
+		return
+	}
+	rows = withoutEmptyColumns(rows)
+	for index, title := range rows[0] {
+		rows[0][index] = paint(faint, title)
+	}
+	fmt.Print(layout(rows, terminalWidth()))
+}
+
+// facts prints a name and a value in each row.
+func facts(rows ...[]string) {
+	if !isTerminal {
+		table(rows...)
+		return
+	}
+	known := slices.DeleteFunc(slices.Clone(rows), func(row []string) bool { return row[1] == "" })
+	for index, row := range known {
+		known[index] = []string{paint(faint, row[0]), prose(row[1])}
+	}
+	fmt.Print(layout(known, terminalWidth()))
 }
 
 // word turns an enum value such as SUMMARY_NOT_IN_MANIFEST into "not in manifest".
@@ -102,6 +133,14 @@ func reason(workload *pb.Workload) string {
 	return status.GetReason() + ": " + status.GetDetail()
 }
 
+// explanation is the reason for a person.
+func explanation(workload *pb.Workload) string {
+	if status := workload.GetStatus(); workload.GetFresh() && status.GetReason() != "" && workload.GetSummary() != pb.Summary_SUMMARY_FAILED {
+		return sentence(status.GetReason(), status.GetDetail())
+	}
+	return sentence("", reason(workload))
+}
+
 // confirm asks the user, or fails when nobody can answer.
 func confirm(ctx context.Context, question string, yes bool) error {
 	if yes {
@@ -109,6 +148,13 @@ func confirm(ctx context.Context, question string, yes bool) error {
 	}
 	if !hasTerminal() {
 		return usageError("the command needs a confirmation. Add --yes")
+	}
+	if canAsk() {
+		agreed, err := ask(ctx, question)
+		if err == nil && !agreed {
+			return usageError("nothing changed")
+		}
+		return err
 	}
 	fmt.Fprintf(os.Stderr, "%s [y/N] ", question)
 	answer, _ := interruptible(ctx, func() (string, error) { return bufio.NewReader(os.Stdin).ReadString('\n') })
@@ -133,7 +179,7 @@ func interruptible[T any](ctx context.Context, read func() (T, error)) (value T,
 	case given := <-received:
 		return given.value, given.err
 	case <-ctx.Done():
-		return value, exitError{code: 130} // what a shell reports after Ctrl-C
+		return value, exitError{code: exitInterrupted}
 	}
 }
 
