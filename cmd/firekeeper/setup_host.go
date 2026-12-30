@@ -117,7 +117,7 @@ func (h setupHost) install(ctx context.Context) error {
 	}
 	switch h.runtime {
 	case "podman":
-		for _, pkg := range []string{"podman", "uidmap", "netavark", "dbus-user-session"} {
+		for _, pkg := range []string{"podman", "uidmap", "netavark", "iptables", "dbus-user-session"} {
 			if !debInstalled(ctx, pkg) {
 				dependencies = append(dependencies, pkg)
 			}
