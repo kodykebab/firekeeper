@@ -1,4 +1,4 @@
-import { Button } from "@carbon/react";
+import { Button, Search } from "@carbon/react";
 import { useEffect, useRef, useState } from "react";
 
 import { deploys, isForbidden, messageOf, workloads } from "../api";
@@ -11,19 +11,23 @@ type Read = (signal: AbortSignal) => AsyncIterable<Uint8Array>;
 
 /** Collects the end of an output while `active` is true. Another key starts again. */
 function useOutput(key: string, active: boolean, read: Read, ended: () => void) {
-  const [text, setText] = useState("");
+  const [output, setOutput] = useState({ text: "", trimmed: false });
   const [error, setError] = useState("");
   const [forbidden, setForbidden] = useState(false);
   useEffect(() => {
     if (!active) return;
     const abort = new AbortController();
     const decoder = new TextDecoder();
-    setText("");
+    setOutput({ text: "", trimmed: false });
     setError("");
     (async () => {
       try {
         for await (const part of read(abort.signal)) {
-          setText((last) => (last + decoder.decode(part, { stream: true })).slice(-maximumCharacters));
+          const chunk = decoder.decode(part, { stream: true });
+          setOutput((last) => {
+            const text = last.text + chunk;
+            return { text: text.slice(-maximumCharacters), trimmed: last.trimmed || text.length > maximumCharacters };
+          });
         }
       } catch (failure) {
         if (isForbidden(failure)) setForbidden(true);
@@ -33,19 +37,46 @@ function useOutput(key: string, active: boolean, read: Read, ended: () => void) 
     })();
     return () => abort.abort();
   }, [active, key]);
-  return { text, error, forbidden };
+  return { ...output, error, forbidden };
 }
 
-/** Stays at the newest line. */
-function Output({ label, text, empty }: { label: string; text: string; empty: string }) {
+function Output({ label, text, trimmed, empty }: { label: string; text: string; trimmed: boolean; empty: string }) {
   const output = useRef<HTMLPreElement>(null);
+  const [query, setQuery] = useState("");
+  const [held, setHeld] = useState<string>();
+  const source = held ?? text;
+  const needle = query.toLowerCase();
+  const lines = needle ? source.split("\n").filter((line) => line.toLowerCase().includes(needle)) : undefined;
   useEffect(() => {
-    if (output.current) output.current.scrollTop = output.current.scrollHeight;
-  }, [text]);
+    if (output.current && held === undefined) output.current.scrollTop = output.current.scrollHeight;
+  }, [text, held, query]);
   return (
-    <pre ref={output} className="output output--logs" tabIndex={0} aria-label={label}>
-      {text || empty}
-    </pre>
+    <>
+      <div className="actions">
+        <Search
+          size="md"
+          labelText="Search loaded lines"
+          placeholder="Search loaded lines"
+          value={query}
+          onClear={() => setQuery("")}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        {lines && <span role="status">{lines.length} matching lines</span>}
+        {held !== undefined && <Button size="md" kind="tertiary" onClick={() => setHeld(undefined)}>Jump to latest</Button>}
+      </div>
+      {trimmed && <p>Earlier output no longer fits in the live buffer.</p>}
+      <pre
+        ref={output}
+        className="output output--logs"
+        tabIndex={0}
+        aria-label={label}
+        onScroll={({ currentTarget: box }) => {
+          if (box.scrollHeight - box.scrollTop - box.clientHeight > 2) setHeld(source);
+        }}
+      >
+        {lines ? lines.join("\n") || "No matching lines." : source || empty}
+      </pre>
+    </>
   );
 }
 
@@ -57,7 +88,7 @@ export function Logs({ workloadId }: { workloadId: string }) {
   const read: Read = async function* (signal) {
     for await (const part of workloads.streamLogs({ workloadId, follow: true, tail }, { signal })) yield part.data;
   };
-  const { text, error, forbidden } = useOutput(workloadId, following, read, () => setFollowing(false));
+  const { text, trimmed, error, forbidden } = useOutput(workloadId, following, read, () => setFollowing(false));
   if (forbidden) return <Forbidden />;
   return (
     <>
@@ -67,7 +98,7 @@ export function Logs({ workloadId }: { workloadId: string }) {
         </Button>
       </div>
       {error && <Notice kind="error" title="The logs ended" text={error} />}
-      {(following || text) && <Output label="Log output" text={text} empty="No output yet." />}
+      {(following || text) && <Output label="Log output" text={text} trimmed={trimmed} empty="No output yet." />}
     </>
   );
 }
@@ -77,12 +108,12 @@ export function BuildLog({ deployId, running, ended }: { deployId: string; runni
   const read: Read = async function* (signal) {
     for await (const part of deploys.streamDeployLog({ deployId }, { signal })) yield part.log;
   };
-  const { text, error, forbidden } = useOutput(deployId, true, read, ended);
+  const { text, trimmed, error, forbidden } = useOutput(deployId, true, read, ended);
   if (forbidden) return <Forbidden />;
   return (
     <>
       {error && <Notice kind="error" title="The log ended" text={error} />}
-      <Output label="Build log" text={text} empty={running ? "No output yet." : "This build has no saved log."} />
+      <Output label="Build log" text={text} trimmed={trimmed} empty={running ? "No output yet." : "This build has no saved log."} />
     </>
   );
 }

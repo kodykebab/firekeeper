@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { bonfire } from "./appearance";
 import type { StackBackups } from "./gen/firekeeper/v1/backup_pb";
 import { Connectivity, Summary, type Workload } from "./gen/firekeeper/v1/common_pb";
+import { type Deploy, DeployState } from "./gen/firekeeper/v1/deploy_pb";
 import type { Node } from "./gen/firekeeper/v1/node_pb";
 import { Text } from "./live";
 import { backupsPath } from "./screens/backups";
@@ -26,10 +27,37 @@ interface Cluster {
   nodes: Node[];
   workloads: Workload[];
   backups: StackBackups[];
+  deploys: Deploy[];
   receivedAt: number;
 }
 
-export const problemsOf = (cluster: Cluster) => [...nodeProblems(cluster), ...backupProblems(cluster), ...workloadProblems(cluster)];
+export const problemsOf = (cluster: Cluster, old: boolean) => [
+  ...nodeProblems(cluster), ...backupProblems(cluster), ...workloadProblems(cluster), ...deploymentProblems(cluster, old),
+];
+
+function deploymentProblems({ deploys, workloads, nodes }: Cluster, old: boolean): Problem[] {
+  const problems: Problem[] = [];
+  const seen = new Set<string>();
+  // The controller returns the most recent attempts first.
+  for (const { id, workloadId, state } of deploys) {
+    if (seen.has(workloadId)) continue;
+    seen.add(workloadId);
+    if (state !== DeployState.FAILED && state !== DeployState.INTERRUPTED) continue;
+    const app = workloads.find((item) => item.id === workloadId);
+    if (!app) continue;
+    const online = nodes.some((node) => node.name === app.node && node.connectivity === Connectivity.ONLINE);
+    const running = !old && online && app.fresh && app.summary === Summary.RUNNING;
+    problems.push({
+      id: `deploy-${id}`,
+      name: `${app.stack}/${app.name}`,
+      path: `${workloadPath(app)}?tab=deployments`,
+      state: <State tone="warning" text={state === DeployState.FAILED ? "Latest deployment failed" : "Latest deployment interrupted"} />,
+      steps: [running ? "App running. Check the build log before retrying." : "Check the app state and the build log before retrying."],
+      action: "Review deployment",
+    });
+  }
+  return problems;
+}
 
 /** Says first whether something needs a person, then what it is and what to do. `old` is true when the controller did not answer the last request. */
 export function Problems({ problems, nodes, old }: { problems: Problem[]; nodes: Node[]; old: boolean }) {

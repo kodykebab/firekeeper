@@ -155,6 +155,26 @@
   padding-block-start: 10px;
 }
 
+.omens:has(.problems) {
+  .banner {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .banner h2 {
+    order: -1;
+  }
+
+  .dialogue {
+    font-size: 19px;
+    margin-block-start: 8px;
+  }
+
+  .banner__words {
+    font-size: 28px;
+  }
+}
+
 .omens {
   display: flex;
   flex-direction: column;

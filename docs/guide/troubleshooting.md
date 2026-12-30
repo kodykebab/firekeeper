@@ -130,3 +130,9 @@ sudo -u firekeeper firekeeper-agent hold
 ```
 
 Then `sudo -u firekeeper firekeeper-agent unhold` ends the hold.
+
+## A deployment failed but the app still runs
+
+The overview checks the latest attempt for each app in the recent deployment history. Select **Review deployment** to see its build log. The running app can still use the previous image. Check its state and response before retrying.
+
+In a log, search filters the loaded lines. Scroll up to hold the current view while new output arrives. **Jump to latest** returns to the end. Workload logs start with the last 200 lines. Each live buffer holds up to 200,000 characters.

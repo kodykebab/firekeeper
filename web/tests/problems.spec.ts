@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-import { Connectivity, Summary, WorkloadKind } from "../src/gen/firekeeper/v1/common_pb";
+import { DeployService, DeployState } from "../src/gen/firekeeper/v1/deploy_pb";
+import { IdentityService } from "../src/gen/firekeeper/v1/identity_pb";
+import { Connectivity, Role, Summary, WorkloadKind } from "../src/gen/firekeeper/v1/common_pb";
 import { NodeService } from "../src/gen/firekeeper/v1/node_pb";
 import { WorkloadService } from "../src/gen/firekeeper/v1/workload_pb";
 import { clusterIn, Refusal } from "./controller";
@@ -70,4 +72,49 @@ test("a role without the logs gets no error on a broken workload", async ({ page
   await page.goto("/workloads/w-web");
   await expect(page.getByText("The role of this device does not include the logs.")).toBeVisible();
   await expect(page.getByText("The logs ended")).toBeHidden();
+});
+
+test("a failed update is separate from runtime health and clears on success", async ({ page }) => {
+  const failed = { id: "failed", workloadId: "w-shop", stack: "notes", workload: "shop", state: DeployState.FAILED };
+  const controller = clusterIn("fresh").on(DeployService.method.list, () => ({ deploys: [failed] }));
+  await controller.attach(page);
+  await page.goto("/");
+  await expect(page.getByText("Latest deployment failed")).toBeVisible();
+  await expect(page.getByText(/App running\. Check/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Review deployment: notes/shop" })).toHaveAttribute("href", "/workloads/w-shop?tab=deployments");
+  controller.on(DeployService.method.list, () => new Refusal("unavailable", "no answer", 503));
+  await expect(page.getByText("Check the app state and the build log before retrying.")).toBeVisible({ timeout: 10000 });
+  controller.on(DeployService.method.list, () => ({ deploys: [{ ...failed, id: "next", state: DeployState.SUCCEEDED }, failed] }));
+  await expect(page.getByRole("heading", { name: allIsWell })).toBeVisible({ timeout: 10000 });
+});
+
+test("the first step depends on access and node availability", async ({ page }) => {
+  const controller = clusterIn("empty");
+  await controller.attach(page);
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Invite node" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "New app" })).toHaveCount(0);
+  controller.on(NodeService.method.list, () => ({ nodes: [{ id: "n", name: "first", approved: false }] }));
+  await expect(page.getByRole("link", { name: "Review node" })).toHaveAttribute("href", "/nodes/first", { timeout: 10000 });
+  controller.on(IdentityService.method.whoAmI, () => ({ device: { grants: [{ role: Role.VIEWER }, { role: Role.ADMIN, stack: "shop" }] } }));
+  await page.goto("/nodes");
+  await expect(page.getByText("first", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Invite node" })).toHaveCount(0);
+  await page.goto("/new");
+  await expect(page.getByText(/Ask a cluster admin/)).toBeVisible();
+  await expect(page.getByLabel("Repository on GitHub")).toHaveCount(0);
+});
+
+test("search covers retained lines and scrolling up holds the reader's place", async ({ page }) => {
+  const text = "discarded" + "one line\n".repeat(23000) + "unique result\n";
+  await clusterIn("fresh").onStream(WorkloadService.method.streamLogs, () => [{ data: new TextEncoder().encode(text) }]).attach(page);
+  await page.goto("/workloads/w-web?tab=logs");
+  const log = page.getByLabel("Log output");
+  await expect(page.getByText(/Earlier output/)).toBeVisible();
+  await expect(log).not.toContainText("discarded");
+  await log.evaluate((box) => { box.scrollTop = 0; });
+  await page.getByRole("button", { name: "Jump to latest" }).click();
+  await expect.poll(() => log.evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
+  await page.getByRole("searchbox", { name: "Search loaded lines" }).fill("UNIQUE");
+  await expect(log).toHaveText("unique result");
 });
