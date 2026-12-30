@@ -133,6 +133,10 @@ jobs:
           # This tag stays here. GitHub creates the public one together with the release.
           git tag "$VERSION"
           goreleaser release --clean --skip=before --release-notes="$RUNNER_TEMP/notes"
+          sh packaging/release/installer.sh "$VERSION" >"$RUNNER_TEMP/install.sh"
+          bash -n "$RUNNER_TEMP/install.sh"
+          openssl pkeyutl -sign -rawin -inkey "$FIREKEEPER_RELEASE_KEY" -in "$RUNNER_TEMP/install.sh" -out "$RUNNER_TEMP/install.sh.sig"
+          GH_TOKEN="$GITHUB_TOKEN" gh release upload "$VERSION" "$RUNNER_TEMP/install.sh" "$RUNNER_TEMP/install.sh.sig"
       - name: publish the draft
         env:
           GH_TOKEN: ${{ github.token }}

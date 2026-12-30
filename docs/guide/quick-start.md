@@ -2,6 +2,8 @@
 
 This guide installs the controller and an agent on one Linux host with systemd, and then runs a web server. The agent uses rootless Podman.
 
+From v0.5.0, [guided installation](installation.md) covers steps 1 through 3. If you accept the sample, skip step 4 too.
+
 ## 1. Install
 
 These steps use Debian or Ubuntu with OpenSSL 3. For an existing cluster, [read the upgrade guide](upgrade.md) before installing any package. The upgrade from v0.4.0 discards the last GitHub build log of each app.

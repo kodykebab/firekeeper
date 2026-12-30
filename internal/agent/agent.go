@@ -4,6 +4,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math/rand/v2"
 	"net"
@@ -143,6 +144,23 @@ func Enroll(ctx context.Context, path, tokenText, hostname string) (fingerprint 
 		return "", false, err
 	}
 	return key.Public().Fingerprint(), response.Msg.GetApproved(), os.Rename(temporary, final)
+}
+
+// EnrollmentFingerprint returns an empty fingerprint only before the first enrollment attempt.
+func EnrollmentFingerprint(path string) (string, error) {
+	_, database := os.Stat(filepath.Join(path, databaseFile))
+	key, err := identity.LoadKey(filepath.Join(path, keyFile))
+	saved, config := remote.Load(filepath.Join(path, controllerFile))
+	if errors.Is(database, os.ErrNotExist) && errors.Is(err, os.ErrNotExist) && errors.Is(config, os.ErrNotExist) {
+		return "", nil
+	}
+	if problem := errors.Join(database, err, config); problem != nil {
+		return "", fmt.Errorf("incomplete enrollment: %w. Check the node on the controller before retrying the original invitation", problem)
+	}
+	if len(saved.Addresses)+len(saved.TailnetAddresses) == 0 || len(saved.PublicKey) != len(key.Public()) {
+		return "", errors.New("invalid controller identity in controller.json")
+	}
+	return key.Public().Fingerprint(), nil
 }
 
 // Options are the parts of an agent that depend on the host.
