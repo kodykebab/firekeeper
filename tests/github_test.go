@@ -45,6 +45,7 @@ type fakeGitHub struct {
 	statuses []status
 	readOnly bool
 	isPublic bool
+	checks   http.HandlerFunc
 }
 
 // status is a commit status in the form of the API.
@@ -121,6 +122,8 @@ func (g *fakeGitHub) ServeHTTP(writer http.ResponseWriter, request *http.Request
 		json.NewEncoder(writer).Encode(map[string]string{"visibility": map[bool]string{true: "public", false: "private"}[g.isPublic]})
 	case path == "/repos/owner/shop/commits/heads%2Fmain", path == "/repos/owner/shop/commits/HEAD":
 		writer.Write([]byte(g.commit))
+	case g.checks != nil && (path == "/repos/owner/shop/actions/runs" || strings.HasSuffix(path, "/statuses")):
+		g.checks(writer, request)
 	case strings.HasPrefix(path, "/repos/owner/shop/commits/"):
 		writer.WriteHeader(http.StatusUnprocessableEntity)
 	case strings.HasPrefix(path, "/repos/owner/shop/git/commits/") && g.files[filepath.Base(path)] != nil:
@@ -232,7 +235,7 @@ func (c *cluster) commitIs(id, problem string) {
 	}()
 	c.waitFor("the commit "+id+" with the problem "+problem, func() bool {
 		commit := c.commit()
-		return !commit.GetBuilding() && strings.HasPrefix(commit.GetId(), id) && strings.Contains(commit.GetProblem(), problem) && (problem != "" || commit.GetProblem() == "")
+		return !commit.GetBuilding() && commit.GetWaitingFor() == "" && strings.HasPrefix(commit.GetId(), id) && strings.Contains(commit.GetProblem(), problem) && (problem != "" || commit.GetProblem() == "")
 	})
 }
 

@@ -47,7 +47,7 @@ func gitHubStatusCommand() *cobra.Command {
 					printCommitStatuses(response)
 					return
 				}
-				fmt.Println("Firekeeper has no token. It reads public repositories every 10 minutes. For private ones, run: fk github connect")
+				fmt.Println("Firekeeper has no token. It waits at least 10 minutes between checks of public repositories. For private ones, run: fk github connect")
 			})
 		}),
 	}
@@ -107,7 +107,7 @@ func (c *client) buildCommit(ctx context.Context, name, workloadID string) (buil
 	if _, err := change(ctx, c, c.deploys.BuildCommit, &pb.BuildCommitRequest{WorkloadId: workloadID}); err != nil {
 		return true, err
 	}
-	fmt.Printf("Firekeeper builds the newest commit of %s. See the result with: fk deploys %s\n", response.GetCommit().GetRepository(), name)
+	fmt.Printf("Requested a deploy of the newest commit of %s. See the result with: fk deploys %s\n", response.GetCommit().GetRepository(), name)
 	return true, nil
 }
 
@@ -120,12 +120,17 @@ func showCommit(commit *pb.Commit) {
 	switch {
 	case commit.GetBuilding():
 		state = "Firekeeper builds the newest commit now"
+	case commit.GetWaitingFor() != "":
+		state = "waiting for GitHub: " + commit.GetWaitingFor()
 	case commit.GetProblem() != "":
 		state = commit.GetProblem()
 	case commit.GetId() == "":
 		state = "waits for the first build"
 	}
 	rows := [][]string{{"Repository", commit.GetRepository() + ", " + branch}, {"Commit", orDash(commit.GetId())}, {"State", state}}
+	if commit.GetWaitUntil() != nil && !commit.GetBuilding() {
+		rows = append(rows, []string{"Wait until", localTime(commit.GetWaitUntil())})
+	}
 	if commit.GetRetryAt() != nil {
 		rows = append(rows, []string{"Next try", localTime(commit.GetRetryAt())})
 	}

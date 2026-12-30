@@ -63,6 +63,9 @@ func (s deployService) deploy(ctx context.Context, start *pb.DeployStart, commit
 	if err != nil {
 		return nil, err
 	}
+	if commit != nil && sourceOf(intent) != commit.record.Source {
+		return nil, errNewSource
+	}
 	tests, err := s.buildTests(ctx, intent)
 	if err != nil {
 		return nil, err
@@ -92,6 +95,9 @@ func (s deployService) deploy(ctx context.Context, start *pb.DeployStart, commit
 	})
 	if err == nil {
 		deploy.Image, err = s.followBuild(building, open, log)
+	}
+	if err == nil && commit != nil && intent.Container.Build.WaitFor != nil {
+		err = s.verifyCommit(building, intent, commit.record.ID)
 	}
 	if err == nil {
 		var result *pb.DeployResult

@@ -106,6 +106,9 @@ message Commit {
   google.protobuf.Timestamp retry_at = 8;
   // Set when the source is a pull request instead of a branch.
   int32 pull_request = 9;
+  // The missing result and the last time the controller can accept it.
+  string waiting_for = 10;
+  google.protobuf.Timestamp wait_until = 11;
 }
 
 message BuildCommitRequest {

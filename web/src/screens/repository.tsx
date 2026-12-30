@@ -22,6 +22,7 @@ export function Repository({ workload, commit, refresh }: { workload: Workload; 
           ["Directory", commit.directory],
           ["Commit", commit.id && <a href={`${address}/commit/${commit.id}`} target="_blank" rel="noreferrer">{commit.id.slice(0, 7)}</a>],
           ["State", <CommitState commit={commit} />],
+          ["Wait until", !commit.building && commit.waitUntil && localTime(commit.waitUntil)],
           ["Next try", commit.retryAt && localTime(commit.retryAt)],
         ]}
       />
@@ -37,6 +38,7 @@ export function Repository({ workload, commit, refresh }: { workload: Workload; 
 
 function CommitState({ commit }: { commit: Commit }) {
   if (commit.building) return <InlineLoading description="Building the newest commit…" />;
+  if (commit.waitingFor) return <State tone="active" text="Waiting for GitHub" detail={commit.waitingFor} />;
   if (commit.problem) return <State tone="warning" text={commit.problem} />;
   if (!commit.id) return "Waits for the first build";
   return <State tone="good" text={`Deployed ${localTime(commit.triedAt)}`} />;

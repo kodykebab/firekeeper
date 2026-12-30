@@ -117,6 +117,9 @@ function AppForm({ found }: { found: Found }) {
   const [memory, setMemory] = useState(`${app.memoryMib}Mi`);
   const [node, setNode] = useState("");
   const [host, setHost] = useState("");
+  const [workflows, setWorkflows] = useState("");
+  const [statuses, setStatuses] = useState("");
+  const [timeout, setTimeoutText] = useState("");
   const [tests, setTests] = useState<Tests>({ commands: "", image: "" });
   const [choice, setChoice] = useState<DatabaseChoice>({ databases: app.needs.map(({ database }) => database) });
   const { run, running, status } = useAction(() => {});
@@ -124,7 +127,12 @@ function AppForm({ found }: { found: Found }) {
     run("Deploy", async () => {
       if (host && !port) throw new Error("An address needs the port of the app.");
       if (!tests.commands.trim() !== !tests.image.trim()) throw new Error("Tests need both the commands and an image.");
-      const manifest = manifestOf({ name, port: Number(port), memory, node, host, source, tests, databases: databaseNames(choice.databases), build: app.hasDockerfile ? "dockerfile" : app.functions ? "functions" : "buildpacks" });
+      const waitFor = workflows.trim() || statuses.trim() ? {
+        workflows: workflows.trim() ? lines(workflows) : undefined,
+        statuses: statuses.trim() ? lines(statuses) : undefined,
+        timeout: timeout.trim() || undefined,
+      } : undefined;
+      const manifest = manifestOf({ name, port: Number(port), memory, node, host, source, tests, waitFor, databases: databaseNames(choice.databases), build: app.hasDockerfile ? "dockerfile" : app.functions ? "functions" : "buildpacks" });
       await applyNow(manifest, databasesFor(choice, targets ?? [], name, workloadName), ({ revision, workloads }) => {
         if (revision > 0n || workloads.some(({ change }) => change !== PlannedChange.CREATE)) throw new Error(`The stack ${name} exists already. Choose another name.`);
       });
@@ -161,6 +169,13 @@ function AppForm({ found }: { found: Found }) {
           <TextArea id="app-tests" labelText="Tests (optional)" rows={3} placeholder={"npm ci\nnpm test"} helperText="One command on each line. Firekeeper builds only when all of them succeed." value={tests.commands} onChange={(event) => setTests({ ...tests, commands: event.target.value })} />
           <TextInput id="app-test-image" labelText="Image for the tests" placeholder="node:26" helperText="It needs the tools that the commands use." value={tests.image} onChange={(event) => setTests({ ...tests, image: event.target.value })} />
         </div>
+        <div className="form__pair">
+          <TextArea id="app-workflows" labelText="Required GitHub workflows (optional)" rows={2} placeholder="ci.yml" helperText="One workflow file per line. Each must pass before deployment." value={workflows} onChange={(event) => setWorkflows(event.target.value)} />
+          <TextArea id="app-statuses" labelText="Required commit statuses (optional)" rows={2} placeholder="external-tests" helperText="One status per line. Leave out Firekeeper’s own statuses." value={statuses} onChange={(event) => setStatuses(event.target.value)} />
+        </div>
+        {(workflows.trim() || statuses.trim()) && (
+          <TextInput id="app-github-timeout" labelText="GitHub timeout" placeholder="1h" helperText="After this wait the current version stays. The default is one hour." value={timeout} onChange={(event) => setTimeoutText(event.target.value)} />
+        )}
         <DatabaseFields choice={choice} setChoice={setChoice} targets={targets} reasons={Object.fromEntries(app.needs.map(({ database, file }) => [database, file]))} />
         {tests.commands.trim() && choice.databases.length > 0 && <p>Each run of the tests gets an empty database of its own.</p>}
         <p>You can add other variables on the page of the app after this step.</p>
@@ -191,7 +206,10 @@ interface Tests {
   image: string;
 }
 
+const lines = (text: string) => text.split("\n").map((line) => line.trim()).filter(Boolean);
+
 interface NewApp {
+  waitFor?: { workflows?: string[]; statuses?: string[]; timeout?: string };
   name: string;
   port: number;
   memory: string;
@@ -204,8 +222,8 @@ interface NewApp {
 }
 
 /** JSON is also YAML, and it needs no quotes by hand. */
-function manifestOf({ name, port, memory, node, host, source, tests, databases, build }: NewApp): string {
-  const commands = tests.commands.split("\n").map((command) => command.trim()).filter(Boolean);
+function manifestOf({ name, port, memory, node, host, source, tests, waitFor, databases, build }: NewApp): string {
+  const commands = lines(tests.commands);
   return JSON.stringify({
     apiVersion: "firekeeper/v1",
     kind: "Stack",
@@ -216,6 +234,7 @@ function manifestOf({ name, port, memory, node, host, source, tests, databases, 
         container: {
           build: {
             github: source.repository,
+            wait_for: waitFor,
             branch: source.branch || undefined,
             directory: source.directory || undefined,
             tests: commands.length > 0 ? { image: tests.image.trim(), run: commands, databases: databases.length > 0 ? databases : undefined } : undefined,

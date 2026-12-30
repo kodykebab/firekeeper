@@ -170,7 +170,7 @@ func (c *Controller) compareStatuses(tx *store.Tx) (changes []statusChange, err 
 				return nil, err
 			}
 			for _, test := range tests {
-				if test.Configuration != sourceOf(intent) {
+				if test.Configuration != pullTestSource(intent) {
 					continue
 				}
 				status := store.CommitStatus{
