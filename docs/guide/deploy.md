@@ -341,7 +341,7 @@ fk deploys shop/web --stop
 The page of the app in the web UI has the same list in **Deployments**, and the **Overview** shows the newest ones of all apps. While a build runs, its log grows there. This is the way to follow a build that a new commit started.
 
 - Firekeeper keeps the last 20 builds of each app, with up to 256 KiB from the end of each log. Repeated failures of the same build stay one entry. Each pre-deploy command keeps its own entry.
-- A stopped build changes nothing. Firekeeper does not try the same commit again by itself.
+- A stop during the final GitHub check keeps the old image. Firekeeper remembers a stopped build across restarts and waits for a new commit, a change of build settings or an explicit retry.
 - An interrupted build lost its caller or its controller before the end. It has no log.
 - A log can contain what the build prints about its settings, so only an operator can read it. A viewer sees the list.
 

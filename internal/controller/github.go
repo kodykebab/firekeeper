@@ -286,8 +286,10 @@ func (c *Controller) deployCommit(ctx context.Context, account github.Account, a
 		}
 		return c.waitForChecks(ctx, app, commit.record, string(pending))
 	}
-	_, commit.record.Stopped = errors.AsType[stoppedBuild](err)
-	if !commit.record.Stopped && retryBuild(err) {
+	if _, stopped := errors.AsType[stoppedBuild](err); stopped {
+		return nil
+	}
+	if retryBuild(err) {
 		commit.record.RetryAt = time.Now().Add(retry)
 	}
 	commit.record.Problem = textOf(err)

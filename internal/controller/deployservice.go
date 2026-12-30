@@ -76,7 +76,7 @@ func (s deployService) deploy(ctx context.Context, start *pb.DeployStart, commit
 	if err := s.awaken(building, node); err != nil {
 		return nil, err
 	}
-	open, err := s.fleet.openBuild(building, node, intent.WorkloadID, *intent.Container.Build, tests, false)
+	open, err := s.fleet.openBuild(building, node, intent, tests, false)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
@@ -129,15 +129,34 @@ func (s deployService) deploy(ctx context.Context, start *pb.DeployStart, commit
 		return nil, err // the history shows a build without an end as interrupted
 	}
 	if failed := s.saveFailedDeploy(ctx, deploy, open.log.end(), err); failed != nil && ctx.Err() == nil {
+		if _, ok := errors.AsType[stoppedBuild](failed); ok {
+			return nil, failed
+		}
 		s.log.Error("cannot save the end of a build", "stack", intent.Stack, "workload", intent.Name, "error", failed)
 	}
 	return nil, err
 }
 
 func (s deployService) saveFailedDeploy(ctx context.Context, deploy store.Deploy, log []byte, problem error) error {
-	_, deploy.Stopped = errors.AsType[stoppedBuild](problem)
 	deploy.Image, deploy.Problem = "", textOf(problem)
-	return s.store.Write(ctx, actorController, func(tx *store.Tx) error { return tx.EndDeploy(deploy, log) })
+	return s.store.Write(ctx, actorController, func(tx *store.Tx) error {
+		if err := checkStopped(tx, deploy.ID); err != nil {
+			return err
+		}
+		return tx.EndDeploy(deploy, log)
+	})
+}
+
+// A stop can arrive after the agent returns the image, while GitHub answers the final check.
+func checkStopped(tx *store.Tx, id string) error {
+	saved, err := tx.Deploy(id)
+	if err != nil {
+		return err
+	}
+	if saved.Stopped {
+		return connect.NewError(connect.CodeAborted, stoppedBuild(saved.Problem))
+	}
+	return nil
 }
 
 // followBuild requires an image for a deploy and an explicit pass for a test run.
@@ -272,6 +291,9 @@ func (s deployService) mostFreeMemory(ctx context.Context, nodes []store.Node) (
 func (s deployService) saveDeploy(ctx context.Context, start *pb.DeployStart, expected model.Intent, deploy store.Deploy, commit *newCommit, log []byte) (*pb.DeployResult, error) {
 	result := &pb.DeployResult{}
 	err := s.change(ctx, start, result, func(tx *store.Tx) ([]string, error) {
+		if err := checkStopped(tx, deploy.ID); err != nil {
+			return nil, err
+		}
 		workload, node, err := s.deployable(ctx, tx, start.GetWorkloadId(), store.RoleAdmin)
 		if err != nil {
 			return nil, err
