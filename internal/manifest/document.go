@@ -93,11 +93,18 @@ type container struct {
 	LAN       *bool            `yaml:"lan,omitempty"`
 }
 
+type gitHubChecks struct {
+	Workflows []string `yaml:"workflows,omitempty"`
+	Statuses  []string `yaml:"statuses,omitempty"`
+	Timeout   duration `yaml:"timeout,omitempty"`
+}
+
 type build struct {
 	Dockerfile  string           `yaml:"dockerfile,omitempty"`
 	Buildpacks  bool             `yaml:"buildpacks,omitempty"`
 	Functions   bool             `yaml:"functions,omitempty"`
 	Env         map[string]value `yaml:"env,omitempty"`
+	WaitFor     *gitHubChecks    `yaml:"wait_for,omitempty"`
 	Tests       *tests           `yaml:"tests,omitempty"`
 	GitHub      string           `yaml:"github,omitempty"`
 	Branch      string           `yaml:"branch,omitempty"`

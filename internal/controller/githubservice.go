@@ -6,6 +6,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -191,6 +192,14 @@ func (s deployService) commitView(tx *store.Tx, intent model.Intent) (*pb.Commit
 	view := &pb.Commit{
 		Repository: repository.Name, Branch: repository.Branch, Directory: repository.Directory, PullRequest: int32(repository.PullRequest), Id: commit.ID, Problem: commit.Problem,
 		TriedAt: wire.FromTime(commit.TriedAt), RetryAt: wire.FromTime(commit.RetryAt),
+	}
+	if commit.WaitingFor != "" {
+		if checks := intent.Container.Build.WaitFor; checks != nil && commit.Source == sourceOf(intent) {
+			view.WaitingFor = commit.WaitingFor
+			view.WaitUntil = wire.FromTime(commit.TriedAt.Add(time.Duration(checks.Timeout)))
+		} else {
+			view.Id, view.TriedAt = "", nil
+		}
 	}
 	if commit.Refusal != "" {
 		view.Problem = commit.Refusal

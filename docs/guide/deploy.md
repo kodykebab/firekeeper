@@ -195,7 +195,7 @@ container:
 
 Only an admin of the cluster can choose a repository, because the token below can read more than one.
 
-Firekeeper reads public repositories without an account every 10 minutes. GitHub allows 60 calls an hour. Each branch and each list of pull requests needs at least one call per poll. With more than 10 of these, Firekeeper waits longer. Downloads and extra pages also count. For a private repository, or to look every minute, add a token:
+Without an account, Firekeeper waits at least 10 minutes between polls of public repositories. GitHub allows 60 calls an hour. Firekeeper budgets one call per branch and pull request list, plus one each for workflows and statuses per app that requires them. Above 10 calls it waits one minute per call. Downloads, final checks and extra pages also count toward the limit. For a private repository, or to look every minute, add a token:
 
 1. On GitHub, open **Settings > Developer settings > Fine-grained tokens** and create a token.
 2. Select only the repositories of your apps, and the permission **Contents** with **Read-only**. For [pull request tests](#test-a-pull-request) or [previews](#preview-a-pull-request), add **Pull requests** with **Read-only**. For [marks next to the commits](#show-the-result-on-github), add **Commit statuses** with **Read and write**.
@@ -208,6 +208,30 @@ Firekeeper reads public repositories without an account every 10 minutes. GitHub
 - After `fk rollback`, the old version stays until the next commit.
 - `fk deploy shop/web DIRECTORY` deploys a directory of your computer instead, until the next commit.
 - Submodules and files in Git LFS are not part of the source.
+
+### Wait for GitHub
+
+Add `wait_for` to a GitHub build to require results for the exact commit. Choose at least one workflow file in `.github/workflows/` or one commit status context. For a token, give **Actions** read access for workflows and **Commit statuses** read access for statuses.
+
+```yaml
+container:
+  memory: 256Mi
+  build:
+    github: mira/shop
+    branch: main
+    wait_for:
+      workflows: [ci.yml]
+      statuses: [external-tests]
+      timeout: 45m
+```
+
+For a new app, use `fk deploy shop/web --github mira/shop --branch main --memory 256Mi --wait-workflow ci.yml --wait-status external-tests --github-timeout 45m`. Repeat either name flag to require more results. In the web UI, enter one name per line on the new app form.
+
+- Each named result must succeed. Firekeeper uses the latest run and attempt of each workflow and the newest status per context. It ignores other results and rejects its own `firekeeper/` contexts. Individual jobs and separate check runs do not count.
+- A missing, failed or unfinished result keeps the current version running. The same applies when GitHub is unreachable or refuses access. A rerun can still pass. A newer head replaces the waiting commit.
+- Firekeeper checks before downloading the source and again before switching images. If a rerun blocks the switch, the image stays unused and a later success starts a fresh build. A result that changes after deployment does not roll it back.
+- `fk deploys shop/web` and the app page show the first missing result or error and the deadline. The wait defaults to one hour and survives a controller restart. Allow time for polling. At the first poll after the deadline, Firekeeper marks the attempt failed. A late success alone cannot deploy it. Use `fk deploy shop/web` or **Build the newest commit** to try again with the same requirements.
+- A preview needs results for its own head commit. [Pull request tests](#test-a-pull-request) without a preview still run independently. Deploying a local directory and rolling back an image do not read GitHub.
 
 ### Test a pull request
 

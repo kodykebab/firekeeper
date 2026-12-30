@@ -374,6 +374,14 @@ func (b build) model() (*model.Build, error) {
 	if result.Environment, err = buildVariables(b.Env); err != nil {
 		return nil, fmt.Errorf("container.build.env: %w", err)
 	}
+	if b.WaitFor != nil {
+		if b.GitHub == "" {
+			return nil, errors.New("container.build.wait_for needs github")
+		}
+		if result.WaitFor, err = b.WaitFor.model(); err != nil {
+			return nil, fmt.Errorf("container.build.wait_for: %w", err)
+		}
+	}
 	if b.Tests != nil {
 		if result.Tests, err = b.Tests.model(); err != nil {
 			return nil, fmt.Errorf("container.build.tests%w", err)
@@ -396,6 +404,34 @@ func (b build) model() (*model.Build, error) {
 	}
 	result.GitHub = &model.Repository{Name: b.GitHub, Branch: b.Branch, Directory: directory, PullRequest: b.PullRequest}
 	return result, nil
+}
+
+func (checks gitHubChecks) model() (*model.GitHubChecks, error) {
+	if len(checks.Workflows)+len(checks.Statuses) == 0 {
+		return nil, errors.New("name at least one workflow or commit status")
+	}
+	for index, name := range checks.Workflows {
+		if strings.TrimSpace(name) != name || path.Base(name) != name || strings.ContainsAny(name, "@\\") || (path.Ext(name) != ".yml" && path.Ext(name) != ".yaml") {
+			return nil, fmt.Errorf("use a workflow file name such as ci.yml instead of %q", name)
+		}
+		if slices.Contains(checks.Workflows[:index], name) {
+			return nil, fmt.Errorf("workflow %q appears twice", name)
+		}
+	}
+	seen := map[string]bool{}
+	for _, name := range checks.Statuses {
+		key := strings.ToLower(name)
+		switch {
+		case name == "" || strings.TrimSpace(name) != name:
+			return nil, errors.New("a status needs a name without leading or trailing spaces")
+		case strings.HasPrefix(key, "firekeeper/"):
+			return nil, errors.New("an app cannot wait for a status from Firekeeper")
+		case seen[key]:
+			return nil, fmt.Errorf("status %q appears twice", name)
+		}
+		seen[key] = true
+	}
+	return &model.GitHubChecks{Workflows: checks.Workflows, Statuses: checks.Statuses, Timeout: model.Duration(cmp.Or(time.Duration(checks.Timeout), time.Hour))}, nil
 }
 
 // model returns errors that continue the path of the field.

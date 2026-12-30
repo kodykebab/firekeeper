@@ -39,7 +39,7 @@ func (s deployService) List(ctx context.Context, request *connect.Request[pb.Dep
 			return err
 		}
 		for _, test := range tests {
-			if test.Configuration != sourceOf(workload.Intent) {
+			if test.Configuration != pullTestSource(workload.Intent) {
 				continue
 			}
 			view := s.deployViews(workload, []store.Deploy{test.Deploy})[0]

@@ -30,6 +30,13 @@ func (lists pullLists) requests(ctx context.Context, account github.Account, rep
 	return answer.requests, answer.err
 }
 
+// A deploy requirement does not change the tests of a pull request.
+func pullTestSource(intent model.Intent) string {
+	build := *intent.Container.Build
+	build.WaitFor = nil
+	return buildSource(&build)
+}
+
 // checkPullTests starts at most one test per app per poll. A failed listing leaves every result alone.
 func (c *Controller) checkPullTests(ctx context.Context, builds *sync.WaitGroup, account github.Account, lists pullLists, app followed) error {
 	intent := app.intent
@@ -52,7 +59,7 @@ func (c *Controller) checkPullTests(ctx context.Context, builds *sync.WaitGroup,
 	for _, request := range requests {
 		wanted[request.Number] = request
 	}
-	configuration := sourceOf(intent)
+	configuration := pullTestSource(intent)
 	var cancel []*build
 	err := c.store.Write(ctx, actorController, func(tx *store.Tx) error {
 		if len(wanted) > 0 {
@@ -130,7 +137,7 @@ func excludePreviews(tx *store.Tx, intent model.Intent, wanted map[int]github.Pu
 				return err
 			}
 			saved := commits[previewIntent.WorkloadID]
-			if saved.ID == request.Head.SHA && saved.Source == sourceOf(previewIntent) && saved.RetryAt.IsZero() &&
+			if saved.ID == request.Head.SHA && saved.Source == sourceOf(previewIntent) && saved.RetryAt.IsZero() && saved.WaitingFor == "" && (previewIntent.Container.Build.WaitFor == nil || saved.Problem == "") &&
 				repository.Directory == repositoryOf(intent).Directory && reflect.DeepEqual(previewIntent.Container.Build.Tests, intent.Container.Build.Tests) {
 				delete(wanted, preview.Number)
 			}
@@ -149,7 +156,7 @@ func (c *Controller) startPullTest(ctx context.Context, builds *sync.WaitGroup, 
 		c.commits.pullProblems.Store(id, textOf(err))
 		return nil
 	}
-	if sourceOf(current) != sourceOf(intent) {
+	if pullTestSource(current) != pullTestSource(intent) {
 		return nil
 	}
 	tests, err := c.buildTests(ctx, current)
@@ -167,7 +174,7 @@ func (c *Controller) startPullTest(ctx context.Context, builds *sync.WaitGroup, 
 	test := store.PullTest{
 		Deploy: store.Deploy{ID: open.id, WorkloadID: id, Node: node.Name,
 			Source: &store.DeployedCommit{Repository: repository, PullRequest: request.Number, ID: request.Head.SHA, Title: request.Title}},
-		Configuration: sourceOf(current),
+		Configuration: pullTestSource(current),
 	}
 	if err := c.store.Write(ctx, actorController, func(tx *store.Tx) error { return tx.StartPullTest(test) }); err != nil {
 		c.fleet.closeBuild(open)

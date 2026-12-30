@@ -20,7 +20,7 @@ export function GitHubToken({ status, refresh }: { status: GitHubServiceGetRespo
       <p>
         {connected
           ? "Firekeeper has a token and looks for new commits every minute."
-          : "Firekeeper reads public repositories every 10 minutes. A token also opens private ones, and new commits arrive within a minute."}
+          : "Firekeeper waits at least 10 minutes between checks of public repositories. A token also opens private ones and shortens the wait to one minute."}
       </p>
       {commitStatuses && <p>Commit statuses are on. GitHub shows the result of each deploy next to its commit.</p>}
       {statusProblems.map((problem) => <Notice key={problem} kind="error" title="GitHub does not show the results" text={problem} />)}
@@ -59,7 +59,7 @@ function Connect({ refresh }: { refresh: () => void }) {
         refresh();
       }}
     >
-      <p>Create a fine-grained token in the developer settings of GitHub. Select only the repositories of your apps, with the permission Contents, read-only.</p>
+      <p>Create a fine-grained token in the developer settings of GitHub. Select only the repositories of your apps, with the permission Contents, read-only. For required workflows or commit statuses, add read access to Actions or Commit statuses respectively.</p>
       <PasswordInput id="github-token" labelText="Token" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} />
       <p>Firekeeper reads the repositories and never changes their files.</p>
     </Confirm>

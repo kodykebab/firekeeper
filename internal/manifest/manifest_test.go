@@ -70,7 +70,7 @@ func TestExportGivesTheSameStack(t *testing.T) {
 	stacks, err := Parse(strings.NewReader(strings.NewReplacer(
 		"      memory: 512Mi\n", "      memory: 512Mi\n      lan: true\n",
 		"    health: { tcp: 5432 }\n", "    health: { tcp: 5432 }\n    idle: { freeze_after: 10m }\n    route: { host: notes-db.local, port: 5432 }\n    calls: [{ path: /cleanup, schedule: \"@daily\" }, { path: /report, schedule: \"30 3 * * *\", port: 9000, timeout: 1m }]\n    backup: { dump: [pg_dump, app] }\n",
-		"workloads:\n", "workloads:\n  shop:\n    container: { build: { buildpacks: true, env: { BP_NODE_VERSION: \"22\" }, tests: { image: node:26, run: [npm ci, npm test], env: { CI: true }, databases: [db] }, github: mira/shop, branch: main, directory: apps/web }, memory: 64Mi }\n  report:\n    container: { image: example/report, memory: 64Mi }\n    depends_on: { db: healthy }\n    task: { schedule: \"30 3 * * 1-5\", timeout: 10m }\n  tools:\n    container: { build: { functions: true }, memory: 64Mi }\n",
+		"workloads:\n", "workloads:\n  shop:\n    container: { build: { buildpacks: true, env: { BP_NODE_VERSION: \"22\" }, tests: { image: node:26, run: [npm ci, npm test], env: { CI: true }, databases: [db] }, github: mira/shop, branch: main, directory: apps/web, wait_for: { workflows: [ci.yml], statuses: [lint], timeout: 45m } }, memory: 64Mi }\n  report:\n    container: { image: example/report, memory: 64Mi }\n    depends_on: { db: healthy }\n    task: { schedule: \"30 3 * * 1-5\", timeout: 10m }\n  tools:\n    container: { build: { functions: true }, memory: 64Mi }\n",
 		"  devbox:\n", "  lab:\n    vm: { image: debian-13, memory: 1Gi, disk: 8Gi, keys: [\"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPnFGdxqDiLJgyxCmtnsiHSRGBV2pN1XX35EYnXaI15J me@laptop\"] }\n    ssh: { user: me }\n  devbox:\n",
 		"node: arch\n", "node: arch\nlinks: { shop-db: { workload: shop/postgres, port: 5432 } }\nbackup: { target: nas, at: \"04:30\", exclude: [notes-db], keep: { daily: 2, weekly: 0, monthly: 1 }, freeze_limit: 5m, check: false }\n",
 	).Replace(readExample(t))))
@@ -145,6 +145,12 @@ func TestRejected(t *testing.T) {
 		{"tests without an image", "image: docker.io/library/postgres:17", "build: { tests: { run: [npm test] } }", "build.tests.image", false},
 		{"secret in the tests", "image: docker.io/library/postgres:17", "build: { tests: { image: node:26, run: [npm test], env: { A: { secret: b } } } }", "cannot be a secret", false},
 		{"repository with a URL", "image: docker.io/library/postgres:17", "build: { github: https://github.com/mira/shop }", "a name such as owner/repository", false},
+		{"checks without github", "image: docker.io/library/postgres:17", "build: { wait_for: { workflows: [ci.yml] } }", "needs github", false},
+		{"empty checks", "image: docker.io/library/postgres:17", "build: { github: mira/shop, wait_for: { timeout: 5m } }", "at least one", false},
+		{"workflow path", "image: docker.io/library/postgres:17", "build: { github: mira/shop, wait_for: { workflows: [../ci.yml] } }", "workflow file", false},
+		{"own status", "image: docker.io/library/postgres:17", "build: { github: mira/shop, wait_for: { statuses: [Firekeeper/shop/web] } }", "cannot wait", onlyParser},
+		{"duplicate status", "image: docker.io/library/postgres:17", "build: { github: mira/shop, wait_for: { statuses: [lint, Lint] } }", "twice", onlyParser},
+		{"zero timeout", "image: docker.io/library/postgres:17", "build: { github: mira/shop, wait_for: { workflows: [ci.yml], timeout: 0s } }", "duration", onlyParser},
 		{"branch without a repository", "image: docker.io/library/postgres:17", "build: { branch: main }", "need github", false},
 		{"directory outside the repository", "image: docker.io/library/postgres:17", "build: { github: mira/shop, directory: ../a }", "clean path", onlyParser},
 		{"branch and pull request", "image: docker.io/library/postgres:17", "build: { github: mira/shop, branch: main, pull_request: 3 }", "either branch or", false},

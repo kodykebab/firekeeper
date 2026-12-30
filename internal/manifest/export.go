@@ -110,6 +110,9 @@ func exportContainer(source model.Container) *container {
 			result.Build.Dockerfile, result.Build.Functions = "", true
 		}
 		result.Build.Env = exportBuildVariables(source.Build.Environment)
+		if checks := source.Build.WaitFor; checks != nil {
+			result.Build.WaitFor = &gitHubChecks{Workflows: checks.Workflows, Statuses: checks.Statuses, Timeout: duration(checks.Timeout)}
+		}
 		if wanted := source.Build.Tests; wanted != nil {
 			result.Build.Tests = &tests{Image: wanted.Image, Run: wanted.Commands, Env: exportBuildVariables(wanted.Environment), Databases: wanted.Databases}
 		}

@@ -76,6 +76,17 @@ test("pull request tests have their own results and logs without a version", asy
   await expectUsable(page);
 });
 
+test("a wait for GitHub shows the missing result and its deadline", async ({ page }) => {
+  const commit = { repository: "mira/shop", id, waitingFor: "workflow ci.yml (queued)", waitUntil: timestampFromMs(Date.now() + 60_000) };
+  await clusterIn("fresh").on(DeployService.method.list, () => ({ commit })).attach(page);
+  await page.goto("/workloads/w-shop?tab=deployments");
+  await expect(page.getByText("Waiting for GitHub")).toBeVisible();
+  await expect(page.getByText("workflow ci.yml (queued)")).toBeVisible();
+  await expect(page.getByText("Wait until")).toBeVisible();
+  await expect(page.getByText(/Deployed /)).toBeHidden();
+  await expectUsable(page);
+});
+
 const shop = {
   hasDockerfile: true, port: 3000, memoryMib: 512, needs: [{ database: Database.POSTGRES, file: "package.json" }],
   compose: { name: "compose.yaml", content: "services: { web: { build: . } }" },
@@ -135,6 +146,9 @@ test("an app without a Dockerfile gets its port", async ({ page }) => {
   await page.getByRole("button", { name: "Deploy" }).click();
   await expect(page.getByText("Tests need both the commands and an image.")).toBeVisible();
   await page.getByLabel("Image for the tests").fill("golang:1.27");
+  await page.getByLabel("Required GitHub workflows").fill("ci.yml\n lint.yaml");
+  await page.getByLabel("Required commit statuses").fill("external-tests");
+  await page.getByLabel("GitHub timeout").fill("45m");
   await expect(page.getByText("gets an empty database of its own")).toBeVisible();
   await expectUsable(page);
   if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/${test.info().project.name}-newapp-tests.png`, fullPage: true });
@@ -142,7 +156,7 @@ test("an app without a Dockerfile gets its port", async ({ page }) => {
   await expect.poll(() => controller.sent("Apply").length).toBe(1);
   const [request] = controller.sent("Apply");
   expect(request.databases).toMatchObject([{ database: Database.REDIS, backupTarget: "" }]);
-  expect(JSON.parse(request.manifest).workloads.web).toMatchObject({ container: { build: { buildpacks: true, tests: { image: "golang:1.27", run: ["go vet ./...", "go test ./..."], databases: ["redis"] } }, env: { PORT: "8080" } }, route: { host: "api.local", port: 8080 } });
+  expect(JSON.parse(request.manifest).workloads.web).toMatchObject({ container: { build: { buildpacks: true, wait_for: { workflows: ["ci.yml", "lint.yaml"], statuses: ["external-tests"], timeout: "45m" }, tests: { image: "golang:1.27", run: ["go vet ./...", "go test ./..."], databases: ["redis"] } }, env: { PORT: "8080" } }, route: { host: "api.local", port: 8080 } });
 });
 
 test("a compose file of a repository opens the import", async ({ page }) => {

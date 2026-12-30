@@ -634,7 +634,10 @@ type Commit struct {
 	// Absent when only a new commit or a request starts the next build.
 	RetryAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=retry_at,json=retryAt,proto3" json:"retry_at,omitempty"`
 	// Set when the source is a pull request instead of a branch.
-	PullRequest   int32 `protobuf:"varint,9,opt,name=pull_request,json=pullRequest,proto3" json:"pull_request,omitempty"`
+	PullRequest int32 `protobuf:"varint,9,opt,name=pull_request,json=pullRequest,proto3" json:"pull_request,omitempty"`
+	// The missing result and the last time the controller can accept it.
+	WaitingFor    string                 `protobuf:"bytes,10,opt,name=waiting_for,json=waitingFor,proto3" json:"waiting_for,omitempty"`
+	WaitUntil     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=wait_until,json=waitUntil,proto3" json:"wait_until,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -730,6 +733,20 @@ func (x *Commit) GetPullRequest() int32 {
 		return x.PullRequest
 	}
 	return 0
+}
+
+func (x *Commit) GetWaitingFor() string {
+	if x != nil {
+		return x.WaitingFor
+	}
+	return ""
+}
+
+func (x *Commit) GetWaitUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.WaitUntil
+	}
+	return nil
 }
 
 type BuildCommitRequest struct {
@@ -1266,7 +1283,7 @@ const file_firekeeper_v1_deploy_proto_rawDesc = "" +
 	"\x0eswitch_warning\x18\x03 \x01(\tR\rswitchWarning\x124\n" +
 	"\n" +
 	"pull_tests\x18\x04 \x03(\v2\x15.firekeeper.v1.DeployR\tpullTests\x122\n" +
-	"\x15pull_requests_problem\x18\x05 \x01(\tR\x13pullRequestsProblem\"\xb5\x02\n" +
+	"\x15pull_requests_problem\x18\x05 \x01(\tR\x13pullRequestsProblem\"\x91\x03\n" +
 	"\x06Commit\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -1278,7 +1295,12 @@ const file_firekeeper_v1_deploy_proto_rawDesc = "" +
 	"\bbuilding\x18\x06 \x01(\bR\bbuilding\x12\x18\n" +
 	"\aproblem\x18\a \x01(\tR\aproblem\x125\n" +
 	"\bretry_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\aretryAt\x12!\n" +
-	"\fpull_request\x18\t \x01(\x05R\vpullRequest\"d\n" +
+	"\fpull_request\x18\t \x01(\x05R\vpullRequest\x12\x1f\n" +
+	"\vwaiting_for\x18\n" +
+	" \x01(\tR\n" +
+	"waitingFor\x129\n" +
+	"\n" +
+	"wait_until\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\twaitUntil\"d\n" +
 	"\x12BuildCommitRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x1f\n" +
 	"\vworkload_id\x18\x02 \x01(\tR\n" +
@@ -1382,28 +1404,29 @@ var file_firekeeper_v1_deploy_proto_depIdxs = []int32{
 	17, // 8: firekeeper.v1.DeployServiceListResponse.pull_tests:type_name -> firekeeper.v1.Deploy
 	21, // 9: firekeeper.v1.Commit.tried_at:type_name -> google.protobuf.Timestamp
 	21, // 10: firekeeper.v1.Commit.retry_at:type_name -> google.protobuf.Timestamp
-	19, // 11: firekeeper.v1.BuildCommitRequest.change:type_name -> firekeeper.v1.Change
-	21, // 12: firekeeper.v1.Deploy.at:type_name -> google.protobuf.Timestamp
-	0,  // 13: firekeeper.v1.Deploy.state:type_name -> firekeeper.v1.DeployState
-	21, // 14: firekeeper.v1.Deploy.ended_at:type_name -> google.protobuf.Timestamp
-	18, // 15: firekeeper.v1.Deploy.commit:type_name -> firekeeper.v1.DeployedCommit
-	1,  // 16: firekeeper.v1.DeployService.Deploy:input_type -> firekeeper.v1.DeployRequest
-	6,  // 17: firekeeper.v1.DeployService.Rollback:input_type -> firekeeper.v1.RollbackRequest
-	8,  // 18: firekeeper.v1.DeployService.List:input_type -> firekeeper.v1.DeployServiceListRequest
-	11, // 19: firekeeper.v1.DeployService.BuildCommit:input_type -> firekeeper.v1.BuildCommitRequest
-	13, // 20: firekeeper.v1.DeployService.StopDeploy:input_type -> firekeeper.v1.StopDeployRequest
-	15, // 21: firekeeper.v1.DeployService.StreamDeployLog:input_type -> firekeeper.v1.StreamDeployLogRequest
-	3,  // 22: firekeeper.v1.DeployService.Deploy:output_type -> firekeeper.v1.DeployResponse
-	7,  // 23: firekeeper.v1.DeployService.Rollback:output_type -> firekeeper.v1.RollbackResponse
-	9,  // 24: firekeeper.v1.DeployService.List:output_type -> firekeeper.v1.DeployServiceListResponse
-	12, // 25: firekeeper.v1.DeployService.BuildCommit:output_type -> firekeeper.v1.BuildCommitResponse
-	14, // 26: firekeeper.v1.DeployService.StopDeploy:output_type -> firekeeper.v1.StopDeployResponse
-	16, // 27: firekeeper.v1.DeployService.StreamDeployLog:output_type -> firekeeper.v1.StreamDeployLogResponse
-	22, // [22:28] is the sub-list for method output_type
-	16, // [16:22] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	21, // 11: firekeeper.v1.Commit.wait_until:type_name -> google.protobuf.Timestamp
+	19, // 12: firekeeper.v1.BuildCommitRequest.change:type_name -> firekeeper.v1.Change
+	21, // 13: firekeeper.v1.Deploy.at:type_name -> google.protobuf.Timestamp
+	0,  // 14: firekeeper.v1.Deploy.state:type_name -> firekeeper.v1.DeployState
+	21, // 15: firekeeper.v1.Deploy.ended_at:type_name -> google.protobuf.Timestamp
+	18, // 16: firekeeper.v1.Deploy.commit:type_name -> firekeeper.v1.DeployedCommit
+	1,  // 17: firekeeper.v1.DeployService.Deploy:input_type -> firekeeper.v1.DeployRequest
+	6,  // 18: firekeeper.v1.DeployService.Rollback:input_type -> firekeeper.v1.RollbackRequest
+	8,  // 19: firekeeper.v1.DeployService.List:input_type -> firekeeper.v1.DeployServiceListRequest
+	11, // 20: firekeeper.v1.DeployService.BuildCommit:input_type -> firekeeper.v1.BuildCommitRequest
+	13, // 21: firekeeper.v1.DeployService.StopDeploy:input_type -> firekeeper.v1.StopDeployRequest
+	15, // 22: firekeeper.v1.DeployService.StreamDeployLog:input_type -> firekeeper.v1.StreamDeployLogRequest
+	3,  // 23: firekeeper.v1.DeployService.Deploy:output_type -> firekeeper.v1.DeployResponse
+	7,  // 24: firekeeper.v1.DeployService.Rollback:output_type -> firekeeper.v1.RollbackResponse
+	9,  // 25: firekeeper.v1.DeployService.List:output_type -> firekeeper.v1.DeployServiceListResponse
+	12, // 26: firekeeper.v1.DeployService.BuildCommit:output_type -> firekeeper.v1.BuildCommitResponse
+	14, // 27: firekeeper.v1.DeployService.StopDeploy:output_type -> firekeeper.v1.StopDeployResponse
+	16, // 28: firekeeper.v1.DeployService.StreamDeployLog:output_type -> firekeeper.v1.StreamDeployLogResponse
+	23, // [23:29] is the sub-list for method output_type
+	17, // [17:23] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_deploy_proto_init() }

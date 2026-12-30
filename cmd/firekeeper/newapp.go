@@ -32,10 +32,11 @@ type newApp struct {
 	functions bool
 	// repository is on GitHub. It is empty for a source on this computer.
 	repository, branch, directory string
-	// tests run in testImage before each build.
-	testImage string
-	tests     []string
-	databases databaseOptions
+	workflows, statuses           []string
+	gitHubTimeout                 string
+	testImage                     string
+	tests                         []string
+	databases                     databaseOptions
 }
 
 func (a *newApp) register(command *cobra.Command) {
@@ -48,6 +49,9 @@ func (a *newApp) register(command *cobra.Command) {
 	command.Flags().StringVar(&a.directory, "directory", "", "directory of the app in the repository")
 	command.Flags().BoolVar(&a.buildpacks, "buildpacks", false, "build the repository without a Dockerfile, also when it has one")
 	command.Flags().BoolVar(&a.functions, "functions", false, "run each JavaScript or TypeScript file of the directory as a function")
+	command.Flags().StringArrayVar(&a.workflows, "wait-workflow", nil, "GitHub workflow file that must pass, such as ci.yml. Repeat for more workflows")
+	command.Flags().StringArrayVar(&a.statuses, "wait-status", nil, "GitHub commit status that must pass. Repeat for more statuses")
+	command.Flags().StringVar(&a.gitHubTimeout, "github-timeout", "", "how long to wait for the GitHub results (default 1h)")
 	command.Flags().StringVar(&a.testImage, "test-image", "", "image that runs the tests of the new app, such as node:26")
 	command.Flags().StringArrayVar(&a.tests, "test", nil, "command that must succeed before each build, such as \"npm test\". Repeat it for more commands")
 	command.Flags().StringSliceVar(&a.databases.names, "database", nil, "create a database for the app: postgres or redis. The tests of the app get an empty copy")
@@ -67,6 +71,10 @@ func (a *newApp) check(name string) error {
 		return usageError("set either --functions or --buildpacks")
 	case (a.testImage == "") != (len(a.tests) == 0):
 		return usageError("--test and --test-image belong together")
+	case a.gitHubTimeout != "" && len(a.workflows)+len(a.statuses) == 0:
+		return usageError("--github-timeout needs --wait-workflow or --wait-status")
+	case a.repository == "" && len(a.workflows)+len(a.statuses) > 0:
+		return usageError("--wait-workflow and --wait-status need --github")
 	case a.repository == "" && (a.branch != "" || a.directory != "" || a.buildpacks):
 		return usageError("--branch, --directory and --buildpacks need --github")
 	}
@@ -148,6 +156,19 @@ func (a *newApp) workload() map[string]any {
 		if value != "" {
 			build[name] = value
 		}
+	}
+	if len(a.workflows)+len(a.statuses) > 0 {
+		checks := map[string]any{}
+		if len(a.workflows) > 0 {
+			checks["workflows"] = a.workflows
+		}
+		if len(a.statuses) > 0 {
+			checks["statuses"] = a.statuses
+		}
+		if a.gitHubTimeout != "" {
+			checks["timeout"] = a.gitHubTimeout
+		}
+		build["wait_for"] = checks
 	}
 	if len(a.tests) > 0 {
 		tests := map[string]any{"image": a.testImage, "run": a.tests}
