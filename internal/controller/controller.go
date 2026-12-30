@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -123,24 +124,27 @@ func (c *Controller) recallSleep() error {
 func (c *Controller) Close() error { return errors.Join(c.metrics.Close(), c.store.Close()) }
 
 // Run serves the API until the context ends.
-func (c *Controller) Run(ctx context.Context) error {
+func (c *Controller) Run(parent context.Context) error {
 	security, err := c.key.ServerTLS()
 	if err != nil {
 		return err
 	}
 	api := c.api()
 	server := transport.NewServer(withPeerKey(api), security)
+	// Cancel requests together before closing individual agent connections. Otherwise
+	// a deploy can record an agent failure during controller shutdown.
+	server.BaseContext = func(net.Listener) context.Context { return parent }
 	server.ErrorLog = slog.NewLogLogger(c.log.Handler(), slog.LevelDebug)
 	stopped := make(chan error, len(c.configuration.Listen))
 	for _, address := range c.configuration.Listen {
-		listener, err := transport.Listen(ctx, address)
+		listener, err := transport.Listen(parent, address)
 		if err != nil {
 			return errors.Join(err, server.Close())
 		}
 		c.log.Info("listening", "address", listener.Addr().String())
 		go func() { stopped <- server.ServeTLS(listener, "", "") }()
 	}
-	ctx, cancel := context.WithCancel(ctx)
+	ctx, cancel := context.WithCancel(parent)
 	var workers sync.WaitGroup
 	workers.Go(func() { c.monitor(ctx) })
 	workers.Go(func() { c.keepSnapshots(ctx) })
