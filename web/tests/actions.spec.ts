@@ -238,12 +238,31 @@ test("a new channel sends its URL and forgets it", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name").fill("phone");
   await dialog.getByLabel("URL").fill("https://ntfy.example.com/topic ");
+  await dialog.getByText("Errors only", { exact: true }).click();
+  await dialog.getByText("Deployments", { exact: true }).click();
+  await dialog.getByLabel("Stacks (optional)").fill("shop, notes");
   await expectUsable(page);
   await dialog.getByRole("button", { name: "Send and save" }).click();
   await expect(dialog).toBeHidden();
-  expect(controller.sent("SetChannel")).toMatchObject([{ name: "phone", kind: 1, url: "https://ntfy.example.com/topic" }]);
+  expect(controller.sent("SetChannel")).toMatchObject([{ name: "phone", kind: 1, url: "https://ntfy.example.com/topic", filter: { errorsOnly: true, categories: ["deployments"], stacks: ["shop", "notes"] } }]);
   await page.getByRole("button", { name: "Add channel" }).click();
   await expect(dialog.getByLabel("URL")).toHaveValue("");
+});
+
+test("a filter can change without a channel secret", async ({ page }) => {
+  const controller = clusterIn("fresh").on(ChannelService.method.filterChannel, () => ({}));
+  await controller.attach(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("URL")).toHaveCount(0);
+  await dialog.getByText("Backups", { exact: true }).click();
+  await dialog.getByLabel("Stacks (optional)").fill("notes");
+  await expectUsable(page);
+  await dialog.getByRole("button", { name: "Save filter" }).click();
+  await expect(dialog).toBeHidden();
+  expect(controller.sent("FilterChannel")).toMatchObject([{ name: "phone", filter: { categories: ["backups"], stacks: ["notes"] } }]);
+  expect(controller.sent("SetChannel")).toHaveLength(0);
 });
 
 test("a task runs now", async ({ page }) => {
@@ -253,6 +272,16 @@ test("a task runs now", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Restart" })).toBeHidden();
   await page.getByRole("button", { name: "Run now" }).click();
   await expect.poll(() => controller.sent("Run")).toMatchObject([{ target: { workloadId: "w-cleanup", expectedGeneration: 3n } }]);
+});
+
+test("an older controller cannot silently ignore a filter", async ({ page }) => {
+  const controller = clusterIn("empty").on(ChannelService.method.listChannels, () => ({}));
+  await controller.attach(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Add channel" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/Upgrade the controller to filter messages/)).toBeVisible();
+  await expect(dialog.getByLabel("Stacks (optional)")).toHaveCount(0);
 });
 
 test("a channel for email sends only the fields of email", async ({ page }) => {

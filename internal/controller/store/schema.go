@@ -328,4 +328,15 @@ CREATE TABLE pull_tests (
 	log BLOB NOT NULL DEFAULT x'',
 	PRIMARY KEY (workload_id, number)
 ) STRICT;
+`, `
+ALTER TABLE channels ADD COLUMN filter TEXT NOT NULL DEFAULT '{}';
+
+-- A recovery follows the original failure, even after a filter change.
+CREATE TABLE problem_channels (
+	problem TEXT NOT NULL REFERENCES problems(id) ON DELETE CASCADE,
+	channel TEXT NOT NULL REFERENCES channels(name) ON DELETE CASCADE,
+	PRIMARY KEY (problem, channel)
+) STRICT;
+INSERT INTO problem_channels SELECT problems.id, channels.name FROM problems CROSS JOIN channels
+ WHERE json_extract(problems.content, '$.reported') = 1 AND problems.id NOT LIKE 'disk/%';
 `}

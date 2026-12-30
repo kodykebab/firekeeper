@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file firekeeper/v1/channel.proto.
  */
 export const file_firekeeper_v1_channel: GenFile = /*@__PURE__*/
-  fileDesc("ChtmaXJla2VlcGVyL3YxL2NoYW5uZWwucHJvdG8SDWZpcmVrZWVwZXIudjEijQEKB0NoYW5uZWwSDAoEbmFtZRgBIAEoCRIoCgRraW5kGAIgASgOMhouZmlyZWtlZXBlci52MS5DaGFubmVsS2luZBIMCgRob3N0GAMgASgJEisKB3NlbnRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3Byb2JsZW0YBSABKAkiFQoTTGlzdENoYW5uZWxzUmVxdWVzdCJAChRMaXN0Q2hhbm5lbHNSZXNwb25zZRIoCghjaGFubmVscxgBIAMoCzIWLmZpcmVrZWVwZXIudjEuQ2hhbm5lbCLJAQoRU2V0Q2hhbm5lbFJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USDAoEbmFtZRgCIAEoCRIoCgRraW5kGAMgASgOMhouZmlyZWtlZXBlci52MS5DaGFubmVsS2luZBIQCgN1cmwYBCABKAlCA4ABARISCgV0b2tlbhgFIAEoCUIDgAEBEhEKCXJlY2lwaWVudBgGIAEoCRIOCgZzZW5kZXIYByABKAkSDAoEdXNlchgIIAEoCSIUChJTZXRDaGFubmVsUmVzcG9uc2UiSwoUUmVtb3ZlQ2hhbm5lbFJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USDAoEbmFtZRgCIAEoCSIXChVSZW1vdmVDaGFubmVsUmVzcG9uc2UqwgEKC0NoYW5uZWxLaW5kEhwKGENIQU5ORUxfS0lORF9VTlNQRUNJRklFRBAAEhUKEUNIQU5ORUxfS0lORF9OVEZZEAESGAoUQ0hBTk5FTF9LSU5EX1dFQkhPT0sQAhIXChNDSEFOTkVMX0tJTkRfR09USUZZEAMSGAoUQ0hBTk5FTF9LSU5EX0RJU0NPUkQQBBIZChVDSEFOTkVMX0tJTkRfVEVMRUdSQU0QBRIWChJDSEFOTkVMX0tJTkRfRU1BSUwQBjKYAgoOQ2hhbm5lbFNlcnZpY2USVwoMTGlzdENoYW5uZWxzEiIuZmlyZWtlZXBlci52MS5MaXN0Q2hhbm5lbHNSZXF1ZXN0GiMuZmlyZWtlZXBlci52MS5MaXN0Q2hhbm5lbHNSZXNwb25zZRJRCgpTZXRDaGFubmVsEiAuZmlyZWtlZXBlci52MS5TZXRDaGFubmVsUmVxdWVzdBohLmZpcmVrZWVwZXIudjEuU2V0Q2hhbm5lbFJlc3BvbnNlEloKDVJlbW92ZUNoYW5uZWwSIy5maXJla2VlcGVyLnYxLlJlbW92ZUNoYW5uZWxSZXF1ZXN0GiQuZmlyZWtlZXBlci52MS5SZW1vdmVDaGFubmVsUmVzcG9uc2VCSVpHZ2l0aHViLmNvbS9rb2R5a2ViYWIvZmlyZWtlZXBlci9pbnRlcm5hbC9nZW4vZmlyZWtlZXBlci92MTtmaXJla2VlcGVydjFiBnByb3RvMw", [file_firekeeper_v1_common, file_google_protobuf_timestamp]);
+  fileDesc("ChtmaXJla2VlcGVyL3YxL2NoYW5uZWwucHJvdG8SDWZpcmVrZWVwZXIudjEiuwEKB0NoYW5uZWwSDAoEbmFtZRgBIAEoCRIoCgRraW5kGAIgASgOMhouZmlyZWtlZXBlci52MS5DaGFubmVsS2luZBIMCgRob3N0GAMgASgJEisKB3NlbnRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3Byb2JsZW0YBSABKAkSLAoGZmlsdGVyGAYgASgLMhwuZmlyZWtlZXBlci52MS5DaGFubmVsRmlsdGVyIkgKDUNoYW5uZWxGaWx0ZXISEwoLZXJyb3JzX29ubHkYASABKAgSEgoKY2F0ZWdvcmllcxgCIAMoCRIOCgZzdGFja3MYAyADKAkieQoURmlsdGVyQ2hhbm5lbFJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USDAoEbmFtZRgCIAEoCRIsCgZmaWx0ZXIYAyABKAsyHC5maXJla2VlcGVyLnYxLkNoYW5uZWxGaWx0ZXIiFwoVRmlsdGVyQ2hhbm5lbFJlc3BvbnNlIhUKE0xpc3RDaGFubmVsc1JlcXVlc3QiWgoUTGlzdENoYW5uZWxzUmVzcG9uc2USKAoIY2hhbm5lbHMYASADKAsyFi5maXJla2VlcGVyLnYxLkNoYW5uZWwSGAoQc3VwcG9ydHNfZmlsdGVycxgCIAEoCCL3AQoRU2V0Q2hhbm5lbFJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USDAoEbmFtZRgCIAEoCRIoCgRraW5kGAMgASgOMhouZmlyZWtlZXBlci52MS5DaGFubmVsS2luZBIQCgN1cmwYBCABKAlCA4ABARISCgV0b2tlbhgFIAEoCUIDgAEBEhEKCXJlY2lwaWVudBgGIAEoCRIOCgZzZW5kZXIYByABKAkSDAoEdXNlchgIIAEoCRIsCgZmaWx0ZXIYCSABKAsyHC5maXJla2VlcGVyLnYxLkNoYW5uZWxGaWx0ZXIiFAoSU2V0Q2hhbm5lbFJlc3BvbnNlIksKFFJlbW92ZUNoYW5uZWxSZXF1ZXN0EiUKBmNoYW5nZRgBIAEoCzIVLmZpcmVrZWVwZXIudjEuQ2hhbmdlEgwKBG5hbWUYAiABKAkiFwoVUmVtb3ZlQ2hhbm5lbFJlc3BvbnNlKsIBCgtDaGFubmVsS2luZBIcChhDSEFOTkVMX0tJTkRfVU5TUEVDSUZJRUQQABIVChFDSEFOTkVMX0tJTkRfTlRGWRABEhgKFENIQU5ORUxfS0lORF9XRUJIT09LEAISFwoTQ0hBTk5FTF9LSU5EX0dPVElGWRADEhgKFENIQU5ORUxfS0lORF9ESVNDT1JEEAQSGQoVQ0hBTk5FTF9LSU5EX1RFTEVHUkFNEAUSFgoSQ0hBTk5FTF9LSU5EX0VNQUlMEAYy9AIKDkNoYW5uZWxTZXJ2aWNlElcKDExpc3RDaGFubmVscxIiLmZpcmVrZWVwZXIudjEuTGlzdENoYW5uZWxzUmVxdWVzdBojLmZpcmVrZWVwZXIudjEuTGlzdENoYW5uZWxzUmVzcG9uc2USUQoKU2V0Q2hhbm5lbBIgLmZpcmVrZWVwZXIudjEuU2V0Q2hhbm5lbFJlcXVlc3QaIS5maXJla2VlcGVyLnYxLlNldENoYW5uZWxSZXNwb25zZRJaCg1GaWx0ZXJDaGFubmVsEiMuZmlyZWtlZXBlci52MS5GaWx0ZXJDaGFubmVsUmVxdWVzdBokLmZpcmVrZWVwZXIudjEuRmlsdGVyQ2hhbm5lbFJlc3BvbnNlEloKDVJlbW92ZUNoYW5uZWwSIy5maXJla2VlcGVyLnYxLlJlbW92ZUNoYW5uZWxSZXF1ZXN0GiQuZmlyZWtlZXBlci52MS5SZW1vdmVDaGFubmVsUmVzcG9uc2VCSVpHZ2l0aHViLmNvbS9rb2R5a2ViYWIvZmlyZWtlZXBlci9pbnRlcm5hbC9nZW4vZmlyZWtlZXBlci92MTtmaXJla2VlcGVydjFiBnByb3RvMw", [file_firekeeper_v1_common, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message firekeeper.v1.Channel
@@ -48,6 +48,11 @@ export type Channel = Message<"firekeeper.v1.Channel"> & {
    * @generated from field: string problem = 5;
    */
   problem: string;
+
+  /**
+   * @generated from field: firekeeper.v1.ChannelFilter filter = 6;
+   */
+  filter?: ChannelFilter | undefined;
 };
 
 /**
@@ -56,6 +61,75 @@ export type Channel = Message<"firekeeper.v1.Channel"> & {
  */
 export const ChannelSchema: GenMessage<Channel> = /*@__PURE__*/
   messageDesc(file_firekeeper_v1_channel, 0);
+
+/**
+ * Empty selections include all severities, categories and stacks.
+ *
+ * @generated from message firekeeper.v1.ChannelFilter
+ */
+export type ChannelFilter = Message<"firekeeper.v1.ChannelFilter"> & {
+  /**
+   * @generated from field: bool errors_only = 1;
+   */
+  errorsOnly: boolean;
+
+  /**
+   * @generated from field: repeated string categories = 2;
+   */
+  categories: string[];
+
+  /**
+   * @generated from field: repeated string stacks = 3;
+   */
+  stacks: string[];
+};
+
+/**
+ * Describes the message firekeeper.v1.ChannelFilter.
+ * Use `create(ChannelFilterSchema)` to create a new message.
+ */
+export const ChannelFilterSchema: GenMessage<ChannelFilter> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_channel, 1);
+
+/**
+ * @generated from message firekeeper.v1.FilterChannelRequest
+ */
+export type FilterChannelRequest = Message<"firekeeper.v1.FilterChannelRequest"> & {
+  /**
+   * @generated from field: firekeeper.v1.Change change = 1;
+   */
+  change?: Change | undefined;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: firekeeper.v1.ChannelFilter filter = 3;
+   */
+  filter?: ChannelFilter | undefined;
+};
+
+/**
+ * Describes the message firekeeper.v1.FilterChannelRequest.
+ * Use `create(FilterChannelRequestSchema)` to create a new message.
+ */
+export const FilterChannelRequestSchema: GenMessage<FilterChannelRequest> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_channel, 2);
+
+/**
+ * @generated from message firekeeper.v1.FilterChannelResponse
+ */
+export type FilterChannelResponse = Message<"firekeeper.v1.FilterChannelResponse"> & {
+};
+
+/**
+ * Describes the message firekeeper.v1.FilterChannelResponse.
+ * Use `create(FilterChannelResponseSchema)` to create a new message.
+ */
+export const FilterChannelResponseSchema: GenMessage<FilterChannelResponse> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_channel, 3);
 
 /**
  * @generated from message firekeeper.v1.ListChannelsRequest
@@ -68,7 +142,7 @@ export type ListChannelsRequest = Message<"firekeeper.v1.ListChannelsRequest"> &
  * Use `create(ListChannelsRequestSchema)` to create a new message.
  */
 export const ListChannelsRequestSchema: GenMessage<ListChannelsRequest> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_channel, 1);
+  messageDesc(file_firekeeper_v1_channel, 4);
 
 /**
  * @generated from message firekeeper.v1.ListChannelsResponse
@@ -78,6 +152,13 @@ export type ListChannelsResponse = Message<"firekeeper.v1.ListChannelsResponse">
    * @generated from field: repeated firekeeper.v1.Channel channels = 1;
    */
   channels: Channel[];
+
+  /**
+   * Earlier controllers would silently ignore a filter on SetChannel.
+   *
+   * @generated from field: bool supports_filters = 2;
+   */
+  supportsFilters: boolean;
 };
 
 /**
@@ -85,7 +166,7 @@ export type ListChannelsResponse = Message<"firekeeper.v1.ListChannelsResponse">
  * Use `create(ListChannelsResponseSchema)` to create a new message.
  */
 export const ListChannelsResponseSchema: GenMessage<ListChannelsResponse> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_channel, 2);
+  messageDesc(file_firekeeper_v1_channel, 5);
 
 /**
  * @generated from message firekeeper.v1.SetChannelRequest
@@ -140,6 +221,13 @@ export type SetChannelRequest = Message<"firekeeper.v1.SetChannelRequest"> & {
    * @generated from field: string user = 8;
    */
   user: string;
+
+  /**
+   * Omission keeps an existing filter on credential updates.
+   *
+   * @generated from field: firekeeper.v1.ChannelFilter filter = 9;
+   */
+  filter?: ChannelFilter | undefined;
 };
 
 /**
@@ -147,7 +235,7 @@ export type SetChannelRequest = Message<"firekeeper.v1.SetChannelRequest"> & {
  * Use `create(SetChannelRequestSchema)` to create a new message.
  */
 export const SetChannelRequestSchema: GenMessage<SetChannelRequest> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_channel, 3);
+  messageDesc(file_firekeeper_v1_channel, 6);
 
 /**
  * @generated from message firekeeper.v1.SetChannelResponse
@@ -160,7 +248,7 @@ export type SetChannelResponse = Message<"firekeeper.v1.SetChannelResponse"> & {
  * Use `create(SetChannelResponseSchema)` to create a new message.
  */
 export const SetChannelResponseSchema: GenMessage<SetChannelResponse> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_channel, 4);
+  messageDesc(file_firekeeper_v1_channel, 7);
 
 /**
  * @generated from message firekeeper.v1.RemoveChannelRequest
@@ -182,7 +270,7 @@ export type RemoveChannelRequest = Message<"firekeeper.v1.RemoveChannelRequest">
  * Use `create(RemoveChannelRequestSchema)` to create a new message.
  */
 export const RemoveChannelRequestSchema: GenMessage<RemoveChannelRequest> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_channel, 5);
+  messageDesc(file_firekeeper_v1_channel, 8);
 
 /**
  * @generated from message firekeeper.v1.RemoveChannelResponse
@@ -195,7 +283,7 @@ export type RemoveChannelResponse = Message<"firekeeper.v1.RemoveChannelResponse
  * Use `create(RemoveChannelResponseSchema)` to create a new message.
  */
 export const RemoveChannelResponseSchema: GenMessage<RemoveChannelResponse> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_channel, 6);
+  messageDesc(file_firekeeper_v1_channel, 9);
 
 /**
  * @generated from enum firekeeper.v1.ChannelKind
@@ -244,7 +332,7 @@ export const ChannelKindSchema: GenEnum<ChannelKind> = /*@__PURE__*/
   enumDesc(file_firekeeper_v1_channel, 0);
 
 /**
- * The controller sends a message to every channel when something fails, and again when it works.
+ * The controller sends failures and their recoveries to matching channels.
  *
  * @generated from service firekeeper.v1.ChannelService
  */
@@ -266,6 +354,16 @@ export const ChannelService: GenService<{
     methodKind: "unary";
     input: typeof SetChannelRequestSchema;
     output: typeof SetChannelResponseSchema;
+  },
+  /**
+   * Replaces the filter without reading or changing credentials.
+   *
+   * @generated from rpc firekeeper.v1.ChannelService.FilterChannel
+   */
+  filterChannel: {
+    methodKind: "unary";
+    input: typeof FilterChannelRequestSchema;
+    output: typeof FilterChannelResponseSchema;
   },
   /**
    * @generated from rpc firekeeper.v1.ChannelService.RemoveChannel

@@ -39,6 +39,9 @@ const (
 	// ChannelServiceSetChannelProcedure is the fully-qualified name of the ChannelService's SetChannel
 	// RPC.
 	ChannelServiceSetChannelProcedure = "/firekeeper.v1.ChannelService/SetChannel"
+	// ChannelServiceFilterChannelProcedure is the fully-qualified name of the ChannelService's
+	// FilterChannel RPC.
+	ChannelServiceFilterChannelProcedure = "/firekeeper.v1.ChannelService/FilterChannel"
 	// ChannelServiceRemoveChannelProcedure is the fully-qualified name of the ChannelService's
 	// RemoveChannel RPC.
 	ChannelServiceRemoveChannelProcedure = "/firekeeper.v1.ChannelService/RemoveChannel"
@@ -49,6 +52,8 @@ type ChannelServiceClient interface {
 	ListChannels(context.Context, *connect.Request[v1.ListChannelsRequest]) (*connect.Response[v1.ListChannelsResponse], error)
 	// Sends a first message, and saves the channel only when it arrives.
 	SetChannel(context.Context, *connect.Request[v1.SetChannelRequest]) (*connect.Response[v1.SetChannelResponse], error)
+	// Replaces the filter without reading or changing credentials.
+	FilterChannel(context.Context, *connect.Request[v1.FilterChannelRequest]) (*connect.Response[v1.FilterChannelResponse], error)
 	RemoveChannel(context.Context, *connect.Request[v1.RemoveChannelRequest]) (*connect.Response[v1.RemoveChannelResponse], error)
 }
 
@@ -75,6 +80,12 @@ func NewChannelServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(channelServiceMethods.ByName("SetChannel")),
 			connect.WithClientOptions(opts...),
 		),
+		filterChannel: connect.NewClient[v1.FilterChannelRequest, v1.FilterChannelResponse](
+			httpClient,
+			baseURL+ChannelServiceFilterChannelProcedure,
+			connect.WithSchema(channelServiceMethods.ByName("FilterChannel")),
+			connect.WithClientOptions(opts...),
+		),
 		removeChannel: connect.NewClient[v1.RemoveChannelRequest, v1.RemoveChannelResponse](
 			httpClient,
 			baseURL+ChannelServiceRemoveChannelProcedure,
@@ -88,6 +99,7 @@ func NewChannelServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 type channelServiceClient struct {
 	listChannels  *connect.Client[v1.ListChannelsRequest, v1.ListChannelsResponse]
 	setChannel    *connect.Client[v1.SetChannelRequest, v1.SetChannelResponse]
+	filterChannel *connect.Client[v1.FilterChannelRequest, v1.FilterChannelResponse]
 	removeChannel *connect.Client[v1.RemoveChannelRequest, v1.RemoveChannelResponse]
 }
 
@@ -101,6 +113,11 @@ func (c *channelServiceClient) SetChannel(ctx context.Context, req *connect.Requ
 	return c.setChannel.CallUnary(ctx, req)
 }
 
+// FilterChannel calls firekeeper.v1.ChannelService.FilterChannel.
+func (c *channelServiceClient) FilterChannel(ctx context.Context, req *connect.Request[v1.FilterChannelRequest]) (*connect.Response[v1.FilterChannelResponse], error) {
+	return c.filterChannel.CallUnary(ctx, req)
+}
+
 // RemoveChannel calls firekeeper.v1.ChannelService.RemoveChannel.
 func (c *channelServiceClient) RemoveChannel(ctx context.Context, req *connect.Request[v1.RemoveChannelRequest]) (*connect.Response[v1.RemoveChannelResponse], error) {
 	return c.removeChannel.CallUnary(ctx, req)
@@ -111,6 +128,8 @@ type ChannelServiceHandler interface {
 	ListChannels(context.Context, *connect.Request[v1.ListChannelsRequest]) (*connect.Response[v1.ListChannelsResponse], error)
 	// Sends a first message, and saves the channel only when it arrives.
 	SetChannel(context.Context, *connect.Request[v1.SetChannelRequest]) (*connect.Response[v1.SetChannelResponse], error)
+	// Replaces the filter without reading or changing credentials.
+	FilterChannel(context.Context, *connect.Request[v1.FilterChannelRequest]) (*connect.Response[v1.FilterChannelResponse], error)
 	RemoveChannel(context.Context, *connect.Request[v1.RemoveChannelRequest]) (*connect.Response[v1.RemoveChannelResponse], error)
 }
 
@@ -133,6 +152,12 @@ func NewChannelServiceHandler(svc ChannelServiceHandler, opts ...connect.Handler
 		connect.WithSchema(channelServiceMethods.ByName("SetChannel")),
 		connect.WithHandlerOptions(opts...),
 	)
+	channelServiceFilterChannelHandler := connect.NewUnaryHandler(
+		ChannelServiceFilterChannelProcedure,
+		svc.FilterChannel,
+		connect.WithSchema(channelServiceMethods.ByName("FilterChannel")),
+		connect.WithHandlerOptions(opts...),
+	)
 	channelServiceRemoveChannelHandler := connect.NewUnaryHandler(
 		ChannelServiceRemoveChannelProcedure,
 		svc.RemoveChannel,
@@ -145,6 +170,8 @@ func NewChannelServiceHandler(svc ChannelServiceHandler, opts ...connect.Handler
 			channelServiceListChannelsHandler.ServeHTTP(w, r)
 		case ChannelServiceSetChannelProcedure:
 			channelServiceSetChannelHandler.ServeHTTP(w, r)
+		case ChannelServiceFilterChannelProcedure:
+			channelServiceFilterChannelHandler.ServeHTTP(w, r)
 		case ChannelServiceRemoveChannelProcedure:
 			channelServiceRemoveChannelHandler.ServeHTTP(w, r)
 		default:
@@ -162,6 +189,10 @@ func (UnimplementedChannelServiceHandler) ListChannels(context.Context, *connect
 
 func (UnimplementedChannelServiceHandler) SetChannel(context.Context, *connect.Request[v1.SetChannelRequest]) (*connect.Response[v1.SetChannelResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.ChannelService.SetChannel is not implemented"))
+}
+
+func (UnimplementedChannelServiceHandler) FilterChannel(context.Context, *connect.Request[v1.FilterChannelRequest]) (*connect.Response[v1.FilterChannelResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.ChannelService.FilterChannel is not implemented"))
 }
 
 func (UnimplementedChannelServiceHandler) RemoveChannel(context.Context, *connect.Request[v1.RemoveChannelRequest]) (*connect.Response[v1.RemoveChannelResponse], error) {

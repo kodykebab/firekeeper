@@ -484,7 +484,7 @@ func (c *Controller) commitFindings(tx *store.Tx) ([]finding, error) {
 		if !known || repositoryOf(intent) == nil {
 			continue
 		}
-		found := finding{id: "commit/" + intent.WorkloadID, condition: conditionGood,
+		found := finding{category: "deployments", id: "commit/" + intent.WorkloadID, condition: conditionGood,
 			problem: model.Problem{Name: "The deploy of " + intent.Stack + "/" + intent.Name, Stack: intent.Stack, Workload: intent.Name}}
 		switch {
 		case commit.Refusal != "":

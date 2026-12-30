@@ -41,6 +41,11 @@ type Channel struct {
 	User      string `json:"user,omitempty"`
 }
 
+// SameDestination compares recipients, including the app identified by a Gotify token.
+func (c Channel) SameDestination(other Channel) bool {
+	return c.Kind == other.Kind && c.URL == other.URL && c.Recipient == other.Recipient && (c.Kind != Gotify || c.Token == other.Token)
+}
+
 // Check returns what is wrong with the settings.
 func (c Channel) Check() error {
 	if c.Kind == Email {

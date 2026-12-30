@@ -30,7 +30,7 @@ const load = async () => {
     ifAllowed(metrics.getMemorySuggestions({}, deadline())),
     nodes.list({}, deadline()),
   ]);
-  return { me, devices: deviceList?.devices, secrets: secretList?.secrets, tailnet: connection?.tailnet, cloudflare: account?.cloudflare, github: repositories, channels: channelList?.channels, shells, suggestions, nodes: nodeList.nodes };
+  return { me, devices: deviceList?.devices, secrets: secretList?.secrets, tailnet: connection?.tailnet, cloudflare: account?.cloudflare, github: repositories, channels: channelList, shells, suggestions, nodes: nodeList.nodes };
 };
 
 export function SettingsScreen() {
@@ -56,7 +56,7 @@ function Groups({ data, refresh }: { data: Awaited<ReturnType<typeof load>>; ref
     {
       title: "Connections",
       sections: [
-        data.channels && <Channels key="channels" channels={data.channels} refresh={refresh} />,
+        data.channels && <Channels key="channels" channels={data.channels.channels} supportsFilters={data.channels.supportsFilters} refresh={refresh} />,
         data.cloudflare && <CloudflareAccount key="cloudflare" status={data.cloudflare} refresh={refresh} />,
         data.github && <GitHubToken key="github" status={data.github} refresh={refresh} />,
         data.devices && <Prometheus key="prometheus" />,

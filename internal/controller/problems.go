@@ -34,12 +34,27 @@ type finding struct {
 	id        string
 	condition condition
 	problem   model.Problem
+	category  string
+	warning   bool
 }
 
 // nodeReasons need a person. A maintenance hold does not, because a person set it.
 var nodeReasons = []string{string(model.ReasonRuntimeUnavailable), string(model.ReasonStateUnwritable), string(model.ReasonRecoveryHold)}
 
-// updateProblems compares the findings with the known problems and lets one message wait for all changes.
+func (f finding) matches(filter store.ChannelFilter) bool {
+	if filter.ErrorsOnly && f.warning {
+		return false
+	}
+	if len(filter.Categories) > 0 && !slices.Contains(filter.Categories, f.category) {
+		return false
+	}
+	if f.problem.Stack == "" {
+		return len(filter.Stacks) == 0 || len(filter.Categories) > 0
+	}
+	return len(filter.Stacks) == 0 || slices.Contains(filter.Stacks, f.problem.Stack)
+}
+
+// updateProblems saves each report and its recipients in the same transaction.
 func (c *Controller) updateProblems(ctx context.Context, startedAt, now time.Time) error {
 	disks, err := c.diskFindings(ctx, now)
 	if err != nil {
@@ -50,44 +65,79 @@ func (c *Controller) updateProblems(ctx context.Context, startedAt, now time.Tim
 		if err != nil {
 			return err
 		}
-		findings = append(findings, disks...)
-		known, err := tx.Problems()
-		if err != nil {
+		return c.routeProblems(tx, append(findings, disks...), now)
+	})
+}
+
+func (c *Controller) routeProblems(tx *store.Tx, findings []finding, now time.Time) error {
+	known, err := tx.Problems()
+	if err != nil {
+		return err
+	}
+	messages := map[string]*model.Message{}
+	batch := func(name string) *model.Message {
+		if messages[name] == nil {
+			messages[name] = &model.Message{}
+		}
+		return messages[name]
+	}
+	var channels []store.Channel
+	for _, found := range findings {
+		saved, exists := known[found.id]
+		delete(known, found.id)
+		next, keep := c.nextProblem(saved, exists, found, now)
+		if keep && (!exists || next != saved) {
+			if err := tx.SaveProblem(found.id, next); err != nil {
+				return err
+			}
+		}
+		if keep && next.Reported && !saved.Reported {
+			if channels == nil {
+				channels, err = tx.Channels()
+				if err != nil {
+					return err
+				}
+			}
+			for _, channel := range channels {
+				if !found.matches(channel.Filter) {
+					continue
+				}
+				// A disk forecast has no recovery. The disk never failed.
+				if found.category != "storage" {
+					if err := tx.ReportTo(found.id, channel.Name); err != nil {
+						return err
+					}
+				}
+				m := batch(channel.Name)
+				m.Problems = append(m.Problems, next.Problem)
+			}
+		}
+		if !keep && exists {
+			if saved.Reported {
+				names, err := tx.Recipients(found.id)
+				if err != nil {
+					return err
+				}
+				for _, name := range names {
+					m := batch(name)
+					m.Solved = append(m.Solved, saved.Problem)
+				}
+			}
+			if err := tx.RemoveProblem(found.id); err != nil {
+				return err
+			}
+		}
+	}
+	// The rest belongs to nodes and stacks that somebody removed.
+	for id := range known {
+		if err := tx.RemoveProblem(id); err != nil {
 			return err
 		}
-		var message model.Message
-		for _, found := range findings {
-			saved, exists := known[found.id]
-			delete(known, found.id)
-			next, keep := c.nextProblem(saved, exists, found, now)
-			switch {
-			case keep && next.Reported && !saved.Reported:
-				message.Problems = append(message.Problems, next.Problem)
-			case !keep && saved.Reported && !isForecast(found.id):
-				message.Solved = append(message.Solved, saved.Problem)
-			}
-			switch {
-			case keep && (!exists || next != saved):
-				err = tx.SaveProblem(found.id, next)
-			case !keep && exists:
-				err = tx.RemoveProblem(found.id)
-			}
-			if err != nil {
-				return err
-			}
-		}
-		// The rest belongs to nodes and stacks that somebody removed.
-		for id := range known {
-			if err := tx.RemoveProblem(id); err != nil {
-				return err
-			}
-		}
-		if len(message.Problems)+len(message.Solved) == 0 {
-			return nil
-		}
-		message.Title, message.Text = describe(message)
-		return tx.AddMessage(message)
-	})
+	}
+	for _, message := range messages {
+		message.Title, message.Text = describe(*message)
+	}
+	return tx.AddMessages(messages)
 }
 
 // nextProblem returns the new state of a problem, and whether it must stay. A change counts only after the delay.
@@ -155,7 +205,7 @@ func (c *Controller) findings(tx *store.Tx, startedAt, now time.Time) ([]finding
 }
 
 func (c *Controller) nodeFinding(node store.Node, running time.Duration) finding {
-	found := finding{id: "node/" + node.ID, problem: model.Problem{Name: "The node " + node.Name, Node: node.Name}}
+	found := finding{category: "nodes", id: "node/" + node.ID, problem: model.Problem{Name: "The node " + node.Name, Node: node.Name}}
 	live := c.fleet.node(node.ID)
 	lost := live.heartbeatAge > unreachableAge
 	if !live.heard {
@@ -179,7 +229,10 @@ func (c *Controller) nodeFinding(node store.Node, running time.Duration) finding
 
 func workloadFinding(view *pb.Workload) finding {
 	name := view.GetStack() + "/" + view.GetName()
-	found := finding{id: "workload/" + view.GetId(), problem: model.Problem{Name: name, Node: view.GetNode(), Stack: view.GetStack(), Workload: view.GetName()}}
+	found := finding{category: "workloads", id: "workload/" + view.GetId(), problem: model.Problem{Name: name, Node: view.GetNode(), Stack: view.GetStack(), Workload: view.GetName()}}
+	if view.GetTask() != nil {
+		found.category = "tasks"
+	}
 	reason := model.Reason(view.GetStatus().GetReason())
 	switch view.GetSummary() {
 	case pb.Summary_SUMMARY_BLOCKED:
@@ -203,7 +256,7 @@ func workloadFinding(view *pb.Workload) finding {
 
 func callFindings(view *pb.Workload) (findings []finding) {
 	for _, call := range view.GetStatus().GetCalls() {
-		found := finding{id: "call/" + view.GetId() + "/" + call.GetSchedule() + call.GetPath(), problem: model.Problem{
+		found := finding{category: "tasks", id: "call/" + view.GetId() + "/" + call.GetSchedule() + call.GetPath(), problem: model.Problem{
 			Name: "The call of " + call.GetPath() + " in " + view.GetStack() + "/" + view.GetName(), Node: view.GetNode(), Stack: view.GetStack(), Workload: view.GetName(),
 		}}
 		switch {
@@ -232,11 +285,12 @@ func backupFindings(tx *store.Tx, now time.Time) ([]finding, error) {
 		if stack.Backup == nil || stack.Backup.Target != saved.Target {
 			continue
 		}
-		found := finding{id: "backup/" + saved.Path, condition: conditionGood, problem: model.Problem{Name: "The backup of " + saved.Stack, Stack: saved.Stack}}
+		found := finding{category: "backups", id: "backup/" + saved.Path, condition: conditionGood, problem: model.Problem{Name: "The backup of " + saved.Stack, Stack: saved.Stack}}
 		switch backups := saved.Status.Backups; {
 		case saved.Status.Error != "":
 			found.condition, found.problem.Text = conditionBad, "failed"
 		case len(backups) > 0 && now.Sub(backups[0].At) > staleBackup:
+			found.warning = true
 			found.condition, found.problem.Text = conditionBad, "is older than two days"
 		case saved.Status.Check != nil && saved.Status.Check.Error != "" && !saved.Status.Check.NoRoom && !stack.Backup.SkipCheck:
 			found.condition, found.problem.Text = conditionBad, "did not start in a test"

@@ -119,6 +119,13 @@ func TestEveryProcedureNeedsARight(t *testing.T) {
 	}
 }
 
+func TestOnlyAdminsFilterChannels(t *testing.T) {
+	c := newCluster(t)
+	request := &pb.FilterChannelRequest{Change: change(), Name: "phone", Filter: &pb.ChannelFilter{ErrorsOnly: true}}
+	_, err := c.deviceWith(pb.Role_ROLE_OPERATOR).channels().FilterChannel(t.Context(), connect.NewRequest(request))
+	wantCode(t, "filter a channel", err, connect.CodePermissionDenied)
+}
+
 func TestScopedRoles(t *testing.T) {
 	c := newCluster(t)
 	c.addNode("arch")
