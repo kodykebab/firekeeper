@@ -3,13 +3,14 @@ import { lazy, Suspense, useState } from "react";
 import { durationFromMs, durationMs, timestampDate } from "@bufbuild/protobuf/wkt";
 import { Link, useParams } from "react-router";
 
+import { bonfire } from "../appearance";
 import { type CallStatus, DesiredState, Health, ObservedState, Summary, type Workload, WorkloadKind } from "../gen/firekeeper/v1/common_pb";
 import { change, deadline, deploys, events, ifAllowed, workloads } from "../api";
 import { Loaded, Notice, Text, useLive, useNow } from "../live";
 import { Metrics } from "../metrics";
 import { type Panel, Panels } from "../panels";
 import { Command, Confirm, Facts, RouteLink, Rows, Screen, Section, useAction } from "../parts";
-import { logsExplain, State, WorkloadState } from "../status";
+import { broken, logsExplain, State, WorkloadState } from "../status";
 import { bytes, forButtons, localTime, sentence, short, word } from "../words";
 import { EventRows } from "./activity";
 import { Deployments } from "./deploys";
@@ -39,11 +40,13 @@ function WorkloadPage({ id }: { id: string }) {
   // Another tab must not throw the changes away.
   const [edits, setEdits] = useState<Edits>({});
   const workload = live.data?.workload;
+  const burns = workload?.fresh && [Summary.RUNNING, Summary.READY].includes(workload.summary);
   return (
-    <Screen title={workload ? `${workload.stack}/${workload.name}` : "Workload"} live={live}>
+    <Screen title={workload ? `${workload.stack}/${workload.name}` : "Workload"} live={live} scene={burns ? "shrine" : "shrine-dark"}>
       <Loaded live={live}>
         {(data) => (
           <>
+            {bonfire && <Omen workload={data.workload} />}
             <Status workload={data.workload} receivedAt={live.receivedAt} refresh={live.refresh} />
             <Panels label="Parts of the workload" start={data.workload.status?.reason === "NOT_DEPLOYED" ? "Deployments" : logsExplain(data.workload) ? "Logs" : undefined} panels={panelsOf(data, { edits, setEdits, refresh: live.refresh })} />
           </>
@@ -150,11 +153,21 @@ function Shell({ workloadId }: { workloadId: string }) {
   );
 }
 
+/** The great words of a death, and of a fire that burns again while the page is open. */
+function Omen({ workload }: { workload: Workload }) {
+  const [broke, setBroke] = useState(false);
+  if (broken(workload) && !broke) setBroke(true);
+  if (workload.summary === Summary.FAILED) return <p className="omen">Run failed</p>;
+  if (workload.summary === Summary.BLOCKED) return <p className="omen">{workload.status?.reason === "CRASH_LOOP" ? "Container died" : "Blocked"}</p>;
+  if (broke && workload.fresh && workload.summary === Summary.RUNNING) return <p className="omen omen--lit" role="status">Bonfire lit</p>;
+  return null;
+}
+
 /** The state, its problems and the actions. They stay in view, whatever panel is open. */
 function Status({ workload, receivedAt, refresh }: { workload: Workload; receivedAt: number; refresh: () => void }) {
   const { status } = workload;
   return (
-    <section className="section">
+    <section className={bonfire ? "plate" : "section"}>
       <WorkloadState workload={workload} receivedAt={receivedAt} />
       {workload.advice && <Notice kind="error" title={sentence(status?.detail || "Blocked")} text={forButtons(workload.advice)} />}
       {workload.warning && <Notice kind="warning" title="Data outside a volume" text={workload.warning} />}

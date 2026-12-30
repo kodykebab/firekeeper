@@ -1,0 +1,228 @@
+/* Keep the sword and its flame in the same coordinates as the stone, even when the viewport crops the scene. */
+.shrine {
+  inset: 0;
+  contain: strict;
+  isolation: isolate;
+  overflow: hidden;
+  pointer-events: none;
+  position: fixed;
+  z-index: -1;
+}
+
+.shrine__stone {
+  --light: 1;
+  --heat: 1;
+  --candles: 43% 32%;
+  aspect-ratio: 16 / 9;
+  background: url("./art/shrine-dark.webp") center / cover;
+  inline-size: max(100%, 177.778dvh);
+  inset: 75% auto auto 50%;
+  position: absolute;
+  transform: translate(-50%, -75%);
+}
+
+.shrine__fire {
+  aspect-ratio: 4 / 5;
+  inline-size: 17.71%;
+  inset: 80.7% auto auto 52.3%;
+  position: absolute;
+  transform: translate(-50%, -100%);
+}
+
+@media (max-aspect-ratio: 11/10) {
+  .shrine__stone {
+    --candles: 25% 77%;
+    aspect-ratio: 824 / 1678;
+    background-image: url("./art/shrine-dark-phone.webp");
+    inline-size: max(100%, 49.11dvh);
+    inset-block-start: 95%;
+    transform: translate(-50%, -95%);
+  }
+
+  .shrine__fire {
+    inline-size: 36.3%;
+    inset: 74.1% auto auto 28%;
+  }
+}
+
+.scene--shrine-dark .shrine__fire {
+  display: none;
+}
+
+.scene:has([data-fire="fading"]) .shrine__stone {
+  --light: 0.51;
+  --heat: 0.56;
+}
+
+.scene:has([data-fire="veiled"]) .shrine__stone {
+  --light: 0.22;
+  --heat: 0.31;
+}
+
+/* The light pass adds only the light cast by the bonfire. */
+.shrine__stone::before,
+.shrine__stone::after,
+.shrine__flame,
+.shrine__fire::before,
+.shrine__sparks::before,
+.shrine__sparks::after,
+.shrine::after {
+  content: "";
+  inset: 0;
+  position: absolute;
+}
+
+.scene--shrine .shrine__stone::before {
+  background: url("./art/shrine.webp") center / 100% 100%;
+  mix-blend-mode: screen;
+  opacity: var(--light);
+}
+
+@media (max-aspect-ratio: 11/10) {
+  .scene--shrine .shrine__stone::before {
+    background-image: url("./art/shrine-phone.webp");
+  }
+}
+
+.shrine__fire {
+  mix-blend-mode: screen;
+  opacity: var(--light);
+}
+
+.scene--shrine .shrine__flame {
+  background: url("./art/flame.webp") 0 0 / 100% 100%;
+  mix-blend-mode: screen;
+  transform: scaleX(calc(0.24 + 0.76 * var(--heat))) scaleY(var(--heat));
+  transform-origin: bottom;
+}
+
+.shrine__fire::before {
+  background: radial-gradient(ellipse at 50% 85%, #ff7b244a, transparent 64%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shrine-motion.cds--btn {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene:has(.hearth) {
+    .shrine__stone::before,
+    .shrine__fire,
+    .shrine__flame {
+      transition: opacity 2.1s ease-in-out, transform 2.1s ease-in-out;
+    }
+
+    .shrine__stone::after {
+      inset: 24% 0 50%;
+      background:
+        radial-gradient(ellipse 18% 39% at var(--candles), #ffbe6a25, transparent),
+        radial-gradient(ellipse 31% 50% at 76% 69%, #ffab5619, transparent);
+      animation: flicker 3.7s ease alternate-reverse infinite;
+    }
+
+    .shrine__fire::before {
+      animation: flicker 1.9s ease alternate infinite;
+    }
+
+    .shrine::after {
+      background: url("./art/ash.webp");
+      inset: -455px -60px 0;
+      opacity: 0.46;
+      animation: ash 24s linear infinite;
+    }
+
+    .shrine__smoke,
+    .shrine__sparks {
+      inset: -74% -18% 0;
+      position: absolute;
+      overflow: hidden;
+    }
+
+    .shrine__smoke {
+      mix-blend-mode: screen;
+      mask-image: radial-gradient(ellipse 24% 50%, black 10%, transparent);
+      opacity: 0.22;
+    }
+
+    .shrine__smoke::before {
+      animation: updraft 11s linear infinite;
+      background: url("./art/smoke.webp") center / 100% 50%;
+      content: "";
+      inset: 0 0 -100%;
+      position: absolute;
+    }
+
+    .shrine__sparks {
+      inset: -98% 0 0;
+      mask-image: radial-gradient(ellipse 48% 65% at 50% 65%, black 48%, transparent);
+    }
+
+    .shrine__sparks::before,
+    .shrine__sparks::after {
+      background: url("./art/sparks.webp") center / 85% 50% repeat-y;
+      inset: 0 0 -100%;
+      animation: embers 8s linear infinite;
+    }
+
+    .shrine__sparks::after {
+      animation-duration: 12.3s;
+      background-position: 62% 45%;
+      opacity: 0.66;
+    }
+  }
+
+  /* Twelve frames per row, two rows per second. Only the flame advances at 24 fps. */
+  .scene--shrine:has(.hearth) .shrine__flame {
+    background-image: url("./art/flames.webp");
+    background-size: 1200% 1200%;
+    animation: flame-column 0.5s steps(12, jump-none) infinite, flame-row 6s steps(12, jump-none) infinite;
+  }
+
+  .scene:has([data-paused="true"]) .dialogue,
+  .scene:has([data-paused="true"]) .banner__words {
+    animation-duration: 1ms;
+  }
+
+  .scene:has([data-paused="true"]) .shrine {
+    &::after,
+    *,
+    *::before,
+    *::after {
+      animation-play-state: paused;
+      transition: none;
+    }
+  }
+}
+
+@keyframes flame-column {
+  to { background-position-x: 100%; }
+}
+
+@keyframes flame-row {
+  to { background-position-y: 100%; }
+}
+
+@keyframes flicker {
+  0%, 49%, 92% { opacity: 0.5; }
+  12%, 36%, 80% { opacity: 1; }
+  22%, 64%, 100% { opacity: 0.22; }
+}
+
+@keyframes ash {
+  50% { transform: translate(43px, 227.5px); }
+  to { transform: translateY(455px); }
+}
+
+@keyframes updraft {
+  50% { transform: translate(6%, -25%); }
+  to { transform: translateY(-50%); }
+}
+
+@keyframes embers {
+  25% { transform: translate(-4%, -12.5%); }
+  50% { transform: translate(3%, -25%); }
+  75% { transform: translate(-1%, -37.5%); }
+  to { transform: translateY(-50%); }
+}

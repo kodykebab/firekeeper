@@ -1,12 +1,21 @@
+import { PauseFilled, PlayFilled } from "@carbon/icons-react";
 import { Button } from "@carbon/react";
+import { useState } from "react";
 import { Link } from "react-router";
 
+import { bonfire } from "../appearance";
+import { Summary } from "../gen/firekeeper/v1/common_pb";
 import type { Insight } from "../gen/firekeeper/v1/node_pb";
 import type { Deploy } from "../gen/firekeeper/v1/deploy_pb";
 import { backups, deadline, deploys, metrics, nodes, stacks } from "../api";
+import book from "../art/book.webp";
+import coiledSword from "../art/coiled-sword.webp";
+import flask from "../art/flask.webp";
+import shield from "../art/shield.webp";
+import { Hud, Shortcut } from "../hud";
 import { Loaded, useLive } from "../live";
 import { Rows, Screen, Section } from "../parts";
-import { Problems } from "../problems";
+import { Problems, problemsOf } from "../problems";
 import { NodeState } from "../status";
 import { localTime } from "../words";
 import { DeploymentSource, DeploymentState } from "./deploys";
@@ -29,42 +38,95 @@ const load = async () => {
 
 export function OverviewScreen() {
   const live = useLive(load);
+  const [paused, setPaused] = useState(false);
   return (
-    <Screen title="Overview" live={live} action={<Button as={Link} to="/new" size="md">New app</Button>}>
+    <Screen
+      title="Overview"
+      live={live}
+      scene={live.data?.nodes.length ? "shrine" : "shrine-dark"}
+      action={
+        <>
+          {bonfire && (
+            <Button
+              className="shrine-motion"
+              kind="ghost"
+              size="md"
+              hasIconOnly
+              iconDescription={paused ? "Resume shrine motion" : "Pause shrine motion"}
+              renderIcon={paused ? PlayFilled : PauseFilled}
+              onClick={() => setPaused(!paused)}
+            />
+          )}
+          <Button as={Link} to="/new" size="md">New app</Button>
+        </>
+      }
+    >
       <Loaded live={live}>
         {(data) => {
           const workloads = data.stacks.flatMap((stack) => stack.workloads);
+          const problems = problemsOf({ nodes: data.nodes, workloads, backups: data.backups, receivedAt: live.receivedAt });
+          const old = live.error !== undefined;
           return (
             <>
-              <Problems nodes={data.nodes} workloads={workloads} backups={data.backups} receivedAt={live.receivedAt} old={live.error !== undefined} />
-              <Section title="Nodes">
-                <Rows
-                  label="Nodes"
-                  rows={data.nodes}
-                  id={(node) => node.id}
-                  empty={<>No nodes yet. <Link to="/nodes">Invite the first one.</Link></>}
-                  columns={[
-                    { title: "Name", cell: (node) => <Link to={`/nodes/${node.name}`}>{node.name}</Link> },
-                    { title: "State", cell: (node) => <NodeState node={node} receivedAt={live.receivedAt} /> },
-                    { title: "Workloads", cell: (node) => workloads.filter((workload) => workload.node === node.name).length },
-                  ]}
-                />
-              </Section>
-              <Section title="Stacks">
-                <Rows
-                  label="Stacks"
-                  rows={data.stacks}
-                  id={(stack) => stack.name}
-                  empty={<>No stacks yet. <Link to="/new">Deploy an app.</Link></>}
-                  columns={[
-                    { title: "Name", cell: (stack) => <Link to={`/stacks/${stack.name}`}>{stack.name}</Link> },
-                    { title: "State", cell: (stack) => <StackHealth stack={stack} /> },
-                    { title: "Node", cell: (stack) => stack.node },
-                  ]}
-                />
-              </Section>
-              {data.deploys.length > 0 && <Newest deploys={data.deploys} />}
-              {data.insights.length > 0 && <Suggestions insights={data.insights} />}
+              <div className="hearth" data-paused={paused}>
+                {bonfire && <Hud nodes={data.nodes.filter(({ approved }) => approved).map(({ name }) => name)} well={data.nodes.length > 0 && problems.length === 0 && !old} />}
+                <Problems problems={problems} nodes={data.nodes} old={old} />
+                {bonfire && (
+                  <div className="belt">
+                    <nav className="belt__slots" aria-label="Shortcuts">
+                      <Shortcut to="/nodes" picture={coiledSword} title="Nodes">{data.nodes.length}</Shortcut>
+                      <Shortcut to="/stacks" picture={shield} title="Stacks">{data.stacks.length}</Shortcut>
+                      <Shortcut to="/apps" picture={book} title="Apps" />
+                      <Shortcut to="/backups" picture={flask} title="Backups">{data.backups.reduce((sum, stack) => sum + stack.backups.length, 0)}</Shortcut>
+                    </nav>
+                    <p className="count">
+                      Running <strong>{`${workloads.filter(({ summary }) => summary === Summary.RUNNING).length} / ${workloads.length}`}</strong>
+                    </p>
+                  </div>
+                )}
+              </div>
+              <div className="boards">
+                <div className="board">
+                  <Section title="Nodes">
+                    <Rows
+                      label="Nodes"
+                      rows={data.nodes}
+                      id={(node) => node.id}
+                      empty={<>No nodes yet. <Link to="/nodes">Invite the first one.</Link></>}
+                      columns={[
+                        { title: "Name", cell: (node) => <Link to={`/nodes/${node.name}`}>{node.name}</Link> },
+                        { title: "State", cell: (node) => <NodeState node={node} receivedAt={live.receivedAt} /> },
+                        { title: "Workloads", cell: (node) => workloads.filter((workload) => workload.node === node.name).length },
+                      ]}
+                    />
+                  </Section>
+                </div>
+                <div className="board">
+                  <Section title="Stacks">
+                    <Rows
+                      label="Stacks"
+                      rows={data.stacks}
+                      id={(stack) => stack.name}
+                      empty={<>No stacks yet. <Link to="/new">Deploy an app.</Link></>}
+                      columns={[
+                        { title: "Name", cell: (stack) => <Link to={`/stacks/${stack.name}`}>{stack.name}</Link> },
+                        { title: "State", cell: (stack) => <StackHealth stack={stack} /> },
+                        { title: "Node", cell: (stack) => stack.node },
+                      ]}
+                    />
+                  </Section>
+                </div>
+              </div>
+              {data.deploys.length > 0 && (
+                <div className="board">
+                  <Newest deploys={data.deploys} />
+                </div>
+              )}
+              {data.insights.length > 0 && (
+                <div className="board">
+                  <Suggestions insights={data.insights} />
+                </div>
+              )}
             </>
           );
         }}

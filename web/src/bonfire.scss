@@ -1,0 +1,91 @@
+@use "./index";
+@use "./theme";
+@use "./scenes";
+@use "./shrine";
+@use "./items";
+@import "@fontsource/eb-garamond/latin-500.css";
+@import "@fontsource/eb-garamond/latin-500-italic.css";
+@import "@fontsource/eb-garamond/latin-600.css";
+@import "@fontsource/cinzel/latin-500.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+
+:root {
+  --tab-padding: 0;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --small: 17px;
+  --small-line: 22px;
+  --row: 12px;
+  --gap: 40px;
+  --good: #8fbf7a;
+  --warning: #e9b45e;
+  --series-0: #e39a4b;
+  --series-1: #7fa3d6;
+
+  color-scheme: dark;
+}
+
+body {
+  font: 500 19px/27px "EB Garamond", Georgia, serif;
+}
+
+.cds--label,
+.cds--form__helper-text {
+  font-size: 17px;
+  line-height: 22px;
+}
+
+h1 {
+  color: var(--sand);
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 42px;
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  color: var(--sand);
+  font-size: 23px;
+  font-weight: 500;
+  line-height: 32px;
+}
+
+h3 {
+  color: var(--sand);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 28px;
+}
+
+.facts {
+  display: grid;
+  gap: 0 48px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+}
+
+.facts > div {
+  align-items: baseline;
+  border-block-end: 1px solid var(--cds-border-subtle-01);
+  display: flex;
+  gap: 24px;
+  justify-content: space-between;
+  padding-block: 6px;
+}
+
+.facts dt {
+  color: var(--cds-text-secondary);
+  flex-shrink: 0;
+}
+
+.facts dd {
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.facts .state {
+  text-align: start;
+}
+
+.screen {
+  margin-inline: auto;
+  max-width: 1344px;
+}

@@ -14,9 +14,9 @@ export function Panels({ label, start, panels }: { label: string; start?: string
   const [first] = useState(start ?? panels[0].title);
   const wanted = parameters.get("tab") ?? first.toLowerCase();
   const selected = Math.max(0, panels.findIndex(({ title }) => title.toLowerCase() === wanted));
-  if (panels.length === 1) return panels[0].content;
+  if (panels.length === 1) return <div className="board">{panels[0].content}</div>;
   return (
-    <div>
+    <div className="board">
       <Tabs selectedIndex={selected} onChange={({ selectedIndex }) => setParameters({ tab: panels[selectedIndex].title.toLowerCase() }, { replace: true })}>
         <TabList aria-label={label}>
           {panels.map(({ title }) => (

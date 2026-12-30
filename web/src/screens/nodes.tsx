@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { change, deadline, nodes } from "../api";
+import { bonfire } from "../appearance";
+import { Bonfires } from "../bonfires";
 import { Loaded, Notice, useLive } from "../live";
 import { Command, Rows, Screen, useAction } from "../parts";
 import { NodeState } from "../status";
@@ -15,6 +17,7 @@ export function NodesScreen() {
   return (
     <Screen
       title="Nodes"
+      scene="menu"
       live={live}
       action={
         <>
@@ -26,7 +29,9 @@ export function NodesScreen() {
       }
     >
       <Loaded live={live}>
-        {(list) => (
+        {(list) => bonfire && list.length > 0 ? (
+          <Bonfires nodes={list} receivedAt={live.receivedAt} />
+        ) : (
           <Rows
             label="Nodes"
             rows={list}

@@ -20,6 +20,19 @@
 
 The last line shows only the keys that fit the selected app. `fk` asks before it stops or restarts an app.
 
+## Choose the web UI
+
+`fk ui` opens Carbon by default. Carbon follows your system's light or dark theme. Bonfire uses a dark shrine to show cluster health. Both have the same controls. To choose at launch, run one of these commands.
+
+```sh
+fk ui --appearance bonfire
+fk ui --appearance carbon
+```
+
+You can also open **Settings → Appearance** in either UI. Save any edits first. Choose the other interface and confirm **Switch and reload**. The page reloads in the same session. On the Overview page of Bonfire you can pause the animation. Bonfire also respects reduced motion.
+
+`fk ui` remembers your choice on this computer even if the local port changes. A [remote browser](remote-access.md) keeps its own choice in a cookie for one year. Clearing the cookie restores Carbon.
+
 ## In a terminal
 
 `fk` marks each state with a symbol and a color:

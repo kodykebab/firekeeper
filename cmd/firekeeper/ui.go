@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -21,6 +23,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/kodykebab/firekeeper/internal/directory"
 	"github.com/kodykebab/firekeeper/internal/remote"
 	"github.com/kodykebab/firekeeper/internal/tunnel"
 	"github.com/kodykebab/firekeeper/web"
@@ -35,6 +38,7 @@ const (
 func uiCommand() *cobra.Command {
 	var port int
 	var quiet bool
+	var appearance string
 	command := &cobra.Command{
 		Use: "ui", Short: "Open the web UI in the browser of this computer", Args: arguments(0, 0),
 		RunE: withClient(func(command *cobra.Command, c *client, _ []string) error {
@@ -43,6 +47,11 @@ func uiCommand() *cobra.Command {
 				return err
 			}
 			ui := newUIServer(listener.Addr().String(), c.connection.Transport, web.Files())
+			ui.appearancePath = filepath.Join(c.home, "appearance.json")
+			if err := ui.chooseAppearance(appearance); err != nil {
+				listener.Close()
+				return err
+			}
 			ui.openShell = c.openShell
 			link := "http://" + ui.address + "/#code=" + ui.code
 			fmt.Printf("The UI runs until you press Ctrl+C. Open it within %d minutes. The link works once:\n\n  %s\n", int(codeLifetime.Minutes()), link)
@@ -52,6 +61,7 @@ func uiCommand() *cobra.Command {
 			return ui.serve(command.Context(), listener)
 		}),
 	}
+	command.Flags().StringVar(&appearance, "appearance", "", "use and remember carbon or bonfire")
 	command.Flags().IntVar(&port, "port", 0, "local port (default: a free one)")
 	command.Flags().BoolVar(&quiet, "no-browser", false, "only print the link")
 	return command
@@ -77,7 +87,9 @@ type uiServer struct {
 	// openShell starts a shell for the terminal in the browser.
 	openShell func(ctx context.Context, workloadID string, terminal bool, command []string) (*tunnel.Shell, error)
 
-	mutex sync.Mutex
+	appearancePath string
+	mutex          sync.Mutex
+	bonfire        bool
 	// code is what the link carries. The first use exchanges it for the token.
 	code      string
 	codeUntil time.Time
@@ -122,13 +134,32 @@ func (s *uiServer) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 	}
 	isAPI := strings.HasPrefix(request.URL.Path, apiPrefix)
 	terminalOf, isTerminal := strings.CutPrefix(request.URL.Path, web.TerminalPath)
-	if (isAPI || isTerminal || request.URL.Path == "/session") && request.Header.Get("Origin") != "http://"+s.address {
+	if (isAPI || isTerminal || request.URL.Path == "/session" || request.URL.Path == "/appearance") && request.Header.Get("Origin") != "http://"+s.address {
 		http.Error(writer, "wrong origin", http.StatusForbidden)
 		return
 	}
 	switch {
 	case request.URL.Path == "/session":
 		s.openSession(writer, request)
+	case request.URL.Path == "/appearance":
+		if !s.signedIn(writer, strings.TrimPrefix(request.Header.Get("Authorization"), "Bearer ")) {
+			return
+		}
+		if request.Method != http.MethodPost {
+			writer.Header().Set("Allow", "POST")
+			http.Error(writer, "use POST", http.StatusMethodNotAllowed)
+			return
+		}
+		value, err := io.ReadAll(http.MaxBytesReader(writer, request.Body, 16))
+		if err != nil || (string(value) != "carbon" && string(value) != "bonfire") {
+			http.Error(writer, "choose carbon or bonfire", http.StatusBadRequest)
+			return
+		}
+		if err := s.chooseAppearance(string(value)); err != nil {
+			http.Error(writer, "cannot save the appearance on this computer", http.StatusInternalServerError)
+			return
+		}
+		writer.WriteHeader(http.StatusNoContent)
 	case isAPI:
 		if s.signedIn(writer, strings.TrimPrefix(request.Header.Get("Authorization"), "Bearer ")) {
 			s.api.ServeHTTP(writer, request)
@@ -138,8 +169,31 @@ func (s *uiServer) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 			web.ServeTerminal(writer, request, func(ctx context.Context) (*tunnel.Shell, error) { return s.openShell(ctx, terminalOf, true, nil) })
 		}
 	default:
-		web.ServeFile(s.files, writer, request)
+		s.mutex.Lock()
+		bonfire := s.bonfire
+		s.mutex.Unlock()
+		web.ServeFile(s.files, writer, request, bonfire)
 	}
+}
+
+// The choice belongs to this device. The loopback port can change on every launch.
+func (s *uiServer) chooseAppearance(value string) error {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	switch value {
+	case "":
+		if err := directory.LoadJSON(s.appearancePath, &value); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	case "carbon", "bonfire":
+		if err := directory.SaveJSON(s.appearancePath, value); err != nil {
+			return err
+		}
+	default:
+		return usageError("choose carbon or bonfire")
+	}
+	s.bonfire = value == "bonfire"
+	return nil
 }
 
 func (s *uiServer) signedIn(writer http.ResponseWriter, given string) bool {

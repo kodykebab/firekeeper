@@ -3,8 +3,6 @@
   $use-flexbox-grid: false
 );
 @use "@carbon/react/scss/reset";
-@use "@carbon/react/scss/theme";
-@use "@carbon/react/scss/themes";
 @use "@carbon/react/scss/type";
 @use "@carbon/react/scss/layer";
 @use "@carbon/react/scss/layout";
@@ -29,94 +27,23 @@
 @use "@carbon/react/scss/components/text-input";
 @use "@carbon/react/scss/components/tooltip";
 @use "@carbon/react/scss/components/ui-shell";
-@import "@fontsource/ibm-plex-sans/latin-400.css";
-@import "@fontsource/ibm-plex-sans/latin-600.css";
-@import "@fontsource/ibm-plex-mono/latin-400.css";
-
-:root {
-  --mono: "IBM Plex Mono", ui-monospace, monospace;
-  --row: 14px;
-  --gap: 48px;
-
-  @include theme.theme(themes.$white);
-
-  color-scheme: light;
-  --good: #198038;
-  --warning: #8e6a00;
-  --series-0: #0f62fe;
-  --series-1: #ba4e00;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    @include theme.theme(themes.$g100);
-
-    color-scheme: dark;
-    --good: #42be65;
-    --warning: #f1c21b;
-    --series-0: #4589ff;
-    --series-1: #eb6200;
-  }
-}
-
-html[data-density="compact"] {
-  --row: 7px;
-  --gap: 28px;
-}
 
 body {
   background: var(--cds-background);
   color: var(--cds-text-primary);
-  font: 400 16px/24px "IBM Plex Sans", system-ui, sans-serif;
 }
 
 .theme {
   min-height: 100dvh;
 }
 
-.cds--content.cds--content {
-  background: none;
-  margin: 0;
-  padding: 88px 24px 64px;
-}
-
-@media (min-width: 66rem) {
-  .cds--content.cds--content {
-    padding: 96px 48px 80px 304px;
-  }
-}
-
-/* An open menu covers the page on a small screen, so the page keeps its width. */
-.cds--side-nav--expanded.cds--side-nav ~ .cds--content.cds--content {
-  margin: 0;
-}
-
-.cds--label,
-.cds--form__helper-text {
-  font-size: 14px;
-  line-height: 20px;
-}
-
-h1 {
-  font-size: 32px;
-  font-weight: 400;
-  line-height: 40px;
-}
-
 h1:focus {
   outline: none;
 }
 
-h2 {
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 28px;
-}
-
-h3 {
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 24px;
+html[data-density="compact"] {
+  --row: 7px;
+  --gap: 28px;
 }
 
 main a:not(.cds--btn) {
@@ -127,7 +54,7 @@ main a:not(.cds--btn) {
 code,
 pre {
   font-family: var(--mono);
-  font-size: 14px;
+  font-size: var(--small);
   overflow-wrap: anywhere;
 }
 
@@ -135,7 +62,6 @@ pre {
   display: flex;
   flex-direction: column;
   gap: var(--gap);
-  max-width: 1120px;
 }
 
 .screen__header,
@@ -158,7 +84,7 @@ pre {
   display: flex;
   flex-direction: column;
   gap: var(--gap);
-  padding: 32px 0 0;
+  padding: var(--tab-padding);
 }
 
 .group {
@@ -263,8 +189,8 @@ pre {
 
 .state__detail {
   display: block;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--small);
+  line-height: var(--small-line);
   overflow-wrap: break-word;
 }
 
@@ -316,6 +242,7 @@ pre {
 }
 
 .problems .cds--btn {
+  align-self: start;
   margin-block: -8px;
 }
 
@@ -332,9 +259,9 @@ pre {
 
 .rows th {
   color: var(--cds-text-secondary);
-  font-size: 14px;
+  font-size: var(--small);
   font-weight: 400;
-  line-height: 20px;
+  line-height: var(--small-line);
   padding: 0 24px 8px 0;
   text-align: start;
 }
@@ -344,6 +271,10 @@ pre {
   overflow-wrap: break-word;
   padding: var(--row) 24px var(--row) 0;
   vertical-align: top;
+}
+
+.rows code {
+  overflow-wrap: break-word;
 }
 
 /* The text of a button without a border starts where the text of the cell starts. */
@@ -364,13 +295,10 @@ pre {
 }
 
 @media (max-width: 42rem) {
-  .cds--content.cds--content {
-    padding-inline: 16px;
-  }
-
   .rows thead {
     block-size: 1px;
     clip-path: inset(50%);
+    inline-size: 1px;
     overflow: hidden;
     position: absolute;
   }
@@ -388,10 +316,8 @@ pre {
 
   .rows td {
     border: 0;
-    display: grid;
-    gap: 12px;
-    grid-template-columns: 96px minmax(0, 1fr);
-    padding: 4px 0;
+    display: flow-root;
+    padding: 4px 0 4px 108px;
   }
 
   .rows td:empty {
@@ -401,7 +327,10 @@ pre {
   .rows td::before {
     color: var(--cds-text-secondary);
     content: attr(data-title);
-    font-size: 14px;
+    font-size: var(--small);
+    float: inline-start;
+    inline-size: 96px;
+    margin-inline-start: -108px;
   }
 
   .screen__header .actions > .cds--btn--ghost:first-child {
@@ -430,23 +359,7 @@ pre {
   gap: 0 8px;
 }
 
-.facts {
-  display: grid;
-  gap: 16px 32px;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-}
-
-.facts dt {
-  color: var(--cds-text-secondary);
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.facts dd {
-  overflow-wrap: anywhere;
-}
-
-.facts--narrow {
+.facts.facts--narrow {
   grid-template-columns: minmax(0, 1fr);
   padding-block: 8px;
 }
@@ -472,8 +385,8 @@ html[data-facts="rows"] .facts > div {
 
 .cds--snippet--single pre code,
 .cds--inline-notification p {
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--small);
+  line-height: var(--small-line);
 }
 
 .cds--snippet--single,
@@ -529,7 +442,7 @@ summary {
 
 .output {
   background: var(--cds-layer-01);
-  line-height: 20px;
+  line-height: var(--small-line);
   max-block-size: 480px;
   overflow: auto;
   padding: 16px;
@@ -606,7 +519,7 @@ main a:focus-visible {
 .legend {
   display: flex;
   flex-wrap: wrap;
-  font-size: 14px;
+  font-size: var(--small);
   gap: 4px 16px;
 }
 
@@ -631,9 +544,9 @@ main a:focus-visible {
 .chart__ends,
 .chart__top {
   color: var(--cds-text-secondary);
-  font-size: 14px;
+  font-size: var(--small);
   font-variant-numeric: tabular-nums;
-  line-height: 20px;
+  line-height: var(--small-line);
 }
 
 .chart__plot {
@@ -684,7 +597,7 @@ main a:focus-visible {
 }
 
 .chart__table table {
-  font-size: 14px;
+  font-size: var(--small);
   font-variant-numeric: tabular-nums;
   inline-size: 100%;
 }
@@ -757,7 +670,7 @@ main a:focus-visible {
 .tweaks {
   background: var(--cds-layer-01);
   display: flex;
-  font-size: 14px;
+  font-size: var(--small);
   gap: 16px;
   inset: auto 16px 16px auto;
   padding: 12px 16px;

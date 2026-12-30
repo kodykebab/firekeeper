@@ -341,12 +341,12 @@ test("the settings show no group that the role cannot see", async ({ page }) => 
   await controller.attach(page);
   await page.goto("/settings");
   const jumps = page.getByRole("navigation", { name: "Groups of settings" }).getByRole("link");
-  await expect(jumps).toHaveText(["Access", "Connections", "Workloads", "Controller"]);
+  await expect(jumps).toHaveText(["Access", "Connections", "Workloads", "Appearance", "Controller"]);
   const no = () => new Refusal("permission_denied", "this needs the role admin", 403);
   controller.on(SecretService.method.list, no).on(AccessService.method.getShellsAllowed, no).on(MetricsService.method.getMemorySuggestions, no);
   await page.reload();
-  await expect(jumps).toHaveText(["Access", "Connections", "Controller"]);
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Access", "Connections", "Controller"]);
+  await expect(jumps).toHaveText(["Access", "Connections", "Appearance", "Controller"]);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Access", "Connections", "Appearance", "Controller"]);
 });
 
 test("the address of a group of settings leads to the group", async ({ page }) => {
@@ -772,4 +772,36 @@ test("the removal of a preview says that its data goes too", async ({ page }) =>
   await page.goto("/stacks/shop-pr-12");
   await page.getByRole("button", { name: "Remove stack" }).click();
   await expect(page.getByRole("dialog").getByText("The volumes of this preview go too.")).toBeVisible();
+});
+
+test("switching appearance reloads settings only after a successful save", async ({ page }, info) => {
+  await clusterIn("fresh").attach(page);
+  const bonfire = info.project.name.startsWith("bonfire-");
+  const switchTo = page.getByRole("button", { name: bonfire ? "Switch to Carbon" : "Switch to Bonfire" });
+  let saved = "";
+  let requests = 0;
+  await page.route("**/appearance", (route) => {
+    const request = route.request();
+    expect(request.method()).toBe("POST");
+    expect(request.headers().authorization).toBe("Bearer test");
+    if (++requests === 1) return route.fulfill({ status: 500 });
+    saved = request.postData()!;
+    return route.fulfill({ status: 204 });
+  });
+  await page.route("**/settings*", (route) => saved
+    ? route.fulfill({ path: saved === "bonfire" ? "dist/bonfire/index.html" : "dist/index.html", contentType: "text/html" })
+    : route.fallback());
+  await page.goto("/settings#appearance");
+  await switchTo.click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  expect(requests).toBe(0);
+  await switchTo.click();
+  const confirm = page.getByRole("button", { name: "Switch and reload" });
+  await confirm.click();
+  await expect(page.getByRole("alert")).toContainText("Could not save");
+  await confirm.click();
+  await expect(page.getByRole("button", { name: bonfire ? "Switch to Bonfire" : "Switch to Carbon" })).toBeVisible();
+  await expect(page).toHaveURL(/settings#appearance$/);
+  expect(requests).toBe(2);
+  expect(saved).toBe(bonfire ? "carbon" : "bonfire");
 });

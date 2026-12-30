@@ -4,6 +4,8 @@ import { Link } from "react-router";
 import { Summary } from "../gen/firekeeper/v1/common_pb";
 import type { Stack } from "../gen/firekeeper/v1/stack_pb";
 import { deadline, stacks } from "../api";
+import { bonfire } from "../appearance";
+import { Inventory } from "../inventory";
 import { Loaded, useLive } from "../live";
 import { Rows, Screen } from "../parts";
 import { State, summaryTones } from "../status";
@@ -27,6 +29,7 @@ export function StacksScreen() {
   return (
     <Screen
       title="Stacks"
+      scene="menu"
       live={live}
       action={
         <>
@@ -43,7 +46,9 @@ export function StacksScreen() {
       }
     >
       <Loaded live={live}>
-        {(list) => (
+        {(list) => bonfire && list.length > 0 ? (
+          <Inventory stacks={list} receivedAt={live.receivedAt} />
+        ) : (
           <Rows
             label="Stacks"
             rows={list}

@@ -9,7 +9,9 @@ export default defineConfig({
   use: { baseURL: "http://127.0.0.1:4173", trace: "retain-on-failure", contextOptions: { reducedMotion: "reduce" } },
   webServer: { command: "npx vite preview --host 127.0.0.1 --port 4173 --strictPort", url: "http://127.0.0.1:4173" },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "phone", use: { ...devices["Pixel 7"], colorScheme: "dark" } },
+    { name: "desktop", testIgnore: "bonfire.spec.ts", use: { ...devices["Desktop Chrome"] } },
+    { name: "phone", testIgnore: "bonfire.spec.ts", use: { ...devices["Pixel 7"], colorScheme: "dark" } },
+    { name: "bonfire-desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "bonfire-phone", use: { ...devices["Pixel 7"], colorScheme: "dark" } },
   ],
 });

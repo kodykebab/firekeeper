@@ -1,14 +1,15 @@
 import { Button } from "@carbon/react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
 
+import { bonfire } from "./appearance";
 import type { StackBackups } from "./gen/firekeeper/v1/backup_pb";
 import { Connectivity, Summary, type Workload } from "./gen/firekeeper/v1/common_pb";
 import type { Node } from "./gen/firekeeper/v1/node_pb";
 import { Text } from "./live";
 import { backupsPath } from "./screens/backups";
 import { workloadPath } from "./screens/workload";
-import { BackupState, broken, failedCheck, logsExplain, NodeState, State, WorkloadState } from "./status";
+import { BackupState, broken, failedCheck, logsExplain, NodeState, State, type Tone, WorkloadState } from "./status";
 import { forButtons, sentence } from "./words";
 
 interface Problem {
@@ -26,18 +27,15 @@ interface Cluster {
   workloads: Workload[];
   backups: StackBackups[];
   receivedAt: number;
-  /** True when the controller did not answer the last request. */
-  old: boolean;
 }
 
-/** Says first whether something needs a person, then what it is and what to do. */
-export function Problems(cluster: Cluster) {
-  const problems = [...nodeProblems(cluster), ...backupProblems(cluster), ...workloadProblems(cluster)];
+export const problemsOf = (cluster: Cluster) => [...nodeProblems(cluster), ...backupProblems(cluster), ...workloadProblems(cluster)];
+
+/** Says first whether something needs a person, then what it is and what to do. `old` is true when the controller did not answer the last request. */
+export function Problems({ problems, nodes, old }: { problems: Problem[]; nodes: Node[]; old: boolean }) {
   return (
-    <section className="section">
-      <h2 className="verdict">
-        <Verdict problems={problems.length} nodes={cluster.nodes} old={cluster.old} />
-      </h2>
+    <section className={bonfire ? "omens" : "section"}>
+      <Verdict problems={problems.length} nodes={nodes} old={old} />
       {problems.length > 0 && (
         <ul className="problems">
           {problems.map(({ id, name, path, state, steps, action }) => (
@@ -66,12 +64,54 @@ const silent = [Connectivity.UNKNOWN, Connectivity.STALE, Connectivity.RECOVERIN
 
 /** Says that all is well only when every node answered. */
 function Verdict({ problems, nodes, old }: { problems: number; nodes: Node[]; old: boolean }) {
-  if (problems > 0) return <State tone="warning" text={problems === 1 ? "1 thing needs you" : `${problems} things need you`} />;
-  if (old) return <State tone="unknown" text="Nothing needed you at the last answer" />;
-  if (nodes.length === 0) return <State tone="quiet" text="Nothing runs yet" />;
   const waiting = nodes.filter(({ connectivity }) => silent.includes(connectivity)).map(({ name }) => name);
-  if (waiting.length > 0) return <State tone="unknown" text={`No news yet from ${waiting.join(", ")}`} />;
-  return <State tone="good" text="Nothing needs you" />;
+  const lost = nodes.some((node) => node.connectivity === Connectivity.UNREACHABLE);
+  const trouble = problems > 0 || old || waiting.length > 0;
+  const [recovering, setRecovering] = useState(false);
+
+  // Only a screen that witnessed trouble can announce recovery.
+  useEffect(() => {
+    if (!bonfire) return;
+    if (trouble || !nodes.length) {
+      setRecovering(trouble && nodes.length > 0);
+    } else if (recovering) {
+      const timer = setTimeout(() => setRecovering(false), 10_000);
+      return () => clearTimeout(timer);
+    }
+  }, [trouble, nodes.length, recovering]);
+
+  if (problems > 0) {
+    const text = problems === 1 ? "1 thing needs you" : `${problems} things need you`;
+    return <Banner fire={lost ? "veiled" : "fading"} words="The fire fades" tone="warning" text={text} />;
+  }
+  if (old) return <Banner fire="veiled" words="Beyond the mist" tone="unknown" text="Nothing needed you at the last answer" />;
+  if (!nodes.length) return <Banner fire="empty" words="The hearth awaits" tone="quiet" text="Nothing runs yet" />;
+  if (waiting.length) return <Banner fire="veiled" words="The fire flickers" tone="unknown" text={`No news yet from ${waiting.join(", ")}`} />;
+  return <Banner fire={recovering ? "rekindled" : "lit"} words="The fire burns" tone="good" text="Nothing needs you" />;
+}
+
+const dialogue = {
+  lit: "Rest here awhile, Ashen One.",
+  fading: "The flame grows faint. I fear something stirs.",
+  veiled: "I can no longer sense the distant fires.",
+  rekindled: "And so, the embers stir once more.",
+  empty: "Even the smallest flame must begin somewhere.",
+};
+
+function Banner({ fire, words, tone, text }: { fire: keyof typeof dialogue; words: string; tone: Tone; text: string }) {
+  if (!bonfire) return <h2 className="verdict"><State tone={tone} text={text} /></h2>;
+  return (
+    <div className="banner" data-fire={fire}>
+      <p className="banner__words">{words}</p>
+      <h2>
+        <State tone={tone} text={text} />
+      </h2>
+      <p className="dialogue" key={fire}>
+        <span>Fire Keeper</span>
+        “{dialogue[fire]}”
+      </p>
+    </div>
+  );
 }
 
 function nodeProblems({ nodes, receivedAt }: Cluster): Problem[] {
