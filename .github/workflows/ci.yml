@@ -36,6 +36,16 @@ jobs:
         with:
           go-version-file: go.mod
           check-latest: true
+      - name: build the documentation and check links
+        run: |
+          python3 -m venv .tmp/docs
+          .tmp/docs/bin/pip install mkdocs-material==9.8.3
+          .tmp/docs/bin/mkdocs build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: documentation
+          path: .tmp/site
+          if-no-files-found: error
       - name: check the commands in the guide
         run: go test ./cmd/firekeeper -run Guide
   test:

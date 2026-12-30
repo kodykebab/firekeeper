@@ -1,0 +1,77 @@
+site_name: Firekeeper
+site_description: Install, operate and recover apps on your own Linux hosts.
+repo_url: https://github.com/kodykebab/firekeeper
+repo_name: kodykebab/firekeeper
+site_dir: .tmp/site
+use_directory_urls: false
+strict: true
+validation:
+  links:
+    anchors: warn
+    unrecognized_links: warn
+hooks:
+  - packaging/docs.py
+theme:
+  name: material
+  logo: assets/firekeeper.svg
+  favicon: assets/firekeeper.svg
+  font: false
+  palette:
+    - scheme: default
+      primary: black
+      accent: deep orange
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+    - scheme: slate
+      primary: black
+      accent: deep orange
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.highlight
+extra_css:
+  - assets/site.css
+markdown_extensions:
+  - tables
+  - pymdownx.superfences
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - toc:
+      permalink: true
+nav:
+  - Start here: index.md
+  - First steps:
+      - Guided installation: guide/installation.md
+      - Manual quick start: guide/quick-start.md
+      - How it works: guide/concepts.md
+      - Walkthroughs: guide/demos.md
+  - Run apps:
+      - Catalog and databases: guide/apps.md
+      - Source and GitHub: guide/deploy.md
+      - Import Compose: guide/import.md
+      - Adopt containers: guide/adopt.md
+      - Scheduled tasks: guide/tasks.md
+      - Virtual machines: guide/vms.md
+      - Routing: guide/routes.md
+      - Remote access: guide/remote-access.md
+  - Operations:
+      - Troubleshooting: guide/troubleshooting.md
+      - Container shells: guide/shell.md
+      - Notifications: guide/messages.md
+      - Insights: guide/insights.md
+      - Prometheus: guide/prometheus.md
+      - Host sleep: guide/host-sleep.md
+      - Backup and restore: guide/backup.md
+      - Move a stack: guide/move.md
+      - Recover the controller: guide/restore.md
+      - Upgrade: guide/upgrade.md
+  - Reference:
+      - Manifest: guide/manifest.md
+      - CLI and dashboard: guide/command-line.md
+      - Security and roles: guide/security.md
+      - Releases: releasing.md
