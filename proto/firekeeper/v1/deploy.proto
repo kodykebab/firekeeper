@@ -85,6 +85,9 @@ message DeployServiceListResponse {
   Commit commit = 2;
   // Says that the node has too little memory to run two versions during a switch, such as a rollback.
   string switch_warning = 3;
+  // The latest tests of each open pull request without a preview, separate from deploys.
+  repeated Deploy pull_tests = 4;
+  string pull_requests_problem = 5;
 }
 
 // Commit is the newest commit that Firekeeper tried to deploy.

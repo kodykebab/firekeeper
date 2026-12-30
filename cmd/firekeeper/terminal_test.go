@@ -11,6 +11,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 )
 
 // inTerminal runs a test as if a person without colors watched.
@@ -143,4 +145,18 @@ func captureOutput(t *testing.T, run func()) string {
 		t.Fatal(err)
 	}
 	return string(output)
+}
+
+func TestPullTestOutput(t *testing.T) {
+	output := captureOutput(t, func() {
+		printDeploys(&pb.DeployServiceListResponse{PullTests: []*pb.Deploy{{
+			Id: "test-id-123", State: pb.DeployState_DEPLOY_STATE_FAILED, Problem: "command failed",
+			Commit: &pb.DeployedCommit{PullRequest: 18, Id: "abcdef123456789"},
+		}}}, false)
+	})
+	for _, want := range []string{"Pull request tests", "test-id-", "#18", "abcdef1", "command failed"} {
+		if !strings.Contains(output, want) {
+			t.Fatalf("missing %q in %q", want, output)
+		}
+	}
 }

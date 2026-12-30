@@ -63,6 +63,8 @@ message SessionResponse {
     KeepAwake keep_awake = 7;
     ImageRegistry image_registry = 8;
     OpenBuild open_build = 9;
+    // Older agents ignore this message. They must never build an image for these tests.
+    OpenBuild open_tests = 31;
     Routing routing = 11;
     ControllerAddresses controller_addresses = 12;
     BackupPlan backup_plan = 13;
@@ -106,6 +108,7 @@ message Register {
   string volume_filesystem = 16;
   // This node has libvirt.
   bool creates_vms = 17;
+  bool supports_open_tests = 18;
 }
 
 // NetworkCard is where a Wake-on-LAN packet for a host must arrive.
@@ -394,7 +397,7 @@ message BuildRequest {
   // Set in the last message, which has one of them.
   string image = 3;
   string error = 4;
-  // Set together with the image when the tests ran. An older agent does not know them.
+  // Set when the tests passed. For OpenTests this ends the stream without an image.
   bool tested = 5;
 }
 

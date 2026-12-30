@@ -546,8 +546,11 @@ type DeployServiceListResponse struct {
 	Commit *Commit `protobuf:"bytes,2,opt,name=commit,proto3" json:"commit,omitempty"`
 	// Says that the node has too little memory to run two versions during a switch, such as a rollback.
 	SwitchWarning string `protobuf:"bytes,3,opt,name=switch_warning,json=switchWarning,proto3" json:"switch_warning,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// The latest tests of each open pull request without a preview, separate from deploys.
+	PullTests           []*Deploy `protobuf:"bytes,4,rep,name=pull_tests,json=pullTests,proto3" json:"pull_tests,omitempty"`
+	PullRequestsProblem string    `protobuf:"bytes,5,opt,name=pull_requests_problem,json=pullRequestsProblem,proto3" json:"pull_requests_problem,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *DeployServiceListResponse) Reset() {
@@ -597,6 +600,20 @@ func (x *DeployServiceListResponse) GetCommit() *Commit {
 func (x *DeployServiceListResponse) GetSwitchWarning() string {
 	if x != nil {
 		return x.SwitchWarning
+	}
+	return ""
+}
+
+func (x *DeployServiceListResponse) GetPullTests() []*Deploy {
+	if x != nil {
+		return x.PullTests
+	}
+	return nil
+}
+
+func (x *DeployServiceListResponse) GetPullRequestsProblem() string {
+	if x != nil {
+		return x.PullRequestsProblem
 	}
 	return ""
 }
@@ -1242,11 +1259,14 @@ const file_firekeeper_v1_deploy_proto_rawDesc = "" +
 	"\x05image\x18\x02 \x01(\tR\x05image\";\n" +
 	"\x18DeployServiceListRequest\x12\x1f\n" +
 	"\vworkload_id\x18\x01 \x01(\tR\n" +
-	"workloadId\"\xa2\x01\n" +
+	"workloadId\"\x8c\x02\n" +
 	"\x19DeployServiceListResponse\x12/\n" +
 	"\adeploys\x18\x01 \x03(\v2\x15.firekeeper.v1.DeployR\adeploys\x12-\n" +
 	"\x06commit\x18\x02 \x01(\v2\x15.firekeeper.v1.CommitR\x06commit\x12%\n" +
-	"\x0eswitch_warning\x18\x03 \x01(\tR\rswitchWarning\"\xb5\x02\n" +
+	"\x0eswitch_warning\x18\x03 \x01(\tR\rswitchWarning\x124\n" +
+	"\n" +
+	"pull_tests\x18\x04 \x03(\v2\x15.firekeeper.v1.DeployR\tpullTests\x122\n" +
+	"\x15pull_requests_problem\x18\x05 \x01(\tR\x13pullRequestsProblem\"\xb5\x02\n" +
 	"\x06Commit\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -1359,30 +1379,31 @@ var file_firekeeper_v1_deploy_proto_depIdxs = []int32{
 	20, // 5: firekeeper.v1.RollbackRequest.target:type_name -> firekeeper.v1.Target
 	17, // 6: firekeeper.v1.DeployServiceListResponse.deploys:type_name -> firekeeper.v1.Deploy
 	10, // 7: firekeeper.v1.DeployServiceListResponse.commit:type_name -> firekeeper.v1.Commit
-	21, // 8: firekeeper.v1.Commit.tried_at:type_name -> google.protobuf.Timestamp
-	21, // 9: firekeeper.v1.Commit.retry_at:type_name -> google.protobuf.Timestamp
-	19, // 10: firekeeper.v1.BuildCommitRequest.change:type_name -> firekeeper.v1.Change
-	21, // 11: firekeeper.v1.Deploy.at:type_name -> google.protobuf.Timestamp
-	0,  // 12: firekeeper.v1.Deploy.state:type_name -> firekeeper.v1.DeployState
-	21, // 13: firekeeper.v1.Deploy.ended_at:type_name -> google.protobuf.Timestamp
-	18, // 14: firekeeper.v1.Deploy.commit:type_name -> firekeeper.v1.DeployedCommit
-	1,  // 15: firekeeper.v1.DeployService.Deploy:input_type -> firekeeper.v1.DeployRequest
-	6,  // 16: firekeeper.v1.DeployService.Rollback:input_type -> firekeeper.v1.RollbackRequest
-	8,  // 17: firekeeper.v1.DeployService.List:input_type -> firekeeper.v1.DeployServiceListRequest
-	11, // 18: firekeeper.v1.DeployService.BuildCommit:input_type -> firekeeper.v1.BuildCommitRequest
-	13, // 19: firekeeper.v1.DeployService.StopDeploy:input_type -> firekeeper.v1.StopDeployRequest
-	15, // 20: firekeeper.v1.DeployService.StreamDeployLog:input_type -> firekeeper.v1.StreamDeployLogRequest
-	3,  // 21: firekeeper.v1.DeployService.Deploy:output_type -> firekeeper.v1.DeployResponse
-	7,  // 22: firekeeper.v1.DeployService.Rollback:output_type -> firekeeper.v1.RollbackResponse
-	9,  // 23: firekeeper.v1.DeployService.List:output_type -> firekeeper.v1.DeployServiceListResponse
-	12, // 24: firekeeper.v1.DeployService.BuildCommit:output_type -> firekeeper.v1.BuildCommitResponse
-	14, // 25: firekeeper.v1.DeployService.StopDeploy:output_type -> firekeeper.v1.StopDeployResponse
-	16, // 26: firekeeper.v1.DeployService.StreamDeployLog:output_type -> firekeeper.v1.StreamDeployLogResponse
-	21, // [21:27] is the sub-list for method output_type
-	15, // [15:21] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	17, // 8: firekeeper.v1.DeployServiceListResponse.pull_tests:type_name -> firekeeper.v1.Deploy
+	21, // 9: firekeeper.v1.Commit.tried_at:type_name -> google.protobuf.Timestamp
+	21, // 10: firekeeper.v1.Commit.retry_at:type_name -> google.protobuf.Timestamp
+	19, // 11: firekeeper.v1.BuildCommitRequest.change:type_name -> firekeeper.v1.Change
+	21, // 12: firekeeper.v1.Deploy.at:type_name -> google.protobuf.Timestamp
+	0,  // 13: firekeeper.v1.Deploy.state:type_name -> firekeeper.v1.DeployState
+	21, // 14: firekeeper.v1.Deploy.ended_at:type_name -> google.protobuf.Timestamp
+	18, // 15: firekeeper.v1.Deploy.commit:type_name -> firekeeper.v1.DeployedCommit
+	1,  // 16: firekeeper.v1.DeployService.Deploy:input_type -> firekeeper.v1.DeployRequest
+	6,  // 17: firekeeper.v1.DeployService.Rollback:input_type -> firekeeper.v1.RollbackRequest
+	8,  // 18: firekeeper.v1.DeployService.List:input_type -> firekeeper.v1.DeployServiceListRequest
+	11, // 19: firekeeper.v1.DeployService.BuildCommit:input_type -> firekeeper.v1.BuildCommitRequest
+	13, // 20: firekeeper.v1.DeployService.StopDeploy:input_type -> firekeeper.v1.StopDeployRequest
+	15, // 21: firekeeper.v1.DeployService.StreamDeployLog:input_type -> firekeeper.v1.StreamDeployLogRequest
+	3,  // 22: firekeeper.v1.DeployService.Deploy:output_type -> firekeeper.v1.DeployResponse
+	7,  // 23: firekeeper.v1.DeployService.Rollback:output_type -> firekeeper.v1.RollbackResponse
+	9,  // 24: firekeeper.v1.DeployService.List:output_type -> firekeeper.v1.DeployServiceListResponse
+	12, // 25: firekeeper.v1.DeployService.BuildCommit:output_type -> firekeeper.v1.BuildCommitResponse
+	14, // 26: firekeeper.v1.DeployService.StopDeploy:output_type -> firekeeper.v1.StopDeployResponse
+	16, // 27: firekeeper.v1.DeployService.StreamDeployLog:output_type -> firekeeper.v1.StreamDeployLogResponse
+	22, // [22:28] is the sub-list for method output_type
+	16, // [16:22] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_deploy_proto_init() }

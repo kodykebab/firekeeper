@@ -19,13 +19,15 @@ const version = (image: string) => image.split("@sha256:")[1]?.slice(0, 12) ?? i
 interface DeploymentsProps {
   workload: Workload;
   deploys: Deploy[];
+  pullTests: Deploy[];
+  pullRequestsProblem: string;
   commit?: Commit;
   warning: string;
   refresh: () => void;
 }
 
 /** Every build of an app with its log, and the way back to an earlier version. */
-export function Deployments({ workload, deploys, commit, warning, refresh }: DeploymentsProps) {
+export function Deployments({ workload, deploys, pullTests, pullRequestsProblem, commit, warning, refresh }: DeploymentsProps) {
   const name = `${workload.stack}/${workload.name}`;
   const building = deploys.find(({ state }) => state === DeployState.RUNNING);
   const [shownId, setShownId] = useState("");
@@ -33,7 +35,8 @@ export function Deployments({ workload, deploys, commit, warning, refresh }: Dep
   useEffect(() => {
     if (building) setShownId(building.id);
   }, [building?.id]);
-  const shown = deploys.find(({ id }) => id === shownId);
+  const shownTest = pullTests.find(({ id }) => id === shownId);
+  const shown = shownTest ?? deploys.find(({ id }) => id === shownId);
   return (
     <>
       <Section title="Source">
@@ -46,7 +49,32 @@ export function Deployments({ workload, deploys, commit, warning, refresh }: Dep
           </>
         )}
       </Section>
-      {shown && <Build key={shown.id} deploy={shown} close={() => setShownId("")} refresh={refresh} />}
+      {shown && <Build key={shown.id} deploy={shown} test={!!shownTest} close={() => setShownId("")} refresh={refresh} />}
+      {pullRequestsProblem && <Notice kind="warning" title="Cannot test pull requests" text={pullRequestsProblem} />}
+      {pullTests.length > 0 && (
+        <Section title="Pull request tests">
+          <Rows
+            label="Pull request tests"
+            rows={pullTests}
+            id={(test) => test.id}
+            empty=""
+            columns={[
+              { title: "Pull request", cell: ({ commit }) => commit && (
+                <a href={`https://github.com/${commit.repository}/pull/${commit.pullRequest}`} target="_blank" rel="noreferrer">#{commit.pullRequest}</a>
+              ) },
+              { title: "Source", cell: (test) => <DeploymentSource deploy={test} /> },
+              { title: "State", cell: (test) => {
+                if (test.state === DeployState.SUCCEEDED) return <State tone="good" text="Passed" />;
+                if (test.state === DeployState.RUNNING) return <State tone="active" text="Testing" />;
+                return <DeploymentState deploy={test} />;
+              } },
+              { title: "Action", cell: (test) => (
+                <Button size="md" kind="ghost" disabled={test === shown} onClick={() => setShownId(test.id)}>Show log</Button>
+              ) },
+            ]}
+          />
+        </Section>
+      )}
       <Section title="History">
         <Rows
           label="Deployments"
@@ -88,7 +116,7 @@ export function Deployments({ workload, deploys, commit, warning, refresh }: Dep
   );
 }
 
-function Build({ deploy, close, refresh }: { deploy: Deploy; close: () => void; refresh: () => void }) {
+function Build({ deploy, test, close, refresh }: { deploy: Deploy; test: boolean; close: () => void; refresh: () => void }) {
   const now = useNow();
   const { run, running, status } = useAction(refresh);
   const active = deploy.state === DeployState.RUNNING;
@@ -96,11 +124,11 @@ function Build({ deploy, close, refresh }: { deploy: Deploy; close: () => void; 
   const facts = [localTime(deploy.at), deploy.node && `on ${deploy.node}`, end && `${active ? "for" : "took"} ${short(end - timestampMs(deploy.at!))}`];
   return (
     <Section
-      title={active ? "Building now" : "Build log"}
+      title={test ? "Test log" : active ? "Building now" : "Build log"}
       action={
         active ? (
           <Button size="md" kind="danger--ghost" disabled={running} onClick={() => run("Stop", () => service.stopDeploy({ deployId: deploy.id }, deadline()))}>
-            Stop build
+            {test ? "Stop tests" : "Stop build"}
           </Button>
         ) : (
           <Button size="md" kind="ghost" onClick={close}>
@@ -125,7 +153,7 @@ export function DeploymentState({ deploy }: { deploy: Deploy }) {
     case DeployState.STOPPED:
       return <State tone="quiet" text="Stopped" detail={deploy.problem} />;
     case DeployState.INTERRUPTED:
-      return <State tone="unknown" text="Interrupted" detail="The caller or the controller went away." />;
+      return <State tone="unknown" text="Interrupted" detail={deploy.problem || "The caller or the controller went away."} />;
     default:
       return deploy.current ? <State tone="good" text="Current version" /> : <State tone="quiet" text="Earlier version" />;
   }

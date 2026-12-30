@@ -317,4 +317,15 @@ CREATE TABLE commit_statuses (
 	workload_id TEXT PRIMARY KEY,
 	content TEXT NOT NULL
 ) STRICT;
+`, `
+-- One result per app and open pull request. A test can never be a rollback target.
+CREATE TABLE pull_tests (
+	workload_id TEXT NOT NULL REFERENCES workloads ON DELETE CASCADE,
+	number INTEGER NOT NULL,
+	id TEXT NOT NULL UNIQUE,
+	created_at INTEGER NOT NULL,
+	content TEXT NOT NULL,
+	log BLOB NOT NULL DEFAULT x'',
+	PRIMARY KEY (workload_id, number)
+) STRICT;
 `}

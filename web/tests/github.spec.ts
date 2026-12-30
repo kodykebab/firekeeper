@@ -58,6 +58,24 @@ test("a build that runs shows its log and can be stopped", async ({ page }) => {
   expect(controller.sent("StopDeploy")).toMatchObject([{ deployId: "d-9" }]);
 });
 
+test("pull request tests have their own results and logs without a version", async ({ page }) => {
+  const commit = { repository: "mira/shop", id, title: "Try a change", pullRequest: 17 };
+  const controller = clusterIn("fresh").on(DeployService.method.list, () => ({
+    commit: { repository: "mira/shop", branch: "main", id },
+    pullTests: [{ id: "test-17", commit, state: DeployState.SUCCEEDED, at: timestampFromMs(Date.now()) }],
+  }));
+  await controller.attach(page);
+  await page.goto("/workloads/w-shop?tab=deployments");
+  await expect(page.getByRole("link", { name: "#17" })).toHaveAttribute("href", "https://github.com/mira/shop/pull/17");
+  await expect(page.getByText("Passed", { exact: true })).toBeVisible();
+  await expect(page.getByText("Earlier version")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Roll back" })).toBeHidden();
+  await page.getByRole("button", { name: "Show log" }).click();
+  await expect(page.getByRole("heading", { name: "Test log" })).toBeVisible();
+  await expect(page.getByLabel("Build log")).toContainText("error TS2304");
+  await expectUsable(page);
+});
+
 const shop = {
   hasDockerfile: true, port: 3000, memoryMib: 512, needs: [{ database: Database.POSTGRES, file: "package.json" }],
   compose: { name: "compose.yaml", content: "services: { web: { build: . } }" },

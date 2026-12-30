@@ -44,6 +44,8 @@ type commits struct {
 	previewProblems sync.Map
 	// statusProblems says for a repository why GitHub does not take a status.
 	statusProblems sync.Map
+	// pullProblems reports an unreadable list without hiding the state of the branch.
+	pullProblems sync.Map
 	// now starts a look at the repositories at once.
 	now chan struct{}
 }
@@ -90,7 +92,8 @@ func (c *Controller) checkRepositories(ctx context.Context, builds *sync.WaitGro
 	} else if account.Token == "" {
 		interval = publicInterval
 	}
-	problems := []error{c.keepPreviews(ctx, account)}
+	lists := pullLists{}
+	problems := []error{c.keepPreviews(ctx, account, lists)}
 	apps, err := c.followedApps(ctx)
 	if err != nil {
 		return interval, err
@@ -113,6 +116,16 @@ func (c *Controller) checkRepositories(ctx context.Context, builds *sync.WaitGro
 		}
 		problems = append(problems, c.followCommit(ctx, builds, account, app, found.commit, found.err))
 	}
+	for _, app := range apps {
+		repository := repositoryOf(app.intent)
+		if repository.PullRequest == 0 {
+			problems = append(problems, c.checkPullTests(ctx, builds, account, lists, app))
+		}
+	}
+	if account.Token == "" && c.configuration.GitHub.Interval == 0 {
+		// An anonymous account has 60 calls an hour. A list costs at least one more call per branch.
+		interval = max(interval, time.Duration(len(answers)+len(lists))*time.Minute)
+	}
 	return interval, errors.Join(problems...)
 }
 
@@ -130,6 +143,9 @@ func newestCommit(ctx context.Context, account github.Account, repository model.
 		return "", github.Refusal("the pull request comes from another repository")
 	case !request.IsOpen():
 		return "", nil
+	}
+	if !request.CanTest(repository.Name) {
+		return "", github.Refusal("the pull request has no valid head commit")
 	}
 	return request.Head.SHA, nil
 }
@@ -209,10 +225,16 @@ func (c *Controller) deployCommit(ctx context.Context, account github.Account, i
 		return ctx.Err() // the next look starts what is still necessary
 	}
 	_, commit.record.Stopped = errors.AsType[stoppedBuild](err)
-	if _, failed := errors.AsType[failedBuild](err); !failed && !commit.record.Stopped && !errors.Is(err, errTooLarge) && !errors.Is(err, source.ErrNoDirectory) {
+	if !commit.record.Stopped && retryBuild(err) {
 		commit.record.RetryAt = time.Now().Add(retry)
 	}
 	return c.saveFailedCommit(ctx, intent, commit.record, err)
+}
+
+// retryBuild distinguishes an interrupted transfer from a failure of the source or its tests.
+func retryBuild(err error) bool {
+	_, failed := errors.AsType[failedBuild](err)
+	return !failed && !errors.Is(err, errTooLarge) && !errors.Is(err, source.ErrNoDirectory)
 }
 
 func (c *Controller) saveFailedCommit(ctx context.Context, intent model.Intent, commit store.Commit, problem error) error {

@@ -22,7 +22,7 @@ const buildOpenTimeout = 15 * time.Second
 // build passes the source of one app to a node, and the log and the result back.
 type build struct {
 	id, nodeID, workloadID string
-	hasTests               bool
+	hasTests, testsOnly    bool
 
 	size    int                   // of the source so far
 	archive chan []byte           // closes after the last part
@@ -90,25 +90,23 @@ func (b *build) pass(part []byte) error {
 }
 
 // openBuild asks an agent to build. A workload has one build at a time, and so has a node.
-func (f *fleet) openBuild(node store.Node, workloadID string, source model.Build, tests *pb.BuildTests) (*build, error) {
+func (f *fleet) openBuild(ctx context.Context, node store.Node, workloadID string, source model.Build, tests *pb.BuildTests, testsOnly bool) (*build, error) {
 	open := &build{
-		id: rand.Text(), nodeID: node.ID, workloadID: workloadID, hasTests: tests != nil, archive: make(chan []byte), output: make(chan *pb.BuildRequest),
+		id: rand.Text(), nodeID: node.ID, workloadID: workloadID, hasTests: tests != nil, testsOnly: testsOnly, archive: make(chan []byte), output: make(chan *pb.BuildRequest),
 		failed: make(chan error, 1), taken: make(chan struct{}), ended: make(chan struct{}), log: buildLog{more: make(chan struct{})},
 	}
-	f.mutex.Lock()
-	for _, other := range f.running {
-		if other.workloadID == workloadID || other.nodeID == node.ID {
-			f.mutex.Unlock()
-			return nil, errBusy
-		}
+	if err := f.reserveBuild(ctx, open); err != nil {
+		return nil, err
 	}
-	f.running[open.id] = open
-	f.mutex.Unlock()
-	request := &pb.OpenBuild{
-		BuildId: open.id, WorkloadId: workloadID, Dockerfile: source.Dockerfile, Buildpacks: source.Buildpacks, Environment: source.Environment, Limits: wire.FromBuildLimits(node.BuildLimits),
-		Tests: tests,
+	request := &pb.OpenBuild{BuildId: open.id, WorkloadId: workloadID, Limits: wire.FromBuildLimits(node.BuildLimits), Tests: tests}
+	message := &pb.SessionResponse{}
+	if testsOnly {
+		message.Message = &pb.SessionResponse_OpenTests{OpenTests: request}
+	} else {
+		request.Dockerfile, request.Buildpacks, request.Environment = source.Dockerfile, source.Buildpacks, source.Environment
+		message.Message = &pb.SessionResponse_OpenBuild{OpenBuild: request}
 	}
-	err := f.send(node.ID, &pb.SessionResponse{Message: &pb.SessionResponse_OpenBuild{OpenBuild: request}})
+	err := f.send(node.ID, message)
 	if err != nil {
 		f.closeBuild(open)
 		return nil, err
@@ -121,6 +119,37 @@ func (f *fleet) openBuild(node store.Node, workloadID string, source model.Build
 		}
 	})
 	return open, nil
+}
+
+// reserveBuild lets a deploy interrupt a test and waits for the controller to release its slot.
+func (f *fleet) reserveBuild(ctx context.Context, open *build) error {
+	ctx, cancel := context.WithTimeout(ctx, buildOpenTimeout)
+	defer cancel()
+	for {
+		f.mutex.Lock()
+		var conflict *build
+		for _, other := range f.running {
+			if other.workloadID == open.workloadID || other.nodeID == open.nodeID {
+				if open.testsOnly || !other.testsOnly {
+					f.mutex.Unlock()
+					return errBusy
+				}
+				conflict = other
+			}
+		}
+		if conflict == nil {
+			f.running[open.id] = open
+			f.mutex.Unlock()
+			return nil
+		}
+		f.mutex.Unlock()
+		conflict.fail(errBusy)
+		select {
+		case <-conflict.ended:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 }
 
 func (f *fleet) closeBuild(ended *build) {
@@ -220,7 +249,7 @@ func (s agentService) Build(ctx context.Context, stream *connect.BidiStream[pb.B
 		case <-ctx.Done():
 			return ctx.Err()
 		}
-		if message.GetImage() != "" || message.GetError() != "" {
+		if message.GetImage() != "" || message.GetError() != "" || open.testsOnly && message.GetTested() {
 			return nil
 		}
 	}
