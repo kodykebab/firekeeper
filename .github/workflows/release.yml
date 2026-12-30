@@ -1,13 +1,88 @@
 name: release
+# A push to main keeps the release request up to date. The merge of this request releases the version that it names.
+# A run by hand makes a test version.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: release
 jobs:
-  release:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: find the version to release
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          NUMBER: ${{ github.run_number }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            version=$(sh packaging/release/changes.sh version)
+            test -n "$version" || { echo "nothing changed since the last release"; exit 1; }
+            version="$version-test.$NUMBER"
+          else
+            version=$(sed -n 's/^## //p' CHANGELOG.md | head -n 1)
+            if git rev-parse --quiet --verify "refs/tags/$version" >/dev/null; then version=; fi
+          fi
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+
+  request:
+    needs: plan
+    if: github.event_name == 'push' && needs.plan.outputs.version == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: write the next version into the release request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sh packaging/release/changes.sh version)
+          test -n "$version" || exit 0
+          notes=$(sh packaging/release/changes.sh notes)
+          {
+            sed '/^## /,$d' CHANGELOG.md
+            printf '## %s\n\n%s\n\n' "$version" "$notes"
+            sed -n '/^## /,$p' CHANGELOG.md
+          } >"$RUNNER_TEMP/changelog"
+          mv "$RUNNER_TEMP/changelog" CHANGELOG.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch --create release/next
+          git commit --message "chore(release): $version" CHANGELOG.md
+          git push --force origin release/next
+          body="merge this to publish $version. each change on main updates this request."
+          if [ "$(gh pr list --head release/next --json number --jq length)" = 0 ]; then
+            gh pr create --base main --head release/next --title "chore(release): $version" --body "$body"
+          else
+            gh pr edit release/next --title "chore(release): $version" --body "$body"
+          fi
+          # GitHub starts no checks for a push of a workflow.
+          gh workflow run ci.yml --ref release/next
+
+  publish:
+    needs: plan
+    if: needs.plan.outputs.version != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # Only main can use this environment, and only this environment has the release key.
+    environment: release
     permissions:
       contents: write
       packages: write
@@ -42,6 +117,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           RELEASE_KEY: ${{ secrets.RELEASE_KEY }}
+          VERSION: ${{ needs.plan.outputs.version }}
         run: |
           umask 077
           export FIREKEEPER_RELEASE_KEY="$RUNNER_TEMP/release.key"
@@ -50,4 +126,15 @@ jobs:
           unset RELEASE_KEY
           # An fk refuses each release of another key.
           openssl pkey -in "$FIREKEEPER_RELEASE_KEY" -pubout | diff - cmd/firekeeper/release.pub
-          goreleaser release --clean --skip=before
+          case $VERSION in
+          *-test.*) sh packaging/release/changes.sh notes ;;
+          *) awk -v title="## $VERSION" '/^## / { inside = $0 == title; next } inside' CHANGELOG.md ;;
+          esac >"$RUNNER_TEMP/notes"
+          # This tag stays here. GitHub creates the public one together with the release.
+          git tag "$VERSION"
+          goreleaser release --clean --skip=before --release-notes="$RUNNER_TEMP/notes"
+      - name: publish the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: gh release edit "$VERSION" --draft=false
