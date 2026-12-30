@@ -68,7 +68,7 @@ func (c *recoverable) restore(path string) (oldConfiguration controller.Configur
 		c.Fatal(err)
 	}
 	defer file.Close()
-	c.configuration = controller.Configuration{Directory: filepath.Join(c.TempDir(), "restored"), Listen: []string{freeAddress(c.T)}}
+	c.configuration = controller.Configuration{Directory: filepath.Join(c.TempDir(), "restored"), Listen: []string{c.reserveAddress()}}
 	key := newKey(c.T) // the only admin device is lost too
 	restored, err := controller.Restore(c.configuration.Directory, file, c.recovery, controller.Device{Name: "new", Key: key.Public(), Controller: c.controllerKey})
 	if err != nil {

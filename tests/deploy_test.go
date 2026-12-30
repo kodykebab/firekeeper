@@ -250,7 +250,7 @@ func TestDeployInterrupted(t *testing.T) {
 func TestImagesOfAnotherNode(t *testing.T) {
 	c := newCluster(t)
 	c.addNode("arch", keepsImages(t.TempDir()))
-	loopback := runtime.Registry{Address: freeAddress(t), Password: "only for the runtime"}
+	loopback := runtime.Registry{Address: c.reserveAddress(), Password: "only for the runtime"}
 	c.addNode("pi", func(options *agent.Options) { options.Registry = loopback })
 	call := func(method, path, password, body string) (int, string) {
 		request, err := http.NewRequest(method, "http://"+loopback.Address+path, strings.NewReader(body))

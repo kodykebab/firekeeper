@@ -227,7 +227,7 @@ func TestCloudflare(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(directory) })
-	home, socket, tokenFile := freeAddress(t), filepath.Join(directory, "public.sock"), ""
+	home, socket, tokenFile := c.reserveAddress(), filepath.Join(directory, "public.sock"), ""
 	arch, _ := c.addNode("arch", runsRouter(home), func(options *agent.Options) {
 		options.PublicSocket = socket
 		tokenFile = filepath.Join(options.Directory, "tunnel-token")

@@ -32,7 +32,7 @@ func tailnetAddresses(t *testing.T, directory string) []string {
 func (c *cluster) leaveHome() {
 	c.Helper()
 	c.stop()
-	c.configuration.Listen = []string{freeAddress(c.T)}
+	c.configuration.Listen = []string{c.reserveAddress()}
 	c.startController()
 	c.admin = c.device(c.admin.key)
 }

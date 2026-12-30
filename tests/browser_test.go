@@ -43,7 +43,7 @@ type fakeTailnet struct {
 
 func (f *fakeTailnet) Run(ctx context.Context, browser, api http.Handler, apiSecurity *tls.Config) {
 	apiServer := transport.NewServer(api, apiSecurity)
-	listener, err := net.Listen("tcp", f.api)
+	listener, err := transport.Listen(ctx, f.api)
 	if err != nil {
 		panic(err)
 	}

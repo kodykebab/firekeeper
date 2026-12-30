@@ -141,7 +141,7 @@ func TestCommitStatuses(t *testing.T) {
 
 func TestCommitStatusOfAPreview(t *testing.T) {
 	c, hub, _ := newGitHub(t)
-	c.addNode("edge", runsRouter(freeAddress(t)))
+	c.addNode("edge", runsRouter(c.reserveAddress()))
 	c.waitForNode("edge", pb.Connectivity_CONNECTIVITY_ONLINE)
 	c.connectGitHub()
 	if err := c.setCommitStatuses(true); err != nil {

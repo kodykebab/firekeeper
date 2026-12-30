@@ -32,6 +32,20 @@ var (
 	tailnetAddressesV6 = netip.MustParsePrefix("fd7a:115c:a1e0::/48")
 )
 
+type listenerKey string
+
+// WithListener reserves a bound socket for one Listen and returns a function to release it if unused.
+func WithListener(ctx context.Context, listener *net.TCPListener) (context.Context, func()) {
+	ready := make(chan net.Listener, 1)
+	ready <- listener
+	close(ready)
+	return context.WithValue(ctx, listenerKey(listener.Addr().String()), ready), func() {
+		if unused := <-ready; unused != nil {
+			unused.Close()
+		}
+	}
+}
+
 // Listen opens a TCP listener on a private address.
 func Listen(ctx context.Context, address string) (net.Listener, error) {
 	parsed, err := netip.ParseAddrPort(address)
@@ -40,6 +54,11 @@ func Listen(ctx context.Context, address string) (net.Listener, error) {
 	}
 	if !Private(parsed.Addr()) {
 		return nil, fmt.Errorf("%w: %s", ErrPublicAddress, address)
+	}
+	if ready, ok := ctx.Value(listenerKey(address)).(chan net.Listener); ok {
+		if listener := <-ready; listener != nil {
+			return listener, nil
+		}
 	}
 	var configuration net.ListenConfig
 	return configuration.Listen(ctx, "tcp", address)
