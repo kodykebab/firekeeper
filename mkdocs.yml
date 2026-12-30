@@ -73,5 +73,7 @@ nav:
   - Reference:
       - Manifest: guide/manifest.md
       - CLI and dashboard: guide/command-line.md
+      - Private read API: guide/api.md
+      - API field reference: guide/api-reference.md
       - Security and roles: guide/security.md
       - Releases: releasing.md
