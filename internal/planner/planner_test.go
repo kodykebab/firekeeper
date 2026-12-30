@@ -131,6 +131,7 @@ func TestRestTable(t *testing.T) {
 func TestFreezeTable(t *testing.T) {
 	const running, stopped, removed = model.DesiredRunning, model.DesiredStopped, model.DesiredRemoved
 	awake, paused := container("c2", 2, model.ObservedRunning), container("c2", 2, model.ObservedPaused)
+	old := container("c1", 1, model.ObservedPaused)
 	check(t, []expectation{
 		{"idle", with(input(running, awake), idleFor(10*time.Minute)), ActionFreeze, "c2", ""},
 		{"not idle yet", with(input(running, awake), idleFor(9*time.Minute)), ActionNone, "", ""},
@@ -148,11 +149,20 @@ func TestFreezeTable(t *testing.T) {
 		{"end of a backup after many failures", with(input(running, paused), frozen, func(in *Input) {
 			in.Record.FrozenForBackup, in.Record.Attempts = true, MaximumAttempts
 		}), ActionThaw, "c2", ""},
+		{"end of a backup after many failures, new version", with(input(running, old), backedUp, withVolume, func(in *Input) { in.Record.Attempts = MaximumAttempts }), ActionThaw, "c1", ""},
+		{"end of a backup, new image not pulled", with(input(running, old), backedUp, withVolume, func(in *Input) { in.ImageReady = false }), ActionThaw, "c1", ""},
+		{"end of a backup, volume missing", with(input(running, old), backedUp, withVolume, func(in *Input) { in.VolumeProblem = "gone" }), ActionThaw, "c1", ""},
+		{"forced stop at the end of a backup", with(input(stopped, paused), backedUp, func(in *Input) { in.Intent.ForceStop = true }), ActionKill, "c2", ""},
 		{"stop while asleep", with(input(stopped, paused), frozen), ActionThaw, "c2", ""},
 		{"remove while asleep", with(input(removed, paused), frozen), ActionThaw, "c2", ""},
 		{"older one asleep", with(input(running, container("c1", 1, model.ObservedPaused)), frozen), ActionThaw, "c1", ""},
 		{"older one asleep, image not pulled", with(input(running, container("c1", 1, model.ObservedPaused)), frozen, func(in *Input) { in.ImageReady = false }), ActionPull, "", ""},
 	})
+}
+
+func backedUp(in *Input) {
+	frozen(in)
+	in.Record.FrozenForBackup = true
 }
 
 func withVolume(in *Input) { in.Intent.Volumes = []model.Volume{{Name: "data"}} }

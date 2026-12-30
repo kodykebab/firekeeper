@@ -202,8 +202,6 @@ func (in Input) current() *model.Instance {
 func (in Input) sleep(current model.Instance) Decision {
 	rest := !in.InUse && !in.DependentUp && in.RestDue()
 	switch {
-	case in.Record.FrozenForBackup:
-		return in.attempt(ActionThaw, current.RuntimeID)
 	case !in.InUse && !rest:
 		return Decision{Action: ActionNone, Converged: true}
 	case in.DependencyAsleep:

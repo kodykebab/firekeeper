@@ -113,8 +113,9 @@ type Input struct {
 func Decide(in Input) Decision {
 	decision := decide(in)
 	// A frozen container cannot react to the stop signal of the host, and the host would kill it. The end of a
-	// backup must not wait for the end of a hold.
-	mustThaw := in.Hold == model.ReasonHostStopping || in.Hold != model.ReasonNone && in.Record.FrozenForBackup && !in.Still
+	// backup must not wait for the end of a hold or for a new version. A forced stop needs no thaw.
+	endsBackup := in.Record.FrozenForBackup && !in.Still && (in.Hold != model.ReasonNone || !in.Intent.ForceStop)
+	mustThaw := in.Hold == model.ReasonHostStopping || endsBackup
 	if mustThaw && in.Fresh && in.Record.Operation == nil {
 		for _, instance := range in.Instances {
 			if in.Record.froze(instance) {
