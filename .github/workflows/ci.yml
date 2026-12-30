@@ -1,10 +1,8 @@
 name: ci
 on:
-  push:
-    branches: ["**"]
-    paths-ignore: ["docs/**", "*.md"]
   pull_request:
-    paths-ignore: ["docs/**", "*.md"]
+  # The release workflow and people can start the checks of a branch.
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -13,7 +11,34 @@ concurrency:
 env:
   GOFLAGS: -tags=ts_omit_peerapiserver,ts_omit_portmapper,ts_omit_logtail
 jobs:
+  # A change of documents needs only the job "guide". The other jobs decide this themselves, because main waits for the job "checks" of every request.
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: files
+        run: |
+          if git diff --quiet origin/main...HEAD -- . ':!docs' ':!*.md'; then code=false; else code=true; fi
+          echo "code=$code" >>"$GITHUB_OUTPUT"
+  guide:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: check the commands in the guide
+        run: go test ./cmd/firekeeper -run Guide
   test:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -28,6 +53,8 @@ jobs:
       - run: go test -race ./cmd/... ./internal/...
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
   end-to-end:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -50,6 +77,8 @@ jobs:
           test -s part.txt
           ./end-to-end.test -test.v -test.timeout 15m -test.run "^($(paste -sd'|' part.txt))\$"
   build:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -67,6 +96,8 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: GOOS="${TARGET%/*}" GOARCH="${TARGET#*/}" go build ./...
   web:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -83,6 +114,8 @@ jobs:
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm test
   packages:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -114,6 +147,8 @@ jobs:
           args: release --snapshot --clean --skip=sign,docker,before
       - run: sh packaging/test/upgrade.sh ${{ matrix.distribution }} .tmp/old .tmp/release
   generated:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -131,3 +166,12 @@ jobs:
       - run: go tool -modfile=tools/go.mod buf generate
       - name: check for drift
         run: git add -A && git diff --cached --exit-code
+  checks:
+    needs: [scope, guide, test, end-to-end, build, web, packages, generated]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test "$FAILED" = false
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}

@@ -102,5 +102,9 @@ signs:
     signature: "${artifact}.sig"
     args: [pkeyutl, -sign, -rawin, -inkey, "{{ .Env.FIREKEEPER_RELEASE_KEY }}", -in, "${artifact}", -out, "${signature}"]
 
+# The workflow publishes the draft when every file is there. A second run replaces a draft that is not complete.
 release:
   draft: true
+  replace_existing_draft: true
+  prerelease: auto
+  target_commitish: "{{ .FullCommit }}"
