@@ -100,6 +100,13 @@ func (c *Controller) sendCommitStatus(ctx context.Context, account github.Accoun
 				status.TargetURL = change.address
 			}
 		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		// Finish the in-flight POST and its local receipt during an orderly shutdown.
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+		defer cancel()
 		err := account.SetStatus(ctx, change.Repository, change.Commit, status)
 		if errors.Is(err, github.ErrStatus) {
 			c.log.Warn("a commit keeps its old status", "repository", change.Repository, "commit", change.Commit, "error", err)
@@ -280,6 +287,15 @@ func (c *Controller) wantedStatus(tx *store.Tx, workload store.Workload, commit 
 			wanted.address = view.GetUrl()
 		}
 	case pb.DeployState_DEPLOY_STATE_FAILED:
+		if c.buildingCommit(intent.WorkloadID) {
+			// The build has ended but its GitHub result has not been saved yet.
+			wanted.State, wanted.Description = statusPending, "Firekeeper builds this commit"
+			break
+		}
+		if commit.ID == wanted.Commit && commit.WaitingFor != "" && commit.Source == sourceOf(intent) {
+			wanted.State, wanted.Description = statusPending, "Waiting for GitHub checks"
+			break
+		}
 		if deploy.BeforeDeploy != "" {
 			wanted.State, wanted.Description = statusFailure, "Deployment failed after the build"
 			break

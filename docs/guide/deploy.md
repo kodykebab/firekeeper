@@ -278,7 +278,7 @@ GitHub can show the result of each deploy next to its commit, and in the checks 
 
 | Mark | Meaning |
 | --- | --- |
-| Yellow | Firekeeper builds the commit, or the new version starts. It also stays yellow while the node is offline or the app is stopped. |
+| Yellow | Firekeeper builds the commit, waits for a rerun of a required check, or starts the new version. It also stays yellow while the node is offline or the app is stopped. |
 | Green | The new version runs, and its health check passes. |
 | Red | The build failed or was stopped, the new version does not run, or another version replaced it before it ran. |
 

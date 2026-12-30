@@ -43,6 +43,7 @@ type fakeGitHub struct {
 	downloads int
 	// statuses holds every status that arrived. readOnly refuses them.
 	statuses []status
+	onStatus func(status)
 	readOnly bool
 	isPublic bool
 	checks   http.HandlerFunc
@@ -115,6 +116,9 @@ func (g *fakeGitHub) ServeHTTP(writer http.ResponseWriter, request *http.Request
 			return
 		}
 		g.statuses = append(g.statuses, one)
+		if g.onStatus != nil {
+			g.onStatus(one)
+		}
 		writer.WriteHeader(http.StatusCreated)
 	case request.Method != http.MethodGet:
 		writer.WriteHeader(http.StatusMethodNotAllowed)
