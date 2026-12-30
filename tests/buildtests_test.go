@@ -1,12 +1,15 @@
 package tests
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
 
+	"github.com/kodykebab/firekeeper/internal/agent"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	"github.com/kodykebab/firekeeper/internal/runtime/fake"
 )
@@ -87,6 +90,63 @@ func TestBuildTests(t *testing.T) {
 	})
 	if violations := containers.Violations(); len(violations) > 0 {
 		t.Errorf("broken rules: %q", violations)
+	}
+}
+
+// TestTestDatabases gives each run new passwords, and only the variables that lead to its databases.
+func TestTestDatabases(t *testing.T) {
+	c := newCluster(t)
+	directory := t.TempDir()
+	containers, _ := c.addNode("arch", func(options *agent.Options) {
+		keepsImages(directory)(options)
+		options.VolumeDirectory = directory
+		options.Filesystem = func(string) (string, error) { return testFilesystem, nil }
+	})
+	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+	for name, value := range map[string]string{"shop-postgres-password": "real-password", "api-key": "real-key"} {
+		if _, err := c.admin.secrets().Set(t.Context(), connect.NewRequest(&pb.SetRequest{Change: change(), Name: name, Value: []byte(value)})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	withDatabases := func(databases string) string {
+		text := strings.Replace(testedManifest("npm test"), "env: { CI: true }", "env: { CI: true }, databases: ["+databases+"]", 1)
+		return strings.Replace(text, "container: {", "container: { env: { API_KEY: { secret: api-key } },", 1)
+	}
+	if _, _, err := c.applyWith(c.admin, withDatabases("postgres, redis"), newDatabase("shop", "web", pb.Database_DATABASE_POSTGRES), newDatabase("shop", "web", pb.Database_DATABASE_REDIS)); err != nil {
+		t.Fatal(err)
+	}
+	workloads := c.stack("shop").GetWorkloads()
+	id := workloads[slices.IndexFunc(workloads, func(workload *pb.Workload) bool { return workload.GetName() == "web" })].GetId()
+	seen := map[string]bool{"real-password": true}
+	for _, source := range []string{"source |one", "source |two"} {
+		_, log, err := c.deploy(t.Context(), c.admin, id, "", source)
+		if err != nil {
+			t.Fatalf("%v: %s", err, log)
+		}
+		if strings.Contains(log, "real-") || strings.Contains(log, "API_KEY") || !strings.Contains(log, "Starting an empty copy of postgres\n") {
+			t.Errorf("the tests know %q", log)
+		}
+		started := containers.TakeTestDatabases()
+		if len(started) != 2 {
+			t.Fatalf("the databases are %v", started)
+		}
+		for _, database := range started {
+			address, password := "DATABASE_URL:postgresql://app:%s@postgres:5432/app?sslmode=disable", database.Environment["POSTGRES_PASSWORD"]
+			if database.Intent.Name == "redis" {
+				address, password = "REDIS_URL:redis://default:%s@redis:6379/0", database.Environment["REDIS_PASSWORD"]
+			}
+			if password == "" || seen[password] || !strings.Contains(log, fmt.Sprintf(address, password)) {
+				t.Errorf("%s has the password %q, and the tests know %q", database.Intent.Name, password, log)
+			}
+			seen[password] = true
+		}
+	}
+	if copies := containers.Copies(); len(copies) > 0 {
+		t.Errorf("the tests left %v", copies)
+	}
+	for _, database := range []string{"mysql", "web"} {
+		_, err := c.apply(c.admin, withDatabases(database))
+		wantCode(t, "tests with the database "+database, err, connect.CodeInvalidArgument)
 	}
 }
 

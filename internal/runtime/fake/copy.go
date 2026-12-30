@@ -59,3 +59,31 @@ func (c *Containers) RemoveCopies(context.Context) error {
 	clear(c.copies)
 	return nil
 }
+
+// StartTestDatabase implements runtime.Containers.
+func (c *Containers) StartTestDatabase(ctx context.Context, request runtime.CreateRequest) (string, error) {
+	id, err := c.StartCopy(ctx, request)
+	if err == nil {
+		c.mutex.Lock()
+		defer c.mutex.Unlock()
+		c.testDatabases = append(c.testDatabases, request)
+	}
+	return id, err
+}
+
+func (c *Containers) removeTestDatabases() {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	for _, database := range c.testDatabases {
+		delete(c.copies, database.Intent.WorkloadID)
+	}
+}
+
+// TakeTestDatabases returns the databases that started for tests since the last call.
+func (c *Containers) TakeTestDatabases() []runtime.CreateRequest {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+	taken := c.testDatabases
+	c.testDatabases = nil
+	return taken
+}

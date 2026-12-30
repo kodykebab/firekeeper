@@ -122,6 +122,8 @@ type Tests struct {
 	Image       string            `json:"image"`
 	Commands    []string          `json:"commands"`
 	Environment map[string]string `json:"environment,omitempty"`
+	// Databases are workloads of the same stack. Each run gets an empty copy of them.
+	Databases []string `json:"databases,omitempty"`
 }
 
 // Repository is the source of an app on GitHub.

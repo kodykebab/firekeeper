@@ -50,3 +50,31 @@ func TestTryCopies(t *testing.T) {
 		n.checkRules()
 	})
 }
+
+func TestStartTestDatabases(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := newNode(t)
+		defer n.stop()
+		database := func(name string) model.Intent {
+			return model.Intent{WorkloadID: name, Stack: "elsewhere", Name: name, Desired: model.DesiredRunning, Container: &model.Container{
+				Image: "docker.io/library/" + name, Environment: map[string]model.Value{"PASSWORD": {Secret: "password"}},
+			}}
+		}
+		synctest.Wait() // for the start of the engine
+		secrets := map[string]model.Secret{"password": {Name: "password", Value: []byte("new")}}
+		if err := n.engine.StartTestDatabases(t.Context(), []model.Intent{database("one"), database("two")}, secrets); err != nil {
+			t.Fatal(err)
+		}
+		started := n.runtime.TakeTestDatabases()
+		if len(started) != 2 || started[0].Environment["PASSWORD"] != "new" {
+			t.Errorf("the databases are %v", started)
+		}
+		n.runtime.BreakCopies("three", copyRestarts+1)
+		if err := n.engine.StartTestDatabases(t.Context(), []model.Intent{database("three")}, secrets); err == nil || !strings.Contains(err.Error(), "three: it ended with status 1") {
+			t.Errorf("a database that never works: %v", err)
+		}
+		if err := n.engine.StartTestDatabases(t.Context(), []model.Intent{database("four")}, nil); err == nil || !strings.Contains(err.Error(), "the secret password does not exist") {
+			t.Errorf("a database without its secret: %v", err)
+		}
+	})
+}

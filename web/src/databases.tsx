@@ -8,8 +8,8 @@ import { useLive } from "./live";
 import { Confirm } from "./parts";
 
 const kinds = [
-  { database: Database.POSTGRES, title: "PostgreSQL", variable: "DATABASE_URL", about: "For the data of the app" },
-  { database: Database.REDIS, title: "Redis (Valkey)", variable: "REDIS_URL", about: "For a cache or a queue" },
+  { database: Database.POSTGRES, name: "postgres", title: "PostgreSQL", variable: "DATABASE_URL", about: "For the data of the app" },
+  { database: Database.REDIS, name: "redis", title: "Redis (Valkey)", variable: "REDIS_URL", about: "For a cache or a queue" },
 ];
 
 /** An undefined target means that nobody chose yet, so the first one counts. */
@@ -26,6 +26,9 @@ export function useTargets(): string[] | undefined {
 
 export const databasesFor = ({ databases, target }: DatabaseChoice, targets: string[], stack: string, workload: string) =>
   databases.map((database) => ({ stack, workload, database, backupTarget: target ?? targets[0] ?? "" }));
+
+/** The names of the workloads that run the databases. */
+export const databaseNames = (databases: Database[]) => kinds.filter(({ database }) => databases.includes(database)).map(({ name }) => name);
 
 interface FieldsProps {
   choice: DatabaseChoice;

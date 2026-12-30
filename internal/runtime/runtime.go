@@ -50,6 +50,8 @@ type Containers interface {
 	Exec(ctx context.Context, id string, request ExecRequest) (exitCode int, err error)
 	// Test runs commands next to the source of an app, until one fails. It must not run during a build.
 	Test(ctx context.Context, request TestRequest) error
+	// StartTestDatabase creates and starts a container with empty volumes that only the tests reach. Test removes it.
+	StartTestDatabase(ctx context.Context, request CreateRequest) (id string, err error)
 	// Build makes an image from a tar archive, saves it in the registry and returns its digest.
 	Build(ctx context.Context, request BuildRequest) (digest string, err error)
 	// RemoveHelpers ends and deletes the helpers of an agent that died.
@@ -135,6 +137,8 @@ type BuildRequest struct {
 
 // TestRequest is the commands that must succeed before a build.
 type TestRequest struct {
+	// Prepare starts the databases of the tests. Nil means that they need none.
+	Prepare     func(ctx context.Context) error
 	Image       string
 	Commands    []string
 	Environment map[string]string

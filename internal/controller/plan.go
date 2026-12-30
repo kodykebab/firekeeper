@@ -161,6 +161,11 @@ func (c *Controller) planOn(ctx context.Context, tx *store.Tx, wanted manifest.S
 				}
 			}
 			if tests := container.Build.Tests; tests != nil {
+				for _, name := range tests.Databases {
+					if _, err := testDatabase(wanted.Name, wanted.Workloads, workloads, name); err != nil {
+						return stackPlan{}, err
+					}
+				}
 				for _, name := range slices.Sorted(maps.Keys(tests.Environment)) {
 					if compose.IsSecret(name, tests.Environment[name]) {
 						plan.warnings = append(plan.warnings, name+" in the tests of "+workload.Intent.Name+" looks like a secret. Everybody who sees the stack can read it")

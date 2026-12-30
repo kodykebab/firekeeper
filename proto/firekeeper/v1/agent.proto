@@ -379,7 +379,12 @@ message OpenBuild {
 message BuildTests {
   string image = 1;
   repeated string commands = 2;
-  map<string, string> environment = 3;
+  // It can hold the addresses of the databases.
+  map<string, string> environment = 3 [debug_redact = true];
+  // The node runs an empty copy of each one next to the tests.
+  repeated WorkloadIntent databases = 4;
+  // What the databases need. The values are only for this run.
+  repeated SecretValue secrets = 5;
 }
 
 message BuildRequest {

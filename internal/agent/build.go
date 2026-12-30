@@ -89,7 +89,8 @@ func (s *session) testAndBuild(ctx context.Context, request *pb.OpenBuild, build
 		}
 		defer saved.Close()
 		err = s.containers.Test(ctx, runtime.TestRequest{
-			Image: tests.GetImage(), Commands: tests.GetCommands(), Environment: tests.GetEnvironment(),
+			Prepare: func(ctx context.Context) error { return s.startDatabases(ctx, tests, build.Log) },
+			Image:   tests.GetImage(), Commands: tests.GetCommands(), Environment: tests.GetEnvironment(),
 			// The client of the runtime closes a file that it gets.
 			Archive: io.NewSectionReader(saved, 0, size), Log: build.Log, MemoryBytes: build.MemoryBytes,
 		})
@@ -99,6 +100,27 @@ func (s *session) testAndBuild(ctx context.Context, request *pb.OpenBuild, build
 		build.Archive = io.NewSectionReader(saved, 0, size)
 	}
 	return s.containers.Build(ctx, build)
+}
+
+func (s *session) startDatabases(ctx context.Context, tests *pb.BuildTests, log io.Writer) error {
+	needed := wire.ToNodeIntent(&pb.NodeIntent{Workloads: tests.GetDatabases(), Secrets: tests.GetSecrets()})
+	secrets := map[string]model.Secret{}
+	for _, secret := range needed.Secrets {
+		secrets[secret.Name] = secret
+	}
+	var databases []model.Intent
+	for _, encoded := range needed.Workloads {
+		database, err := encoded.Decode()
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(log, "Starting an empty copy of", database.Name)
+		databases = append(databases, database)
+	}
+	if err := s.engine.StartTestDatabases(ctx, databases, secrets); err != nil {
+		return fmt.Errorf("start the databases of the tests: %w", err)
+	}
+	return nil
 }
 
 // saveArchive returns a file without a name, so nothing is left when the agent dies.

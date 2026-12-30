@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/moby/moby/client"
 
+	"github.com/kodykebab/firekeeper/internal/model"
 	"github.com/kodykebab/firekeeper/internal/runtime"
 	"github.com/kodykebab/firekeeper/internal/transport"
 )
@@ -94,6 +96,64 @@ func TestTests(t *testing.T) {
 	start := time.Now()
 	if _, err := run(ctx, "sleep 60"); err == nil || time.Since(start) > 20*time.Second {
 		t.Errorf("tests without an end: %v after %s", err, time.Since(start))
+	}
+}
+
+// TestTestDatabase reaches a second container by its name. Neither of them reaches a private address.
+func TestTestDatabase(t *testing.T) {
+	t.Parallel()
+	driver := newDriver(t)
+	address, err := transport.LANAddress()
+	if err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("tcp", net.JoinHostPort(address, "0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	_, port, _ := net.SplitHostPort(listener.Addr().String())
+	digest, err := driver.Pull(t.Context(), image)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serve := "cat /secret > /data/index.html; echo $PASSWORD >> /data/index.html; nc -w 3 -z " + address + " " + port + " && echo reached >> /data/index.html; exec httpd -f -p 80 -h /data"
+	database := runtime.CreateRequest{
+		Intent: model.Intent{Stack: "shop", Name: "store", Volumes: []model.Volume{{Name: "data", Directory: "/does/not/exist"}}, Container: &model.Container{
+			Command: []string{"sh", "-c", serve}, MemoryBytes: 32 << 20, Init: true, Ports: []model.Port{{Host: 80, Container: 80, Protocol: "tcp"}},
+			Mounts: []model.Mount{{Volume: "data", Path: "/data"}, {Secret: "key", Path: "/secret"}},
+		}},
+		Image: digest, Environment: map[string]string{"PASSWORD": "new"}, SecretFiles: map[string][]byte{"/secret": []byte("from a file\n")},
+	}
+	var log strings.Builder
+	err = driver.Test(t.Context(), runtime.TestRequest{
+		Prepare: func(ctx context.Context) error {
+			id, err := driver.StartTestDatabase(ctx, database)
+			if err != nil {
+				return err
+			}
+			if err := driver.CleanSecrets(ctx); err != nil {
+				return err
+			}
+			for range 50 {
+				connection, err := driver.Dial(ctx, id, 80)
+				if err == nil {
+					return connection.Close()
+				}
+				time.Sleep(200 * time.Millisecond)
+			}
+			return errors.New("the database does not answer")
+		},
+		Image: image, Commands: []string{"wget -q -O - http://store/"}, Archive: sourceArchive(t), MemoryBytes: 64 << 20, Log: &log,
+	})
+	if err != nil || !strings.HasSuffix(log.String(), "http://store/\nfrom a file\nnew\n") {
+		t.Errorf("%v, %q", err, log.String())
+	}
+	if left := testLeftovers(t, driver); len(left) > 0 {
+		t.Errorf("left: %q", left)
+	}
+	if files, err := os.ReadDir(driver.secretDirectory); len(files) > 0 {
+		t.Errorf("the secret files %v are left: %v", files, err)
 	}
 }
 

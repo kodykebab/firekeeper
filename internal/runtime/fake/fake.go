@@ -34,7 +34,9 @@ type Containers struct {
 	// copies holds the volumes of each copy by its workload.
 	copies       map[string][]model.Volume
 	brokenCopies map[string]int // starts that fail
-	links        []runtime.Link
+	// testDatabases are the copies that started for tests since TakeTestDatabases.
+	testDatabases []runtime.CreateRequest
+	links         []runtime.Link
 	// runtimeVolumes holds the directories of the volumes that another tool created, by name.
 	runtimeVolumes map[string]string
 	settings       map[string]model.ContainerSettings
@@ -283,6 +285,12 @@ func (c *Containers) Test(ctx context.Context, request runtime.TestRequest) erro
 		return err
 	}
 	fmt.Fprintf(request.Log, "testing %d bytes in %s with %v and %d MiB\n", len(content), request.Image, request.Environment, request.MemoryBytes>>20)
+	if request.Prepare != nil {
+		defer c.removeTestDatabases()
+		if err := request.Prepare(ctx); err != nil {
+			return err
+		}
+	}
 	return c.call(ctx, "test", "", func() error {
 		for _, command := range request.Commands {
 			fmt.Fprintln(request.Log, "$", command)
@@ -332,11 +340,15 @@ func (c *Containers) Dial(ctx context.Context, id string, _ uint16) (net.Conn, e
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 	if workload, isCopy := strings.CutPrefix(id, copyPrefix); isCopy {
-		if _, exists := c.copies[workload]; !exists || c.brokenCopies[workload] > 0 || c.services[workload] == nil {
+		service := c.services[workload]
+		if service == nil && slices.ContainsFunc(c.testDatabases, func(database runtime.CreateRequest) bool { return database.Intent.WorkloadID == workload }) {
+			service = func(connection net.Conn) { connection.Close() }
+		}
+		if _, exists := c.copies[workload]; !exists || c.brokenCopies[workload] > 0 || service == nil {
 			return nil, errors.New("connection refused")
 		}
 		client, server := net.Pipe()
-		go c.services[workload](server)
+		go service(server)
 		return client, nil
 	}
 	target := c.instances[id]

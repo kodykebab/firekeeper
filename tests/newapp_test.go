@@ -290,7 +290,7 @@ func TestNewAppCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, part := range []string{"tcp: 3000", "image: docker.io/library/node:26", "- npm test -- a,b", "secret: shop-web-database-url", "secret: shop-web-redis-url", "secret: shop-postgres-password"} {
+	for _, part := range []string{"tcp: 3000", "image: docker.io/library/node:26", "- npm test -- a,b", "databases:\n            - postgres\n", "secret: shop-web-database-url", "secret: shop-web-redis-url", "secret: shop-postgres-password"} {
 		if !strings.Contains(exported.Msg.GetManifest(), part) {
 			t.Errorf("the stack has no %q:\n%s", part, exported.Msg.GetManifest())
 		}

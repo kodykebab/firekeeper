@@ -411,7 +411,12 @@ func (t tests) model() (*model.Tests, error) {
 	if err != nil {
 		return nil, fmt.Errorf(".env: %w", err)
 	}
-	return &model.Tests{Image: image, Commands: t.Run, Environment: environment}, nil
+	for index, name := range t.Databases {
+		if slices.Contains(t.Databases[:index], name) {
+			return nil, fmt.Errorf(".databases has %q twice", name)
+		}
+	}
+	return &model.Tests{Image: image, Commands: t.Run, Environment: environment, Databases: t.Databases}, nil
 }
 
 func buildVariables(values map[string]value) (map[string]string, error) {

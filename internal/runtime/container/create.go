@@ -194,7 +194,9 @@ func (d *Driver) CleanSecrets(ctx context.Context) error {
 		stack, name, _ := strings.Cut(item.Labels[labelName], "/")
 		needed["fk-"+stack+"."+name+"-"+item.Labels[labelGeneration]] = true
 	}
-	return d.deleteSecrets(func(container string) bool { return needed[container] || strings.HasSuffix(container, copySuffix) })
+	return d.deleteSecrets(func(container string) bool {
+		return needed[container] || strings.HasSuffix(container, copySuffix) || strings.HasPrefix(container, d.testName())
+	})
 }
 
 func (d *Driver) deleteSecrets(isNeeded func(container string) bool) error {

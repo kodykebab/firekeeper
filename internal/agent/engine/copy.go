@@ -24,8 +24,9 @@ var ErrNoImage = errors.New("its image is not on this node")
 
 // copied is the second container of a workload.
 type copied struct {
-	workload store.Workload
-	id       string // empty before the start
+	intent model.Intent
+	start  func(context.Context) (id string, err error)
+	id     string // empty before the start
 	// begunAt is the first start, and startedAt the last one.
 	begunAt, startedAt time.Time
 	endedAt            time.Time
@@ -43,14 +44,41 @@ func (e *Engine) TryCopies(ctx context.Context, stack string, place func(model.V
 	}
 	copies := map[string]*copied{}
 	for _, workload := range services {
-		copies[workload.Intent.Name] = &copied{workload: workload}
+		copies[workload.Intent.Name] = &copied{intent: workload.Intent, start: func(ctx context.Context) (string, error) {
+			return e.startCopy(ctx, workload, place)
+		}}
 	}
+	return e.waitForCopies(ctx, copies)
+}
+
+// StartTestDatabases starts an empty copy of each database for the tests of an app, and waits until all of them work. The
+// databases can belong to another node. The caller removes the copies.
+func (e *Engine) StartTestDatabases(ctx context.Context, databases []model.Intent, secrets map[string]model.Secret) error {
+	copies := map[string]*copied{}
+	for _, intent := range databases {
+		copies[intent.Name] = &copied{intent: intent, start: func(ctx context.Context) (string, error) {
+			image, err := e.containers.Pull(ctx, intent.Container.Image)
+			if err != nil {
+				return "", fmt.Errorf("download its image: %w", err)
+			}
+			request, err := e.request(intent, image, secrets)
+			if err != nil {
+				return "", err
+			}
+			return e.containers.StartTestDatabase(ctx, request)
+		}}
+	}
+	return e.waitForCopies(ctx, copies)
+}
+
+// waitForCopies starts the copies in their order. It returns nil when all of them work at the same time.
+func (e *Engine) waitForCopies(ctx context.Context, copies map[string]*copied) error {
 	tick := time.NewTicker(copyPoll)
 	defer tick.Stop()
 	for {
 		working := 0
 		for name, one := range copies {
-			if err := e.advanceCopy(ctx, copies, one, place); err != nil {
+			if err := e.advanceCopy(ctx, copies, one); err != nil {
 				return fmt.Errorf("%s: %w", name, err)
 			}
 			if one.works {
@@ -96,15 +124,16 @@ func (e *Engine) services(ctx context.Context, stack string) ([]store.Workload, 
 }
 
 // advanceCopy starts the copy when it can, starts it again when it ended, and looks whether it works. An error is final.
-func (e *Engine) advanceCopy(ctx context.Context, copies map[string]*copied, one *copied, place func(model.Volume) model.Volume) (err error) {
+func (e *Engine) advanceCopy(ctx context.Context, copies map[string]*copied, one *copied) (err error) {
 	one.works = false
 	now := time.Now()
 	if one.id == "" {
 		if !one.canStart(copies) {
 			return nil
 		}
-		one.begunAt, one.startedAt = now, now
-		one.id, err = e.startCopy(ctx, one.workload, place)
+		one.id, err = one.start(ctx)
+		one.begunAt = time.Now()
+		one.startedAt = one.begunAt
 		return err
 	}
 	seen, err := e.containers.Copy(ctx, one.id)
@@ -130,7 +159,7 @@ func (e *Engine) advanceCopy(ctx context.Context, copies map[string]*copied, one
 }
 
 func (c *copied) canStart(copies map[string]*copied) bool {
-	for name, condition := range c.workload.Intent.DependsOn {
+	for name, condition := range c.intent.DependsOn {
 		needed := copies[name]
 		if needed == nil {
 			continue // a task or a workload that the user stopped has no copy
@@ -143,7 +172,11 @@ func (c *copied) canStart(copies map[string]*copied) bool {
 }
 
 func (e *Engine) startCopy(ctx context.Context, workload store.Workload, place func(model.Volume) model.Volume) (id string, err error) {
-	request, err := e.request(ctx, workload)
+	secrets, err := e.store.Secrets(ctx)
+	if err != nil {
+		return "", err
+	}
+	request, err := e.request(workload.Intent, workload.Digest, secrets)
 	if err != nil {
 		return "", err
 	}
@@ -155,7 +188,7 @@ func (e *Engine) startCopy(ctx context.Context, workload store.Workload, place f
 }
 
 func (e *Engine) copyWorks(ctx context.Context, one *copied, seen model.Instance) bool {
-	switch check := one.workload.Intent.Health; {
+	switch check := one.intent.Health; {
 	case check == nil:
 		return time.Since(one.startedAt) >= copyPeriod
 	case check.Kind == model.HealthRuntime:

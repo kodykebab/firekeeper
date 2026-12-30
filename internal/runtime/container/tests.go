@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 
 	"github.com/kodykebab/firekeeper/internal/runtime"
@@ -13,6 +14,8 @@ import (
 
 // testNetwork leads the tests to the internet. No stack has a network with this suffix.
 func (d *Driver) testNetwork() string { return "fk-" + d.authority + ".tests" }
+
+func (d *Driver) testName() string { return "fk-build-" + d.authority + "-tests" }
 
 // Test implements runtime.Containers. The commands reach no private address, because they can be code of a pull request.
 func (d *Driver) Test(ctx context.Context, request runtime.TestRequest) error {
@@ -24,6 +27,11 @@ func (d *Driver) Test(ctx context.Context, request runtime.TestRequest) error {
 			fmt.Fprintln(request.Log, "The node could not delete the files of the tests:", err)
 		}
 	}()
+	if request.Prepare != nil {
+		if err := request.Prepare(ctx); err != nil {
+			return err
+		}
+	}
 	fmt.Fprintln(request.Log, "Running the tests in", request.Image)
 	image, err := d.Pull(ctx, request.Image)
 	if err != nil {
@@ -56,7 +64,7 @@ func (d *Driver) startTests(ctx context.Context, image string, request runtime.T
 		return "", err
 	}
 	created, err := d.client.ContainerCreate(ctx, client.ContainerCreateOptions{
-		Name: "fk-build-" + d.authority + "-tests",
+		Name: d.testName(),
 		Config: &container.Config{
 			Image: image, Entrypoint: []string{"sh", "-c", "while :; do sleep 60; done"}, Env: environment(request.Environment),
 			// The source belongs to root.
@@ -81,6 +89,46 @@ func (d *Driver) startTests(ctx context.Context, image string, request runtime.T
 		return "", err
 	}
 	_, err = d.client.ContainerStart(ctx, created.ID, client.ContainerStartOptions{})
+	return created.ID, err
+}
+
+// StartTestDatabase implements runtime.Containers. The copy is isolated too, because a database can run programs for its user.
+func (d *Driver) StartTestDatabase(ctx context.Context, request runtime.CreateRequest) (id string, err error) {
+	configuration := *request.Intent.Container
+	volumes := map[string]struct{}{}
+	configuration.Ports, configuration.Mounts = nil, nil
+	for _, wanted := range request.Intent.Container.Mounts {
+		if wanted.Secret == "" {
+			volumes[wanted.Path] = struct{}{}
+		} else {
+			configuration.Mounts = append(configuration.Mounts, wanted)
+		}
+	}
+	request.Intent.Container = &configuration
+	name := d.testName() + "." + request.Intent.Name
+	options, err := d.options(name, request)
+	if err != nil {
+		return "", err
+	}
+	options.Config.Volumes = volumes
+	options.Config.Labels = map[string]string{labelHelper: d.authority, labelPhase: d.authority, labelIsolated: "true"}
+	options.HostConfig.NetworkMode = container.NetworkMode(d.testNetwork())
+	options.NetworkingConfig = &network.NetworkingConfig{EndpointsConfig: map[string]*network.EndpointSettings{
+		d.testNetwork(): {Aliases: []string{request.Intent.Name}},
+	}}
+	if id, err = d.createTestDatabase(ctx, options); err != nil {
+		return "", err
+	}
+	return id, d.Start(ctx, id)
+}
+
+func (d *Driver) createTestDatabase(ctx context.Context, options client.ContainerCreateOptions) (id string, err error) {
+	d.networks.Lock()
+	defer d.networks.Unlock()
+	if err := d.ensureNetwork(ctx, d.testNetwork(), false); err != nil {
+		return "", err
+	}
+	created, err := d.client.ContainerCreate(ctx, options)
 	return created.ID, err
 }
 
