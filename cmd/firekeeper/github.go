@@ -19,6 +19,12 @@ func gitHubCommand() *cobra.Command {
 func gitHubConnectCommand() *cobra.Command {
 	return &cobra.Command{
 		Use: "connect", Short: "Save an access token. The token comes from standard input", Args: arguments(0, 0),
+		Long: `Save a fine-grained GitHub token from standard input.
+Select only your app repositories and grant Contents read access.
+Add Pull requests read access for pull request tests or previews.
+To wait for workflows or commit statuses, grant read access to Actions
+or Commit statuses respectively. Only publishing results on GitHub needs
+Commit statuses read and write access.`,
 		RunE: withClient(func(command *cobra.Command, c *client, _ []string) error {
 			token, err := readSecret(command.Context(), "Access token: ")
 			if err != nil {

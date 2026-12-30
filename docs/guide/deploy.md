@@ -221,8 +221,16 @@ Only an admin of the cluster can choose a repository, because the token below ca
 Without an account, Firekeeper waits at least 10 minutes between polls of public repositories. GitHub allows 60 calls an hour. Firekeeper budgets one call per branch and pull request list, plus one each for workflows and statuses per app that requires them. Above 10 calls it waits one minute per call. Downloads, final checks and extra pages also count toward the limit. For a private repository, or to look every minute, add a token:
 
 1. On GitHub, open **Settings > Developer settings > Fine-grained tokens** and create a token.
-2. Select only the repositories of your apps, and the permission **Contents** with **Read-only**. For [pull request tests](#test-a-pull-request) or [previews](#preview-a-pull-request), add **Pull requests** with **Read-only**. For [marks next to the commits](#show-the-result-on-github), add **Commit statuses** with **Read and write**.
-3. Run `fk github connect` and paste the token, or use the page **Settings** of the web UI.
+2. Select only the repositories of your apps. Grant **Contents** read access and add only the permissions you need below.
+3. Run `fk github connect` and paste the token at the prompt, or use **Settings > Connections > GitHub** in the web UI.
+
+| Feature | Repository permission | Access |
+| --- | --- | --- |
+| Read the source | Contents | Read-only |
+| [Test pull requests](#test-a-pull-request) or [create previews](#preview-a-pull-request) | Pull requests | Read-only |
+| [Wait for workflows](#wait-for-github) | Actions | Read-only |
+| [Wait for commit statuses](#wait-for-github) | Commit statuses | Read-only |
+| [Publish results on GitHub](#show-the-result-on-github) | Commit statuses | Read and write |
 
 `fk deploys shop/web` shows the commit, and why it does not run. It also lists [every build](#follow-a-build). These rules apply:
 
