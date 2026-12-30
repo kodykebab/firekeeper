@@ -1,6 +1,6 @@
 import { create, type DescMethodServerStreaming, type DescMethodUnary, fromBinary, type MessageInitShape, type MessageShape, toBinary } from "@bufbuild/protobuf";
 import { durationFromMs, timestampFromMs } from "@bufbuild/protobuf/wkt";
-import type { Page, Route } from "@playwright/test";
+import { test, type Page, type Route } from "@playwright/test";
 
 import { CatalogService, UpdateState } from "../src/gen/firekeeper/v1/catalog_pb";
 import { Connectivity, DesiredState, ObservedState, Role, Summary, WorkloadKind } from "../src/gen/firekeeper/v1/common_pb";
@@ -56,6 +56,12 @@ export class FakeController {
   }
 
   async attach(page: Page) {
+    // Vite serves a single index for every route. The Go servers select one of two.
+    if (test.info().project.name.startsWith("bonfire-")) {
+      await page.route("**/*", (route) => route.request().isNavigationRequest()
+        ? route.fulfill({ path: "dist/bonfire/index.html", contentType: "text/html" })
+        : route.fallback());
+    }
     await page.addInitScript(() => localStorage.setItem("firekeeper-session", "test"));
     await page.route("**/firekeeper.v1.*/*", async (route) => {
       const [service, name] = new URL(route.request().url()).pathname.slice(1).split("/");
@@ -377,6 +383,8 @@ const builtImage = (start: string) => `firekeeper.internal/w-shop@sha256:${start
 /** One hour of samples with a time asleep in the middle. */
 function seriesOf(metric: string, workloadId: string) {
   const count = 120;
+  const sizes: Record<string, number> = { "memory.total": 32 * 2 ** 30, "disk.free": 0.9 * 2 ** 40, "disk.total": 2 * 2 ** 40 };
+  if (metric in sizes) return { metric: metric.startsWith("disk") ? `${metric}:/srv` : metric, unit: "bytes", points: [{ time: ago(minute), value: sizes[metric] }], workloadId };
   const unit = metric.startsWith("cpu") ? "percent" : metric === "memory.used" ? "bytes" : "bytes/s";
   const scale = unit === "percent" ? 30 : unit === "bytes" ? 9 * 2 ** 30 : 3 * 2 ** 20;
   const points = Array.from({ length: count }, (_, index) => {

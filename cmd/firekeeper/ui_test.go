@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -184,4 +185,66 @@ func listen(t *testing.T) net.Listener {
 	}
 	t.Cleanup(func() { listener.Close() })
 	return listener
+}
+
+func TestUIAppearance(t *testing.T) {
+	files := fstest.MapFS{
+		"index.html":            {Data: []byte("carbon")},
+		"bonfire/index.html":    {Data: []byte("bonfire")},
+		"bonfire/assets/app.js": {Data: []byte("script")},
+	}
+	path := filepath.Join(t.TempDir(), "appearance.json")
+	launch := func(address, choice string) *uiServer {
+		ui := newUIServer(address, nil, files)
+		ui.appearancePath = path
+		if err := ui.chooseAppearance(choice); err != nil {
+			t.Fatal(err)
+		}
+		return ui
+	}
+	ui := launch("127.0.0.1:8001", "")
+	check := func(want string) {
+		t.Helper()
+		request := httptest.NewRequest("GET", "http://"+ui.address+"/settings", nil)
+		answer := httptest.NewRecorder()
+		ui.ServeHTTP(answer, request)
+		if answer.Body.String() != want || answer.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("got %d %q, want %s", answer.Code, answer.Body.String(), want)
+		}
+	}
+	check("carbon")
+	save := func(method, origin, token, value string, want int) {
+		t.Helper()
+		request := httptest.NewRequest(method, "http://"+ui.address+"/appearance", strings.NewReader(value))
+		request.Header.Set("Origin", origin)
+		request.Header.Set("Authorization", "Bearer "+token)
+		answer := httptest.NewRecorder()
+		ui.ServeHTTP(answer, request)
+		if answer.Code != want {
+			t.Fatalf("save %q: got %d, want %d", value, answer.Code, want)
+		}
+	}
+	origin := "http://" + ui.address
+	save("POST", "https://other.example", ui.token, "bonfire", 403)
+	save("POST", origin, "", "bonfire", 401)
+	save("GET", origin, ui.token, "bonfire", 405)
+	save("POST", origin, ui.token, "", 400)
+	save("POST", origin, ui.token, "../index.html", 400)
+	save("POST", origin, ui.token, strings.Repeat("x", 17), 400)
+	check("carbon")
+	save("POST", origin, ui.token, "bonfire", 204)
+	save("POST", origin, ui.token, "bonfire", 204)
+	check("bonfire")
+	ui = launch("127.0.0.1:8002", "")
+	check("bonfire")
+	if err := ui.chooseAppearance("wrong"); err == nil {
+		t.Fatal("accepted an unknown appearance")
+	}
+	ui.appearancePath = t.TempDir()
+	save("POST", "http://"+ui.address, ui.token, "carbon", 500)
+	check("bonfire")
+	ui = launch("127.0.0.1:8003", "carbon")
+	check("carbon")
+	ui = launch("127.0.0.1:8004", "")
+	check("carbon")
 }

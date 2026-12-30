@@ -14,6 +14,7 @@ import { Activity, Catalog, Dashboard, DataBackup, Layers, Settings, VirtualMach
 import { lazy, Suspense, useSyncExternalStore } from "react";
 import { Link, Route, Routes, useLocation } from "react-router";
 
+import { bonfire } from "./appearance";
 import { ActivityScreen } from "./screens/activity";
 import { AppsScreen } from "./screens/apps";
 import { BackupsScreen } from "./screens/backups";
@@ -50,7 +51,7 @@ const links = [
 export function App() {
   const dark = useDarkTheme();
   return (
-    <Theme theme={dark ? "g100" : "white"} className="theme">
+    <Theme theme={bonfire || dark ? "g100" : "white"} className="theme">
       <Gate>
         <HeaderContainer
           render={({ isSideNavExpanded, onClickSideNavExpand }) => (

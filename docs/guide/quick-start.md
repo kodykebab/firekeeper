@@ -91,7 +91,7 @@ curl http://localhost:8080
 | `fk idle` | The sleep of the workloads with [`idle`](manifest.md#idle-workloads) |
 | `fk insights` | [Suggestions](insights.md) for better limits, and a warning before a disk is full |
 | `fk backup` | The last backup of each stack |
-| `fk ui` | The web UI in your browser |
+| `fk ui` | The [Carbon or Bonfire web UI](command-line.md#choose-the-web-ui) in your browser |
 | `fk discover` | Containers and VMs that Firekeeper does not manage. [Take over](adopt.md) your containers. |
 
 `fk rm hello` removes the stack. Volume data always stays.

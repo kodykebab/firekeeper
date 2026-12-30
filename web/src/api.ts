@@ -52,6 +52,17 @@ export async function openSession(): Promise<void> {
   if (response.ok) localStorage.setItem(tokenKey, (await response.json()).token);
 }
 
+/** Saves the appearance beside the device key of fk ui. */
+export async function saveAppearance(value: string) {
+  const response = await fetch("/appearance", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + (localStorage.getItem(tokenKey) ?? "") },
+    body: value,
+    signal: AbortSignal.timeout(callTimeoutMs),
+  });
+  if (response.status !== 204) throw new Error("Could not save the appearance. Check that fk ui is running and can write its settings.");
+}
+
 /** Opens the terminal of a container. A browser cannot add a header to a WebSocket, so the session is a protocol name. */
 export function terminalSocket(workloadId: string): WebSocket {
   const socket = new WebSocket(`${location.origin.replace("http", "ws")}/terminal/${workloadId}`, ["firekeeper-terminal", localStorage.getItem(tokenKey) || "none"]);

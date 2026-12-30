@@ -58,7 +58,8 @@ func (s *browserServer) ServeHTTP(writer http.ResponseWriter, request *http.Requ
 	}
 	workloadID, isTerminal := strings.CutPrefix(request.URL.Path, web.TerminalPath)
 	if request.Method == http.MethodGet && !isTerminal {
-		web.ServeFile(s.files, writer, request)
+		appearance, err := request.Cookie("__Host-firekeeper-appearance")
+		web.ServeFile(s.files, writer, request, err == nil && appearance.Value == "bonfire")
 		return
 	}
 	if request.Header.Get("Origin") != "https://"+host {

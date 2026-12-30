@@ -12,7 +12,7 @@ const contentPolicy = "default-src 'none'; script-src 'self'; style-src 'self' '
 	"connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
 // ServeFile answers with a file of the UI.
-func ServeFile(files fs.FS, writer http.ResponseWriter, request *http.Request) {
+func ServeFile(files fs.FS, writer http.ResponseWriter, request *http.Request, bonfire bool) {
 	header := writer.Header()
 	header.Set("Content-Security-Policy", contentPolicy)
 	header.Set("X-Content-Type-Options", "nosniff")
@@ -23,7 +23,11 @@ func ServeFile(files fs.FS, writer http.ResponseWriter, request *http.Request) {
 		return
 	}
 	// Every other path is a screen of the UI.
-	page, err := fs.ReadFile(files, "index.html")
+	index := "index.html"
+	if bonfire {
+		index = "bonfire/index.html"
+	}
+	page, err := fs.ReadFile(files, index)
 	if err != nil {
 		http.Error(writer, "this program was built without the UI. Run `npm run build` in web/ first", http.StatusNotFound)
 		return

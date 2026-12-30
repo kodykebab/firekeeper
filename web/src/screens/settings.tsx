@@ -1,6 +1,7 @@
 import { Button, PasswordInput, TextInput } from "@carbon/react";
 import { useEffect, useState } from "react";
 
+import { bonfire, switchAppearance } from "../appearance";
 import type { Secret, WhoAmIResponse } from "../gen/firekeeper/v1/identity_pb";
 import type { Node } from "../gen/firekeeper/v1/node_pb";
 import { access, change, channels, cloudflare, deadline, github, identities, ifAllowed, metrics, nodes, secrets, tailnet } from "../api";
@@ -70,6 +71,7 @@ function Groups({ data, refresh }: { data: Awaited<ReturnType<typeof load>>; ref
         data.suggestions && <Suggestions key="suggestions" memory={data.suggestions.suggestions} refresh={refresh} />,
       ],
     },
+    { title: "Appearance", sections: [<Appearance key="appearance" />] },
     { title: "Controller", sections: [<Snapshots key="snapshots" nodes={data.nodes} />, <Versions key="versions" me={data.me} nodes={data.nodes} />] },
   ].filter(({ sections }) => sections.some(Boolean));
   return (
@@ -90,6 +92,33 @@ function Groups({ data, refresh }: { data: Awaited<ReturnType<typeof load>>; ref
         </section>
       ))}
     </>
+  );
+}
+
+function Appearance() {
+  const next = bonfire ? "Carbon" : "Bonfire";
+  return (
+    <Section
+      title={bonfire ? "Bonfire" : "Carbon"}
+      grouped
+      action={
+        <Confirm
+          label={"Switch to " + next}
+          title={"Switch to " + next + "?"}
+          confirm="Switch and reload"
+          kind="tertiary"
+          action={switchAppearance}
+          done={() => location.reload()}
+        >
+          <p>This reloads the current page. Save any edits before switching.</p>
+        </Confirm>
+      }
+    >
+      <p>
+        {bonfire ? "Bonfire shows cluster health in an animated shrine." : "IBM Carbon follows your light or dark system theme."}{" "}
+        {onTailnet ? "This browser remembers the choice." : "This computer remembers the choice the next time you run fk ui."}
+      </p>
+    </Section>
   );
 }
 

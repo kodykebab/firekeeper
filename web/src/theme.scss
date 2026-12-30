@@ -1,0 +1,252 @@
+/* The colors, the letters and the frame of every screen. */
+
+:root,
+.theme.theme {
+  --sand: #dccda6;
+  --copper: #7a4a24;
+  --glow: #d98f3e;
+
+  --cds-background: #0b0a0b;
+  --cds-layer-01: #141213;
+  --cds-layer-02: #1c1917;
+  --cds-layer-hover-01: #2a1f15;
+  --cds-layer-selected-01: #3a2412;
+  --cds-layer-accent-01: #2a231c;
+  --cds-field-01: #100e0f;
+  --cds-field-02: #161314;
+  --cds-field-hover-01: #1f1914;
+  --cds-text-primary: #e2dbcb;
+  --cds-text-secondary: #bdb4a2;
+  --cds-text-helper: #bdb4a2;
+  --cds-text-placeholder: #978e7d;
+  --cds-text-on-color: #fdf1d8;
+  --cds-text-error: #ffb3a3;
+  --cds-icon-primary: #e2dbcb;
+  --cds-icon-secondary: #bdb4a2;
+  --cds-link-primary: #e8c98c;
+  --cds-link-primary-hover: #fff0cd;
+  --cds-link-visited: #e8c98c;
+  --cds-border-subtle-00: #3d2a19;
+  --cds-border-subtle-01: #4d331d;
+  --cds-border-strong-01: #8a7550;
+  --cds-border-interactive: var(--glow);
+  --cds-interactive: var(--glow);
+  --cds-focus: #f0bd6a;
+  --cds-focus-inset: #0b0a0b;
+  --cds-support-error: #ff8f78;
+  --cds-support-warning: #e9b45e;
+  --cds-support-success: #8fbf7a;
+  --cds-support-info: #9bb8e0;
+  --cds-button-primary: #5a2e10;
+  --cds-button-primary-hover: #7a4016;
+  --cds-button-primary-active: #452209;
+  --cds-button-secondary: #2a2521;
+  --cds-button-secondary-hover: #3a332c;
+  --cds-button-tertiary: #dccda6;
+  --cds-button-tertiary-hover: #3a2412;
+  --cds-button-tertiary-active: #2a190b;
+  --cds-button-danger-primary: #7a1d16;
+  --cds-button-danger-secondary: #ffb3a3;
+  --cds-button-danger-hover: #97281f;
+  --cds-button-danger-active: #5c130e;
+  --cds-notification-background-error: rgb(43 15 11 / 88%);
+  --cds-notification-background-warning: rgb(38 27 10 / 88%);
+  --cds-notification-background-info: rgb(17 21 28 / 88%);
+  --cds-notification-background-success: rgb(18 26 14 / 88%);
+  --cds-overlay: rgb(0 0 0 / 72%);
+  --cds-skeleton-background: #1c1917;
+  --cds-skeleton-element: #3a332c;
+
+  // The letters are small for their size, so each style of Carbon gets some more pixels.
+  --cds-body-compact-01-font-size: 18px;
+  --cds-body-compact-01-line-height: 24px;
+  --cds-body-01-font-size: 19px;
+  --cds-body-01-line-height: 27px;
+  --cds-heading-compact-01-font-size: 19px;
+  --cds-heading-compact-01-line-height: 25px;
+  --cds-label-01-font-size: 17px;
+  --cds-label-01-line-height: 22px;
+  --cds-helper-text-01-font-size: 17px;
+  --cds-helper-text-01-line-height: 22px;
+}
+
+.theme {
+  background-color: #0b0a0b;
+}
+
+.theme:not(:has(.shrine)) {
+  background: #0b0a0b url("./art/shrine-blurred.webp") center / cover fixed;
+}
+
+.hidden {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  width: 1px;
+}
+
+.cds--btn {
+  align-items: center;
+  font-weight: 500;
+  padding-block: 0;
+}
+
+.cds--btn:not(.cds--btn--icon-only, .cds--modal-footer *) {
+  padding-inline: 15px;
+}
+
+.cds--btn--tertiary {
+  border-color: var(--copper);
+}
+
+p {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.cds--btn--primary {
+  background: radial-gradient(ellipse at 50% 120%, #9a5418, var(--cds-button-primary) 75%);
+  border-color: var(--glow);
+}
+
+.cds--btn--primary:hover {
+  background: radial-gradient(ellipse at 50% 120%, #b86a22, var(--cds-button-primary-hover) 75%);
+}
+
+.cds--btn--primary:disabled {
+  background: #2a2521;
+  border-color: #4a4139;
+}
+
+.cds--btn--tertiary:is(:hover, :focus) {
+  color: var(--cds-text-on-color);
+}
+
+.cds--modal-close.cds--modal-close:not(:focus) {
+  background: transparent;
+  border-color: transparent;
+}
+
+.cds--content-switcher-btn.cds--content-switcher-btn {
+  background: transparent;
+  border: 1px solid var(--copper);
+  color: var(--cds-text-secondary);
+  font: 500 18px/24px "EB Garamond", Georgia, serif;
+  padding-inline: 12px;
+}
+
+.cds--content-switcher-btn.cds--content-switcher--selected {
+  background: var(--cds-layer-selected-01);
+  border-color: var(--glow);
+  color: var(--cds-text-on-color);
+}
+
+.cds--content-switcher-btn::before,
+.cds--content-switcher-btn::after {
+  display: none;
+}
+
+.cds--modal-container {
+  background: linear-gradient(#171415, #0f0d0e);
+  border: 1px solid var(--copper);
+}
+
+/* A worn board. The frame of the picture keeps its width, and only its middle grows. */
+.board {
+  border: 28px solid transparent;
+  border-image: url("./art/panel.webp") 44 fill / 28px stretch;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-inline-size: 0;
+  padding: 8px;
+}
+
+.changes {
+  background: #0f0d0e;
+  border: 1px solid var(--copper);
+}
+
+/* The menu lies along the top, and on a small screen it opens from the side. */
+
+.cds--header.cds--header {
+  background: linear-gradient(rgb(5 5 6 / 94%), rgb(5 5 6 / 80%));
+  border-block-end: 1px solid #4d331d;
+}
+
+a.cds--header__name.cds--header__name {
+  color: var(--sand);
+  font: 500 21px/28px Cinzel, "EB Garamond", serif;
+}
+
+.cds--content.cds--content {
+  background: none;
+  margin: 0;
+  padding: 72px 12px 40px;
+}
+
+.cds--side-nav__link.cds--side-nav__link > .cds--side-nav__link-text {
+  color: var(--cds-text-secondary);
+  font-size: 19px;
+  line-height: 26px;
+}
+
+.cds--side-nav__link--current.cds--side-nav__link--current > .cds--side-nav__link-text,
+.cds--side-nav__link.cds--side-nav__link:hover > .cds--side-nav__link-text {
+  color: #f6e8c6;
+}
+
+.cds--side-nav {
+  background: #0d0b0c;
+}
+
+/* An open menu covers the page on a small screen, so the page keeps its width. */
+.cds--side-nav--expanded.cds--side-nav ~ .cds--content.cds--content {
+  margin: 0;
+}
+
+@media (min-width: 66rem) {
+  .cds--header.cds--header {
+    block-size: 64px;
+    padding-inline: 32px;
+  }
+
+  .cds--content.cds--content {
+    padding: 88px 40px 64px;
+  }
+
+  .cds--side-nav.cds--side-nav {
+    background: none;
+    block-size: 64px;
+    inline-size: auto;
+    inset: 0 32px auto auto;
+    max-inline-size: none;
+    position: fixed;
+    transform: none;
+    z-index: 8001;
+  }
+
+  .cds--side-nav__items.cds--side-nav__items {
+    display: flex;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .cds--side-nav__link.cds--side-nav__link {
+    align-items: center;
+    background: none;
+    block-size: 64px;
+    outline-offset: -8px;
+    padding-inline: 14px;
+  }
+
+  .cds--side-nav__link.cds--side-nav__link::before,
+  .cds--side-nav__icon {
+    display: none;
+  }
+
+  .cds--side-nav__link--current.cds--side-nav__link--current {
+    background: radial-gradient(ellipse 50% 26% at 50% 66%, rgb(206 112 34 / 60%), transparent);
+  }
+}

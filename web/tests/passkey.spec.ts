@@ -151,3 +151,23 @@ test("the cluster connects to Cloudflare from the settings", async ({ page }) =>
   await expect(page.getByText("sudo firekeeper-agent-setup cloudflare")).toBeVisible();
   expect(apiKey).toBe("example-key");
 });
+
+test("remote appearance stays in this browser without a new sign-in", async ({ page }, info) => {
+  const visit = new TailnetVisit(page);
+  visit.session = "open";
+  await visit.start("/settings#appearance");
+  const bonfire = info.project.name.startsWith("bonfire-");
+  await page.route(origin + "/settings*", async (route) => {
+    const cookie = (await route.request().headerValue("cookie")) ?? "";
+    return route.fulfill({
+      path: cookie.includes("__Host-firekeeper-appearance=bonfire") ? "dist/bonfire/index.html" : "dist/index.html",
+      contentType: "text/html",
+    });
+  });
+  await page.getByRole("button", { name: bonfire ? "Switch to Carbon" : "Switch to Bonfire" }).click();
+  await page.getByRole("button", { name: "Switch and reload" }).click();
+  await expect(page.getByRole("button", { name: bonfire ? "Switch to Bonfire" : "Switch to Carbon" })).toBeVisible();
+  const choice = (await page.context().cookies(origin)).find((cookie) => cookie.name === "__Host-firekeeper-appearance");
+  expect(choice).toMatchObject({ value: bonfire ? "carbon" : "bonfire", secure: true, path: "/", sameSite: "Lax" });
+  expect(visit.steps).toEqual([]);
+});

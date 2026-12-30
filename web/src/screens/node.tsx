@@ -2,10 +2,12 @@ import { Button, RadioButton, RadioButtonGroup } from "@carbon/react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
+import { bonfire } from "../appearance";
 import { type Difference, type Node, Winner } from "../gen/firekeeper/v1/node_pb";
 import { change, deadline, events, ifAllowed, nodes, workloads } from "../api";
 import { buildLimitsText, ChangeBuildLimits } from "../buildlimits";
 import { HostSleepActions, hostSleepText, StaysAwake, wakeTestText } from "../hostsleep";
+import { Fire } from "../bonfires";
 import { Loaded, Notice, useLive } from "../live";
 import { Metrics } from "../metrics";
 import { Panels } from "../panels";
@@ -26,11 +28,12 @@ export function NodeScreen() {
     return { node: node!, workloads: list.workloads.filter((workload) => workload.node === name), events: history?.events };
   }, name);
   return (
-    <Screen title={name} live={live}>
+    <Screen title={name} live={live} scene="menu">
       <Loaded live={live}>
         {({ node, workloads, events }) => (
           <>
-            <section className="section">
+            {bonfire && <Fire node={node} />}
+            <section className={bonfire ? "plate" : "section"}>
               <NodeState node={node} receivedAt={live.receivedAt} />
               {node.refusedMachine && (
                 <Notice
@@ -41,7 +44,11 @@ export function NodeScreen() {
               )}
               <NodeActions node={node} stacks={[...new Set(workloads.map((workload) => workload.stack))]} refresh={live.refresh} />
             </section>
-            {node.reasons.includes("RECOVERY_HOLD") && <Recovery node={node} refresh={live.refresh} />}
+            {node.reasons.includes("RECOVERY_HOLD") && (
+              <div className="board">
+                <Recovery node={node} refresh={live.refresh} />
+              </div>
+            )}
             <Panels
               label="Parts of the node"
               panels={[

@@ -1,0 +1,112 @@
+@use "./index";
+@use "@carbon/react/scss/theme";
+@use "@carbon/react/scss/themes";
+@import "@fontsource/ibm-plex-sans/latin-400.css";
+@import "@fontsource/ibm-plex-sans/latin-600.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+
+.hearth,
+.boards,
+.board {
+  display: contents;
+}
+
+:root {
+  --tab-padding: 32px 0 0;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --small: 14px;
+  --small-line: 20px;
+  --row: 14px;
+  --gap: 48px;
+
+  @include theme.theme(themes.$white);
+
+  color-scheme: light;
+  --good: #198038;
+  --warning: #8e6a00;
+  --series-0: #0f62fe;
+  --series-1: #ba4e00;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    @include theme.theme(themes.$g100);
+
+    color-scheme: dark;
+    --good: #42be65;
+    --warning: #f1c21b;
+    --series-0: #4589ff;
+    --series-1: #eb6200;
+  }
+}
+
+body {
+  font: 400 16px/24px "IBM Plex Sans", system-ui, sans-serif;
+}
+
+.cds--content.cds--content {
+  background: none;
+  margin: 0;
+  padding: 88px 24px 64px;
+}
+
+@media (min-width: 66rem) {
+  .cds--content.cds--content {
+    padding: 96px 48px 80px 304px;
+  }
+}
+
+/* An open menu covers the page on a small screen, so the page keeps its width. */
+.cds--side-nav--expanded.cds--side-nav ~ .cds--content.cds--content {
+  margin: 0;
+}
+
+.cds--label,
+.cds--form__helper-text {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+h1 {
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 40px;
+}
+
+h2 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.facts {
+  display: grid;
+  gap: 16px 32px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
+.facts dt {
+  color: var(--cds-text-secondary);
+  font-size: var(--small);
+  line-height: var(--small-line);
+}
+
+.facts dd {
+  overflow-wrap: anywhere;
+}
+
+.screen {
+  max-width: 1120px;
+}
+
+@media (max-width: 42rem) {
+  .cds--content.cds--content {
+    padding-inline: 16px;
+  }
+}

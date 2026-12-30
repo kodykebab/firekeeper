@@ -1,0 +1,298 @@
+/* The pictures: the shrine, the fires, the items and the great words. */
+
+.theme {
+  isolation: isolate;
+}
+
+/* Text on a picture keeps its contrast with a shadow. */
+.scene > .screen__header,
+.banner,
+.shortcut,
+.hud,
+.omen {
+  text-shadow: 0 1px 2px #000, 0 0 6px #000, 0 0 14px #000;
+}
+
+/* Overview */
+
+.scene:has(.hearth) > .screen__header {
+  align-items: center;
+  min-block-size: 40px;
+  justify-content: flex-end;
+  margin-block-end: -40px;
+
+  h1 {
+    clip-path: inset(50%);
+    position: absolute;
+  }
+}
+
+.hearth {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  margin-block-start: calc(-1 * var(--gap));
+  min-block-size: calc(100dvh - 120px);
+}
+
+.hud {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  min-block-size: 76px;
+}
+
+.hud > img {
+  block-size: 76px;
+  inline-size: 76px;
+}
+
+.bar {
+  align-items: center;
+  display: flex;
+  font-size: 17px;
+  gap: 6px;
+  line-height: 24px;
+}
+
+.bar dt {
+  inline-size: 62px;
+}
+
+.bar__track {
+  background: rgb(8 8 9 / 75%);
+  block-size: 12px;
+  border: 1px solid #8f876f;
+  box-shadow: 0 1px 3px #000;
+  inline-size: 300px;
+}
+
+.bar__track > span {
+  background: linear-gradient(#a8463c, #6d1f1a 45%, #4e1512);
+  block-size: 100%;
+  display: block;
+}
+
+.bar--cpu .bar__track {
+  inline-size: 240px;
+}
+
+.bar--cpu .bar__track > span {
+  background: linear-gradient(#5a5cab, #2f3179 45%, #232560);
+}
+
+.bar--disk .bar__track {
+  inline-size: 224px;
+}
+
+.bar--disk .bar__track > span {
+  background: linear-gradient(#6d9a68, #3c6a3b 45%, #2b4f2b);
+}
+
+.banner {
+  isolation: isolate;
+  position: relative;
+  text-align: center;
+}
+
+.banner::before {
+  background: radial-gradient(ellipse closest-side, #050405e0 2%, #070606b5 48%, #06040570 72%, transparent 100%);
+  content: "";
+  inset: -36px 0;
+  margin-inline: auto;
+  max-inline-size: 920px;
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+}
+
+.hearth:not(:has(.problems)) .omens {
+  margin-block-start: clamp(0px, 24dvh - 192px, 240px);
+}
+
+.dialogue {
+  animation: appear 0.85s ease-out;
+  color: #faebd2;
+  font: italic 500 clamp(21px, 1.94vw, 29px)/1.24 "EB Garamond", Georgia, serif;
+  margin-block-start: clamp(12px, 2.3dvh, 28px);
+  text-wrap: balance;
+}
+
+.dialogue span {
+  align-items: center;
+  color: #e4c391;
+  display: flex;
+  font: 500 14px/1.35 Cinzel, Georgia, serif;
+  gap: 11px;
+  justify-content: center;
+  letter-spacing: 0.15em;
+  margin-block-end: 5px;
+  text-transform: uppercase;
+}
+
+.dialogue span::before,
+.dialogue span::after {
+  background: linear-gradient(90deg, transparent, #b88a50);
+  block-size: 1px;
+  content: "";
+  inline-size: 63px;
+}
+
+.dialogue span::after {
+  transform: rotate(180deg);
+}
+
+.banner__words {
+  animation: appear 1.4s ease-out;
+  color: #ece9e1;
+  font-size: clamp(36px, min(6vw, 9dvh), 82px);
+  line-height: 1.1;
+}
+
+.banner h2 {
+  background: linear-gradient(90deg, transparent, #d9d6cf 22%, #d9d6cf 78%, transparent) top center / min(740px, 85dvh, 100%) 2px no-repeat;
+  color: var(--cds-text-primary);
+  padding-block-start: 10px;
+}
+
+.omens {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* The box of a message has a trim above and below, and it ends in the dark at its sides. */
+.problems,
+.plate {
+  background:
+    url("./art/trim.png") top center / 100% 14px no-repeat,
+    url("./art/trim.png") bottom center / 100% 14px no-repeat,
+    linear-gradient(90deg, transparent, rgb(9 9 9 / 90%) 6%, rgb(9 9 9 / 90%) 94%, transparent) 0 7px / 100% calc(100% - 14px) no-repeat;
+  padding: 18px max(20px, 7%);
+}
+
+.problems {
+  align-self: center;
+  inline-size: min(1160px, 100%);
+}
+
+.problems li:first-child {
+  border: 0;
+}
+
+.plate {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.count {
+  align-items: center;
+  background: rgb(6 6 7 / 84%);
+  border-block: 1px solid var(--cds-border-strong-01);
+  display: flex;
+  gap: 32px;
+  padding: 6px 14px;
+}
+
+.count strong {
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.boards {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+}
+
+/* Great words */
+
+.omen {
+  animation: appear 1.4s ease-out;
+  background: linear-gradient(transparent, rgb(0 0 0 / 88%) 24%, rgb(0 0 0 / 88%) 76%, transparent);
+  color: #d0302a;
+  font: 500 clamp(36px, 7vw, 96px)/1.2 Cinzel, "EB Garamond", serif;
+  letter-spacing: 0.03em;
+  margin-inline: calc(50% - 50vw);
+  padding-block: 24px;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.omen--lit {
+  color: #f0b65c;
+  text-shadow: 0 0 34px rgb(255 130 30 / 75%), 0 2px 3px #000;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: scale(0.965);
+  }
+}
+
+@media (max-width: 60rem) {
+  .scene:has(.hearth) > .screen__header {
+    block-size: auto;
+    margin-block-end: 0;
+  }
+}
+
+@media (max-width: 42rem) {
+  .hearth {
+    gap: 14px;
+  }
+
+  .hearth:not(:has(.problems)) .omens {
+    margin-block-start: clamp(0px, 26dvh - 190px, 160px);
+  }
+
+  .banner__words {
+    font-size: clamp(34px, 10.75vw, 52px);
+  }
+
+  .banner h2 {
+    font-size: 20px;
+    padding-block-start: 6px;
+  }
+
+  .hud {
+    gap: 7px;
+    min-block-size: 64px;
+  }
+
+  .bar {
+    font-size: clamp(14px, 4.12vw, 17px);
+    gap: 5px;
+    line-height: 21px;
+  }
+
+  .bar dt {
+    inline-size: min(15vw, 62px);
+  }
+
+  .banner::before {
+    inset: -16px -10px;
+  }
+
+  .dialogue {
+    font-size: clamp(19px, 5.1vw, 24px);
+    margin-block-start: 9px;
+  }
+
+  .hud > img {
+    block-size: min(14vw, 58px);
+    inline-size: min(14vw, 58px);
+  }
+
+  .hud .bar__track {
+    inline-size: min(20vw, 106px);
+  }
+
+  .board {
+    border-width: 18px;
+    border-image-width: 18px;
+    padding: 2px;
+  }
+}

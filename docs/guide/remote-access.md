@@ -26,6 +26,8 @@ Then turn off the key expiry of this machine in the [list of machines](https://l
 
 The page opens by itself after the approval. From then on, the passkey signs you in. A sign-in lasts 12 hours and ends when the controller restarts.
 
+Choose [Carbon or Bonfire](command-line.md#choose-the-web-ui) under **Settings → Appearance**. Each browser remembers its own choice.
+
 A browser is a device of its own in `fk device list`. If you lose the phone, [revoke it](security.md#lost-devices) from any other admin device.
 
 ## 3. Connect nodes and computers elsewhere

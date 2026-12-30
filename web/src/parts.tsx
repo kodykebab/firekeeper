@@ -2,11 +2,21 @@ import { Button, CodeSnippet, InlineLoading, Modal } from "@carbon/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 
+import { bonfire } from "./appearance";
 import { messageOf } from "./api";
 import { DataAge, type Live, Notice } from "./live";
 
+interface ScreenProps {
+  title: string;
+  live?: Live<unknown>;
+  action?: ReactNode;
+  /** The picture behind the screen. Without one, the content lies on a board. */
+  scene?: "shrine" | "shrine-dark" | "menu";
+  children: ReactNode;
+}
+
 /** The title, the age and the one main action of a screen. */
-export function Screen({ title, live, action, children }: { title: string; live?: Live<unknown>; action?: ReactNode; children: ReactNode }) {
+export function Screen({ title, live, action, scene, children }: ScreenProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const { pathname } = useLocation();
   useEffect(() => {
@@ -15,7 +25,18 @@ export function Screen({ title, live, action, children }: { title: string; live?
   // A screen reader starts at the title of the new screen.
   useEffect(() => heading.current?.focus(), [pathname]);
   return (
-    <div className="screen">
+    <div className={bonfire && scene ? `screen scene scene--${scene}` : "screen"}>
+      {bonfire && (scene === "shrine" || scene === "shrine-dark") && (
+        <div className="shrine" aria-hidden="true">
+          <div className="shrine__stone">
+            <div className="shrine__fire">
+              <div className="shrine__flame" />
+              <div className="shrine__smoke" />
+              <div className="shrine__sparks" />
+            </div>
+          </div>
+        </div>
+      )}
       <header className="screen__header">
         <div>
           <h1 ref={heading} tabIndex={-1}>
@@ -25,7 +46,7 @@ export function Screen({ title, live, action, children }: { title: string; live?
         </div>
         {action && <div className="actions">{action}</div>}
       </header>
-      {children}
+      {!bonfire || scene ? children : <div className="board">{children}</div>}
     </div>
   );
 }
