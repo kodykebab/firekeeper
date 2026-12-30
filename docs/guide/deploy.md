@@ -110,7 +110,7 @@ For a new app, `fk deploy` has the flags `--test-image node:26 --test "npm ci" -
 - The tests run before each build: for `fk deploy DIRECTORY`, for a new commit, and for a [preview](#preview-a-pull-request). A rollback needs no build, so it runs no tests.
 - Each command starts in the directory of the app, in a shell of its own. The commands share their files, and the first one that fails ends the build. Its output is in the [log of the build](#follow-a-build).
 - The image needs a shell and the tools of the tests. The commands run as root.
-- The tests see the same files as the build, so a line such as `tests/` in `.dockerignore` hides them. Files that the tests write do not get into the image of the app.
+- The tests see the same files as the build, so a line such as `tests/` in `.dockerignore` hides them. Some tools then report success, although no test ran. Look at the log of the first run. Files that the tests write do not get into the image of the app.
 - The tests reach the internet, but not the node or your local network. They do not get the variables and the secrets of the app. `env` has their own variables, which everybody who sees the stack can read.
 - The tests and the build together have the [time limit of a build](#change-the-limits-of-a-build). The tests can use the same memory as a build.
 - A commit that fails its tests does not run again by itself. `fk deploy shop/web` tests it again, and so does a change of the tests in the manifest.
