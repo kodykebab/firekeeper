@@ -254,7 +254,16 @@ func (c *Controller) wantedStatus(tx *store.Tx, workload store.Workload, commit 
 	}
 	deploy := deploys[index]
 	wanted.Commit, wanted.DeployID = deploy.Source.ID, deploy.ID
-	switch (deployService{c}).deployState(deploy) {
+	state := (deployService{c}).deployState(deploy)
+	if deploy.BeforeDeploy == "unknown" {
+		if state == pb.DeployState_DEPLOY_STATE_RUNNING {
+			wanted.State, wanted.Description = statusPending, "Running the pre-deploy command"
+		} else {
+			wanted.State, wanted.Description = statusError, "Pre-deploy command result unknown"
+		}
+		return wanted, true, nil
+	}
+	switch state {
 	case pb.DeployState_DEPLOY_STATE_STOPPED:
 		wanted.State, wanted.Description = statusError, "Somebody stopped the build"
 	case pb.DeployState_DEPLOY_STATE_SUCCEEDED:
@@ -271,6 +280,10 @@ func (c *Controller) wantedStatus(tx *store.Tx, workload store.Workload, commit 
 			wanted.address = view.GetUrl()
 		}
 	case pb.DeployState_DEPLOY_STATE_FAILED:
+		if deploy.BeforeDeploy != "" {
+			wanted.State, wanted.Description = statusFailure, "Deployment failed after the build"
+			break
+		}
 		if commit.ID != deploy.Source.ID || !retries {
 			wanted.State, wanted.Description = statusFailure, "The build failed"
 			break

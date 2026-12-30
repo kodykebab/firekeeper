@@ -74,6 +74,12 @@ func printDeploys(response *pb.DeployServiceListResponse, ofAllApps bool) {
 			state = mark(good, "current")
 		}
 		about, _, _ := strings.Cut(cmp.Or(deploy.GetProblem(), deploy.GetCommit().GetTitle()), "\n")
+		if result := deploy.GetBeforeDeploy(); result != "" {
+			about = strings.TrimSpace("Pre-deploy command " + result + ". " + about)
+			if result == "succeeded" {
+				about += " An image rollback cannot undo database changes."
+			}
+		}
 		row := []string{shortDeploy(deploy), localTime(deploy.GetAt()), state, deploy.GetActor(), orDash(about), orDash(deploy.GetImage())}
 		if ofAllApps {
 			row = slices.Insert(row, 1, deploy.GetStack()+"/"+deploy.GetWorkload())

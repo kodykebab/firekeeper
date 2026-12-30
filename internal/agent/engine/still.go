@@ -116,7 +116,8 @@ func (e *Engine) applyStill(input *planner.Input) {
 	input.Still, input.KeepStopped = !still.stopped, still.stopped
 	still.name = input.Intent.Name
 	_, busy := e.busy[input.Intent.WorkloadID]
-	switch quiet := !busy && input.Quiet(); {
+	preparing := input.Record.Preparation != nil && !input.Record.Preparation.Done
+	switch quiet := !busy && !preparing && input.Quiet(); {
 	case quiet:
 		still.quiet = true
 	case still.quiet && input.Fresh:

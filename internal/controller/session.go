@@ -135,7 +135,7 @@ func (s agentService) accept(ctx context.Context, node store.Node, register *pb.
 		OperatingSystem: register.GetOperatingSystem(), MemoryBytes: register.GetMemoryBytes(),
 		Architecture: register.GetArchitecture(), KeepsImages: register.GetKeepsImages(), RouterAddress: register.GetRouterAddress(),
 		PublicAddresses: register.GetPublicAddresses(), NetworkCard: wire.ToNetworkCard(register.GetNetworkCard()),
-		VolumeDirectory: register.GetVolumeDirectory(), VolumeFilesystem: register.GetVolumeFilesystem(), CreatesVMs: register.GetCreatesVms(), SupportsOpenTests: register.GetSupportsOpenTests(),
+		VolumeDirectory: register.GetVolumeDirectory(), VolumeFilesystem: register.GetVolumeFilesystem(), CreatesVMs: register.GetCreatesVms(), SupportsOpenTests: register.GetSupportsOpenTests(), SupportsBeforeDeploy: register.GetSupportsBeforeDeploy(),
 	}
 	err = s.store.Write(ctx, actorController, func(tx *store.Tx) error { return tx.SaveNodeInformation(node.ID, information) })
 	old := node.Information

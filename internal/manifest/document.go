@@ -93,6 +93,11 @@ type container struct {
 	LAN       *bool            `yaml:"lan,omitempty"`
 }
 
+type deployCommand struct {
+	Run     []string `yaml:"run"`
+	Timeout duration `yaml:"timeout,omitempty"`
+}
+
 type gitHubChecks struct {
 	Workflows []string `yaml:"workflows,omitempty"`
 	Statuses  []string `yaml:"statuses,omitempty"`
@@ -100,16 +105,17 @@ type gitHubChecks struct {
 }
 
 type build struct {
-	Dockerfile  string           `yaml:"dockerfile,omitempty"`
-	Buildpacks  bool             `yaml:"buildpacks,omitempty"`
-	Functions   bool             `yaml:"functions,omitempty"`
-	Env         map[string]value `yaml:"env,omitempty"`
-	WaitFor     *gitHubChecks    `yaml:"wait_for,omitempty"`
-	Tests       *tests           `yaml:"tests,omitempty"`
-	GitHub      string           `yaml:"github,omitempty"`
-	Branch      string           `yaml:"branch,omitempty"`
-	PullRequest int              `yaml:"pull_request,omitempty"`
-	Directory   string           `yaml:"directory,omitempty"`
+	Dockerfile   string           `yaml:"dockerfile,omitempty"`
+	Buildpacks   bool             `yaml:"buildpacks,omitempty"`
+	Functions    bool             `yaml:"functions,omitempty"`
+	Env          map[string]value `yaml:"env,omitempty"`
+	BeforeDeploy *deployCommand   `yaml:"before_deploy,omitempty"`
+	WaitFor      *gitHubChecks    `yaml:"wait_for,omitempty"`
+	Tests        *tests           `yaml:"tests,omitempty"`
+	GitHub       string           `yaml:"github,omitempty"`
+	Branch       string           `yaml:"branch,omitempty"`
+	PullRequest  int              `yaml:"pull_request,omitempty"`
+	Directory    string           `yaml:"directory,omitempty"`
 }
 
 type tests struct {

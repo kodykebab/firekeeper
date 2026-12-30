@@ -43,9 +43,10 @@ type Engine struct {
 	// baseTurn is full while a worker creates or deletes images that disks share.
 	baseTurn chan struct{}
 
-	mutex    sync.Mutex
-	statuses map[string]model.WorkloadStatus
-	problem  model.Reason
+	mutex        sync.Mutex
+	preparations map[string]preparation
+	statuses     map[string]model.WorkloadStatus
+	problem      model.Reason
 	// paused is set while the host goes to sleep or stops. pauses counts its changes.
 	paused model.Reason
 	pauses int
@@ -81,7 +82,7 @@ func New(options Options) *Engine {
 		store: options.Store, containers: options.Containers, vms: options.VMs, log: options.Log,
 		checkVolume: options.CheckVolume, changed: options.Changed, removed: options.Removed,
 		wake: make(chan struct{}, 1), results: make(chan result, maximumChanges+maximumPulls),
-		busy: map[string]planner.Action{}, stoppingSince: map[string]time.Time{}, monitors: map[string]*monitor{}, baseTurn: make(chan struct{}, 1), statuses: map[string]model.WorkloadStatus{},
+		preparations: map[string]preparation{}, busy: map[string]planner.Action{}, stoppingSince: map[string]time.Time{}, monitors: map[string]*monitor{}, baseTurn: make(chan struct{}, 1), statuses: map[string]model.WorkloadStatus{},
 		uses: map[string]int{}, lastUse: map[string]time.Time{}, naps: map[string]*nap{}, stills: map[string]*stillness{},
 	}
 }

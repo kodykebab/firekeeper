@@ -117,6 +117,8 @@ function AppForm({ found }: { found: Found }) {
   const [memory, setMemory] = useState(`${app.memoryMib}Mi`);
   const [node, setNode] = useState("");
   const [host, setHost] = useState("");
+  const [command, setCommand] = useState("");
+  const [commandTimeout, setCommandTimeout] = useState("");
   const [workflows, setWorkflows] = useState("");
   const [statuses, setStatuses] = useState("");
   const [timeout, setTimeoutText] = useState("");
@@ -127,12 +129,13 @@ function AppForm({ found }: { found: Found }) {
     run("Deploy", async () => {
       if (host && !port) throw new Error("An address needs the port of the app.");
       if (!tests.commands.trim() !== !tests.image.trim()) throw new Error("Tests need both the commands and an image.");
+      const beforeDeploy = command.trim() ? { run: lines(command), timeout: commandTimeout.trim() || undefined } : undefined;
       const waitFor = workflows.trim() || statuses.trim() ? {
         workflows: workflows.trim() ? lines(workflows) : undefined,
         statuses: statuses.trim() ? lines(statuses) : undefined,
         timeout: timeout.trim() || undefined,
       } : undefined;
-      const manifest = manifestOf({ name, port: Number(port), memory, node, host, source, tests, waitFor, databases: databaseNames(choice.databases), build: app.hasDockerfile ? "dockerfile" : app.functions ? "functions" : "buildpacks" });
+      const manifest = manifestOf({ name, port: Number(port), memory, node, host, source, tests, waitFor, beforeDeploy, databases: databaseNames(choice.databases), build: app.hasDockerfile ? "dockerfile" : app.functions ? "functions" : "buildpacks" });
       await applyNow(manifest, databasesFor(choice, targets ?? [], name, workloadName), ({ revision, workloads }) => {
         if (revision > 0n || workloads.some(({ change }) => change !== PlannedChange.CREATE)) throw new Error(`The stack ${name} exists already. Choose another name.`);
       });
@@ -176,6 +179,10 @@ function AppForm({ found }: { found: Found }) {
         {(workflows.trim() || statuses.trim()) && (
           <TextInput id="app-github-timeout" labelText="GitHub timeout" placeholder="1h" helperText="After this wait the current version stays. The default is one hour." value={timeout} onChange={(event) => setTimeoutText(event.target.value)} />
         )}
+        <div className="form__pair">
+          <TextArea id="app-before-deploy" labelText="Pre-deploy command (optional)" rows={3} placeholder={"npm\nrun\nmigrate"} helperText="Enter the executable and each argument on separate lines. The new image gets the app’s secrets and network, without its data volumes." value={command} onChange={(event) => setCommand(event.target.value)} />
+          {command.trim() && <TextInput id="app-command-timeout" labelText="Command timeout" placeholder="10m" helperText="The current version stays on failure. Database changes can persist." value={commandTimeout} onChange={(event) => setCommandTimeout(event.target.value)} />}
+        </div>
         <DatabaseFields choice={choice} setChoice={setChoice} targets={targets} reasons={Object.fromEntries(app.needs.map(({ database, file }) => [database, file]))} />
         {tests.commands.trim() && choice.databases.length > 0 && <p>Each run of the tests gets an empty database of its own.</p>}
         <p>You can add other variables on the page of the app after this step.</p>
@@ -209,6 +216,7 @@ interface Tests {
 const lines = (text: string) => text.split("\n").map((line) => line.trim()).filter(Boolean);
 
 interface NewApp {
+  beforeDeploy?: { run: string[]; timeout?: string };
   waitFor?: { workflows?: string[]; statuses?: string[]; timeout?: string };
   name: string;
   port: number;
@@ -222,7 +230,7 @@ interface NewApp {
 }
 
 /** JSON is also YAML, and it needs no quotes by hand. */
-function manifestOf({ name, port, memory, node, host, source, tests, waitFor, databases, build }: NewApp): string {
+function manifestOf({ name, port, memory, node, host, source, tests, waitFor, beforeDeploy, databases, build }: NewApp): string {
   const commands = lines(tests.commands);
   return JSON.stringify({
     apiVersion: "firekeeper/v1",
@@ -235,6 +243,7 @@ function manifestOf({ name, port, memory, node, host, source, tests, waitFor, da
           build: {
             github: source.repository,
             wait_for: waitFor,
+            before_deploy: beforeDeploy,
             branch: source.branch || undefined,
             directory: source.directory || undefined,
             tests: commands.length > 0 ? { image: tests.image.trim(), run: commands, databases: databases.length > 0 ? databases : undefined } : undefined,

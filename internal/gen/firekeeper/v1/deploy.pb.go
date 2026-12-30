@@ -331,9 +331,10 @@ type DeployResult struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Image string                 `protobuf:"bytes,1,opt,name=image,proto3" json:"image,omitempty"`
 	// Empty when the workload already has this image.
-	JobIds        []string `protobuf:"bytes,2,rep,name=job_ids,json=jobIds,proto3" json:"job_ids,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	JobIds           []string `protobuf:"bytes,2,rep,name=job_ids,json=jobIds,proto3" json:"job_ids,omitempty"`
+	CommandSucceeded bool     `protobuf:"varint,3,opt,name=command_succeeded,json=commandSucceeded,proto3" json:"command_succeeded,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *DeployResult) Reset() {
@@ -378,6 +379,13 @@ func (x *DeployResult) GetJobIds() []string {
 		return x.JobIds
 	}
 	return nil
+}
+
+func (x *DeployResult) GetCommandSucceeded() bool {
+	if x != nil {
+		return x.CommandSucceeded
+	}
+	return false
 }
 
 type RollbackRequest struct {
@@ -1028,7 +1036,9 @@ type Deploy struct {
 	// The image still exists, and the workload runs another one.
 	CanRollBack bool `protobuf:"varint,13,opt,name=can_roll_back,json=canRollBack,proto3" json:"can_roll_back,omitempty"`
 	// Absent for a directory that a person sent.
-	Commit        *DeployedCommit `protobuf:"bytes,14,opt,name=commit,proto3" json:"commit,omitempty"`
+	Commit *DeployedCommit `protobuf:"bytes,14,opt,name=commit,proto3" json:"commit,omitempty"`
+	// Empty for deploys without a pre-deploy command.
+	BeforeDeploy  string `protobuf:"bytes,15,opt,name=before_deploy,json=beforeDeploy,proto3" json:"before_deploy,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1161,6 +1171,13 @@ func (x *Deploy) GetCommit() *DeployedCommit {
 	return nil
 }
 
+func (x *Deploy) GetBeforeDeploy() string {
+	if x != nil {
+		return x.BeforeDeploy
+	}
+	return ""
+}
+
 type DeployedCommit struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Repository string                 `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
@@ -1263,10 +1280,11 @@ const file_firekeeper_v1_deploy_proto_rawDesc = "" +
 	"dockerfile\x18\x02 \x01(\tR\n" +
 	"dockerfile\x122\n" +
 	"\x15maximum_archive_bytes\x18\x03 \x01(\x03R\x13maximumArchiveBytes\x12\x1a\n" +
-	"\bwarnings\x18\x04 \x03(\tR\bwarnings\"=\n" +
+	"\bwarnings\x18\x04 \x03(\tR\bwarnings\"j\n" +
 	"\fDeployResult\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12\x17\n" +
-	"\ajob_ids\x18\x02 \x03(\tR\x06jobIds\"\x85\x01\n" +
+	"\ajob_ids\x18\x02 \x03(\tR\x06jobIds\x12+\n" +
+	"\x11command_succeeded\x18\x03 \x01(\bR\x10commandSucceeded\"\x85\x01\n" +
 	"\x0fRollbackRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12-\n" +
 	"\x06target\x18\x02 \x01(\v2\x15.firekeeper.v1.TargetR\x06target\x12\x14\n" +
@@ -1312,7 +1330,7 @@ const file_firekeeper_v1_deploy_proto_rawDesc = "" +
 	"\x16StreamDeployLogRequest\x12\x1b\n" +
 	"\tdeploy_id\x18\x01 \x01(\tR\bdeployId\"+\n" +
 	"\x17StreamDeployLogResponse\x12\x10\n" +
-	"\x03log\x18\x01 \x01(\fR\x03log\"\xcf\x03\n" +
+	"\x03log\x18\x01 \x01(\fR\x03log\"\xf4\x03\n" +
 	"\x06Deploy\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12*\n" +
 	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x14\n" +
@@ -1329,7 +1347,8 @@ const file_firekeeper_v1_deploy_proto_rawDesc = "" +
 	"\bended_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12\x18\n" +
 	"\aproblem\x18\f \x01(\tR\aproblem\x12\"\n" +
 	"\rcan_roll_back\x18\r \x01(\bR\vcanRollBack\x125\n" +
-	"\x06commit\x18\x0e \x01(\v2\x1d.firekeeper.v1.DeployedCommitR\x06commit\"\x91\x01\n" +
+	"\x06commit\x18\x0e \x01(\v2\x1d.firekeeper.v1.DeployedCommitR\x06commit\x12#\n" +
+	"\rbefore_deploy\x18\x0f \x01(\tR\fbeforeDeploy\"\x91\x01\n" +
 	"\x0eDeployedCommit\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +

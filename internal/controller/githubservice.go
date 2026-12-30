@@ -171,7 +171,10 @@ func (s deployService) BuildCommit(ctx context.Context, request *connect.Request
 			return nil, err
 		}
 		commit := saved[workload.Intent.WorkloadID]
-		commit.WorkloadID, commit.Source = workload.Intent.WorkloadID, ""
+		if commit.Unconfirmed && s.buildingCommit(workload.Intent.WorkloadID) {
+			return nil, invalid("a pre-deploy command is in progress")
+		}
+		commit.WorkloadID, commit.Source, commit.Unconfirmed = workload.Intent.WorkloadID, "", false
 		return nil, tx.SaveCommit(commit)
 	})
 	s.commits.lookNow()
@@ -204,6 +207,9 @@ func (s deployService) commitView(tx *store.Tx, intent model.Intent) (*pb.Commit
 	if commit.Refusal != "" {
 		view.Problem = commit.Refusal
 	}
-	_, view.Building = s.commits.building.Load(intent.WorkloadID)
+	view.Building = s.buildingCommit(intent.WorkloadID)
+	if view.Building && commit.Unconfirmed {
+		view.Problem = ""
+	}
 	return view, nil
 }

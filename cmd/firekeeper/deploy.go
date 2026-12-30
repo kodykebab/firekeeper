@@ -66,7 +66,11 @@ func deployCommand() *cobra.Command {
 				fmt.Println("The workload already has this image.")
 				return nil
 			}
-			return c.finish(command.Context(), result.GetJobIds(), waitOptions{wait: true, timeout: timeout})
+			err = c.finish(command.Context(), result.GetJobIds(), waitOptions{wait: true, timeout: timeout})
+			if err != nil && result.GetCommandSucceeded() {
+				fmt.Fprintln(command.ErrOrStderr(), warned("The pre-deploy command succeeded. Check for database changes before retrying. An image rollback cannot undo them."))
+			}
+			return err
 		}),
 	}
 	command.Flags().StringVar(&node, "on", "", "node that builds. The default is the one with the most free memory")

@@ -113,10 +113,18 @@ type Build struct {
 	Environment map[string]string `json:"environment,omitempty"`
 	// Tests must succeed before each build. Nil means none.
 	Tests *Tests `json:"tests,omitempty"`
+	// BeforeDeploy runs once with the built image on the app node before the switch.
+	BeforeDeploy *DeployCommand `json:"before_deploy,omitempty"`
 	// WaitFor names the GitHub results that must pass before deployment.
 	WaitFor *GitHubChecks `json:"wait_for,omitempty"`
 	// GitHub is the repository whose new commits Firekeeper deploys, or nil.
 	GitHub *Repository `json:"github,omitempty"`
+}
+
+// DeployCommand is an executable and its arguments, without a shell.
+type DeployCommand struct {
+	Run     []string `json:"run"`
+	Timeout Duration `json:"timeout"`
 }
 
 // GitHubChecks selects workflows by file name and commit statuses by context.

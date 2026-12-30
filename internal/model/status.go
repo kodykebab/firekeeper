@@ -14,12 +14,14 @@ type WorkloadStatus struct {
 	Instance           Instance      `json:"instance"`
 	Health             Health        `json:"health,omitempty"`
 	// Action is the step that the agent takes or waits for.
-	Action    string    `json:"action"`
-	Blocked   bool      `json:"blocked"`
-	Reason    Reason    `json:"reason,omitempty"`
-	Detail    string    `json:"detail,omitempty"`
-	Operation string    `json:"operation,omitempty"`
-	SampledAt time.Time `json:"sampled_at"`
+	Action            string    `json:"action"`
+	Blocked           bool      `json:"blocked"`
+	Reason            Reason    `json:"reason,omitempty"`
+	Detail            string    `json:"detail,omitempty"`
+	Operation         string    `json:"operation,omitempty"`
+	SampledAt         time.Time `json:"sampled_at"`
+	PreparationID     string    `json:"preparation_id,omitempty"`
+	PreparationResult string    `json:"preparation_result,omitempty"`
 	// Task is nil for a workload that runs all the time.
 	Task *TaskStatus `json:"task,omitempty"`
 	// Calls has one entry for each call of the intent.

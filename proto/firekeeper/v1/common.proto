@@ -110,6 +110,9 @@ message WorkloadStatus {
   TaskStatus task = 23;
   // One entry for each call of the workload.
   repeated CallStatus calls = 24;
+  // The last pre-deploy command. The result is empty while it runs.
+  string preparation_id = 25;
+  string preparation_result = 26;
 }
 
 // CallStatus describes the requests that the agent sends to one path at set times.

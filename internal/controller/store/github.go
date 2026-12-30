@@ -16,6 +16,8 @@ type Commit struct {
 	TriedAt time.Time `json:"tried_at"`
 	// WaitingFor describes the GitHub result still needed. TriedAt anchors the timeout across restarts.
 	WaitingFor string `json:"waiting_for,omitempty"`
+	// Unconfirmed blocks automatic deploys until a person checks what the command did.
+	Unconfirmed bool `json:"unconfirmed,omitempty"`
 	// Problem says why the build failed. RetryAt is zero when a repeat would fail again.
 	Problem string    `json:"problem,omitempty"`
 	RetryAt time.Time `json:"retry_at,omitzero"`

@@ -65,6 +65,7 @@ message SessionResponse {
     OpenBuild open_build = 9;
     // Older agents ignore this message. They must never build an image for these tests.
     OpenBuild open_tests = 31;
+    PrepareDeploy prepare_deploy = 32;
     Routing routing = 11;
     ControllerAddresses controller_addresses = 12;
     BackupPlan backup_plan = 13;
@@ -109,6 +110,7 @@ message Register {
   // This node has libvirt.
   bool creates_vms = 17;
   bool supports_open_tests = 18;
+  bool supports_before_deploy = 19;
 }
 
 // NetworkCard is where a Wake-on-LAN packet for a host must arrive.
@@ -446,4 +448,12 @@ message FetchSnapshotRequest {
 
 message FetchSnapshotResponse {
   bytes data = 1;
+}
+
+// PrepareDeploy selects the command from an already saved generation.
+message PrepareDeploy {
+  string workload_id = 1;
+  uint64 generation = 2;
+  string deploy_id = 3;
+  string image = 4;
 }

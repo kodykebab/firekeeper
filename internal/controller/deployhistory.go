@@ -82,7 +82,14 @@ func (s deployService) deployViews(workload store.Workload, deploys []store.Depl
 	for _, deploy := range deploys {
 		view := &pb.Deploy{
 			Id: deploy.ID, WorkloadId: deploy.WorkloadID, Stack: workload.Intent.Stack, Workload: workload.Intent.Name, Image: deploy.Image,
-			At: wire.FromTime(deploy.At), EndedAt: wire.FromTime(deploy.EndedAt), Actor: deploy.Actor, Node: deploy.Node, Problem: deploy.Problem, State: s.deployState(deploy),
+			At: wire.FromTime(deploy.At), EndedAt: wire.FromTime(deploy.EndedAt), Actor: deploy.Actor, Node: deploy.Node, Problem: deploy.Problem, State: s.deployState(deploy), BeforeDeploy: deploy.BeforeDeploy,
+		}
+		if deploy.BeforeDeploy == "unknown" {
+			if view.State == pb.DeployState_DEPLOY_STATE_RUNNING {
+				view.BeforeDeploy = "running"
+			} else if view.Problem == "" {
+				view.Problem = unknownCommand
+			}
 		}
 		if source := deploy.Source; source != nil {
 			view.Commit = &pb.DeployedCommit{Repository: source.Repository, PullRequest: int32(source.PullRequest), Id: source.ID, Title: source.Title, Author: source.Author}
@@ -137,10 +144,13 @@ func (s deployService) StopDeploy(ctx context.Context, request *connect.Request[
 	response := connect.NewResponse(&pb.StopDeployResponse{})
 	name := callerOf(ctx).Name
 	err := s.store.Write(ctx, name, func(tx *store.Tx) error {
-		_, workload, node, err := s.findDeploy(ctx, tx, request.Msg.GetDeployId())
+		deploy, workload, node, err := s.findDeploy(ctx, tx, request.Msg.GetDeployId())
 		open := s.fleet.build(request.Msg.GetDeployId())
 		if err != nil || open == nil {
 			return err
+		}
+		if deploy.BeforeDeploy != "" {
+			return invalid("the pre-deploy command may already be running. Check its result before another deploy")
 		}
 		if open.testsOnly {
 			return tx.AddEvent(store.Event{Kind: "tests.stopped", Node: node.Name, Stack: workload.Intent.Stack, Workload: workload.Intent.Name, Message: "stopped the pull request tests"})

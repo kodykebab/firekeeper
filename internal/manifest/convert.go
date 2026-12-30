@@ -374,6 +374,12 @@ func (b build) model() (*model.Build, error) {
 	if result.Environment, err = buildVariables(b.Env); err != nil {
 		return nil, fmt.Errorf("container.build.env: %w", err)
 	}
+	if command := b.BeforeDeploy; command != nil {
+		if len(command.Run) == 0 || strings.TrimSpace(command.Run[0]) == "" || slices.ContainsFunc(command.Run, func(arg string) bool { return strings.ContainsRune(arg, 0) }) {
+			return nil, errors.New("container.build.before_deploy.run needs an executable and optional arguments")
+		}
+		result.BeforeDeploy = &model.DeployCommand{Run: command.Run, Timeout: model.Duration(cmp.Or(time.Duration(command.Timeout), 10*time.Minute))}
+	}
 	if b.WaitFor != nil {
 		if b.GitHub == "" {
 			return nil, errors.New("container.build.wait_for needs github")

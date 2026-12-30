@@ -34,6 +34,8 @@ type newApp struct {
 	repository, branch, directory string
 	workflows, statuses           []string
 	gitHubTimeout                 string
+	beforeDeploy, commandTimeout  string
+	commandArgs                   []string
 	testImage                     string
 	tests                         []string
 	databases                     databaseOptions
@@ -52,6 +54,9 @@ func (a *newApp) register(command *cobra.Command) {
 	command.Flags().StringArrayVar(&a.workflows, "wait-workflow", nil, "GitHub workflow file that must pass, such as ci.yml. Repeat for more workflows")
 	command.Flags().StringArrayVar(&a.statuses, "wait-status", nil, "GitHub commit status that must pass. Repeat for more statuses")
 	command.Flags().StringVar(&a.gitHubTimeout, "github-timeout", "", "how long to wait for the GitHub results (default 1h)")
+	command.Flags().StringVar(&a.beforeDeploy, "before-deploy", "", "executable to run in the new image before switching versions")
+	command.Flags().StringArrayVar(&a.commandArgs, "before-deploy-arg", nil, "argument of the pre-deploy command. Repeat for more arguments")
+	command.Flags().StringVar(&a.commandTimeout, "before-deploy-timeout", "", "time limit of the pre-deploy command (default 10m)")
 	command.Flags().StringVar(&a.testImage, "test-image", "", "image that runs the tests of the new app, such as node:26")
 	command.Flags().StringArrayVar(&a.tests, "test", nil, "command that must succeed before each build, such as \"npm test\". Repeat it for more commands")
 	command.Flags().StringSliceVar(&a.databases.names, "database", nil, "create a database for the app: postgres or redis. The tests of the app get an empty copy")
@@ -71,6 +76,8 @@ func (a *newApp) check(name string) error {
 		return usageError("set either --functions or --buildpacks")
 	case (a.testImage == "") != (len(a.tests) == 0):
 		return usageError("--test and --test-image belong together")
+	case a.beforeDeploy == "" && (len(a.commandArgs) > 0 || a.commandTimeout != ""):
+		return usageError("--before-deploy-arg and --before-deploy-timeout need --before-deploy")
 	case a.gitHubTimeout != "" && len(a.workflows)+len(a.statuses) == 0:
 		return usageError("--github-timeout needs --wait-workflow or --wait-status")
 	case a.repository == "" && len(a.workflows)+len(a.statuses) > 0:
@@ -156,6 +163,13 @@ func (a *newApp) workload() map[string]any {
 		if value != "" {
 			build[name] = value
 		}
+	}
+	if a.beforeDeploy != "" {
+		command := map[string]any{"run": append([]string{a.beforeDeploy}, a.commandArgs...)}
+		if a.commandTimeout != "" {
+			command["timeout"] = a.commandTimeout
+		}
+		build["before_deploy"] = command
 	}
 	if len(a.workflows)+len(a.statuses) > 0 {
 		checks := map[string]any{}

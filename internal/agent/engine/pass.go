@@ -43,6 +43,11 @@ func (e *Engine) pass(ctx context.Context) time.Duration {
 		} else if err := e.saveSeen(ctx, &workload, inputs[index].Record); err != nil {
 			e.fail(ctx, "save what a workload did", err)
 			return sweepInterval
+		} else if preparing, err := e.prepare(ctx, &workload, inputs[index], observation); err != nil {
+			e.fail(ctx, "save the pre-deploy command", err)
+			return sweepInterval
+		} else if preparing {
+			decision = planner.Decision{Action: planner.ActionWait, Detail: "running the pre-deploy command"}
 		} else if err := e.act(ctx, workload, inputs[index], decision); err != nil {
 			e.fail(ctx, "save the state of a workload", err)
 			return sweepInterval
@@ -50,6 +55,15 @@ func (e *Engine) pass(ctx context.Context) time.Duration {
 		result := status(inputs[index], decision, observation.at)
 		if result.LeaseID = workload.LeaseID; workload.AwakeUntil.After(observation.at) {
 			result.AwakeUntil = workload.AwakeUntil
+		}
+		if command := workload.Record.Preparation; command != nil {
+			result.PreparationID = command.ID
+			if command.Done {
+				result.PreparationResult = command.Exit
+			} else {
+				result.Operation = command.ID
+				next = min(next, time.Second)
+			}
 		}
 		statuses[id] = result
 		next = min(next, untilNext(inputs[index], decision))

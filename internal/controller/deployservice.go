@@ -99,11 +99,31 @@ func (s deployService) deploy(ctx context.Context, start *pb.DeployStart, commit
 	if err == nil && commit != nil && intent.Container.Build.WaitFor != nil {
 		err = s.verifyCommit(building, intent, commit.record.ID)
 	}
+	if err == nil && intent.Container.Build.BeforeDeploy != nil && deploy.Image != intent.Container.Image {
+		step := []byte("Running the pre-deploy command on the app node.\n")
+		open.log.add(step)
+		if err = log(step); err == nil {
+			err = s.runBeforeDeploy(ctx, start, intent, &deploy, open, commit)
+			if failure, ok := errors.AsType[failedBuild](err); ok {
+				err = connect.NewError(connect.CodeFailedPrecondition, failure)
+			}
+		}
+		if err == nil && commit != nil && intent.Container.Build.WaitFor != nil {
+			err = s.verifyCommit(ctx, intent, commit.record.ID)
+		}
+	}
 	if err == nil {
 		var result *pb.DeployResult
-		if result, err = s.saveDeploy(ctx, start, deploy, commit, open.log.end()); err == nil {
+		if result, err = s.saveDeploy(ctx, start, intent, deploy, commit, open.log.end()); err == nil {
 			return result, nil
 		}
+	}
+	if deploy.BeforeDeploy != "" {
+		// An interrupted build can retry. A command may have changed external data.
+		if deploy.BeforeDeploy == "succeeded" {
+			err = fmt.Errorf("the pre-deploy command succeeded but the switch failed. Check for database changes: %s", textOf(err))
+		}
+		err = connect.NewError(connect.CodeFailedPrecondition, failedBuild(textOf(err)))
 	}
 	if ctx.Err() != nil || errors.Is(err, errCallerGone) {
 		return nil, err // the history shows a build without an end as interrupted
@@ -169,6 +189,9 @@ func (s deployService) prepareDeploy(ctx context.Context, start *pb.DeployStart,
 		}
 		if !testsOnly && imageKeeper(nodes) == nil {
 			return invalid("no node keeps images. Set `images` in the agent.yaml of one node and restart its agent")
+		}
+		if !testsOnly && intent.Container.Build.BeforeDeploy != nil && !node.Information.SupportsBeforeDeploy {
+			return invalid("the agent of %s cannot run a pre-deploy command. Run fk upgrade", node.Name)
 		}
 		if node.Information.Architecture == "" {
 			return invalid("the agent of %s is too old to deploy apps, or it never connected", node.Name)
@@ -246,12 +269,15 @@ func (s deployService) mostFreeMemory(ctx context.Context, nodes []store.Node) (
 }
 
 // saveDeploy gives the workload a new generation with the image. The manifest can have changed during the build.
-func (s deployService) saveDeploy(ctx context.Context, start *pb.DeployStart, deploy store.Deploy, commit *newCommit, log []byte) (*pb.DeployResult, error) {
+func (s deployService) saveDeploy(ctx context.Context, start *pb.DeployStart, expected model.Intent, deploy store.Deploy, commit *newCommit, log []byte) (*pb.DeployResult, error) {
 	result := &pb.DeployResult{}
 	err := s.change(ctx, start, result, func(tx *store.Tx) ([]string, error) {
 		workload, node, err := s.deployable(ctx, tx, start.GetWorkloadId(), store.RoleAdmin)
 		if err != nil {
 			return nil, err
+		}
+		if (expected.Container.Build.BeforeDeploy != nil || workload.Intent.Container.Build.BeforeDeploy != nil) && expected.Generation != workload.Intent.Generation {
+			return nil, invalid("the app changed during deployment")
 		}
 		if commit != nil {
 			if sourceOf(workload.Intent) != commit.record.Source {
@@ -264,6 +290,7 @@ func (s deployService) saveDeploy(ctx context.Context, start *pb.DeployStart, de
 		if err := tx.EndDeploy(deploy, log); err != nil {
 			return nil, err
 		}
+		result.CommandSucceeded = deploy.BeforeDeploy == "succeeded"
 		result.Image = deploy.Image
 		result.JobIds, err = s.setImage(tx, node, workload.Intent, workload.Intent.Generation, deploy.Image, "deploy")
 		return imageUsers(tx, node.ID, err)

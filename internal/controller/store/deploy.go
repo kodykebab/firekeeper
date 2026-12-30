@@ -28,8 +28,9 @@ type Deploy struct {
 	// Image is empty until the workload gets it.
 	Image string `json:"-"`
 	// Node is the one that builds.
-	Node    string `json:"node,omitempty"`
-	Problem string `json:"problem,omitempty"`
+	Node         string `json:"node,omitempty"`
+	Problem      string `json:"problem,omitempty"`
+	BeforeDeploy string `json:"before_deploy,omitempty"`
 	// Stopped means that a person ended the build.
 	Stopped bool      `json:"stopped,omitempty"`
 	EndedAt time.Time `json:"ended_at,omitzero"`
@@ -61,6 +62,16 @@ func (t *Tx) StartDeploy(deploy Deploy) error {
 		AND sequence NOT IN (SELECT MAX(sequence) FROM deploys WHERE workload_id = ?1 AND image != '' GROUP BY image ORDER BY 1 DESC LIMIT ?3)`,
 		deploy.WorkloadID, keptDeploys, keptImages)
 	return err
+}
+
+// StartCommand records an uncertain outcome before the agent can run anything.
+func (t *Tx) StartCommand(deploy Deploy) error {
+	deploy.BeforeDeploy = "unknown"
+	content, err := json.Marshal(deploy)
+	if err != nil {
+		return err
+	}
+	return t.exec(ErrNotFound, "UPDATE deploys SET content = ? WHERE id = ? AND image = ''", string(content), deploy.ID)
 }
 
 // EndDeploy saves the result and the log. A commit that fails again in the same way takes the place of its last failure.
@@ -97,7 +108,7 @@ func compressLog(log []byte) ([]byte, error) {
 }
 
 func (d Deploy) repeats(before Deploy) bool {
-	return d.Source != nil && before.Source != nil && d.Source.ID == before.Source.ID && d.Problem != "" && d.Problem == before.Problem
+	return d.BeforeDeploy == "" && before.BeforeDeploy == "" && d.Source != nil && before.Source != nil && d.Source.ID == before.Source.ID && d.Problem != "" && d.Problem == before.Problem
 }
 
 const selectDeploy = "SELECT id, workload_id, actor, created_at, image, content FROM deploys "

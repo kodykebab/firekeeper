@@ -59,6 +59,7 @@ message DeployResult {
   string image = 1;
   // Empty when the workload already has this image.
   repeated string job_ids = 2;
+  bool command_succeeded = 3;
 }
 
 message RollbackRequest {
@@ -155,6 +156,8 @@ message Deploy {
   bool can_roll_back = 13;
   // Absent for a directory that a person sent.
   DeployedCommit commit = 14;
+  // Empty for deploys without a pre-deploy command.
+  string before_deploy = 15;
 }
 
 enum DeployState {

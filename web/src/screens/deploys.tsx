@@ -7,7 +7,7 @@ import type { Workload } from "../gen/firekeeper/v1/common_pb";
 import { change, deadline, deploys as service } from "../api";
 import { Notice, useNow } from "../live";
 import { Command, Confirm, Rows, Section, useAction } from "../parts";
-import { State } from "../status";
+import { broken, State } from "../status";
 import { localTime, short } from "../words";
 import { BuildLog } from "./logs";
 import { Repository } from "./repository";
@@ -49,6 +49,9 @@ export function Deployments({ workload, deploys, pullTests, pullRequestsProblem,
           </>
         )}
       </Section>
+      {broken(workload) && deploys.some((deploy) => deploy.current && deploy.beforeDeploy === "succeeded") && (
+        <Notice kind="warning" title="The pre-deploy command succeeded" text="The app has a problem. Check for database changes before retrying. Rolling back the image cannot undo them." />
+      )}
       {shown && <Build key={shown.id} deploy={shown} test={!!shownTest} close={() => setShownId("")} refresh={refresh} />}
       {pullRequestsProblem && <Notice kind="warning" title="Cannot test pull requests" text={pullRequestsProblem} />}
       {pullTests.length > 0 && (
@@ -124,9 +127,9 @@ function Build({ deploy, test, close, refresh }: { deploy: Deploy; test: boolean
   const facts = [localTime(deploy.at), deploy.node && `on ${deploy.node}`, end && `${active ? "for" : "took"} ${short(end - timestampMs(deploy.at!))}`];
   return (
     <Section
-      title={test ? "Test log" : active ? "Building now" : "Build log"}
+      title={test ? "Test log" : deploy.beforeDeploy === "running" ? "Running the pre-deploy command" : active ? "Building now" : "Build log"}
       action={
-        active ? (
+        active && !deploy.beforeDeploy ? (
           <Button size="md" kind="danger--ghost" disabled={running} onClick={() => run("Stop", () => service.stopDeploy({ deployId: deploy.id }, deadline()))}>
             {test ? "Stop tests" : "Stop build"}
           </Button>
@@ -147,7 +150,7 @@ function Build({ deploy, test, close, refresh }: { deploy: Deploy; test: boolean
 export function DeploymentState({ deploy }: { deploy: Deploy }) {
   switch (deploy.state) {
     case DeployState.RUNNING:
-      return <State tone="active" text="Building" />;
+      return <State tone="active" text={deploy.beforeDeploy === "running" ? "Running pre-deploy command" : "Building"} />;
     case DeployState.FAILED:
       return <State tone="bad" text="Failed" detail={deploy.problem} />;
     case DeployState.STOPPED:
@@ -155,7 +158,7 @@ export function DeploymentState({ deploy }: { deploy: Deploy }) {
     case DeployState.INTERRUPTED:
       return <State tone="unknown" text="Interrupted" detail={deploy.problem || "The caller or the controller went away."} />;
     default:
-      return deploy.current ? <State tone="good" text="Current version" /> : <State tone="quiet" text="Earlier version" />;
+      return <State tone={deploy.current ? "good" : "quiet"} text={deploy.current ? "Current version" : "Earlier version"} detail={deploy.beforeDeploy === "succeeded" ? "Pre-deploy command succeeded" : undefined} />;
   }
 }
 
