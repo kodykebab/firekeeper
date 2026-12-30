@@ -70,15 +70,11 @@ func (t *Tx) EndDeploy(deploy Deploy, log []byte) error {
 	if err != nil {
 		return err
 	}
-	var compressed bytes.Buffer
-	writer := gzip.NewWriter(&compressed)
-	if _, err := writer.Write(log); err != nil {
+	compressed, err := compressLog(log)
+	if err != nil {
 		return err
 	}
-	if err := writer.Close(); err != nil {
-		return err
-	}
-	if err := t.exec(nil, "UPDATE deploys SET image = ?, content = ?, log = ? WHERE id = ?", deploy.Image, string(content), compressed.Bytes(), deploy.ID); err != nil {
+	if err := t.exec(nil, "UPDATE deploys SET image = ?, content = ?, log = ? WHERE id = ?", deploy.Image, string(content), compressed, deploy.ID); err != nil {
 		return err
 	}
 	deploys, err := t.Deploys(deploy.WorkloadID)
@@ -86,6 +82,18 @@ func (t *Tx) EndDeploy(deploy Deploy, log []byte) error {
 		return err
 	}
 	return t.exec(nil, "DELETE FROM deploys WHERE id = ?", deploys[1].ID)
+}
+
+func compressLog(log []byte) ([]byte, error) {
+	var compressed bytes.Buffer
+	writer := gzip.NewWriter(&compressed)
+	if _, err := writer.Write(log); err != nil {
+		return nil, err
+	}
+	if err := writer.Close(); err != nil {
+		return nil, err
+	}
+	return compressed.Bytes(), nil
 }
 
 func (d Deploy) repeats(before Deploy) bool {
@@ -112,9 +120,9 @@ func (t *Tx) Deploys(workloadID string) ([]Deploy, error) {
 	return deploys, rows.Err()
 }
 
-// Deploy returns one deploy.
+// Deploy finds the build or pull request test for log access and cancellation.
 func (t *Tx) Deploy(id string) (Deploy, error) {
-	deploy, err := scanDeploy(t.tx.QueryRow(selectDeploy+"WHERE id = ?", id))
+	deploy, err := scanDeploy(t.tx.QueryRow(selectDeploy+"WHERE id = ?1 UNION ALL SELECT id, workload_id, 'github', created_at, '', content FROM pull_tests WHERE id = ?1", id))
 	return deploy, found(err)
 }
 
@@ -131,7 +139,7 @@ func scanDeploy(row interface{ Scan(...any) error }) (deploy Deploy, err error) 
 // DeployLog returns the end of the log. It is empty for a build that did not end.
 func (t *Tx) DeployLog(id string) ([]byte, error) {
 	var compressed []byte
-	if err := t.tx.QueryRow("SELECT log FROM deploys WHERE id = ?", id).Scan(&compressed); err != nil || len(compressed) == 0 {
+	if err := t.tx.QueryRow("SELECT log FROM deploys WHERE id = ?1 UNION ALL SELECT log FROM pull_tests WHERE id = ?1", id).Scan(&compressed); err != nil || len(compressed) == 0 {
 		return nil, found(err)
 	}
 	reader, err := gzip.NewReader(bytes.NewReader(compressed))

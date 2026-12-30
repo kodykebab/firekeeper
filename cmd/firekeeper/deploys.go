@@ -19,7 +19,7 @@ func deploysCommand() *cobra.Command {
 	var id string
 	command := &cobra.Command{
 		Use: "deploys [STACK/WORKLOAD]", Short: "Show the builds of an app, their logs and the images for a rollback",
-		Long:    "Show the builds of an app, their logs and the images for a rollback. Without STACK/WORKLOAD, it shows the newest builds of all apps.",
+		Long:    "Show the builds of an app, their logs and the images for a rollback. For one app it also lists pull request tests. Without STACK/WORKLOAD, it shows the newest builds of all apps.",
 		Example: "  fk deploys shop/web\n  fk deploys shop/web --log\n  fk deploys shop/web --log --id 5F3QKX2M\n  fk deploys shop/web --stop", Args: arguments(0, 1),
 		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
 			if len(given) == 0 && (log || stop) {
@@ -42,16 +42,20 @@ func deploysCommand() *cobra.Command {
 			}
 			switch {
 			case log:
-				return c.printDeployLog(command.Context(), response.GetDeploys(), id)
+				runs := response.GetDeploys()
+				if id != "" {
+					runs = append(runs, response.GetPullTests()...)
+				}
+				return c.printDeployLog(command.Context(), runs, id)
 			case stop:
-				return c.stopDeploy(command.Context(), response.GetDeploys())
+				return c.stopDeploy(command.Context(), response)
 			}
 			return show(command, response, func() { printDeploys(response, len(given) == 0) })
 		}),
 	}
 	command.Flags().BoolVar(&log, "log", false, "show the log of the newest build, and follow it while the build runs")
-	command.Flags().StringVar(&id, "id", "", "show the log of this build from the list")
-	command.Flags().BoolVar(&stop, "stop", false, "stop the build that runs. The app keeps its present version")
+	command.Flags().StringVar(&id, "id", "", "show the log of this build or pull request test")
+	command.Flags().BoolVar(&stop, "stop", false, "stop the running build or pull request tests. The app keeps its present version")
 	return command
 }
 
@@ -75,6 +79,21 @@ func printDeploys(response *pb.DeployServiceListResponse, ofAllApps bool) {
 			row = slices.Insert(row, 1, deploy.GetStack()+"/"+deploy.GetWorkload())
 		}
 		rows = append(rows, row)
+	}
+	table(rows...)
+	if problem := response.GetPullRequestsProblem(); problem != "" {
+		fmt.Println(warned("Cannot test pull requests: " + problem))
+	}
+	if len(response.GetPullTests()) == 0 {
+		return
+	}
+	fmt.Println("Pull request tests")
+	rows = [][]string{{"ID", "PR", "COMMIT", "STATE", "ABOUT"}}
+	for _, test := range response.GetPullTests() {
+		commit := test.GetCommit()
+		state := mark(deployTones[test.GetState()], word(test.GetState(), "DEPLOY_STATE_"))
+		about, _, _ := strings.Cut(cmp.Or(test.GetProblem(), commit.GetTitle()), "\n")
+		rows = append(rows, []string{shortDeploy(test), fmt.Sprintf("#%d", commit.GetPullRequest()), commit.GetId()[:min(7, len(commit.GetId()))], state, orDash(about)})
 	}
 	table(rows...)
 }
@@ -107,13 +126,16 @@ func (c *client) printDeployLog(ctx context.Context, deploys []*pb.Deploy, id st
 	return stream.Err()
 }
 
-func (c *client) stopDeploy(ctx context.Context, deploys []*pb.Deploy) error {
+func (c *client) stopDeploy(ctx context.Context, response *pb.DeployServiceListResponse) error {
+	deploys := append(response.GetDeploys(), response.GetPullTests()...)
 	index := slices.IndexFunc(deploys, func(deploy *pb.Deploy) bool { return deploy.GetState() == pb.DeployState_DEPLOY_STATE_RUNNING })
 	if index < 0 {
-		return usageError("no build runs for this app")
+		return usageError("no build or pull request test runs for this app")
 	}
 	_, err := read(ctx, c.deploys.StopDeploy, &pb.StopDeployRequest{DeployId: deploys[index].GetId()})
-	if err == nil {
+	if err == nil && index >= len(response.GetDeploys()) {
+		fmt.Println("Stopped the pull request tests.")
+	} else if err == nil {
 		fmt.Println("Stopped the build. The app keeps its present version.")
 	}
 	return err

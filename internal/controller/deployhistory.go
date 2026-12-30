@@ -31,6 +31,21 @@ func (s deployService) List(ctx context.Context, request *connect.Request[pb.Dep
 		if response.Commit, err = s.commitView(tx, workload.Intent); err != nil {
 			return err
 		}
+		if problem, found := s.commits.pullProblems.Load(workload.Intent.WorkloadID); found {
+			response.PullRequestsProblem = problem.(string)
+		}
+		tests, err := tx.PullTests(workload.Intent.WorkloadID)
+		if err != nil {
+			return err
+		}
+		for _, test := range tests {
+			if test.Configuration != sourceOf(workload.Intent) {
+				continue
+			}
+			view := s.deployViews(workload, []store.Deploy{test.Deploy})[0]
+			view.State = s.pullTestState(test)
+			response.PullTests = append(response.PullTests, view)
+		}
 		deploys, err := tx.Deploys(workload.Intent.WorkloadID)
 		response.Deploys = s.deployViews(workload, deploys)
 		return err
@@ -97,6 +112,16 @@ func (s deployService) deployState(deploy store.Deploy) pb.DeployState {
 	return pb.DeployState_DEPLOY_STATE_INTERRUPTED
 }
 
+func (s deployService) pullTestState(test store.PullTest) pb.DeployState {
+	if !test.RetryAt.IsZero() {
+		return pb.DeployState_DEPLOY_STATE_INTERRUPTED
+	}
+	if !test.EndedAt.IsZero() && test.Problem == "" {
+		return pb.DeployState_DEPLOY_STATE_SUCCEEDED
+	}
+	return s.deployState(test.Deploy)
+}
+
 // findDeploy loads a deploy of a workload that the caller may operate.
 func (s deployService) findDeploy(ctx context.Context, tx *store.Tx, id string) (store.Deploy, store.Workload, store.Node, error) {
 	deploy, err := tx.Deploy(id)
@@ -113,8 +138,12 @@ func (s deployService) StopDeploy(ctx context.Context, request *connect.Request[
 	name := callerOf(ctx).Name
 	err := s.store.Write(ctx, name, func(tx *store.Tx) error {
 		_, workload, node, err := s.findDeploy(ctx, tx, request.Msg.GetDeployId())
-		if err != nil || s.fleet.build(request.Msg.GetDeployId()) == nil {
+		open := s.fleet.build(request.Msg.GetDeployId())
+		if err != nil || open == nil {
 			return err
+		}
+		if open.testsOnly {
+			return tx.AddEvent(store.Event{Kind: "tests.stopped", Node: node.Name, Stack: workload.Intent.Stack, Workload: workload.Intent.Name, Message: "stopped the pull request tests"})
 		}
 		return tx.AddEvent(store.Event{Kind: "deploy.stopped", Node: node.Name, Stack: workload.Intent.Stack, Workload: workload.Intent.Name, Message: "stopped the build"})
 	})

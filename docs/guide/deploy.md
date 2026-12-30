@@ -107,6 +107,7 @@ container:
 
 For a new app, `fk deploy` has the flags `--test-image node:26 --test "npm ci" --test "npm test"`, and the page **New app** has the same fields.
 
+- Firekeeper also [tests pull requests](#test-a-pull-request) from the same repository, even without previews.
 - The tests run before each build: for `fk deploy DIRECTORY`, for a new commit, and for a [preview](#preview-a-pull-request). A rollback needs no build, so it runs no tests.
 - Each command starts in the directory of the app, in a shell of its own. The commands share their files, and the first one that fails ends the build. Its output is in the [log of the build](#follow-a-build).
 - The image needs a shell and the tools of the tests. The commands run as root.
@@ -194,10 +195,10 @@ container:
 
 Only an admin of the cluster can choose a repository, because the token below can read more than one.
 
-Firekeeper reads public repositories without an account, every 10 minutes and for up to 10 branches. For a private repository, or to look every minute, add a token:
+Firekeeper reads public repositories without an account every 10 minutes. GitHub allows 60 calls an hour. Each branch and each list of pull requests needs at least one call per poll. With more than 10 of these, Firekeeper waits longer. Downloads and extra pages also count. For a private repository, or to look every minute, add a token:
 
 1. On GitHub, open **Settings > Developer settings > Fine-grained tokens** and create a token.
-2. Select only the repositories of your apps, and the permission **Contents** with **Read-only**. For [previews](#preview-a-pull-request), add **Pull requests** with **Read-only**. For [marks next to the commits](#show-the-result-on-github), add **Commit statuses** with **Read and write**.
+2. Select only the repositories of your apps, and the permission **Contents** with **Read-only**. For [pull request tests](#test-a-pull-request) or [previews](#preview-a-pull-request), add **Pull requests** with **Read-only**. For [marks next to the commits](#show-the-result-on-github), add **Commit statuses** with **Read and write**.
 3. Run `fk github connect` and paste the token, or use the page **Settings** of the web UI.
 
 `fk deploys shop/web` shows the commit, and why it does not run. It also lists [every build](#follow-a-build). These rules apply:
@@ -207,6 +208,19 @@ Firekeeper reads public repositories without an account, every 10 minutes and fo
 - After `fk rollback`, the old version stays until the next commit.
 - `fk deploy shop/web DIRECTORY` deploys a directory of your computer instead, until the next commit.
 - Submodules and files in Git LFS are not part of the source.
+
+### Test a pull request
+
+With `github` and [`tests`](#test-each-version-before-the-build) in the same build, Firekeeper tests the head commit of each open pull request from the same repository. It never runs a fork. With `branch`, only requests into that branch count. Without it, all target branches count.
+
+- A running [preview](#preview-a-pull-request) tests the commit as part of its build. Other requests, including those beyond the preview limit, get only the tests. They create no image and leave the app and its deployment history alone.
+- Firekeeper uses the commands in the saved manifest and the files of the proposed commit. The tests get the same isolation and [empty databases](#give-the-tests-a-database) as before a build.
+- Each app starts at most one new test run per poll, newest requests first. A deploy can interrupt a run. Firekeeper tries interrupted runs again. A failed or stopped run waits for another commit or a change to the build settings.
+- Update the agents first. Only agents that support tests without a build can run them.
+
+Open **Deployments** on the app or run `fk deploys shop/web`. **Pull request tests** shows the last run for each request. Use **Show log** or `fk deploys shop/web --log --id 5F3QKX2M` with its ID. An operator can stop a run with **Stop tests** or `fk deploys shop/web --stop`. Closing the request removes its result and log.
+
+With [commit statuses](#show-the-result-on-github) on, GitHub shows a separate mark such as `firekeeper/shop/web (tests)`. Green means the tests passed. The mark has no link or log.
 
 ### Show the result on GitHub
 

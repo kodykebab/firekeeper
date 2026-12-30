@@ -22,7 +22,7 @@ An admin of the cluster decides which images run and which directories they get.
 
 Each step of a build with buildpacks has its own container without extra rights, and none of them reaches the container runtime. Only the last step can save the image, and only in the registry of Firekeeper. This step runs nothing of the app.
 
-With a [repository](deploy.md#deploy-from-github), everybody who can push to its branch can run commands on your nodes and change the app. Protect the branch on GitHub. With [previews](deploy.md#preview-a-pull-request), everybody who can push to any branch can run commands there, but a preview gets no data and no secret of the stack. Also give the token only read access to the repositories of your apps. The controller keeps the token encrypted and sends it only to GitHub.
+With a [repository](deploy.md#deploy-from-github), everybody who can push to its branch can run commands on your nodes and change the app. Protect the branch on GitHub. With [pull request tests](deploy.md#test-a-pull-request), anyone who can push to a branch of that repository can run code in a test container with internet access. Keep secrets out of the repository and test settings. With [previews](deploy.md#preview-a-pull-request), everybody who can push to any branch can run commands there, but a preview gets no data and no secret of the stack. Also give the token only read access to the repositories of your apps. The controller keeps the token encrypted and sends it only to GitHub.
 
 ## Who can read secrets
 

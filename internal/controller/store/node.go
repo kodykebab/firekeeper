@@ -29,9 +29,10 @@ type NodeInformation struct {
 	// NetworkCard gets the packets that wake the host.
 	NetworkCard model.NetworkCard `json:"network_card,omitzero"`
 	// VolumeDirectory is where the agent creates volumes, on the filesystem VolumeFilesystem. Both can be empty.
-	VolumeDirectory  string `json:"volume_directory,omitempty"`
-	VolumeFilesystem string `json:"volume_filesystem,omitempty"`
-	CreatesVMs       bool   `json:"creates_vms,omitempty"`
+	VolumeDirectory   string `json:"volume_directory,omitempty"`
+	VolumeFilesystem  string `json:"volume_filesystem,omitempty"`
+	SupportsOpenTests bool   `json:"supports_open_tests,omitempty"`
+	CreatesVMs        bool   `json:"creates_vms,omitempty"`
 }
 
 // Machine is a machine in the tailnet. Its ID stays when its name or its address changes.

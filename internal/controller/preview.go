@@ -26,7 +26,7 @@ type previewed struct {
 
 // keepPreviews makes the previews match the open pull requests. A preview is a normal stack, so followCommit builds its
 // apps. It is removed only after GitHub says that the pull request is closed. Without this answer it only stops.
-func (c *Controller) keepPreviews(ctx context.Context, account github.Account) error {
+func (c *Controller) keepPreviews(ctx context.Context, account github.Account, lists pullLists) error {
 	parents, saved, err := c.previewedStacks(ctx)
 	if err != nil {
 		return err
@@ -35,7 +35,7 @@ func (c *Controller) keepPreviews(ctx context.Context, account github.Account) e
 	open := map[string]bool{}
 	for _, parent := range parents {
 		repository := parent.Repository()
-		requests, err := account.PullRequests(ctx, repository.Name, repository.Branch)
+		requests, err := lists.requests(ctx, account, *repository)
 		if err == nil {
 			c.commits.previewProblems.Delete(parent.Name)
 		} else {
@@ -46,7 +46,6 @@ func (c *Controller) keepPreviews(ctx context.Context, account github.Account) e
 			saved = slices.DeleteFunc(saved, func(preview store.Preview) bool { return preview.Parent == parent.Name }) // they stay as they are
 			continue
 		}
-		requests = slices.DeleteFunc(requests, func(request github.PullRequest) bool { return !request.IsFrom(repository.Name) || !request.IsOpen() })
 		for index, request := range requests {
 			preview := store.Preview{Stack: fmt.Sprintf("%s-pr-%d", parent.Name, request.Number), Parent: parent.Name}
 			if index >= parent.Previews {

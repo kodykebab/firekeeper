@@ -38,7 +38,7 @@ func (s *session) saveImageRegistry(ctx context.Context, message *pb.ImageRegist
 }
 
 // build runs one build and sends its result. The end of the stream or of the session cancels it.
-func (s *session) build(ctx context.Context, request *pb.OpenBuild) {
+func (s *session) build(ctx context.Context, request *pb.OpenBuild, testsOnly bool) {
 	limits := wire.ToBuildLimits(request.GetLimits()).OrDefault(s.host.MemoryBytes)
 	ctx, cancel := context.WithTimeout(ctx, limits.Time+reportTimeout)
 	defer cancel()
@@ -56,7 +56,7 @@ func (s *session) build(ctx context.Context, request *pb.OpenBuild) {
 	case s.building <- struct{}{}:
 		building, stop := context.WithTimeout(wanted, limits.Time)
 		defer stop()
-		digest, err := s.testAndBuild(building, request, runtime.BuildRequest{
+		digest, err := s.testAndBuild(building, request, testsOnly, runtime.BuildRequest{
 			WorkloadID: request.GetWorkloadId(), ID: request.GetBuildId(), Dockerfile: request.GetDockerfile(), Buildpacks: request.GetBuildpacks(), Environment: request.GetEnvironment(),
 			Archive: archive, Log: buildLog{stream}, MemoryBytes: limits.MemoryBytes,
 		})
@@ -66,6 +66,8 @@ func (s *session) build(ctx context.Context, request *pb.OpenBuild) {
 			last.Error = fmt.Sprintf("the build took longer than %s. An admin can change the limit with `fk node build-limits`", model.Duration(limits.Time))
 		case err != nil:
 			last.Error = err.Error()
+		case testsOnly:
+			last.Tested = true
 		default:
 			last.Image, last.Tested = model.BuiltImage(request.GetWorkloadId(), digest), request.GetTests() != nil
 		}
@@ -81,7 +83,10 @@ func (s *session) build(ctx context.Context, request *pb.OpenBuild) {
 }
 
 // testAndBuild builds only when the tests succeed. Both get the same source.
-func (s *session) testAndBuild(ctx context.Context, request *pb.OpenBuild, build runtime.BuildRequest) (digest string, err error) {
+func (s *session) testAndBuild(ctx context.Context, request *pb.OpenBuild, testsOnly bool, build runtime.BuildRequest) (digest string, err error) {
+	if testsOnly && request.GetTests() == nil {
+		return "", errors.New("no tests were requested")
+	}
 	if tests := request.GetTests(); tests != nil {
 		saved, size, err := s.saveArchive(build.Archive)
 		if err != nil {
@@ -94,7 +99,7 @@ func (s *session) testAndBuild(ctx context.Context, request *pb.OpenBuild, build
 			// The client of the runtime closes a file that it gets.
 			Archive: io.NewSectionReader(saved, 0, size), Log: build.Log, MemoryBytes: build.MemoryBytes,
 		})
-		if err != nil {
+		if err != nil || testsOnly {
 			return "", err
 		}
 		build.Archive = io.NewSectionReader(saved, 0, size)

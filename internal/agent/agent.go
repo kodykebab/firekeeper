@@ -366,7 +366,7 @@ func (a *Agent) register(ctx context.Context) (*pb.Register, error) {
 		return nil, err
 	}
 	message := &pb.Register{
-		ProtocolVersion: protocolVersion, BootId: a.host.BootID, ProcessId: a.processID, Authority: wire.FromAuthority(authority),
+		ProtocolVersion: protocolVersion, SupportsOpenTests: true, BootId: a.host.BootID, ProcessId: a.processID, Authority: wire.FromAuthority(authority),
 		AgentVersion: Version, MemoryBytes: a.host.MemoryBytes, Addresses: a.access.listen(ctx), OperatingSystem: a.host.OperatingSystem,
 		Architecture: goruntime.GOARCH, KeepsImages: a.images.open(), RouterAddress: a.routes.address,
 		PublicAddresses: a.routes.publicAddresses(ctx), CreatesVms: a.createsVMs,

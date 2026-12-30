@@ -26,7 +26,7 @@ const load = async (id: string) => {
   const { workload, configuration } = await workloads.get({ id }, deadline());
   const history = await ifAllowed(events.list({ stack: workload!.stack, workload: workload!.name, page: { limit: 20 } }, deadline()));
   const versions = await deploys.list({ workloadId: id }, deadline());
-  return { workload: workload!, configuration, events: history?.events, deploys: versions.deploys, commit: versions.commit, switchWarning: versions.switchWarning };
+  return { workload: workload!, configuration, events: history?.events, deploys: versions.deploys, pullTests: versions.pullTests, pullRequestsProblem: versions.pullRequestsProblem, commit: versions.commit, switchWarning: versions.switchWarning };
 };
 
 export function WorkloadScreen() {
@@ -59,7 +59,7 @@ interface Page {
   refresh: () => void;
 }
 
-function panelsOf({ workload, configuration, events, deploys, commit, switchWarning }: Awaited<ReturnType<typeof load>>, { edits, setEdits, refresh }: Page): Panel[] {
+function panelsOf({ workload, configuration, events, deploys, pullTests, pullRequestsProblem, commit, switchWarning }: Awaited<ReturnType<typeof load>>, { edits, setEdits, refresh }: Page): Panel[] {
   const container = workload.kind === WorkloadKind.CONTAINER;
   return [
     {
@@ -77,7 +77,7 @@ function panelsOf({ workload, configuration, events, deploys, commit, switchWarn
       ),
     },
     ...(container && (deploys.length > 0 || commit || !workload.image)
-      ? [{ title: "Deployments", content: <Deployments workload={workload} deploys={deploys} commit={commit} warning={switchWarning} refresh={refresh} /> }]
+      ? [{ title: "Deployments", content: <Deployments workload={workload} deploys={deploys} pullTests={pullTests} pullRequestsProblem={pullRequestsProblem} commit={commit} warning={switchWarning} refresh={refresh} /> }]
       : []),
     ...(container && !workload.existing ? [{ title: "Variables", content: <Variables workload={workload} edits={edits} setEdits={setEdits} refresh={refresh} /> }] : []),
     ...(container ? [{ title: "Logs", content: <Section title="Logs"><Logs workloadId={workload.id} /></Section> }] : []),

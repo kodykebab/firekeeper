@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -125,14 +126,35 @@ func (p PullRequest) IsFrom(repository string) bool {
 	return p.Head.Repo != nil && strings.EqualFold(p.Head.Repo.FullName, repository)
 }
 
+// CanTest requires a known head in this repository and an immutable commit ID.
+func (p PullRequest) CanTest(repository string) bool {
+	return p.Number > 0 && p.IsOpen() && p.IsFrom(repository) && commitID.MatchString(p.Head.SHA)
+}
+
 // PullRequests returns the newest open ones that go into a branch. An empty name means every branch.
 func (a Account) PullRequests(ctx context.Context, repository, branch string) (requests []PullRequest, err error) {
-	query := url.Values{"state": {"open"}, "sort": {"created"}, "direction": {"desc"}, "per_page": {"50"}}
+	query := url.Values{"state": {"open"}, "sort": {"created"}, "direction": {"desc"}, "per_page": {"100"}}
 	if branch != "" {
 		query.Set("base", branch)
 	}
-	err = a.readObject(ctx, "/repos/"+repository+"/pulls?"+query.Encode(), &requests)
-	return requests, err
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+	for page := 1; ; page++ {
+		query.Set("page", strconv.Itoa(page))
+		var batch []PullRequest
+		if err := a.readObject(ctx, "/repos/"+repository+"/pulls?"+query.Encode(), &batch); err != nil {
+			return nil, err
+		}
+		for _, request := range batch {
+			if request.CanTest(repository) {
+				request.Title = shorten(request.Title)
+				requests = append(requests, request)
+			}
+		}
+		if len(batch) < 100 {
+			return requests, nil
+		}
+	}
 }
 
 // PullRequest returns one pull request.

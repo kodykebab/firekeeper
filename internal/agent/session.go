@@ -174,7 +174,9 @@ func (s *session) handle(ctx context.Context, message *pb.SessionResponse) error
 	case *pb.SessionResponse_ControllerAddresses:
 		return remote.SaveTailnet(filepath.Join(s.directory, controllerFile), content.ControllerAddresses.GetTailnet())
 	case *pb.SessionResponse_OpenBuild:
-		go s.build(ctx, content.OpenBuild)
+		go s.build(ctx, content.OpenBuild, false)
+	case *pb.SessionResponse_OpenTests:
+		go s.build(ctx, content.OpenTests, true)
 	case *pb.SessionResponse_CloseTunnel:
 		s.access.Close(content.CloseTunnel.GetTunnelId())
 	case *pb.SessionResponse_ObservedSet:

@@ -148,17 +148,7 @@ func (c *Controller) compareStatuses(tx *store.Tx) (changes []statusChange, err 
 	if err != nil {
 		return nil, err
 	}
-	for _, workload := range workloads {
-		if repositoryOf(workload.Intent) == nil || workload.Intent.Desired == model.DesiredRemoved {
-			continue
-		}
-		wanted, found, err := c.wantedStatus(tx, workload, commits[workload.Intent.WorkloadID], facts)
-		if err != nil {
-			return nil, err
-		}
-		if !found {
-			continue
-		}
+	compare := func(wanted statusChange) {
 		before := saved[wanted.WorkloadID]
 		delete(saved, wanted.WorkloadID)
 		if before.State == statusPending && before.Commit != wanted.Commit {
@@ -168,6 +158,47 @@ func (c *Controller) compareStatuses(tx *store.Tx) (changes []statusChange, err 
 			wanted.known = before.Commit == wanted.Commit && before.State == wanted.State && before.Description == wanted.Description
 			changes = append(changes, wanted)
 		}
+	}
+	for _, workload := range workloads {
+		if repositoryOf(workload.Intent) == nil || workload.Intent.Desired == model.DesiredRemoved {
+			continue
+		}
+		intent := workload.Intent
+		if repositoryOf(intent).PullRequest == 0 && intent.Container.Build.Tests != nil {
+			tests, err := tx.PullTests(intent.WorkloadID)
+			if err != nil {
+				return nil, err
+			}
+			for _, test := range tests {
+				if test.Configuration != sourceOf(intent) {
+					continue
+				}
+				status := store.CommitStatus{
+					WorkloadID: fmt.Sprintf("%s/pr/%d", intent.WorkloadID, test.Source.PullRequest),
+					Repository: test.Source.Repository, Commit: test.Source.ID, DeployID: test.ID,
+					Context: fmt.Sprintf("firekeeper/%s/%s (tests)", intent.Stack, intent.Name),
+				}
+				switch (deployService{c}).pullTestState(test) {
+				case pb.DeployState_DEPLOY_STATE_SUCCEEDED:
+					status.State, status.Description = statusSuccess, "Tests passed"
+				case pb.DeployState_DEPLOY_STATE_FAILED:
+					status.State, status.Description = statusFailure, "Tests failed"
+				case pb.DeployState_DEPLOY_STATE_STOPPED:
+					status.State, status.Description = statusError, "Somebody stopped the tests"
+				default:
+					status.State, status.Description = statusPending, "Firekeeper tests this commit"
+				}
+				compare(statusChange{CommitStatus: status})
+			}
+		}
+		wanted, found, err := c.wantedStatus(tx, workload, commits[workload.Intent.WorkloadID], facts)
+		if err != nil {
+			return nil, err
+		}
+		if !found {
+			continue
+		}
+		compare(wanted)
 	}
 	for _, left := range saved {
 		pending := left.State == statusPending

@@ -192,7 +192,7 @@ func repositoryManifest(branch string) string {
 	return strings.Replace(appManifest("arch"), "build: {}", "build: { github: owner/shop, branch: "+branch+", directory: app }", 1)
 }
 
-func newGitHub(t *testing.T) (*cluster, *fakeGitHub, *fake.Containers) {
+func gitHubCluster(t *testing.T) (*cluster, *fakeGitHub) {
 	hub := &fakeGitHub{files: map[string]map[string]string{}}
 	hub.push("a", map[string]string{"app/Dockerfile": "one", "app/notes": "x", "other": "x"})
 	server := httptest.NewServer(hub)
@@ -201,6 +201,11 @@ func newGitHub(t *testing.T) (*cluster, *fakeGitHub, *fake.Containers) {
 	c.stop()
 	c.configuration.GitHub = controller.GitHubAPI{URL: server.URL, Interval: 100 * time.Millisecond}
 	c.startController()
+	return c, hub
+}
+
+func newGitHub(t *testing.T) (*cluster, *fakeGitHub, *fake.Containers) {
+	c, hub := gitHubCluster(t)
 	containers, _ := c.addNode("arch", func(options *agent.Options) {
 		options.ImageDirectory, options.VolumeDirectory = t.TempDir(), t.TempDir()
 		options.Filesystem = func(string) (string, error) { return testFilesystem, nil }

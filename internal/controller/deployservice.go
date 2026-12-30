@@ -59,7 +59,7 @@ type newCommit struct {
 // deploy builds an image on a node and gives it to the workload. Commit is nil for a source that a person sends. Feed starts
 // to send the source. Its context ends with the build. Each build that starts is in the history, whatever its end.
 func (s deployService) deploy(ctx context.Context, start *pb.DeployStart, commit *newCommit, feed func(context.Context, *build, *pb.DeployAccepted) error, log func([]byte) error) (*pb.DeployResult, error) {
-	intent, node, warnings, err := s.prepareDeploy(ctx, start)
+	intent, node, warnings, err := s.prepareDeploy(ctx, start, false)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +73,7 @@ func (s deployService) deploy(ctx context.Context, start *pb.DeployStart, commit
 	if err := s.awaken(building, node); err != nil {
 		return nil, err
 	}
-	open, err := s.fleet.openBuild(node, intent.WorkloadID, *intent.Container.Build, tests)
+	open, err := s.fleet.openBuild(building, node, intent.WorkloadID, *intent.Container.Build, tests, false)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
@@ -114,7 +114,7 @@ func (s deployService) saveFailedDeploy(ctx context.Context, deploy store.Deploy
 	return s.store.Write(ctx, actorController, func(tx *store.Tx) error { return tx.EndDeploy(deploy, log) })
 }
 
-// followBuild returns the image, or why there is none.
+// followBuild requires an image for a deploy and an explicit pass for a test run.
 func (s deployService) followBuild(ctx context.Context, open *build, log func([]byte) error) (string, error) {
 	disconnected := s.fleet.disconnected(open.nodeID)
 	for {
@@ -131,6 +131,10 @@ func (s deployService) followBuild(ctx context.Context, open *build, log func([]
 				return "", connect.NewError(connect.CodeUnavailable, errors.New("the build ended early. The workload did not change"))
 			case part.GetError() != "":
 				return "", connect.NewError(connect.CodeFailedPrecondition, failedBuild(part.GetError()))
+			case open.testsOnly && part.GetImage() != "":
+				return "", invalid("the agent built an image instead of running only the tests")
+			case open.testsOnly && part.GetTested():
+				return "", nil
 			case part.GetImage() != "" && open.hasTests && !part.GetTested():
 				return "", invalid("the agent of the node that builds is too old to run the tests. Run: fk upgrade")
 			case part.GetImage() != "":
@@ -145,7 +149,7 @@ func (s deployService) followBuild(ctx context.Context, open *build, log func([]
 }
 
 // prepareDeploy checks the request and selects the node that builds.
-func (s deployService) prepareDeploy(ctx context.Context, start *pb.DeployStart) (intent model.Intent, builder store.Node, warnings []string, err error) {
+func (s deployService) prepareDeploy(ctx context.Context, start *pb.DeployStart, testsOnly bool) (intent model.Intent, builder store.Node, warnings []string, err error) {
 	var candidates []store.Node
 	err = s.store.Read(ctx, func(tx *store.Tx) error {
 		workload, node, err := s.deployable(ctx, tx, start.GetWorkloadId(), store.RoleAdmin)
@@ -157,7 +161,7 @@ func (s deployService) prepareDeploy(ctx context.Context, start *pb.DeployStart)
 		if err != nil {
 			return err
 		}
-		if imageKeeper(nodes) == nil {
+		if !testsOnly && imageKeeper(nodes) == nil {
 			return invalid("no node keeps images. Set `images` in the agent.yaml of one node and restart its agent")
 		}
 		if node.Information.Architecture == "" {
@@ -166,10 +170,16 @@ func (s deployService) prepareDeploy(ctx context.Context, start *pb.DeployStart)
 		for _, candidate := range nodes {
 			// The build runs code of the caller on this node.
 			allowed := candidate.ID == node.ID || callerOf(ctx).can(store.RoleAdmin, candidate.ID, "")
-			if allowed && candidate.Approved && candidate.Information.Architecture == node.Information.Architecture &&
+			if allowed && (!testsOnly || candidate.Information.SupportsOpenTests) && candidate.Approved && candidate.Information.Architecture == node.Information.Architecture &&
 				(start.GetBuildNode() == "" || start.GetBuildNode() == candidate.Name) && s.fleet.node(candidate.ID).online() {
 				candidates = append(candidates, candidate)
 			}
+		}
+		if testsOnly {
+			if len(candidates) == 0 {
+				return invalid("no online node for %s supports pull request tests. Check the agents and run fk upgrade", node.Information.Architecture)
+			}
+			return nil
 		}
 		if len(candidates) == 0 {
 			return invalid("no node that is online can build for %s. It needs the processor %s", node.Name, node.Information.Architecture)

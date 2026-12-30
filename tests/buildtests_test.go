@@ -156,10 +156,7 @@ func TestCommitTests(t *testing.T) {
 	if _, err := c.admin.gitHub().Connect(t.Context(), connect.NewRequest(&pb.GitHubServiceConnectRequest{Token: gitHubToken})); err != nil {
 		t.Fatal(err)
 	}
-	withTests := func(command string) string {
-		return strings.Replace(repositoryManifest("main"), "github:", "tests: { image: node:26, run: ["+command+"] }, github:", 1)
-	}
-	if _, err := c.apply(c.admin, withTests(`"false"`)); err != nil {
+	if _, err := c.apply(c.admin, testedRepository(`"false"`)); err != nil {
 		t.Fatal(err)
 	}
 	c.commitIs("aaaa", `the test "false" failed`)
@@ -174,7 +171,7 @@ func TestCommitTests(t *testing.T) {
 	if c.commit().GetRetryAt() != nil {
 		t.Errorf("the next try is at %v", c.commit().GetRetryAt().AsTime())
 	}
-	if _, err := c.apply(c.admin, withTests("npm test")); err != nil {
+	if _, err := c.apply(c.admin, testedRepository("npm test")); err != nil {
 		t.Fatal(err)
 	}
 	c.commitIs("aaaa", "")
