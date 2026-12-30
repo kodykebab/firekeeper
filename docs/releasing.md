@@ -3,6 +3,7 @@
 The workflow [release.yml](../.github/workflows/release.yml) keeps a pull request with the title `chore(release)` open. It has the next version and the list of changes since the last release, and each change on `main` updates it. The merge of this pull request builds the packages, signs their checksums and publishes the release.
 
 - The subjects of the commits make the list and the version. A `feat` raises the second number, and a `fix` or a `perf` the third. Other commits do not appear.
+- The release workflow writes `CHANGELOG.md` and starts CI on `release/next`. Changes to that file alone skip automatic pull request checks. If CI is missing on the release request, run `gh workflow run ci.yml --ref release/next`.
 - Look at the list before you merge. You can edit the notes on GitHub after the release.
 - When the run fails, start it again. Nobody sees a release before all its files are there.
 
