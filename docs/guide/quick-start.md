@@ -4,20 +4,37 @@ This guide installs the controller and an agent on one Linux host with systemd, 
 
 ## 1. Install
 
-Download the packages `firekeeper-cli`, `firekeeper-controller` and `firekeeper-agent` for your host from the [releases](https://github.com/kodykebab/firekeeper/releases) into an empty directory.
+These steps use Debian or Ubuntu with OpenSSL 3. For an existing cluster, [read the upgrade guide](upgrade.md) before installing any package. The upgrade from v0.4.0 discards the last GitHub build log of each app.
 
-Take `checksums.txt` and `checksums.txt.sig` of the same release and [release.pub](../../cmd/firekeeper/release.pub) too, and check the packages. This needs OpenSSL 3:
+Choose a [release](https://github.com/kodykebab/firekeeper/releases). On the host, run `dpkg --print-architecture` to find your architecture, either `amd64` or `arm64`. Download these files into an empty directory:
+
+- The `.deb` files for `firekeeper-cli`, `firekeeper-controller` and `firekeeper-agent` for that architecture.
+- `checksums.txt` and `checksums.txt.sig` from the same release.
+- The public verification key [release.pub](../../cmd/firekeeper/release.pub) from the Firekeeper repository.
+
+Open a terminal in that directory. Enter the version from the release tag without the leading `v` when prompted. The commands verify the signature and all three packages before asking for permission to install them.
 
 ```sh
-openssl pkeyutl -verify -pubin -inkey release.pub -rawin -in checksums.txt -sigfile checksums.txt.sig
-sha256sum --check --ignore-missing checksums.txt
+(
+  set -eu
+  printf 'Release version without v: '
+  read -r version
+  case "$version" in
+    ''|*[!0-9.]*) echo 'Enter a release number such as 0.4.0.' >&2; exit 1 ;;
+  esac
+  arch=$(dpkg --print-architecture)
+  openssl pkeyutl -verify -pubin -inkey release.pub -rawin -in checksums.txt -sigfile checksums.txt.sig
+  set --
+  for program in cli controller agent; do
+    file="firekeeper-${program}_${version}_linux_${arch}.deb"
+    awk -v file="$file" '$2 == file' checksums.txt | sha256sum --check --strict
+    set -- "$@" "./$file"
+  done
+  sudo apt install podman "$@"
+)
 ```
 
-Both commands must succeed. Then install the packages and Podman. On Debian or Ubuntu:
-
-```sh
-sudo apt install podman ./firekeeper-*.deb
-```
+Expect `Signature Verified Successfully` and an `OK` for each file. If verification fails, check the version and architecture and download the files again.
 
 Podman must have `netavark` for its networks. Debian 12, Ubuntu 24.04 and later versions install it with Podman. Ubuntu 22.04 does not have it.
 

@@ -4,6 +4,12 @@ Firekeeper runs containers and VMs on your own machines. You describe a stack in
 
 Firekeeper is young. Try it first on machines that you can set up again.
 
+## Start here
+
+Use the [quick start](docs/guide/quick-start.md) for a fresh Linux host. These guides describe the code at the selected Git tag or branch. For a [published release](https://github.com/kodykebab/firekeeper/releases), select its tag in the branch menu to read the matching guides. The main branch can include unreleased features.
+
+Upgrading from v0.4.0? [Export the last GitHub build log of each app](docs/guide/upgrade.md#from-v040-to-v050) before replacing the CLI. The v0.5.0 upgrade discards these logs.
+
 ## Parts
 
 | Program | Where it runs | What it does |
@@ -31,6 +37,7 @@ The controller and an agent can share one host.
 - [Back up and restore](docs/guide/backup.md)
 - [Move a stack to another node](docs/guide/move.md)
 - [Get a message when something fails](docs/guide/messages.md)
+- [Review resource use and suggestions](docs/guide/insights.md)
 - [Read the metrics with Prometheus](docs/guide/prometheus.md)
 - [Let a host sleep](docs/guide/host-sleep.md)
 - [Upgrade Firekeeper](docs/guide/upgrade.md)
