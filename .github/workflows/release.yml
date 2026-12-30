@@ -73,7 +73,7 @@ jobs:
           else
             gh pr edit release/next --title "chore(release): $version" --body "$body"
           fi
-          # GitHub starts no checks for a push of a workflow.
+          # A bot update would leave pull request CI waiting for approval.
           gh workflow run ci.yml --ref release/next
 
   publish:

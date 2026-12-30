@@ -1,6 +1,8 @@
 name: ci
 on:
   pull_request:
+    # The release workflow already starts CI for the generated changelog.
+    paths-ignore: [CHANGELOG.md]
   # The release workflow and people can start the checks of a branch.
   workflow_dispatch:
 permissions:
@@ -177,7 +179,7 @@ jobs:
       - run: test "$FAILED" = false
         env:
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
-      # GitHub does not count the jobs of such a run for a pull request, and the release request has no other run.
+      # GitHub needs a commit status to count a dispatched run toward the required check.
       - name: report the result to the pull request
         if: github.event_name == 'workflow_dispatch'
         env:
