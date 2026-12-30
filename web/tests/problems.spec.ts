@@ -117,4 +117,5 @@ test("search covers retained lines and scrolling up holds the reader's place", a
   await expect.poll(() => log.evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
   await page.getByRole("searchbox", { name: "Search loaded lines" }).fill("UNIQUE");
   await expect(log).toHaveText("unique result");
+  await expect(page.getByText("1 matching line", { exact: true })).toBeVisible();
 });
