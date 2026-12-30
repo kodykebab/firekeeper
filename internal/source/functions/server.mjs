@@ -65,7 +65,7 @@ const server = createServer(async (incoming, outgoing) => {
     outgoing.end();
   } catch (error) {
     if (error.code === "ERR_STREAM_PREMATURE_CLOSE") return; // the caller left
-    console.error(`${incoming.method} ${incoming.url.split("?")[0]} failed:`, error);
+    console.error("%s %s failed:", incoming.method, incoming.url.split("?")[0], error);
     if (outgoing.headersSent) return outgoing.destroy();
     await readRest(incoming);
     outgoing.writeHead(500, { "content-type": "text/plain" }).end("The function failed.\n");
