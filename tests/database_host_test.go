@@ -12,6 +12,7 @@ import (
 
 	"github.com/kodykebab/firekeeper/internal/catalog"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	"github.com/kodykebab/firekeeper/internal/model"
 	"github.com/kodykebab/firekeeper/internal/runtime"
 )
 
@@ -182,7 +183,20 @@ func TestHostMigration(t *testing.T) {
 	})
 	h.wantAnswer(id, "a")
 	items := h.history(h.admin, id)
-	if len(items) != 3 || items[0].GetBeforeDeploy() != "succeeded" || h.byWorkload()[id].RuntimeID != old || versions() != "1\n2\n3\n" {
-		t.Fatalf("unexpected deployment history or migration count: %v", items)
+	if len(items) != 3 || items[0].GetBeforeDeploy() != "succeeded" {
+		t.Errorf("unexpected deployment history: %v", items)
+	}
+	// The runtime can list the stopped replacement after the serving container.
+	var running []string
+	for _, instance := range h.instances() {
+		if instance.WorkloadID == id && instance.State == model.ObservedRunning {
+			running = append(running, instance.RuntimeID)
+		}
+	}
+	if !slices.Equal(running, []string{old}) {
+		t.Errorf("running containers: %v, want only %s", running, old)
+	}
+	if got := versions(); got != "1\n2\n3\n" {
+		t.Errorf("unexpected migrations: %q", got)
 	}
 }
