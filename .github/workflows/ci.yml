@@ -52,7 +52,7 @@ jobs:
       - name: format
         run: test -z "$(gofmt -l $(git ls-files '*.go'))"
       - run: go vet ./...
-      - run: go test -race ./cmd/... ./internal/...
+      - run: go test -race ./cmd/... ./internal/... ./client/... ./examples/...
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
   end-to-end:
     needs: scope
@@ -168,6 +168,16 @@ jobs:
         working-directory: web
       - run: go tool -modfile=tools/go.mod buf lint
       - run: go tool -modfile=tools/go.mod buf generate
+      - run: go generate ./client
+      - name: compile the example outside the module
+        run: |
+          directory=$(mktemp -d)
+          cp examples/monitor/main.go "$directory"
+          cd "$directory"
+          go mod init example.com/monitor
+          go mod edit -replace github.com/kodykebab/firekeeper="$GITHUB_WORKSPACE"
+          go mod tidy
+          go build .
       - name: check for drift
         run: git add -A && git diff --cached --exit-code
   checks:
