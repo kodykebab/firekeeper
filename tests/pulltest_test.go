@@ -69,6 +69,8 @@ func TestPullTests(t *testing.T) {
 		t.Fatalf("extra build: %v", calls)
 	}
 
+	// Finish the branch status before the outage or its retry delay also holds back the next pull status.
+	c.statusIs(hub, "a", appRuns)
 	hub.set(func() { hub.down = true })
 	c.waitFor("an unreadable list keeps the last result", func() bool {
 		list, err := c.admin.deploys().List(t.Context(), connect.NewRequest(&pb.DeployServiceListRequest{WorkloadId: id}))

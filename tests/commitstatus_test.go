@@ -71,19 +71,37 @@ func TestCommitStatuses(t *testing.T) {
 	hub.push("b", map[string]string{"app/Dockerfile": "two"})
 	c.statusIs(hub, "a", appReplaced)
 	c.statusIs(hub, "b", appStarts)
+	// Restart while GitHub is acknowledging the success.
+	accepted := make(chan struct{})
+	hub.set(func() {
+		hub.onStatus = func(one status) {
+			if one.State == "success" {
+				hub.onStatus = nil
+				close(accepted)
+				time.Sleep(300 * time.Millisecond)
+			}
+		}
+	})
 	id := c.workload("shop").GetId()
 	containers.Serve(id, func(connection net.Conn) { connection.Close() })
-	c.statusIs(hub, "b", appRuns)
+	select {
+	case <-accepted:
+	case <-time.After(20 * time.Second):
+		t.Fatal("missing success")
+	}
 
 	// Neither a restart nor a later failure of the app says something new about the commit.
-	before := len(hub.sent("b"))
 	c.stop()
+	before := hub.sent("b")
+	if len(before) == 0 || before[len(before)-1] != appRuns {
+		t.Fatalf("before restart: %v", before)
+	}
 	c.startController()
 	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
 	containers.Serve(id, nil)
 	c.waitForSummary("shop", pb.Summary_SUMMARY_UNHEALTHY)
 	time.Sleep(300 * time.Millisecond)
-	if texts := hub.sent("b"); len(texts) != before {
+	if texts := hub.sent("b"); !slices.Equal(texts, before) {
 		t.Errorf("GitHub got %v", texts)
 	}
 	containers.Serve(id, func(connection net.Conn) { connection.Close() })

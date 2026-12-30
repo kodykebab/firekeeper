@@ -135,6 +135,9 @@ func TestGitHubChecksTimeout(t *testing.T) {
 func TestGitHubChecksChangeDuringBuild(t *testing.T) {
 	c, hub, containers := newGitHub(t)
 	c.connectGitHub()
+	if err := c.setCommitStatuses(true); err != nil {
+		t.Fatal(err)
+	}
 	hub.results("a", "completed", "success")
 	containers.SetPlan(func(name string) fake.Outcome {
 		if name == "build" {
@@ -146,12 +149,19 @@ func TestGitHubChecksChangeDuringBuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.waitsForResult("aaaa", "in_progress")
+	c.statusIs(hub, "a", "pending Waiting for GitHub checks")
+	for _, text := range hub.sent("a") {
+		if strings.HasPrefix(text, "failure ") {
+			t.Errorf("reported a failure during a rerun: %s", text)
+		}
+	}
 	if c.workload("shop").GetImage() != "" {
 		t.Error("the image changed during a rerun")
 	}
 	containers.SetPlan(nil)
 	hub.results("a", "completed", "success")
 	c.commitIs("aaaa", "")
+	c.statusIs(hub, "a", appRuns)
 }
 
 func TestGitHubChecksAndPullTests(t *testing.T) {
