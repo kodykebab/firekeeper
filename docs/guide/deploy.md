@@ -92,7 +92,7 @@ A later `fk apply` keeps the deployed image. A changed file in the directory nee
 
 ## Run a command before switching versions
 
-Use `before_deploy` for a database migration that works with both versions of the app. Update the agent on the app node first. Firekeeper refuses the deployment if that agent cannot run the command.
+Use `before_deploy` for a database migration that works with both versions of the app. Firekeeper refuses the deployment if the agent on the app node cannot run the command. [Upgrade the cluster](upgrade.md) before enabling it.
 
 ```yaml
 container:
@@ -138,7 +138,7 @@ For a new app, `fk deploy` has the flags `--test-image node:26 --test "npm ci" -
 - The tests reach the internet, but not the node or your local network. They do not get the variables and the secrets of the app, except the addresses of [their databases](#give-the-tests-a-database). `env` has their own variables, which everybody who sees the stack can read.
 - The tests and the build together have the [time limit of a build](#change-the-limits-of-a-build). The tests can use the same memory as a build.
 - A commit that fails its tests does not run again by itself. `fk deploy shop/web` tests it again, and so does a change of the tests in the manifest.
-- An update of the agents must come first. An older agent does not know tests, and Firekeeper then refuses its image.
+- [Upgrade the cluster](upgrade.md) before enabling tests. Firekeeper refuses an image from an older agent that skips the tests.
 
 The node keeps the images of the tests and of their databases for the next run. `docker image prune --all` removes them, together with every other image that no container uses.
 
@@ -263,7 +263,7 @@ With `github` and [`tests`](#test-each-version-before-the-build) in the same bui
 - A running [preview](#preview-a-pull-request) tests the commit as part of its build. Other requests, including those beyond the preview limit, get only the tests. They create no image and leave the app and its deployment history alone.
 - Firekeeper uses the commands in the saved manifest and the files of the proposed commit. The tests get the same isolation and [empty databases](#give-the-tests-a-database) as before a build.
 - Each app starts at most one new test run per poll, newest requests first. A deploy can interrupt a run. Firekeeper tries interrupted runs again. A failed or stopped run waits for another commit or a change to the build settings.
-- Update the agents first. Only agents that support tests without a build can run them.
+- An eligible build node needs an agent that supports tests without a build. If none is available, check the nodes and [upgrade the cluster](upgrade.md).
 
 Open **Deployments** on the app or run `fk deploys shop/web`. **Pull request tests** shows the last run for each request. Use **Show log** or `fk deploys shop/web --log --id 5F3QKX2M` with its ID. An operator can stop a run with **Stop tests** or `fk deploys shop/web --stop`. Closing the request removes its result and log.
 

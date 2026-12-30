@@ -2,6 +2,18 @@
 
 `fk upgrade` brings the controller and then each agent to the version of your `fk`. It uses your own SSH access and `sudo` on each host. Your workloads continue to run.
 
+## From v0.4.0 to v0.5.0
+
+The upgrade keeps the images for rollback but discards the last GitHub build log of each app. If you need that log, save it **before installing the new CLI**. Use the v0.4.0 CLI while the old controller still runs. Repeat for each app with a different file name. Keep the files private.
+
+```sh
+(umask 077 && set -C && fk deploys shop/web --log > shop-web.log)
+```
+
+Check the saved file before continuing. The new [build history](deploy.md#follow-a-build) starts collecting logs with the next build.
+
+Install the new CLI, then run `fk upgrade` as below. If you install packages by hand, update the controller before the agents. Finish upgrading the agents before enabling [build tests](deploy.md#test-each-version-before-the-build), [pull request tests](deploy.md#test-a-pull-request) or [pre-deploy commands](deploy.md#run-a-command-before-switching-versions).
+
 ## Before you start
 
 - Install the new `firekeeper-cli` package on your computer. `fk version` shows the version that the cluster will get.

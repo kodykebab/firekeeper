@@ -104,7 +104,7 @@ A phone, or a computer without `fk`, uses the [web UI in its browser](remote-acc
 
 ## Upgrade
 
-[`fk upgrade`](upgrade.md) brings all hosts to a new version. Install the new `fk` first, as in step 1.
+[`fk upgrade`](upgrade.md) brings all hosts to a new version. Read the upgrade guide before replacing `fk` to see what to save.
 
 ## Keep data
 
