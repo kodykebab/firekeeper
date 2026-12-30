@@ -70,6 +70,7 @@ func TestHostFunctions(t *testing.T) {
 		"_lib/twice.ts":    `export const twice = (value: number): number => value * 2;`,
 		"broken.js":        `export default () => { throw new Error("the inner reason"); };`,
 		"number.js":        `export default 5;`,
+		"quiet.js":         `export default () => { throw new Error("the reason behind a strange address"); };`,
 		"user.js":          `export default () => String(process.getuid());`,
 		"nothing.js":       `export default () => {};`,
 		"echo.js":          `export default (request) => new Response(request.body);`,
@@ -97,6 +98,7 @@ func TestHostFunctions(t *testing.T) {
 		{"GET", "/escape", "", "200 &lt;b&gt;"},
 		{"GET", "/broken", "", "500 The function failed."},
 		{"GET", "/number", "", "500 The function failed."},
+		{"GET", "/%c/../quiet", "", "500 The function failed."},
 		{"POST", "/broken", large, "500 The function failed."},
 		{"GET", "/hello.test", "", "404 There is no such function."},
 		{"GET", "/_private/note", "", "404 There is no such function."},
@@ -119,7 +121,7 @@ func TestHostFunctions(t *testing.T) {
 	h.waitUntil("both calls end", time.Now().Add(100*time.Second), func() bool { return lastProblem(0) == "ended" && lastProblem(1) == "ended it answered with status 500" })
 	var output strings.Builder
 	h.runtime.Logs(t.Context(), h.byWorkload()[id].RuntimeID, false, 100, &output, &output)
-	if !strings.Contains(output.String(), "the inner reason") || !strings.Contains(output.String(), "number.js has no function as its default export") {
+	if !strings.Contains(output.String(), "the inner reason") || !strings.Contains(output.String(), "the reason behind a strange address") || !strings.Contains(output.String(), "number.js has no function as its default export") {
 		t.Errorf("the log does not say why: %s", output.String())
 	}
 
