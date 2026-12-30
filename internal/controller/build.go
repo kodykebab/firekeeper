@@ -22,6 +22,7 @@ const buildOpenTimeout = 15 * time.Second
 // build passes the source of one app to a node, and the log and the result back.
 type build struct {
 	id, nodeID, workloadID string
+	hasTests               bool
 
 	size    int                   // of the source so far
 	archive chan []byte           // closes after the last part
@@ -91,7 +92,7 @@ func (b *build) pass(part []byte) error {
 // openBuild asks an agent to build. A workload has one build at a time, and so has a node.
 func (f *fleet) openBuild(node store.Node, workloadID string, source model.Build) (*build, error) {
 	open := &build{
-		id: rand.Text(), nodeID: node.ID, workloadID: workloadID, archive: make(chan []byte), output: make(chan *pb.BuildRequest),
+		id: rand.Text(), nodeID: node.ID, workloadID: workloadID, hasTests: source.Tests != nil, archive: make(chan []byte), output: make(chan *pb.BuildRequest),
 		failed: make(chan error, 1), taken: make(chan struct{}), ended: make(chan struct{}), log: buildLog{more: make(chan struct{})},
 	}
 	f.mutex.Lock()
@@ -103,9 +104,13 @@ func (f *fleet) openBuild(node store.Node, workloadID string, source model.Build
 	}
 	f.running[open.id] = open
 	f.mutex.Unlock()
-	err := f.send(node.ID, &pb.SessionResponse{Message: &pb.SessionResponse_OpenBuild{OpenBuild: &pb.OpenBuild{
+	request := &pb.OpenBuild{
 		BuildId: open.id, WorkloadId: workloadID, Dockerfile: source.Dockerfile, Buildpacks: source.Buildpacks, Environment: source.Environment, Limits: wire.FromBuildLimits(node.BuildLimits),
-	}}})
+	}
+	if tests := source.Tests; tests != nil {
+		request.Tests = &pb.BuildTests{Image: tests.Image, Commands: tests.Commands, Environment: tests.Environment}
+	}
+	err := f.send(node.ID, &pb.SessionResponse{Message: &pb.SessionResponse_OpenBuild{OpenBuild: request}})
 	if err != nil {
 		f.closeBuild(open)
 		return nil, err

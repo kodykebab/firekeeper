@@ -32,7 +32,10 @@ type newApp struct {
 	functions bool
 	// repository is on GitHub. It is empty for a source on this computer.
 	repository, branch, directory string
-	databases                     databaseOptions
+	// tests run in testImage before each build.
+	testImage string
+	tests     []string
+	databases databaseOptions
 }
 
 func (a *newApp) register(command *cobra.Command) {
@@ -45,6 +48,8 @@ func (a *newApp) register(command *cobra.Command) {
 	command.Flags().StringVar(&a.directory, "directory", "", "directory of the app in the repository")
 	command.Flags().BoolVar(&a.buildpacks, "buildpacks", false, "build the repository without a Dockerfile, also when it has one")
 	command.Flags().BoolVar(&a.functions, "functions", false, "run each JavaScript or TypeScript file of the directory as a function")
+	command.Flags().StringVar(&a.testImage, "test-image", "", "image that runs the tests of the new app, such as node:26")
+	command.Flags().StringArrayVar(&a.tests, "test", nil, "command that must succeed before each build, such as \"npm test\". Repeat it for more commands")
 	command.Flags().StringSliceVar(&a.databases.names, "database", nil, "create a database for the app: postgres or redis")
 	a.databases.registerBackup(command)
 }
@@ -53,13 +58,15 @@ func (a *newApp) check(name string) error {
 	stack, workload, _ := strings.Cut(name, "/")
 	switch {
 	case a.memory == "":
-		return usageError("--node, --port, --host, --github and --database describe a new app, which also needs --memory")
+		return usageError("--node, --port, --host, --github, --test and --database describe a new app, which also needs --memory")
 	case stack == "" || workload == "":
 		return usageError("a new app needs a name such as STACK/WORKLOAD")
 	case a.host != "" && a.port == 0:
 		return usageError("--host also needs --port")
 	case a.functions && a.buildpacks:
 		return usageError("set either --functions or --buildpacks")
+	case (a.testImage == "") != (len(a.tests) == 0):
+		return usageError("--test and --test-image belong together")
 	case a.repository == "" && (a.branch != "" || a.directory != "" || a.buildpacks):
 		return usageError("--branch, --directory and --buildpacks need --github")
 	}
@@ -141,6 +148,9 @@ func (a *newApp) workload() map[string]any {
 		if value != "" {
 			build[name] = value
 		}
+	}
+	if len(a.tests) > 0 {
+		build["tests"] = map[string]any{"image": a.testImage, "run": a.tests}
 	}
 	container := map[string]any{"build": build, "memory": a.memory}
 	if (a.buildpacks || a.functions) && a.port != 0 {

@@ -109,11 +109,9 @@ func exportContainer(source model.Container) *container {
 		if hasFunctions(*source.Build) {
 			result.Build.Dockerfile, result.Build.Functions = "", true
 		}
-		for name, text := range source.Build.Environment {
-			if result.Build.Env == nil {
-				result.Build.Env = map[string]value{}
-			}
-			result.Build.Env[name] = value{Text: text}
+		result.Build.Env = exportBuildVariables(source.Build.Environment)
+		if wanted := source.Build.Tests; wanted != nil {
+			result.Build.Tests = &tests{Image: wanted.Image, Run: wanted.Commands, Env: exportBuildVariables(wanted.Environment)}
 		}
 		if repository := source.Build.GitHub; repository != nil {
 			result.Build.GitHub, result.Build.Branch, result.Build.PullRequest, result.Build.Directory = repository.Name, repository.Branch, repository.PullRequest, repository.Directory
@@ -150,6 +148,14 @@ func exportHealth(check *model.HealthCheck) *health {
 		result.HTTP = &healthHTTP{Port: check.Port, Path: check.Path}
 	case model.HealthRuntime:
 		result.Runtime = true
+	}
+	return result
+}
+
+func exportBuildVariables(variables map[string]string) map[string]value {
+	result := map[string]value{}
+	for name, text := range variables {
+		result[name] = value{Text: text}
 	}
 	return result
 }

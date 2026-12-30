@@ -371,6 +371,15 @@ message OpenBuild {
   bool buildpacks = 5;
   // Settings for the buildpacks.
   map<string, string> environment = 6;
+  // Absent for an app without tests.
+  BuildTests tests = 7;
+}
+
+// BuildTests run before the build. A test that fails ends it.
+message BuildTests {
+  string image = 1;
+  repeated string commands = 2;
+  map<string, string> environment = 3;
 }
 
 message BuildRequest {
@@ -380,6 +389,8 @@ message BuildRequest {
   // Set in the last message, which has one of them.
   string image = 3;
   string error = 4;
+  // Set together with the image when the tests ran. An older agent does not know them.
+  bool tested = 5;
 }
 
 message BuildResponse {

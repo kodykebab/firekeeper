@@ -63,7 +63,7 @@ func (h *host) wantAnswer(id, want string) {
 // TestHostDeploy builds, pushes, pulls, switches and rolls back on a real runtime.
 func TestHostDeploy(t *testing.T) {
 	h := newHost(t)
-	h.applyWorkloads("", "  web:\n    container: { build: {}, memory: 32Mi, init: true }\n    health: { http: { port: 80, path: / }, interval: 1s }\n")
+	h.applyWorkloads("", "  web:\n    container: { build: { tests: { image: \""+busybox+"\", run: [\"echo checked > result\", \"grep -q checked result && ! grep -q wrong index.html\"] } }, memory: 32Mi, init: true }\n    health: { http: { port: 80, path: / }, interval: 1s }\n")
 	id := h.only().GetId()
 	deploy := func(source string) (*pb.DeployResult, pb.JobState) {
 		t.Helper()
@@ -107,6 +107,11 @@ func TestHostDeploy(t *testing.T) {
 	t.Logf("%d requests during the switch, %d failed", requests.Load(), failures.Load())
 	if failures.Load() > 0 {
 		t.Error("the switch lost requests")
+	}
+	h.wantAnswer(id, "two")
+
+	if _, log, err := h.deploy(t.Context(), h.admin, id, "", webSource(t, "wrong", serveWeb)); err == nil || !strings.Contains(err.Error(), "failed with exit code 1") {
+		t.Errorf("a source that fails its tests: %v\n%s", err, log)
 	}
 	h.wantAnswer(id, "two")
 

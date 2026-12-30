@@ -63,7 +63,7 @@ func (s Stack) Preview(name string, pullRequest int) Stack {
 		}
 		container := *intent.Container
 		if container.Build != nil {
-			container.Build = &model.Build{Dockerfile: container.Build.Dockerfile, Buildpacks: container.Build.Buildpacks, Environment: container.Build.Environment, GitHub: &model.Repository{
+			container.Build = &model.Build{Dockerfile: container.Build.Dockerfile, Buildpacks: container.Build.Buildpacks, Environment: container.Build.Environment, Tests: container.Build.Tests, GitHub: &model.Repository{
 				Name: container.Build.GitHub.Name, Directory: container.Build.GitHub.Directory, PullRequest: pullRequest,
 			}}
 		}

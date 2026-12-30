@@ -160,6 +160,13 @@ func (c *Controller) planOn(ctx context.Context, tx *store.Tx, wanted manifest.S
 					plan.warnings = append(plan.warnings, name+" in the build settings of "+workload.Intent.Name+" looks like a secret. Everybody who sees the stack can read it, and it can stay in the image")
 				}
 			}
+			if tests := container.Build.Tests; tests != nil {
+				for _, name := range slices.Sorted(maps.Keys(tests.Environment)) {
+					if compose.IsSecret(name, tests.Environment[name]) {
+						plan.warnings = append(plan.warnings, name+" in the tests of "+workload.Intent.Name+" looks like a secret. Everybody who sees the stack can read it")
+					}
+				}
+			}
 		}
 		if policy := change.takesPolicy(); policy != "" {
 			plan.warnings = append(plan.warnings, "Firekeeper switches off the restart policy "+policy+" of "+workload.Intent.Name+", because it starts the container itself. `fk rm` puts it back")

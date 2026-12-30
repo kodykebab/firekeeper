@@ -1,4 +1,4 @@
-import { Button, Select, SelectItem, TextInput } from "@carbon/react";
+import { Button, Select, SelectItem, TextArea, TextInput } from "@carbon/react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
@@ -117,12 +117,14 @@ function AppForm({ found }: { found: Found }) {
   const [memory, setMemory] = useState(`${app.memoryMib}Mi`);
   const [node, setNode] = useState("");
   const [host, setHost] = useState("");
+  const [tests, setTests] = useState<Tests>({ commands: "", image: "" });
   const [choice, setChoice] = useState<DatabaseChoice>({ databases: app.needs.map(({ database }) => database) });
   const { run, running, status } = useAction(() => {});
   const deploy = () =>
     run("Deploy", async () => {
       if (host && !port) throw new Error("An address needs the port of the app.");
-      const manifest = manifestOf({ name, port: Number(port), memory, node, host, source, build: app.hasDockerfile ? "dockerfile" : app.functions ? "functions" : "buildpacks" });
+      if (!tests.commands.trim() !== !tests.image.trim()) throw new Error("Tests need both the commands and an image.");
+      const manifest = manifestOf({ name, port: Number(port), memory, node, host, source, tests, build: app.hasDockerfile ? "dockerfile" : app.functions ? "functions" : "buildpacks" });
       await applyNow(manifest, databasesFor(choice, targets ?? [], name, workloadName), ({ revision, workloads }) => {
         if (revision > 0n || workloads.some(({ change }) => change !== PlannedChange.CREATE)) throw new Error(`The stack ${name} exists already. Choose another name.`);
       });
@@ -155,6 +157,10 @@ function AppForm({ found }: { found: Found }) {
             {nodeNames.map((name) => <SelectItem key={name} value={name} text={name} />)}
           </Select>
         </div>
+        <div className="form__pair">
+          <TextArea id="app-tests" labelText="Tests (optional)" rows={3} placeholder={"npm ci\nnpm test"} helperText="One command on each line. Firekeeper builds only when all of them succeed." value={tests.commands} onChange={(event) => setTests({ ...tests, commands: event.target.value })} />
+          <TextInput id="app-test-image" labelText="Image for the tests" placeholder="node:26" helperText="It needs the tools that the commands use." value={tests.image} onChange={(event) => setTests({ ...tests, image: event.target.value })} />
+        </div>
         <DatabaseFields choice={choice} setChoice={setChoice} targets={targets} reasons={Object.fromEntries(app.needs.map(({ database, file }) => [database, file]))} />
         <p>You can add other variables on the page of the app after this step.</p>
         <div className="actions">
@@ -178,6 +184,12 @@ function howToBuild(app: InspectResponse): string {
 
 const stackName = (repository: string) => repository.slice(repository.indexOf("/") + 1).toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 32).replace(/^-+|-+$/g, "");
 
+interface Tests {
+  /** One on each line. */
+  commands: string;
+  image: string;
+}
+
 interface NewApp {
   name: string;
   port: number;
@@ -185,11 +197,13 @@ interface NewApp {
   node: string;
   host: string;
   source: Source;
+  tests: Tests;
   build: "dockerfile" | "functions" | "buildpacks";
 }
 
 /** JSON is also YAML, and it needs no quotes by hand. */
-function manifestOf({ name, port, memory, node, host, source, build }: NewApp): string {
+function manifestOf({ name, port, memory, node, host, source, tests, build }: NewApp): string {
+  const commands = tests.commands.split("\n").map((command) => command.trim()).filter(Boolean);
   return JSON.stringify({
     apiVersion: "firekeeper/v1",
     kind: "Stack",
@@ -198,7 +212,13 @@ function manifestOf({ name, port, memory, node, host, source, build }: NewApp): 
     workloads: {
       [workloadName]: {
         container: {
-          build: { github: source.repository, branch: source.branch || undefined, directory: source.directory || undefined, ...(build !== "dockerfile" && { [build]: true }) },
+          build: {
+            github: source.repository,
+            branch: source.branch || undefined,
+            directory: source.directory || undefined,
+            tests: commands.length > 0 ? { image: tests.image.trim(), run: commands } : undefined,
+            ...(build !== "dockerfile" && { [build]: true }),
+          },
           memory,
           env: build !== "dockerfile" && port ? { PORT: String(port) } : undefined,
         },

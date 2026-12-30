@@ -48,6 +48,8 @@ type Containers interface {
 	Logs(ctx context.Context, id string, follow bool, tail int, stdout, stderr io.Writer) error
 	// Exec runs a command in a running container until it ends. The end of the context also ends the command.
 	Exec(ctx context.Context, id string, request ExecRequest) (exitCode int, err error)
+	// Test runs commands next to the source of an app, until one fails. It must not run during a build.
+	Test(ctx context.Context, request TestRequest) error
 	// Build makes an image from a tar archive, saves it in the registry and returns its digest.
 	Build(ctx context.Context, request BuildRequest) (digest string, err error)
 	// RemoveHelpers ends and deletes the helpers of an agent that died.
@@ -127,6 +129,16 @@ type BuildRequest struct {
 	Buildpacks bool
 	// Environment has the settings for the buildpacks.
 	Environment map[string]string
+	MemoryBytes int64
+	Log         io.Writer
+}
+
+// TestRequest is the commands that must succeed before a build.
+type TestRequest struct {
+	Image       string
+	Commands    []string
+	Environment map[string]string
+	Archive     io.Reader
 	MemoryBytes int64
 	Log         io.Writer
 }

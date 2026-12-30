@@ -111,8 +111,17 @@ type Build struct {
 	Buildpacks bool `json:"buildpacks,omitempty"`
 	// Environment has the settings for buildpacks. The app does not see them.
 	Environment map[string]string `json:"environment,omitempty"`
+	// Tests must succeed before each build. Nil means none.
+	Tests *Tests `json:"tests,omitempty"`
 	// GitHub is the repository whose new commits Firekeeper deploys, or nil.
 	GitHub *Repository `json:"github,omitempty"`
+}
+
+// Tests are commands that run next to the source of an app, in an image of their own.
+type Tests struct {
+	Image       string            `json:"image"`
+	Commands    []string          `json:"commands"`
+	Environment map[string]string `json:"environment,omitempty"`
 }
 
 // Repository is the source of an app on GitHub.

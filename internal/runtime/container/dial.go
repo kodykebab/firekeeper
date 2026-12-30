@@ -76,7 +76,9 @@ func (d *Driver) running(ctx context.Context, id string) (container.InspectRespo
 		return container.InspectResponse{}, err
 	}
 	details := result.Container
-	if existing := d.existing.Load(); !d.created(details) && details.Config.Labels[labelCopy] != d.authority && (existing == nil || !slices.Contains(*existing, id)) {
+	labels := details.Config.Labels
+	helps := labels[labelCopy] == d.authority || labels[labelPhase] == d.authority
+	if existing := d.existing.Load(); !d.created(details) && !helps && (existing == nil || !slices.Contains(*existing, id)) {
 		return details, errors.New("the container does not belong to this authority")
 	}
 	if !details.State.Running || details.State.Pid <= 0 {

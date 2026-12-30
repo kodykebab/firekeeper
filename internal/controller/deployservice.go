@@ -127,6 +127,8 @@ func (s deployService) followBuild(ctx context.Context, open *build, log func([]
 				return "", connect.NewError(connect.CodeUnavailable, errors.New("the build ended early. The workload did not change"))
 			case part.GetError() != "":
 				return "", connect.NewError(connect.CodeFailedPrecondition, failedBuild(part.GetError()))
+			case part.GetImage() != "" && open.hasTests && !part.GetTested():
+				return "", invalid("the agent of the node that builds is too old to run the tests. Run: fk upgrade")
 			case part.GetImage() != "":
 				return part.GetImage(), nil
 			}

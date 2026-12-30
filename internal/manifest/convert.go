@@ -333,12 +333,19 @@ func (c container) source() (image string, built *model.Build, err error) {
 		built, err = c.Build.model()
 		return "", built, err
 	}
-	named, err := reference.ParseNormalizedNamed(c.Image)
-	if err != nil {
+	if image, err = fullName(c.Image); err != nil {
 		return "", nil, fmt.Errorf("container.image: %w", err)
 	}
-	// The full name makes every runtime use the same registry.
-	return reference.TagNameOnly(named).String(), nil, nil
+	return image, nil, nil
+}
+
+// fullName makes every runtime use the same registry.
+func fullName(image string) (string, error) {
+	named, err := reference.ParseNormalizedNamed(image)
+	if err != nil {
+		return "", err
+	}
+	return reference.TagNameOnly(named).String(), nil
 }
 
 var repositoryName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$`)
@@ -363,17 +370,14 @@ func (b build) model() (*model.Build, error) {
 	if len(b.Env) > 0 && !b.Buildpacks {
 		return nil, errors.New("container.build.env needs buildpacks: true. A Dockerfile has its own settings")
 	}
-	for name, value := range b.Env {
-		if !buildVariable.MatchString(name) {
-			return nil, fmt.Errorf("container.build.env: %q is not a valid name", name)
+	var err error
+	if result.Environment, err = buildVariables(b.Env); err != nil {
+		return nil, fmt.Errorf("container.build.env: %w", err)
+	}
+	if b.Tests != nil {
+		if result.Tests, err = b.Tests.model(); err != nil {
+			return nil, fmt.Errorf("container.build.tests%w", err)
 		}
-		if value.Secret != "" {
-			return nil, fmt.Errorf("container.build.env: %s cannot be a secret, because a build keeps no secrets", name)
-		}
-		if result.Environment == nil {
-			result.Environment = map[string]string{}
-		}
-		result.Environment[name] = value.Text
 	}
 	switch {
 	case b.GitHub == "" && (b.Branch != "" || b.Directory != "" || b.PullRequest != 0):
@@ -391,6 +395,39 @@ func (b build) model() (*model.Build, error) {
 		directory = ""
 	}
 	result.GitHub = &model.Repository{Name: b.GitHub, Branch: b.Branch, Directory: directory, PullRequest: b.PullRequest}
+	return result, nil
+}
+
+// model returns errors that continue the path of the field.
+func (t tests) model() (*model.Tests, error) {
+	image, err := fullName(t.Image)
+	if err != nil {
+		return nil, fmt.Errorf(".image: %w", err)
+	}
+	if len(t.Run) == 0 || slices.ContainsFunc(t.Run, func(command string) bool { return strings.TrimSpace(command) == "" }) {
+		return nil, errors.New(".run needs at least one command, and none can be empty")
+	}
+	environment, err := buildVariables(t.Env)
+	if err != nil {
+		return nil, fmt.Errorf(".env: %w", err)
+	}
+	return &model.Tests{Image: image, Commands: t.Run, Environment: environment}, nil
+}
+
+func buildVariables(values map[string]value) (map[string]string, error) {
+	if len(values) == 0 {
+		return nil, nil
+	}
+	result := map[string]string{}
+	for name, value := range values {
+		if !buildVariable.MatchString(name) {
+			return nil, fmt.Errorf("%q is not a valid name", name)
+		}
+		if value.Secret != "" {
+			return nil, fmt.Errorf("%s cannot be a secret, because a build keeps no secrets", name)
+		}
+		result[name] = value.Text
+	}
 	return result, nil
 }
 

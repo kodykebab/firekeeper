@@ -113,12 +113,17 @@ test("an app without a Dockerfile gets its port", async ({ page }) => {
   await expect(page.getByText("found Go and no Dockerfile")).toBeVisible();
   await expect(page.getByText("a broken disk loses the data")).toBeVisible();
   await page.getByLabel("Address (optional)").fill("api.local");
+  await page.getByLabel("Tests (optional)").fill("go vet ./...\n\n go test ./...\n");
+  await page.getByRole("button", { name: "Deploy" }).click();
+  await expect(page.getByText("Tests need both the commands and an image.")).toBeVisible();
+  await page.getByLabel("Image for the tests").fill("golang:1.27");
   await expectUsable(page);
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: `${process.env.SCREENSHOTS}/${test.info().project.name}-newapp-tests.png`, fullPage: true });
   await page.getByRole("button", { name: "Deploy" }).click();
   await expect.poll(() => controller.sent("Apply").length).toBe(1);
   const [request] = controller.sent("Apply");
   expect(request.databases).toMatchObject([{ database: Database.REDIS, backupTarget: "" }]);
-  expect(JSON.parse(request.manifest).workloads.web).toMatchObject({ container: { build: { buildpacks: true }, env: { PORT: "8080" } }, route: { host: "api.local", port: 8080 } });
+  expect(JSON.parse(request.manifest).workloads.web).toMatchObject({ container: { build: { buildpacks: true, tests: { image: "golang:1.27", run: ["go vet ./...", "go test ./..."] } }, env: { PORT: "8080" } }, route: { host: "api.local", port: 8080 } });
 });
 
 test("a compose file of a repository opens the import", async ({ page }) => {

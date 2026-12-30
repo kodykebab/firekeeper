@@ -266,5 +266,5 @@ func (d *Driver) CleanBuilds(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+	return d.removeTestNetwork(ctx)
 }

@@ -276,6 +276,24 @@ func (c *Containers) Build(ctx context.Context, request runtime.BuildRequest) (s
 	return digest, err
 }
 
+// Test implements runtime.Containers. The command "false" fails.
+func (c *Containers) Test(ctx context.Context, request runtime.TestRequest) error {
+	content, err := io.ReadAll(request.Archive)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(request.Log, "testing %d bytes in %s with %v and %d MiB\n", len(content), request.Image, request.Environment, request.MemoryBytes>>20)
+	return c.call(ctx, "test", "", func() error {
+		for _, command := range request.Commands {
+			fmt.Fprintln(request.Log, "$", command)
+			if command == "false" {
+				return fmt.Errorf("the test %q failed with exit code 1", command)
+			}
+		}
+		return nil
+	})
+}
+
 // RemoveHelpers implements runtime.Containers. A helper leaves nothing here.
 func (c *Containers) RemoveHelpers(context.Context) error { return nil }
 

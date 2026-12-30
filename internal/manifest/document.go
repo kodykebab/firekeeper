@@ -98,10 +98,17 @@ type build struct {
 	Buildpacks  bool             `yaml:"buildpacks,omitempty"`
 	Functions   bool             `yaml:"functions,omitempty"`
 	Env         map[string]value `yaml:"env,omitempty"`
+	Tests       *tests           `yaml:"tests,omitempty"`
 	GitHub      string           `yaml:"github,omitempty"`
 	Branch      string           `yaml:"branch,omitempty"`
 	PullRequest int              `yaml:"pull_request,omitempty"`
 	Directory   string           `yaml:"directory,omitempty"`
+}
+
+type tests struct {
+	Image string           `yaml:"image"`
+	Run   []string         `yaml:"run"`
+	Env   map[string]value `yaml:"env,omitempty"`
 }
 
 type mount struct {

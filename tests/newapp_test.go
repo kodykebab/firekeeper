@@ -278,9 +278,10 @@ func TestNewAppCommand(t *testing.T) {
 	}
 	run(false, []string{"also needs --memory"}, "deploy", "shop/web", source, "--database", "postgres")
 	run(false, []string{`there is no database "mongo"`}, "deploy", "shop/web", source, "--memory", "64Mi", "--database", "mongo")
+	run(false, []string{"belong together"}, "deploy", "shop/web", source, "--memory", "64Mi", "--test", "npm test")
 	run(false, []string{"need --database"}, "deploy", "shop/web", source, "--memory", "64Mi", "--no-backup")
 	// Nothing answers on the port of the app, so only the saved stack matters.
-	deploy := []string{"deploy", "shop/web", source, "--memory", "64Mi", "--database", "postgres", "--timeout", "1s"}
+	deploy := []string{"deploy", "shop/web", source, "--memory", "64Mi", "--database", "postgres", "--test-image", "node:26", "--test", "npm ci", "--test", "npm test -- a,b", "--timeout", "1s"}
 	run(false, []string{"names the port 3000", "fk database add shop/web redis", "no backup target", "create   postgres"}, deploy...)
 	run(true, []string{"already has this image"}, deploy...)
 	run(true, []string{"create   redis", "adds the variables REDIS_URL"}, "database", "add", "shop/web", "redis", "--no-backup", "--yes")
@@ -289,7 +290,7 @@ func TestNewAppCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, part := range []string{"tcp: 3000", "secret: shop-web-database-url", "secret: shop-web-redis-url", "secret: shop-postgres-password"} {
+	for _, part := range []string{"tcp: 3000", "image: docker.io/library/node:26", "- npm test -- a,b", "secret: shop-web-database-url", "secret: shop-web-redis-url", "secret: shop-postgres-password"} {
 		if !strings.Contains(exported.Msg.GetManifest(), part) {
 			t.Errorf("the stack has no %q:\n%s", part, exported.Msg.GetManifest())
 		}

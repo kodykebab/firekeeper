@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"sync"
 	"time"
 
@@ -55,7 +56,7 @@ func (s *session) build(ctx context.Context, request *pb.OpenBuild) {
 	case s.building <- struct{}{}:
 		building, stop := context.WithTimeout(wanted, limits.Time)
 		defer stop()
-		digest, err := s.containers.Build(building, runtime.BuildRequest{
+		digest, err := s.testAndBuild(building, request, runtime.BuildRequest{
 			WorkloadID: request.GetWorkloadId(), ID: request.GetBuildId(), Dockerfile: request.GetDockerfile(), Buildpacks: request.GetBuildpacks(), Environment: request.GetEnvironment(),
 			Archive: archive, Log: buildLog{stream}, MemoryBytes: limits.MemoryBytes,
 		})
@@ -66,7 +67,7 @@ func (s *session) build(ctx context.Context, request *pb.OpenBuild) {
 		case err != nil:
 			last.Error = err.Error()
 		default:
-			last.Image = model.BuiltImage(request.GetWorkloadId(), digest)
+			last.Image, last.Tested = model.BuiltImage(request.GetWorkloadId(), digest), request.GetTests() != nil
 		}
 	case <-time.After(slotTimeout):
 		last.Error = "the node already builds another app"
@@ -77,6 +78,42 @@ func (s *session) build(ctx context.Context, request *pb.OpenBuild) {
 		return
 	}
 	archive.waitForEnd()
+}
+
+// testAndBuild builds only when the tests succeed. Both get the same source.
+func (s *session) testAndBuild(ctx context.Context, request *pb.OpenBuild, build runtime.BuildRequest) (digest string, err error) {
+	if tests := request.GetTests(); tests != nil {
+		saved, size, err := s.saveArchive(build.Archive)
+		if err != nil {
+			return "", fmt.Errorf("save the source for the tests: %w", err)
+		}
+		defer saved.Close()
+		err = s.containers.Test(ctx, runtime.TestRequest{
+			Image: tests.GetImage(), Commands: tests.GetCommands(), Environment: tests.GetEnvironment(),
+			// The client of the runtime closes a file that it gets.
+			Archive: io.NewSectionReader(saved, 0, size), Log: build.Log, MemoryBytes: build.MemoryBytes,
+		})
+		if err != nil {
+			return "", err
+		}
+		build.Archive = io.NewSectionReader(saved, 0, size)
+	}
+	return s.containers.Build(ctx, build)
+}
+
+// saveArchive returns a file without a name, so nothing is left when the agent dies.
+func (s *session) saveArchive(archive io.Reader) (*os.File, int64, error) {
+	file, err := os.CreateTemp(s.directory, "source-")
+	if err != nil {
+		return nil, 0, err
+	}
+	err = os.Remove(file.Name())
+	size, copyErr := io.Copy(file, archive)
+	if err = errors.Join(err, copyErr); err != nil {
+		file.Close()
+		return nil, 0, err
+	}
+	return file, size, nil
 }
 
 type buildStream = connect.BidiStreamForClient[pb.BuildRequest, pb.BuildResponse]
