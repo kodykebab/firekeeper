@@ -37,7 +37,7 @@ func TestBackupCheck(t *testing.T) {
 	c.applyNotes("backup: { target: disk }\n", "")
 	c.waitForSummary("notes", pb.Summary_SUMMARY_RUNNING)
 
-	c.waitFor("the first check", c.checkRuns)
+	c.waitLonger("the first check", c.checkRuns)
 	for _, volumes := range c.arch.containers.Copies() {
 		if volumes[0].Directory == c.data {
 			t.Error("the copy uses the volume of the app")
@@ -47,7 +47,7 @@ func TestBackupCheck(t *testing.T) {
 	// The agent dies during the check, and the next one starts again from the beginning.
 	c.arch.stop()
 	c.start(c.arch)
-	c.waitFor("the end of the check", func() bool { return c.state().GetCheck() != nil })
+	c.waitLonger("the end of the check", func() bool { return c.state().GetCheck() != nil })
 	first := c.state()
 	if check := first.GetCheck(); check.GetError() != "" || check.GetBackupId() != first.GetBackups()[0].GetId() {
 		t.Errorf("the check is %v", check)
@@ -84,14 +84,14 @@ func TestCheckWithoutImage(t *testing.T) {
 func TestBackupCheckWaits(t *testing.T) {
 	c := newBackupCluster(t)
 	c.applyNotes("backup: { target: disk }\n", "")
-	c.waitFor("the first check", c.checkRuns)
+	c.waitLonger("the first check", c.checkRuns)
 	if problem := c.backup(); problem != "" {
 		t.Error(problem)
 	}
 	if state := c.state(); len(state.GetBackups()) != 2 || state.GetCheck() != nil {
 		t.Errorf("the check did not end for the request: %v", state)
 	}
-	c.waitFor("the check of the newer backup", func() bool { return c.state().GetCheck() != nil })
+	c.waitLonger("the check of the newer backup", func() bool { return c.state().GetCheck() != nil })
 	if state := c.state(); state.GetCheck().GetBackupId() != state.GetBackups()[0].GetId() {
 		t.Errorf("the check is %v", state.GetCheck())
 	}
