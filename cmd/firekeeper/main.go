@@ -47,21 +47,37 @@ func main() {
 }
 
 func newRoot() *cobra.Command {
+	cobra.EnableCommandSorting = false // the groups have the order of their use
 	root := &cobra.Command{
 		Use: "fk", Short: "Run containers and VMs on your own machines", SilenceUsage: true, SilenceErrors: true,
 		CompletionOptions: cobra.CompletionOptions{HiddenDefaultCmd: true},
 	}
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return exitError{exitUsage, err} })
 	root.PersistentFlags().Bool("json", false, "print JSON")
-	root.AddCommand(
-		initCommand(), statusCommand(), diffCommand(), applyCommand(), exportCommand(), removeCommand(),
-		listCommand(), showCommand(), startCommand(), stopCommand(), restartCommand(), runCommand(), keepAwakeCommand(), retryCommand(), resolveCommand(),
-		eventsCommand(), jobCommand(), nodeCommand(), controllerCommand(), uiCommand(), upgradeCommand(), tailnetCommand(), cloudflareCommand(), gitHubCommand(), previewsCommand(), deviceCommand(), grantCommand(), revokeGrantCommand(), secretCommand(), volumeCommand(), backupCommand(), channelCommand(), logsCommand(),
-		deployCommand(), rollbackCommand(), deploysCommand(), envCommand(), databaseCommand(),
-		sshCommand(), shellCommand(), shellAccessCommand(), forwardCommand(), tunnelCommand(),
-		appCommand(), moveCommand(), discoverCommand(), adoptCommand(), convertCommand(), importCommand(), observeCommand(), unobserveCommand(), topCommand(), idleCommand(), insightsCommand(), prometheusCommand(),
-		&cobra.Command{Use: "version", Short: "Print the version", Args: arguments(0, 0), Run: func(*cobra.Command, []string) { fmt.Println(version) }},
-	)
+	groups := []struct {
+		title    string
+		commands []*cobra.Command
+	}{
+		{"Look:", []*cobra.Command{statusCommand(), listCommand(), showCommand(), logsCommand(), eventsCommand(), jobCommand(), topCommand(), insightsCommand(), idleCommand()}},
+		{"Run apps:", []*cobra.Command{deployCommand(), deploysCommand(), rollbackCommand(), appCommand(), databaseCommand(), envCommand(), previewsCommand()}},
+		{"Change stacks:", []*cobra.Command{applyCommand(), diffCommand(), exportCommand(), removeCommand(), moveCommand()}},
+		{"Control workloads:", []*cobra.Command{startCommand(), stopCommand(), restartCommand(), runCommand(), retryCommand(), resolveCommand(), keepAwakeCommand()}},
+		{"Reach workloads:", []*cobra.Command{shellCommand(), sshCommand(), forwardCommand(), tunnelCommand()}},
+		{"Keep data:", []*cobra.Command{backupCommand(), volumeCommand(), secretCommand()}},
+		{"Take over what runs already:", []*cobra.Command{discoverCommand(), adoptCommand(), convertCommand(), importCommand(), observeCommand(), unobserveCommand()}},
+		{"Manage the cluster:", []*cobra.Command{
+			initCommand(), nodeCommand(), controllerCommand(), upgradeCommand(), uiCommand(), deviceCommand(), grantCommand(), revokeGrantCommand(), shellAccessCommand(),
+			channelCommand(), gitHubCommand(), tailnetCommand(), cloudflareCommand(), prometheusCommand(),
+		}},
+	}
+	for _, group := range groups {
+		root.AddGroup(&cobra.Group{ID: group.title, Title: group.title})
+		for _, command := range group.commands {
+			command.GroupID = group.title
+			root.AddCommand(command)
+		}
+	}
+	root.AddCommand(&cobra.Command{Use: "version", Short: "Print the version", Args: arguments(0, 0), Run: func(*cobra.Command, []string) { fmt.Println(version) }})
 	return root
 }
 
