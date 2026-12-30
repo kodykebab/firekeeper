@@ -2,7 +2,7 @@ import { Button, Modal, TextInput } from "@carbon/react";
 import { useState } from "react";
 import { Link } from "react-router";
 
-import { change, deadline, nodes } from "../api";
+import { change, clusterAdmin, deadline, nodes } from "../api";
 import { bonfire } from "../appearance";
 import { Bonfires } from "../bonfires";
 import { Loaded, Notice, useLive } from "../live";
@@ -10,7 +10,10 @@ import { Command, Rows, Screen, useAction } from "../parts";
 import { NodeState } from "../status";
 import { bytes, localTime } from "../words";
 
-const load = async () => (await nodes.list({}, deadline())).nodes;
+const load = async () => {
+  const [list, admin] = await Promise.all([nodes.list({}, deadline()), clusterAdmin()]);
+  return { list: list.nodes, admin };
+};
 
 export function NodesScreen() {
   const live = useLive(load);
@@ -24,19 +27,19 @@ export function NodesScreen() {
           <Button as={Link} to="/discovered" size="md" kind="ghost">
             Discovered workloads
           </Button>
-          <InviteNode />
+          {live.data?.admin && <InviteNode />}
         </>
       }
     >
       <Loaded live={live}>
-        {(list) => bonfire && list.length > 0 ? (
+        {({ list, admin }) => bonfire && list.length > 0 ? (
           <Bonfires nodes={list} receivedAt={live.receivedAt} />
         ) : (
           <Rows
             label="Nodes"
             rows={list}
             id={(node) => node.id}
-            empty="No nodes yet. Invite the first one, then run the command on its host."
+            empty={admin ? "No nodes yet. Invite the first one, then run the command on its host." : "No nodes visible. Ask a cluster admin for access."}
             columns={[
               { title: "Name", cell: (node) => <Link to={`/nodes/${node.name}`}>{node.name}</Link> },
               { title: "State", cell: (node) => <NodeState node={node} receivedAt={live.receivedAt} /> },
@@ -51,7 +54,7 @@ export function NodesScreen() {
   );
 }
 
-function InviteNode() {
+export function InviteNode() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [invitation, setInvitation] = useState<{ token: string; until: string }>();

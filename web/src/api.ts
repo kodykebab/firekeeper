@@ -3,7 +3,7 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 
 import { BackupService } from "./gen/firekeeper/v1/backup_pb";
 import { CatalogService } from "./gen/firekeeper/v1/catalog_pb";
-import type { Change } from "./gen/firekeeper/v1/common_pb";
+import { type Change, Role } from "./gen/firekeeper/v1/common_pb";
 import { DeployService } from "./gen/firekeeper/v1/deploy_pb";
 import { AccessService, IdentityService, SecretService } from "./gen/firekeeper/v1/identity_pb";
 import { DiscoveryService, MetricsService, NodeService } from "./gen/firekeeper/v1/node_pb";
@@ -13,6 +13,11 @@ import { CloudflareService } from "./gen/firekeeper/v1/cloudflare_pb";
 import { GitHubService } from "./gen/firekeeper/v1/github_pb";
 import { TailnetService } from "./gen/firekeeper/v1/tailnet_pb";
 import { EventService, JobService, WorkloadService } from "./gen/firekeeper/v1/workload_pb";
+
+export async function clusterAdmin() {
+  const { device } = await identities.whoAmI({}, deadline());
+  return device?.grants.some((grant) => grant.role === Role.ADMIN && !grant.stack && !grant.node) ?? false;
+}
 
 const tokenKey = "firekeeper-session";
 const callTimeoutMs = 15_000;

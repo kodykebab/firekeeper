@@ -287,7 +287,7 @@ export function clusterIn(condition: Condition): FakeController {
       locked: blocked ? "a preview gets its variables from the stack notes" : "",
     }))
     .on(WorkloadService.method.setVariables, () => ({ jobIds: ["j-6"] }))
-    .on(DeployService.method.list, ({ workloadId }) => ({ deploys: (workloadId === "w-shop" || !workloadId) && !blocked && !empty ? versions : [], switchWarning: "the old and the new version run together during the switch" }))
+    .on(DeployService.method.list, ({ workloadId }) => ({ deploys: (workloadId === "w-shop" || !workloadId) && !blocked && !empty ? (workloadId ? versions : versions.slice(1)) : [], switchWarning: "the old and the new version run together during the switch" }))
     .onStream(DeployService.method.streamDeployLog, () => [{ log: new TextEncoder().encode("Step 4/6 : RUN npm run build\nerror TS2304\n") }])
     .on(DeployService.method.stopDeploy, () => ({}))
     .on(DeployService.method.rollback, ({ image }) => ({ jobIds: ["j-5"], image }))
@@ -360,7 +360,7 @@ export function clusterIn(condition: Condition): FakeController {
       return files ? { files } : new Refusal("failed_precondition", `the backup has no "${path}"`);
     })
     .on(BackupService.method.listBackupTargets, () => ({ targets: empty ? [] : [usb] }))
-    .on(IdentityService.method.whoAmI, () => ({ device: { id: "d-laptop", name: "laptop" }, authorityId: "1f0c", controllerVersion: "0.1.0" }))
+    .on(IdentityService.method.whoAmI, () => ({ device: { id: "d-laptop", name: "laptop", grants: [{ role: Role.ADMIN }] }, authorityId: "1f0c", controllerVersion: "0.1.0" }))
     .on(IdentityService.method.list, () => ({
       devices: [
         { id: "d-laptop", name: "laptop", approved: true, fingerprint, createdAt: ago(9_000 * minute), grants: [{ role: Role.ADMIN }] },

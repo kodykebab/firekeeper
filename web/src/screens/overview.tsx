@@ -4,10 +4,10 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { bonfire } from "../appearance";
-import { Summary } from "../gen/firekeeper/v1/common_pb";
+import { Connectivity, Summary } from "../gen/firekeeper/v1/common_pb";
 import type { Insight } from "../gen/firekeeper/v1/node_pb";
 import type { Deploy } from "../gen/firekeeper/v1/deploy_pb";
-import { backups, deadline, deploys, metrics, nodes, stacks } from "../api";
+import { backups, clusterAdmin, deadline, deploys, metrics, nodes, stacks } from "../api";
 import book from "../art/book.webp";
 import coiledSword from "../art/coiled-sword.webp";
 import flask from "../art/flask.webp";
@@ -19,6 +19,7 @@ import { Problems, problemsOf } from "../problems";
 import { NodeState } from "../status";
 import { localTime } from "../words";
 import { DeploymentSource, DeploymentState } from "./deploys";
+import { InviteNode } from "./nodes";
 import { StackHealth } from "./stacks";
 import { workloadPath } from "./workload";
 
@@ -26,18 +27,21 @@ import { workloadPath } from "./workload";
 const newest = 5;
 
 const load = async () => {
-  const [nodeList, stackList, backupList, insightList, deployList] = await Promise.all([
+  const [nodeList, stackList, backupList, insightList, deployList, admin] = await Promise.all([
     nodes.list({}, deadline()),
     stacks.list({}, deadline()),
     backups.listBackups({}, deadline()),
     metrics.listInsights({}, deadline()),
     deploys.list({}, deadline()),
+    clusterAdmin(),
   ]);
-  return { nodes: nodeList.nodes, stacks: stackList.stacks, backups: backupList.stacks, insights: insightList.insights, deploys: deployList.deploys.slice(0, newest) };
+  return { nodes: nodeList.nodes, stacks: stackList.stacks, backups: backupList.stacks, insights: insightList.insights, deploys: deployList.deploys, admin };
 };
 
 export function OverviewScreen() {
   const live = useLive(load);
+  const online = live.data?.nodes.some((node) => node.approved && node.connectivity === Connectivity.ONLINE);
+  const pending = live.data?.nodes.find((node) => !node.approved);
   const [paused, setPaused] = useState(false);
   return (
     <Screen
@@ -57,15 +61,20 @@ export function OverviewScreen() {
               onClick={() => setPaused(!paused)}
             />
           )}
-          <Button as={Link} to="/new" size="md">New app</Button>
+          {live.data?.admin && !live.error && (
+            online ? <Button as={Link} to="/new" size="md">New app</Button>
+            : pending ? <Button as={Link} to={`/nodes/${pending.name}`} size="md">Review node</Button>
+            : live.data.nodes.length ? <Button as={Link} to="/nodes" size="md">Check nodes</Button>
+            : <InviteNode />
+          )}
         </>
       }
     >
       <Loaded live={live}>
         {(data) => {
           const workloads = data.stacks.flatMap((stack) => stack.workloads);
-          const problems = problemsOf({ nodes: data.nodes, workloads, backups: data.backups, receivedAt: live.receivedAt });
           const old = live.error !== undefined;
+          const problems = problemsOf({ ...data, workloads, receivedAt: live.receivedAt }, old);
           return (
             <>
               <div className="hearth" data-paused={paused}>
@@ -92,7 +101,7 @@ export function OverviewScreen() {
                       label="Nodes"
                       rows={data.nodes}
                       id={(node) => node.id}
-                      empty={<>No nodes yet. <Link to="/nodes">Invite the first one.</Link></>}
+                      empty={data.admin ? "No nodes yet. Invite a node to run your first app." : "No visible nodes. Ask a cluster admin for access."}
                       columns={[
                         { title: "Name", cell: (node) => <Link to={`/nodes/${node.name}`}>{node.name}</Link> },
                         { title: "State", cell: (node) => <NodeState node={node} receivedAt={live.receivedAt} /> },
@@ -107,7 +116,7 @@ export function OverviewScreen() {
                       label="Stacks"
                       rows={data.stacks}
                       id={(stack) => stack.name}
-                      empty={<>No stacks yet. <Link to="/new">Deploy an app.</Link></>}
+                      empty={data.admin && online ? <>No stacks yet. <Link to="/new">Deploy an app.</Link></> : "No stacks yet."}
                       columns={[
                         { title: "Name", cell: (stack) => <Link to={`/stacks/${stack.name}`}>{stack.name}</Link> },
                         { title: "State", cell: (stack) => <StackHealth stack={stack} /> },
@@ -119,7 +128,7 @@ export function OverviewScreen() {
               </div>
               {data.deploys.length > 0 && (
                 <div className="board">
-                  <Newest deploys={data.deploys} />
+                  <Newest deploys={data.deploys.slice(0, newest)} />
                 </div>
               )}
               {data.insights.length > 0 && (

@@ -4,9 +4,9 @@ import { Link, useNavigate } from "react-router";
 
 import type { InspectResponse } from "../gen/firekeeper/v1/github_pb";
 import { PlannedChange } from "../gen/firekeeper/v1/stack_pb";
-import { deadline, github, nodes, stacks } from "../api";
+import { clusterAdmin, deadline, github, nodes, stacks } from "../api";
 import { applyNow, type DatabaseChoice, DatabaseFields, databaseNames, databasesFor, useTargets } from "../databases";
-import { useLive } from "../live";
+import { Loaded, useLive } from "../live";
 import { Command, Screen, Section, useAction } from "../parts";
 import type { ComposeSource } from "./import";
 import { workloadPath } from "./workload";
@@ -24,6 +24,25 @@ interface Found {
 }
 
 export function NewAppScreen() {
+  const live = useLive(clusterAdmin);
+  return (
+    <Screen title="New app" live={live}>
+      <Loaded live={live}>
+        {(admin) => (
+          <>
+            <Section title="Choose a source">
+              <p>Start with <Link to="/apps">a catalog app</Link> or <Link to="/apply">a manifest</Link>. You need an approved node online and admin access to the target.</p>
+              {!admin && <p>Ask a cluster admin to connect a GitHub repository or invite a node.</p>}
+            </Section>
+            {admin && <FromSource />}
+          </>
+        )}
+      </Loaded>
+    </Screen>
+  );
+}
+
+function FromSource() {
   const [source, setSource] = useState<Source>({ repository: "", branch: "", directory: "" });
   const [found, setFound] = useState<Found>();
   const { run, running, error, status } = useAction(() => {});
@@ -45,7 +64,7 @@ export function NewAppScreen() {
   });
   const buildable = found && (found.app.hasDockerfile || found.app.functions || found.app.language);
   return (
-    <Screen title="New app">
+    <Section title="From GitHub">
       <form
         className="form"
         onSubmit={(event) => {
@@ -74,7 +93,7 @@ export function NewAppScreen() {
           <Command text="fk deploy NAME/web --memory 512Mi" />
         </Section>
       )}
-    </Screen>
+    </Section>
   );
 }
 
