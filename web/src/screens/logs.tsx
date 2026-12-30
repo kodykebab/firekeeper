@@ -61,7 +61,7 @@ function Output({ label, text, trimmed, empty }: { label: string; text: string; 
           onClear={() => setQuery("")}
           onChange={(event) => setQuery(event.target.value)}
         />
-        {lines && <span role="status">{lines.length} matching lines</span>}
+        {lines && <span role="status">{lines.length} matching {lines.length === 1 ? "line" : "lines"}</span>}
         {held !== undefined && <Button size="md" kind="tertiary" onClick={() => setHeld(undefined)}>Jump to latest</Button>}
       </div>
       {trimmed && <p>Earlier output no longer fits in the live buffer.</p>}
