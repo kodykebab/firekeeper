@@ -56,6 +56,8 @@ A command that changes something shows its progress and ends when the change is 
 
 ## In a script
 
+For a Go integration, see the [private read API](api.md).
+
 When the output goes to a pipe or a file, `fk` prints plain text without symbols and colors. `--json` prints JSON.
 
 A command then returns when the change is saved. Only `fk deploy` always waits. Add `--wait` to wait for its end, for 2 minutes or the time of `--timeout`. Add `--yes` to a command that asks a question.
