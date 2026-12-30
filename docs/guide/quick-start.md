@@ -113,7 +113,7 @@ curl http://localhost:8080
 | `fk ui` | The [Carbon or Bonfire web UI](command-line.md#choose-the-web-ui) in your browser |
 | `fk discover` | Containers and VMs that Firekeeper does not manage. [Take over](adopt.md) your containers. |
 
-`fk rm hello` removes the stack. Volume data always stays.
+`fk rm hello` removes the sample stack. Ordinary stack volumes stay on the host. Removing a preview also removes its temporary data.
 
 ## Use a second computer
 

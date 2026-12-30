@@ -1,74 +1,41 @@
 # Firekeeper
 
-Firekeeper runs containers and VMs on your own machines. You describe a stack in a file, and Firekeeper keeps the stack in that state. It continues when the controller is offline, and it never shows an old state as if it were current.
+Run containers and virtual machines on your own Linux hosts. Describe an app in YAML, deploy from source or choose a catalog app. Manage the cluster from a terminal or browser. Agents keep workloads running when the controller is offline.
 
-Firekeeper is young. Try it first on machines that you can set up again.
+[Documentation](docs/index.md) · [Releases](https://github.com/kodykebab/firekeeper/releases) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
-## Start here
+## Install
 
-Use the [quick start](docs/guide/quick-start.md) for a fresh Linux host. These guides describe the code at the selected Git tag or branch. For a [published release](https://github.com/kodykebab/firekeeper/releases), select its tag in the branch menu to read the matching guides. The main branch can include unreleased features.
+Start on a fresh Debian 12 or 13 or Ubuntu 24.04 host with systemd, amd64 or arm64, Bash, curl, CA certificates and OpenSSL 3. Use a regular account with sudo in an interactive terminal.
 
-Upgrading from v0.4.0? [Export the last GitHub build log of each app](docs/guide/upgrade.md#from-v040-to-v050) before replacing the CLI. The v0.5.0 upgrade discards these logs.
+**Upgrading from v0.4.0?** [Save each app’s last GitHub build log](docs/guide/upgrade.md#from-v040-to-v050) before replacing the CLI. The upgrade discards those logs.
 
-## Parts
-
-| Program | Where it runs | What it does |
-| --- | --- | --- |
-| `firekeeper-controller` | One small machine | Keeps the wanted state and the history |
-| `firekeeper-agent` | Each host with workloads | Creates, starts and stops the workloads |
-| `fk` | Your computer | Changes and shows the cluster. `fk ui` opens the web UI. |
-
-The controller and an agent can share one host.
-
-## Guides
-
-- [Guided installation](docs/guide/installation.md) (from v0.5.0)
-- [Quick start](docs/guide/quick-start.md)
-- [Use the command line](docs/guide/command-line.md)
-- [Install apps and databases](docs/guide/apps.md)
-- [Deploy an app](docs/guide/deploy.md)
-- [Deploy functions](docs/guide/deploy.md#deploy-functions)
-- [Manage containers that you already have](docs/guide/adopt.md)
-- [Turn a compose file into a stack](docs/guide/import.md)
-- [Run a task on a schedule](docs/guide/tasks.md)
-- [Create a VM](docs/guide/vms.md)
-- [Open an app in the browser](docs/guide/routes.md)
-- [Open a shell in a container](docs/guide/shell.md)
-- [Use Firekeeper away from home](docs/guide/remote-access.md)
-- [Back up and restore](docs/guide/backup.md)
-- [Move a stack to another node](docs/guide/move.md)
-- [Get a message when something fails](docs/guide/messages.md)
-- [Review resource use and suggestions](docs/guide/insights.md)
-- [Read the metrics with Prometheus](docs/guide/prometheus.md)
-- [Let a host sleep](docs/guide/host-sleep.md)
-- [Upgrade Firekeeper](docs/guide/upgrade.md)
-- [Manifest reference](docs/guide/manifest.md)
-- [Security limits](docs/guide/security.md)
-- [Restore a lost controller](docs/guide/restore.md)
-- [Troubleshooting](docs/guide/troubleshooting.md)
-
-## Development
-
-The programs need Go, and the web UI needs Node.js 22.
+The guided installer ships starting with v0.5.0. [Inspect and verify the script](docs/guide/installation.md#inspect-the-script-first) or [install manually](docs/guide/quick-start.md).
 
 ```sh
-npm --prefix web ci
-npm --prefix web run build
-export GOFLAGS=-tags=ts_omit_peerapiserver,ts_omit_portmapper,ts_omit_logtail
-go build -o bin/ ./cmd/...
-go test ./...
+curl -fsSL https://github.com/kodykebab/firekeeper/releases/latest/download/install.sh | bash
 ```
 
-The tags remove parts of the Tailscale library that would listen on every address of the host, open a port on the home router or send logs. Without them, the controller refuses to connect to Tailscale, and one test is skipped.
+## Quick start
 
-This command builds the packages with [GoReleaser](https://goreleaser.com). They appear in `.tmp/release`.
+Choose **Controller and agent** and **rootless Podman**. Save the recovery key, compare the node fingerprints and accept the sample app. Check the result on the same host.
 
 ```sh
-goreleaser release --snapshot --clean --skip=sign,docker
+fk doctor
+fk status
+curl http://localhost:8080
 ```
 
-`sh packaging/test/run.sh debian` or `fedora` then installs them on a disposable host in Docker, runs a stack and restarts the host. [How to make a release](docs/releasing.md) covers the signed packages.
+Expect an online node, a running `hello/web` and the nginx welcome page. Run `fk ui` on your enrolled computer to open the browser. Switch between Carbon and Bonfire under **Settings → Appearance**. Remove the sample with `fk rm hello`.
 
-## License
+## See it work
 
-[Apache License 2.0](LICENSE)
+**Carbon** · Review a manifest and run a web server. [Steps and video](docs/guide/demos.md#run-your-first-app)
+
+![Carbon shows the plan, the running hello stack and its nginx response](docs/media/first-app.gif)
+
+**Bonfire** · Inspect a failed build and check the previous version. [Steps and video](docs/guide/demos.md#investigate-a-failed-build)
+
+![Bonfire shows a failed build, the failing command and the shop still serving version 1](docs/media/failed-build.gif)
+
+[Deploy your app](docs/guide/deploy.md) · [Back up data](docs/guide/backup.md) · [Troubleshooting](docs/guide/troubleshooting.md) · [Apache 2.0](LICENSE)
