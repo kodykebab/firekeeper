@@ -37,7 +37,9 @@ python3 -m venv .tmp/docs
 .tmp/docs/bin/mkdocs serve -a 127.0.0.1:8000
 ```
 
-The build writes to .tmp/site. Keep generated site files out of commits. Check links, examples and results in the rendered pages.
+Run `go generate ./client` after changing the supported protobuf reads. CI builds the monitor example outside the module and checks the generated field reference for drift.
+
+The build writes to `.tmp/site`. Keep generated site files out of commits. Check links, examples and results in the rendered pages.
 
 ## Send a change
 

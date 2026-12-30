@@ -38,4 +38,4 @@ Expect an online node, a running `hello/web` and the nginx welcome page. Run `fk
 
 ![Bonfire shows a failed build, the failing command and the shop still serving version 1](docs/media/failed-build.gif)
 
-[Deploy your app](docs/guide/deploy.md) · [Back up data](docs/guide/backup.md) · [Troubleshooting](docs/guide/troubleshooting.md) · [Apache 2.0](LICENSE)
+[Deploy your app](docs/guide/deploy.md) · [Private API](docs/guide/api.md) · [Back up data](docs/guide/backup.md) · [Troubleshooting](docs/guide/troubleshooting.md) · [Apache 2.0](LICENSE)

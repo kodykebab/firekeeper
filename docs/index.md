@@ -28,6 +28,6 @@ These guides follow the selected branch or tag. For a [published release](https:
 
 ## Reference
 
-[Manifest](guide/manifest.md) · [CLI and dashboard](guide/command-line.md) · [Security and roles](guide/security.md) · [Release process](releasing.md)
+[Manifest](guide/manifest.md) · [CLI and dashboard](guide/command-line.md) · [Private read API](guide/api.md) · [API reference](guide/api-reference.md) · [Security and roles](guide/security.md) · [Release process](releasing.md)
 
 For a reproducible problem, check [open issues](https://github.com/kodykebab/firekeeper/issues) first. Include the version, runtime, steps and expected result. Remove credentials, private addresses and personal data. For sensitive reports follow the [security policy](../SECURITY.md).
