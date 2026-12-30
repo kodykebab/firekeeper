@@ -67,8 +67,15 @@ func newHostIn(c *cluster, runtimeSocket, libvirtSocket string) *host {
 // join starts the agent of a new node.
 func (h *host) join(node, runtimeSocket, libvirtSocket string) {
 	h.Helper()
-	h.directory, h.name, h.imageAddress = filepath.Join(h.TempDir(), "agent"), strings.ToLower(h.Name()), freeAddress(h.T)
+	h.directory, h.name = filepath.Join(h.TempDir(), "agent"), strings.ToLower(h.Name())
 	h.enroll(node, h.directory)
+	// The agent is a separate executable. Keep its port until the configuration is on disk.
+	registry, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		h.Fatal(err)
+	}
+	h.Cleanup(func() { registry.Close() })
+	h.imageAddress = registry.Addr().String()
 	h.volumes = h.directoryFor("volumes")
 	configuration := fmt.Appendf(nil, "directory: %s\nruntime: %s\nlibvirt: %q\nlisten: [\"127.0.0.1:0\"]\nimages: %s\nimage_address: %s\nvolumes: %s\n",
 		h.directory, runtimeSocket, libvirtSocket, h.TempDir(), h.imageAddress, h.volumes)
@@ -76,6 +83,7 @@ func (h *host) join(node, runtimeSocket, libvirtSocket string) {
 		h.Fatal(err)
 	}
 	h.process = exec.Command(os.Getenv("FIREKEEPER_TEST_AGENT"), "-config", h.directory+".yaml", "run")
+	registry.Close()
 	h.start()
 	me, err := h.admin.identities().WhoAmI(h.Context(), connect.NewRequest(&pb.WhoAmIRequest{}))
 	if err != nil {

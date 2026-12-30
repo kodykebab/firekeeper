@@ -2,6 +2,7 @@ package tests
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"log/slog"
 	"net"
@@ -25,11 +26,13 @@ import (
 	"github.com/kodykebab/firekeeper/internal/remote"
 	"github.com/kodykebab/firekeeper/internal/runtime"
 	"github.com/kodykebab/firekeeper/internal/runtime/fake"
+	"github.com/kodykebab/firekeeper/internal/transport"
 )
 
 // cluster is a controller with real listeners and one admin device.
 type cluster struct {
 	*testing.T
+	servers       context.Context
 	configuration controller.Configuration
 	tailnet       *fakeTailnet
 	cloudflareURL string
@@ -73,7 +76,9 @@ func (d device) identities() pbconnect.IdentityServiceClient {
 
 func newCluster(t *testing.T) *cluster {
 	t.Helper()
-	c := &cluster{T: t, tailnet: &fakeTailnet{api: freeAddress(t)}, configuration: controller.Configuration{Directory: filepath.Join(t.TempDir(), "controller"), Listen: []string{freeAddress(t)}}}
+	c := &cluster{T: t, servers: context.Background()}
+	c.tailnet = &fakeTailnet{api: c.reserveAddress()}
+	c.configuration = controller.Configuration{Directory: filepath.Join(t.TempDir(), "controller"), Listen: []string{c.reserveAddress()}}
 	key := newKey(t)
 	var err error
 	if c.recovery, err = age.GenerateX25519Identity(); err != nil {
@@ -89,13 +94,15 @@ func newCluster(t *testing.T) *cluster {
 	return c
 }
 
-func freeAddress(t *testing.T) string {
-	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+func (c *cluster) reserveAddress() string {
+	c.Helper()
+	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
-		t.Fatal(err)
+		c.Fatal(err)
 	}
-	defer listener.Close()
+	var release func()
+	c.servers, release = transport.WithListener(c.servers, listener)
+	c.Cleanup(release)
 	return listener.Addr().String()
 }
 
@@ -124,7 +131,7 @@ func (c *cluster) startController() {
 	if err != nil {
 		c.Fatal(err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(c.servers)
 	done := make(chan error, 1)
 	go func() { done <- running.Run(ctx) }()
 	c.stop = func() {
@@ -134,8 +141,13 @@ func (c *cluster) startController() {
 		}
 		c.stop = func() {}
 	}
-	c.waitFor("the controller listens", func() bool {
-		connection, err := net.Dial("tcp", c.configuration.Listen[0])
+	security, err := c.admin.key.ClientTLS(c.controllerKey)
+	if err != nil {
+		c.Fatal(err)
+	}
+	c.waitFor("the controller accepts TLS", func() bool {
+		// A reserved socket already accepts TCP connections before the controller starts.
+		connection, err := tls.DialWithDialer(&net.Dialer{Timeout: time.Second}, "tcp", c.configuration.Listen[0], security)
 		if err == nil {
 			connection.Close()
 		}
@@ -204,14 +216,14 @@ func (c *cluster) enroll(name, directory string) {
 }
 
 func (c *cluster) startAgent(directory string, containers runtime.Containers, adjust ...func(*agent.Options)) (stop func()) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(c.servers)
 	done := make(chan error, 1)
 	options := agent.Options{
 		Directory: directory, Log: c.logger("agent"), Host: agent.Host{MemoryBytes: 8 << 30},
 		NewContainers: func(string) (runtime.Containers, error) { return containers, nil }, VMs: c.vms,
 		CheckVolume: func(model.Volume) string { return "" },
 		Listen:      func(context.Context) ([]string, error) { return []string{"127.0.0.1:0"}, nil },
-		Registry:    runtime.Registry{Address: freeAddress(c.T), Password: "test"},
+		Registry:    runtime.Registry{Address: "127.0.0.1:0", Password: "test"},
 		NetworkCard: func() (model.NetworkCard, error) {
 			return model.NetworkCard{}, errors.New("this host has no network card")
 		},

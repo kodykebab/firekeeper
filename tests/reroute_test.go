@@ -15,7 +15,7 @@ import (
 // TestReroute changes the name of an app and opens it to the internet, and its container stays.
 func TestReroute(t *testing.T) {
 	c := newCluster(t)
-	home, public := freeAddress(t), freeAddress(t)
+	home, public := c.reserveAddress(), c.reserveAddress()
 	arch, _ := c.addNode("arch", runsRouter(home), func(options *agent.Options) { options.PublicListeners = map[uint16]string{443: public} })
 	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
 	apply := func(manifest string, replaces bool) {

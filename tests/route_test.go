@@ -97,7 +97,7 @@ func (c *cluster) waitForAnswer(router, host, want string) {
 
 func TestRoutes(t *testing.T) {
 	c := newCluster(t)
-	address := freeAddress(t)
+	address := c.reserveAddress()
 	arch, _ := c.addNode("arch", runsRouter(address))
 	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
 	pi, stopPi := c.addNode("pi")
@@ -153,7 +153,7 @@ func TestRoutes(t *testing.T) {
 // TestRouteWithoutController checks that the router uses its saved routes after a restart.
 func TestRouteWithoutController(t *testing.T) {
 	c := newCluster(t)
-	address := freeAddress(t)
+	address := c.reserveAddress()
 	pi, _ := c.addNode("pi")
 	c.waitForNode("pi", pb.Connectivity_CONNECTIVITY_ONLINE)
 	directory := filepath.Join(t.TempDir(), "arch")
@@ -176,7 +176,7 @@ func TestRouteWithoutController(t *testing.T) {
 func TestRouteWakesWorkload(t *testing.T) {
 	t.Parallel()
 	c := newCluster(t)
-	address := freeAddress(t)
+	address := c.reserveAddress()
 	c.addNode("arch", runsRouter(address))
 	pi, _ := c.addNode("pi")
 	if _, err := c.apply(c.admin, routeManifest("notes", "pi", "notes.local")+"    idle: { freeze_after: 10s }\n"); err != nil {
@@ -214,7 +214,7 @@ func TestRouteWakesWorkload(t *testing.T) {
 func TestRouteStartsRestedWorkload(t *testing.T) {
 	t.Parallel()
 	c := newCluster(t)
-	address := freeAddress(t)
+	address := c.reserveAddress()
 	c.addNode("arch", runsRouter(address))
 	pi, _ := c.addNode("pi")
 	if _, err := c.apply(c.admin, routeManifest("notes", "pi", "notes.local")+"    idle: { freeze_after: 10s, stop_after: 10s }\n"); err != nil {
@@ -252,7 +252,7 @@ func TestRouteStartsRestedWorkload(t *testing.T) {
 // TestPublicRoute makes an app public and private again, also while the controller is away.
 func TestPublicRoute(t *testing.T) {
 	c := newCluster(t)
-	home, public := freeAddress(t), freeAddress(t)
+	home, public := c.reserveAddress(), c.reserveAddress()
 	c.addNode("arch", runsRouter(home), func(options *agent.Options) {
 		options.PublicListeners = map[uint16]string{443: public}
 		options.PublicAddresses = func(context.Context) ([]string, error) { return []string{"nas.example.ts.net:443"}, nil }

@@ -12,7 +12,7 @@ import (
 // TestPublicStack checks that a public app takes the local network from the other containers of its stack too.
 func TestPublicStack(t *testing.T) {
 	c := newCluster(t)
-	c.addNode("arch", runsRouter(freeAddress(t)))
+	c.addNode("arch", runsRouter(c.reserveAddress()))
 	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
 	db := "  db:\n    container: { image: db:1, memory: 64Mi }\n"
 	lights := "  lights:\n    container: { image: lights:1, memory: 64Mi, lan: true }\n"

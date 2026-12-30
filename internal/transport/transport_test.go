@@ -76,6 +76,33 @@ func TestDial(t *testing.T) {
 	}
 }
 
+func TestReservedListener(t *testing.T) {
+	bound, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, release := WithListener(t.Context(), bound)
+	defer release()
+	address := bound.Addr().String()
+	if other, err := net.Listen("tcp", address); err == nil {
+		other.Close()
+		t.Fatal("lost the reservation")
+	}
+	server, err := Listen(ctx, address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release()
+	if other, err := Listen(ctx, address); err == nil {
+		other.Close()
+		t.Fatal("gave the same port to a second server")
+	}
+	if err := server.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+}
+
 func TestListenRefusesPublicAddresses(t *testing.T) {
 	for _, address := range []string{"0.0.0.0:0", "[::]:0", "8.8.8.8:0", "100.128.0.1:0", "[2001:4860::1]:0", "[::ffff:8.8.8.8]:0"} {
 		if listener, err := Listen(t.Context(), address); !errors.Is(err, ErrPublicAddress) {
