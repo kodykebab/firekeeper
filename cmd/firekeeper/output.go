@@ -36,7 +36,7 @@ func show(command *cobra.Command, message proto.Message, print func()) error {
 // table prints rows in columns. The first row is the header.
 func table(rows ...[]string) {
 	if isTerminal {
-		showTable(rows)
+		fmt.Print(tableText(rows, terminalWidth()))
 		return
 	}
 	writer := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
@@ -46,17 +46,16 @@ func table(rows ...[]string) {
 	writer.Flush()
 }
 
-// showTable leaves out the columns without a value.
-func showTable(rows [][]string) {
+// tableText leaves out the columns without a value.
+func tableText(rows [][]string, width int) string {
 	if len(rows) == 1 {
-		fmt.Println(paint(faint, "None."))
-		return
+		return paint(faint, "None.") + "\n"
 	}
 	rows = withoutEmptyColumns(rows)
 	for index, title := range rows[0] {
 		rows[0][index] = paint(faint, title)
 	}
-	fmt.Print(layout(rows, terminalWidth()))
+	return layout(rows, width)
 }
 
 // facts prints a name and a value in each row.
@@ -65,11 +64,16 @@ func facts(rows ...[]string) {
 		table(rows...)
 		return
 	}
+	fmt.Print(factText(rows, terminalWidth()))
+}
+
+// factText leaves out the facts without a value.
+func factText(rows [][]string, width int) string {
 	known := slices.DeleteFunc(slices.Clone(rows), func(row []string) bool { return row[1] == "" })
 	for index, row := range known {
 		known[index] = []string{paint(faint, row[0]), prose(row[1])}
 	}
-	fmt.Print(layout(known, terminalWidth()))
+	return layout(known, width)
 }
 
 // word turns an enum value such as SUMMARY_NOT_IN_MANIFEST into "not in manifest".

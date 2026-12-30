@@ -63,6 +63,17 @@ func newRoot() *cobra.Command {
 			}
 		},
 	}
+	root.RunE = func(command *cobra.Command, _ []string) error {
+		if !isTerminal || !hasTerminal() {
+			return command.Help()
+		}
+		c, err := newClient()
+		if err != nil {
+			command.Help()
+			return err
+		}
+		return c.runDashboard(command.Context())
+	}
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return exitError{exitUsage, err} })
 	root.PersistentFlags().Bool("json", false, "print JSON")
 	groups := []struct {

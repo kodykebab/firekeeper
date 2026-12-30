@@ -63,7 +63,7 @@ func targets(workloads []*pb.Workload) []*pb.Target {
 
 func printWorkloads(workloads []*pb.Workload) {
 	if isTerminal {
-		showWorkloads(workloads)
+		table(workloadRows(workloads)...)
 		return
 	}
 	rows := [][]string{{"WORKLOAD", "NODE", "STATE", "GENERATION", "REASON"}}
@@ -76,13 +76,13 @@ func printWorkloads(workloads []*pb.Workload) {
 	table(rows...)
 }
 
-// showWorkloads says in words what the table for scripts says with codes.
-func showWorkloads(workloads []*pb.Workload) {
+// workloadRows says in words what the table for scripts says with codes.
+func workloadRows(workloads []*pb.Workload) [][]string {
 	rows := [][]string{{"WORKLOAD", "NODE", "STATE", "REASON"}}
 	for _, workload := range workloads {
 		rows = append(rows, []string{workload.GetStack() + "/" + workload.GetName(), workload.GetNode(), markWorkload(workload), explanation(workload)})
 	}
-	table(rows...)
+	return rows
 }
 
 func listCommand() *cobra.Command {
@@ -115,14 +115,14 @@ func showCommand() *cobra.Command {
 				return err
 			}
 			return show(command, response, func() {
-				printWorkload(response.GetWorkload())
+				facts(workloadFacts(response.GetWorkload())...)
 				fmt.Printf("\n%s", response.GetConfiguration())
 			})
 		}),
 	}
 }
 
-func printWorkload(workload *pb.Workload) {
+func workloadFacts(workload *pb.Workload) [][]string {
 	status := workload.GetStatus()
 	rows := [][]string{
 		{"Workload", workload.GetStack() + "/" + workload.GetName()},
@@ -172,7 +172,7 @@ func printWorkload(workload *pb.Workload) {
 	add("Reason", reason(workload))
 	add("Next step", workload.GetAdvice())
 	add("Warning", workload.GetWarning())
-	facts(rows...)
+	return rows
 }
 
 func describeCall(call *pb.CallStatus) string {

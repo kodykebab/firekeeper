@@ -39,7 +39,9 @@ func nodeState(node *pb.Node) string {
 	return text
 }
 
-func printNodes(nodes []*pb.Node) {
+func printNodes(nodes []*pb.Node) { table(nodeRows(nodes)...) }
+
+func nodeRows(nodes []*pb.Node) [][]string {
 	rows := [][]string{{"NODE", "STATE", "HEARD", "NOT READY", "SYSTEM", "FINGERPRINT"}}
 	for _, node := range nodes {
 		rows = append(rows, []string{
@@ -47,7 +49,7 @@ func printNodes(nodes []*pb.Node) {
 			node.GetOperatingSystem(), node.GetFingerprint(),
 		})
 	}
-	table(rows...)
+	return rows
 }
 
 func nodeInviteCommand() *cobra.Command {
@@ -95,15 +97,7 @@ func nodeShowCommand() *cobra.Command {
 			}
 			node := response.GetNode()
 			return show(command, response, func() {
-				facts(
-					[]string{"Node", node.GetName()}, []string{"ID", node.GetId()}, []string{"State", markNode(node)},
-					[]string{"Heard", age(node.GetLastHeartbeatAge())}, []string{"Not ready", strings.Join(node.GetReasons(), ", ")},
-					[]string{"System", node.GetOperatingSystem()}, []string{"Memory", fmt.Sprintf("%d MiB", node.GetMemoryBytes()>>20)},
-					[]string{"Addresses", strings.Join(node.GetAddresses(), ", ")}, []string{"Agent", node.GetAgentVersion()},
-					[]string{"Fingerprint", node.GetFingerprint()}, []string{"Snapshot", localTime(node.GetSnapshotAt())},
-					[]string{"Builds", buildLimitsText(node)}, []string{"Sleep", hostSleepText(node.GetSleep())},
-					[]string{"Wake test", wakeTestText(node.GetSleep().GetTest())},
-				)
+				facts(nodeFacts(node)...)
 				if obstacles := node.GetSleep().GetObstacles(); len(obstacles) > 0 {
 					fmt.Printf("\nThe host stays awake because:\n  %s\n", strings.Join(obstacles, "\n  "))
 				}
@@ -112,6 +106,18 @@ func nodeShowCommand() *cobra.Command {
 				}
 			})
 		}),
+	}
+}
+
+func nodeFacts(node *pb.Node) [][]string {
+	return [][]string{
+		{"Node", node.GetName()}, {"ID", node.GetId()}, {"State", markNode(node)},
+		{"Heard", age(node.GetLastHeartbeatAge())}, {"Not ready", strings.Join(node.GetReasons(), ", ")},
+		{"System", node.GetOperatingSystem()}, {"Memory", fmt.Sprintf("%d MiB", node.GetMemoryBytes()>>20)},
+		{"Addresses", strings.Join(node.GetAddresses(), ", ")}, {"Agent", node.GetAgentVersion()},
+		{"Fingerprint", node.GetFingerprint()}, {"Snapshot", localTime(node.GetSnapshotAt())},
+		{"Builds", buildLimitsText(node)}, {"Sleep", hostSleepText(node.GetSleep())},
+		{"Wake test", wakeTestText(node.GetSleep().GetTest())},
 	}
 }
 

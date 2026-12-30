@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/http"
 	"os"
@@ -41,6 +42,8 @@ type client struct {
 	home       string
 	key        identity.Key
 	connection *http.Client
+	// messages gets what a person should know while a call continues.
+	messages   io.Writer
 	stacks     pbconnect.StackServiceClient
 	catalog    pbconnect.CatalogServiceClient
 	workloads  pbconnect.WorkloadServiceClient
@@ -132,7 +135,7 @@ func newClient() (*client, error) {
 	}
 	connection.Transport = tailnetFollower{connection.Transport, path}
 	return &client{
-		home: path, key: key, connection: connection,
+		home: path, key: key, connection: connection, messages: os.Stderr,
 		stacks:     pbconnect.NewStackServiceClient(connection, remote.URL),
 		catalog:    pbconnect.NewCatalogServiceClient(connection, remote.URL),
 		workloads:  pbconnect.NewWorkloadServiceClient(connection, remote.URL),
@@ -209,7 +212,7 @@ func change[Request, Response any](ctx context.Context, c *client, method call[R
 	var response *Response
 	for attempt := range 3 {
 		if attempt > 0 {
-			fmt.Fprintln(os.Stderr, "fk: no reply, trying again")
+			fmt.Fprintln(c.messages, "fk: no reply, trying again")
 			select {
 			case <-ctx.Done():
 				return nil, ctx.Err()

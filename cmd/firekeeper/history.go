@@ -12,6 +12,20 @@ import (
 )
 
 func printEvent(event *pb.Event) {
+	if isTerminal {
+		fmt.Print(eventText(event, terminalWidth()))
+		return
+	}
+	fmt.Printf("%s  %-7s  %-20s  %s: %s (%s)\n", localTime(event.GetTime()), event.GetSeverity(), event.GetKind(), eventPlace(event), event.GetMessage(), event.GetActor())
+}
+
+func eventText(event *pb.Event, width int) string {
+	as := severityTones[event.GetSeverity()]
+	start := paint(faint, localTime(event.GetTime())) + "  " + paint(as, symbols[as]) + " "
+	return hanging(start, strings.TrimSpace(eventPlace(event))+": "+event.GetMessage()+paint(faint, " ("+event.GetActor()+")"), width)
+}
+
+func eventPlace(event *pb.Event) string {
 	place := event.GetNode()
 	if event.GetStack() != "" {
 		place += " " + event.GetStack()
@@ -19,13 +33,7 @@ func printEvent(event *pb.Event) {
 	if event.GetWorkload() != "" {
 		place += "/" + event.GetWorkload()
 	}
-	if isTerminal {
-		as := severityTones[event.GetSeverity()]
-		start := paint(faint, localTime(event.GetTime())) + "  " + paint(as, symbols[as]) + " "
-		fmt.Print(hanging(start, strings.TrimSpace(place)+": "+event.GetMessage()+paint(faint, " ("+event.GetActor()+")"), terminalWidth()))
-		return
-	}
-	fmt.Printf("%s  %-7s  %-20s  %s: %s (%s)\n", localTime(event.GetTime()), event.GetSeverity(), event.GetKind(), place, event.GetMessage(), event.GetActor())
+	return place
 }
 
 func eventsCommand() *cobra.Command {
