@@ -57,7 +57,7 @@ func (c *Controller) placeStack(ctx context.Context, tx *store.Tx, wanted manife
 	if best == nil {
 		return stackPlan{}, invalid("no node can run the stack %s. %s", wanted.Name, strings.Join(problems, ". "))
 	}
-	best.plan.placement = best.reason()
+	best.plan.placement = best.strategy + " strategy, " + best.reason()
 	for _, other := range eligible {
 		if other.plan.node.ID != best.plan.node.ID {
 			problems = append(problems, other.plan.node.Name+": "+other.reason()+"; "+best.advantage(other))
@@ -76,7 +76,9 @@ func (c *Controller) placeStack(ctx context.Context, tx *store.Tx, wanted manife
 
 // candidate is a node that can run a new stack.
 type candidate struct {
-	plan stackPlan
+	strategy             string
+	count, matches, load int
+	plan                 stackPlan
 	// diskProblem says why the node has little room left, or nothing.
 	diskProblem string
 	// staysAwake is false when the stack would keep a host awake that sleeps otherwise.
@@ -104,6 +106,9 @@ func (c *Controller) tryNode(ctx context.Context, tx *store.Tx, wanted manifest.
 	}
 	option := candidate{plan: plan, asleep: asleep, staysAwake: node.Sleep.After == 0 || !slices.ContainsFunc(wanted.Workloads, func(workload manifest.Workload) bool { return needsAwakeHost(workload.Intent) })}
 	if option.diskProblem, err = c.diskProblem(ctx, node); err != nil {
+		return candidate{}, err
+	}
+	if err := c.rank(ctx, tx, &option); err != nil {
 		return candidate{}, err
 	}
 	option.keepsBackups, err = c.keepsBackups(tx, plan.backup, node)
@@ -138,8 +143,27 @@ func (o candidate) compare(other candidate) int {
 		}
 		return 1
 	}
-	return cmp.Or(better(o.diskProblem == "", other.diskProblem == ""), better(o.staysAwake, other.staysAwake), better(!o.keepsBackups, !other.keepsBackups), better(!o.asleep, !other.asleep),
-		cmp.Compare(other.plan.freeBytes, o.plan.freeBytes), cmp.Compare(o.plan.node.Name, other.plan.node.Name))
+	return cmp.Or(better(o.diskProblem == "", other.diskProblem == ""), better(o.staysAwake, other.staysAwake),
+		better(!o.keepsBackups, !other.keepsBackups), better(!o.asleep, !other.asleep),
+		cmp.Compare(other.matches, o.matches), o.priority(other), cmp.Compare(other.plan.freeBytes, o.plan.freeBytes), cmp.Compare(o.plan.node.Name, other.plan.node.Name))
+}
+
+func (o candidate) priority(other candidate) int {
+	switch o.strategy {
+	case "spread":
+		return cmp.Compare(o.count, other.count)
+	case "consolidate":
+		if o.plan.node.Information.MemoryBytes == 0 {
+			return cmp.Compare(other.plan.node.Information.MemoryBytes, int64(0))
+		}
+		if other.plan.node.Information.MemoryBytes == 0 {
+			return -1
+		}
+		return cmp.Or(cmp.Compare(other.count, o.count), cmp.Compare(o.plan.freeBytes, other.plan.freeBytes))
+	case "performance":
+		return cmp.Compare(o.load, other.load)
+	}
+	return 0
 }
 
 func (o candidate) advantage(other candidate) string {
@@ -152,11 +176,21 @@ func (o candidate) advantage(other candidate) string {
 		return "it holds the backup"
 	case o.asleep != other.asleep:
 		return "it needs to wake"
+	case o.matches != other.matches:
+		return "fewer placement preferences met"
+	case o.priority(other) != 0:
+		switch o.strategy {
+		case "spread":
+			return "more stacks already run here"
+		case "consolidate":
+			return "less suitable for consolidation"
+		case "performance":
+			return "higher or unknown CPU use"
+		}
 	case o.plan.freeBytes != other.plan.freeBytes:
 		return "less memory remains"
-	default:
-		return "tie resolved by node name"
 	}
+	return "tie resolved by node name"
 }
 
 func (o candidate) reason() string {

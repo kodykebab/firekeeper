@@ -22,13 +22,15 @@ import (
 
 // stackPlan compares a manifest with the saved stack. Plan shows it, and Apply saves it.
 type stackPlan struct {
-	name     string
-	node     store.Node
-	revision uint64
-	volumes  []model.Volume
-	changes  []plannedChange
-	changed  bool
-	warnings []string
+	rules        model.Placement
+	rulesChanged bool
+	name         string
+	node         store.Node
+	revision     uint64
+	volumes      []model.Volume
+	changes      []plannedChange
+	changed      bool
+	warnings     []string
 	// backup is nil for a stack without backups.
 	backup        *model.BackupPolicy
 	backupChanged bool
@@ -109,7 +111,10 @@ func (c *Controller) planOn(ctx context.Context, tx *store.Tx, wanted manifest.S
 	if !node.Approved {
 		return stackPlan{}, invalid("the node %s is not approved", node.Name)
 	}
-	plan := stackPlan{name: wanted.Name, node: node, links: wanted.Links, previews: wanted.Previews, replaceable: wanted.ReplaceOnUnreachable, cloudflare: c.publicNames.status.Load()}
+	if err := checkLabels(wanted.Placement, node); err != nil {
+		return stackPlan{}, err
+	}
+	plan := stackPlan{rules: wanted.Placement, name: wanted.Name, node: node, links: wanted.Links, previews: wanted.Previews, replaceable: wanted.ReplaceOnUnreachable, cloudflare: c.publicNames.status.Load()}
 	saved, err := tx.Stack(wanted.Name)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return stackPlan{}, err
@@ -191,8 +196,9 @@ func (c *Controller) planOn(ctx context.Context, tx *store.Tx, wanted manifest.S
 		return stackPlan{}, err
 	}
 	plan.previewsChanged = saved.Previews != plan.previews
+	plan.rulesChanged = !reflect.DeepEqual(saved.Placement, plan.rules)
 	plan.replaceableChanged = saved.ReplaceOnUnreachable != plan.replaceable
-	plan.changed = plan.changed || plan.linksChanged || plan.previewsChanged || plan.replaceableChanged
+	plan.changed = plan.changed || plan.rulesChanged || plan.linksChanged || plan.previewsChanged || plan.replaceableChanged
 	if err := plan.check(tx); err != nil {
 		return stackPlan{}, err
 	}
@@ -445,7 +451,7 @@ func (p stackPlan) save(tx *store.Tx) ([]string, error) {
 	if !p.changed {
 		return nil, nil
 	}
-	if err := tx.SaveStack(store.Stack{Name: p.name, NodeID: p.node.ID, Volumes: p.volumes, Backup: p.backup, Links: p.links, Previews: p.previews, ReplaceOnUnreachable: p.replaceable}, p.revision); err != nil {
+	if err := tx.SaveStack(store.Stack{Placement: p.rules, Name: p.name, NodeID: p.node.ID, Volumes: p.volumes, Backup: p.backup, Links: p.links, Previews: p.previews, ReplaceOnUnreachable: p.replaceable}, p.revision); err != nil {
 		return nil, err
 	}
 	var jobs []string
@@ -468,7 +474,7 @@ func (p stackPlan) save(tx *store.Tx) ([]string, error) {
 }
 
 func (p stackPlan) message() *pb.StackPlan {
-	message := &pb.StackPlan{Stack: p.name, Node: p.node.Name, Revision: p.revision, Warnings: p.warnings, ChangesBackup: p.backupChanged, Placement: p.placement, Alternatives: p.alternatives, ChangesLinks: p.linksChanged, ChangesPreviews: p.previewsChanged, ChangesReplacement: p.replaceableChanged}
+	message := &pb.StackPlan{Stack: p.name, Node: p.node.Name, Revision: p.revision, Warnings: p.warnings, ChangesBackup: p.backupChanged, ChangesPlacement: p.rulesChanged, Placement: p.placement, Alternatives: p.alternatives, ChangesLinks: p.linksChanged, ChangesPreviews: p.previewsChanged, ChangesReplacement: p.replaceableChanged}
 	for _, change := range p.changes {
 		message.Workloads = append(message.Workloads, &pb.PlannedWorkload{
 			Name: change.intent.Name, Change: change.kind, Fields: change.fields, Desired: desiredState(change.intent.Desired),

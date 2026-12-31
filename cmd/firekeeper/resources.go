@@ -1,8 +1,14 @@
 package main
 
 import (
-	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
 	"github.com/spf13/cobra"
+
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 )
 
 func resourcesCommand() *cobra.Command {
@@ -17,11 +23,29 @@ func resourcesCommand() *cobra.Command {
 
 func placementCommand() *cobra.Command {
 	command := &cobra.Command{Use: "placement", Short: "Review where a stack can run"}
-	command.AddCommand(&cobra.Command{Use: "explain STACK", Short: "Compare move destinations for a saved stack", Args: arguments(1, 1),
+	command.AddCommand(strategyCommand(), &cobra.Command{Use: "explain STACK", Short: "Compare move destinations for a saved stack", Args: arguments(1, 1),
 		RunE: withClient(func(command *cobra.Command, c *client, args []string) error {
 			return listResources(command, c, "", args[0])
 		})})
 	return command
+}
+func strategyCommand() *cobra.Command {
+	return &cobra.Command{Use: "strategy STRATEGY", Short: "Set the cluster default to balanced, consolidate, spread or performance", Args: arguments(1, 1),
+		RunE: withClient(func(cmd *cobra.Command, c *client, args []string) error {
+			_, err := change(cmd.Context(), c, c.metrics.SetPlacement, &pb.SetPlacementRequest{Strategy: args[0]})
+			return err
+		})}
+}
+func nodeLabelCommand() *cobra.Command {
+	return &cobra.Command{Use: "label NODE KEY=VALUE", Short: "Set a placement label or use KEY= to remove it", Args: arguments(2, 2),
+		RunE: withClient(func(cmd *cobra.Command, c *client, args []string) error {
+			key, value, ok := strings.Cut(args[1], "=")
+			if !ok || key == "" {
+				return usageError("use KEY=VALUE")
+			}
+			_, err := change(cmd.Context(), c, c.metrics.SetPlacement, &pb.SetPlacementRequest{Node: args[0], Label: key, Value: value})
+			return err
+		})}
 }
 
 func listResources(command *cobra.Command, c *client, node, stack string) error {
@@ -42,7 +66,8 @@ func listResources(command *cobra.Command, c *client, node, stack string) error 
 		result.Nodes = []*pb.NodeResources{selected}
 	}
 	return show(command, result, func() {
-		rows := [][]string{{"NODE", "STATE", "CPU", "USED", "CAPACITY", "HOST", "CONTAINERS", "VMs", "OBSERVED", "AVAILABLE"}}
+		fmt.Println("Default strategy:", result.GetStrategy())
+		rows := [][]string{{"NODE", "STATE", "CPU", "USED", "CAPACITY", "HOST", "CONTAINERS", "VMs", "OBSERVED", "AVAILABLE", "LABELS"}}
 		if stack != "" {
 			rows[0] = append(rows[0], "PLACEMENT")
 		}
@@ -69,7 +94,11 @@ func listResources(command *cobra.Command, c *client, node, stack string) error 
 			if r.GetCapacityBytes() > 0 {
 				capacity = size(r.GetCapacityBytes())
 			}
-			row := []string{r.GetNode(), state, cpu, used, capacity, size(r.GetReserveBytes()), size(r.GetContainersBytes()), size(r.GetVmsBytes()), size(r.GetObservedBytes()), left}
+			var labels []string
+			for _, key := range slices.Sorted(maps.Keys(r.GetLabels())) {
+				labels = append(labels, key+"="+r.GetLabels()[key])
+			}
+			row := []string{r.GetNode(), state, cpu, used, capacity, size(r.GetReserveBytes()), size(r.GetContainersBytes()), size(r.GetVmsBytes()), size(r.GetObservedBytes()), left, orDash(strings.Join(labels, ","))}
 			if stack != "" {
 				row = append(row, r.GetPlacement())
 			}

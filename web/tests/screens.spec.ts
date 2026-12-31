@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { MetricsService } from "../src/gen/firekeeper/v1/node_pb";
 import { StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { clusterIn, type Condition } from "./controller";
 import { expectUsable } from "./usable";
@@ -67,6 +68,19 @@ for (const { path, title, says } of screens) {
 }
 
 const text404 = (texts: string[]) => texts.some((text) => text.endsWith("does not exist"));
+
+test("placement strategy and labels are separate changes", async ({page})=>{
+ const seen:string[]=[]
+ await clusterIn("fresh").on(MetricsService.method.setPlacement,r=>{seen.push([r.strategy,r.node,r.label,r.value].join("/")); return {}}).attach(page)
+ await page.goto("/resources")
+ await page.getByLabel("Default strategy").selectOption("spread")
+ await page.getByRole("button",{name:"Save strategy"}).click()
+ await expect.poll(()=>seen.length).toBe(1)
+ await page.locator("#label-node").selectOption("arch")
+ await page.locator("#node-label").fill("storage=nvme")
+ await page.getByRole("button",{name:"Save label"}).click()
+ await expect.poll(()=>seen).toEqual(["spread///","/arch/storage/nvme"])
+})
 
 test("the apply screen", async ({ page }) => {
   await clusterIn("fresh").attach(page);

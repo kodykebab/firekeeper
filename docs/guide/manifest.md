@@ -12,6 +12,7 @@ The [JSON Schema](../../internal/manifest/schema.json) covers the same format. A
 | `kind` | Yes | `Stack` |
 | `name` | Yes | 1 to 32 lowercase letters, digits or hyphens |
 | `node` | No | The node that runs the stack. Without it, [Firekeeper chooses one](#automatic-choice-of-the-node). Only [`fk move`](move.md) changes it later. |
+| `placement` | No | [Strategy, labels and stack preferences](resources.md#placement-rules) |
 | `volumes` | No | Directories on the node, by name |
 | `backup` | No | [A copy of the volumes](#backups) every night |
 | `links` | No | [Names for workloads of other stacks](#links) |
@@ -29,8 +30,9 @@ Only a node that is online, or that Firekeeper let sleep, can get the stack. It 
 2. A host that never sleeps, for a stack that runs all the time. The stack would keep a [sleeping host](host-sleep.md) awake.
 3. A node that does not keep the backups of the stack
 4. A host that is awake now
-5. The node with the most free memory after all limits
-6. The first node in alphabetical order when the other factors tie
+5. The most [placement preferences](resources.md#placement-rules) met, then the chosen strategy
+6. The node with the most free memory after all limits
+7. The first node in alphabetical order when the other factors tie
 
 Firekeeper does not check which processors an image supports. It warns when your nodes have different ones.
 

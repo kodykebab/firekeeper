@@ -38,6 +38,7 @@ service DiscoveryService {
 }
 
 service MetricsService {
+  rpc SetPlacement(SetPlacementRequest) returns (SetPlacementResponse);
   rpc ListResources(ListResourcesRequest) returns (ListResourcesResponse);
   rpc Query(QueryRequest) returns (QueryResponse);
   // Says how the workloads with `idle` slept.
@@ -404,6 +405,17 @@ message SetMemorySuggestionsRequest {
 
 message SetMemorySuggestionsResponse {}
 
+message SetPlacementRequest {
+  Change change = 1;
+  string strategy = 2;
+  string node = 3;
+  string label = 4;
+  // An empty value removes the label.
+  string value = 5;
+}
+
+message SetPlacementResponse {}
+
 message ListResourcesRequest {
   // Optionally compare destinations for an existing stack.
   string stack = 1;
@@ -421,10 +433,12 @@ message NodeResources {
   optional int64 used_bytes = 9;
   optional double cpu_percent = 10;
   string placement = 11;
+  map<string, string> labels = 12;
 }
 
 message ListResourcesResponse {
   repeated NodeResources nodes = 1;
+  string strategy = 2;
 }
 
 message ListInsightsRequest {}

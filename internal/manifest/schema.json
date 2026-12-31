@@ -9,6 +9,17 @@
     "kind": { "const": "Stack" },
     "name": { "$ref": "#/$defs/name" },
     "node": { "type": "string", "minLength": 1, "description": "The node that runs the stack. Without it, Firekeeper chooses one for a new stack." },
+    "placement": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "strategy": { "enum": ["balanced", "spread", "consolidate", "performance"] },
+        "require": { "$ref": "#/$defs/labels" },
+        "prefer": { "$ref": "#/$defs/labels" },
+        "prefer_with": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/name" } },
+        "avoid_with": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/name" } }
+      }
+    },
     "volumes": {
       "type": "object",
       "propertyNames": { "$ref": "#/$defs/name" },
@@ -53,6 +64,7 @@
     }
   },
   "$defs": {
+    "labels": { "type": "object", "propertyNames": { "$ref": "#/$defs/name" }, "additionalProperties": { "$ref": "#/$defs/name" } },
     "size": { "type": "string", "pattern": "^[1-9][0-9]*(Ki|Mi|Gi|Ti)$" },
     "name": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$" },
     "path": { "type": "string", "pattern": "^/.+" },

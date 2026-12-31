@@ -155,7 +155,7 @@ func exportStack(stack store.Stack, node store.Node, workloads []store.Workload)
 }
 
 func manifestOf(stack store.Stack, node store.Node, workloads []store.Workload) manifest.Stack {
-	exported := manifest.Stack{Name: stack.Name, Node: node.Name, Volumes: stack.Volumes, Backup: stack.Backup, Links: stack.Links, Previews: stack.Previews, ReplaceOnUnreachable: stack.ReplaceOnUnreachable}
+	exported := manifest.Stack{Placement: stack.Placement, Name: stack.Name, Node: node.Name, Volumes: stack.Volumes, Backup: stack.Backup, Links: stack.Links, Previews: stack.Previews, ReplaceOnUnreachable: stack.ReplaceOnUnreachable}
 	if stack.ReplaceOnUnreachable {
 		exported.Node = "" // it can change at any time
 	}

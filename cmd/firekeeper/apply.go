@@ -94,6 +94,10 @@ func printPlan(plan *pb.PlanResponse) (changes bool) {
 			changes = true
 			fmt.Println("  " + paint(active, "update") + "   the previews of the stack")
 		}
+		if stack.GetChangesPlacement() {
+			changes = true
+			fmt.Println("  update placement rules")
+		}
 		if stack.GetChangesReplacement() {
 			changes = true
 			fmt.Println("  " + paint(active, "update") + "   replace_on_unreachable of the stack")

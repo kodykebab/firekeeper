@@ -30,6 +30,9 @@ func (s metricsService) ListResources(ctx context.Context, request *connect.Requ
 		if err != nil {
 			return err
 		}
+		if response.Strategy, err = tx.Strategy(); err != nil {
+			return err
+		}
 		for _, node := range nodes {
 			if !node.Approved || !callerOf(ctx).can(store.RoleViewer, node.ID, "") {
 				continue
@@ -38,7 +41,7 @@ func (s metricsService) ListResources(ctx context.Context, request *connect.Requ
 			if err != nil {
 				return err
 			}
-			row := &pb.NodeResources{Node: node.Name, Online: s.fleet.node(node.ID).online(), CapacityBytes: need.total, ReserveBytes: need.reserve, ContainersBytes: need.containers, VmsBytes: need.domains, ObservedBytes: need.observed}
+			row := &pb.NodeResources{Labels: node.Labels, Node: node.Name, Online: s.fleet.node(node.ID).online(), CapacityBytes: need.total, ReserveBytes: need.reserve, ContainersBytes: need.containers, VmsBytes: need.domains, ObservedBytes: need.observed}
 			if need.total > 0 && len(need.unknown) == 0 && !need.missingPeak {
 				left := need.freeBytes()
 				row.AvailableBytes = &left
@@ -57,6 +60,8 @@ func (s metricsService) ListResources(ctx context.Context, request *connect.Requ
 				default:
 					_, _, warnings, err := (stackService{s.Controller}).newMove(ctx, tx, name, node.Name)
 					switch {
+					case connect.CodeOf(err) == connect.CodeFailedPrecondition:
+						row.Placement = err.Error()
 					case errors.Is(err, store.ErrInvalid):
 						row.Placement = strings.TrimPrefix(err.Error(), store.ErrInvalid.Error()+": ")
 					case err != nil:
