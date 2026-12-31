@@ -45,6 +45,7 @@ const screens: { path: string; title: string; says: Record<Condition, string[]> 
   { path: "/storage", title:"Storage", says:{fresh:["solid-state","cache","fast","About 12 days","24.0 GiB","Latest backup checked","Previous host after move"],stale:["No current inventory"],blocked:["read-only","No forecast","Backup shares this filesystem"],empty:["No visible nodes"]}},
   { path: "/resources", title: "Resources", says: { fresh: ["14%","P95 84 MiB"], stale:["Offline"], blocked:["Unknown"], empty:["No visible nodes"] } },
   { path: "/idle", title: "Idle", says: { fresh: ["notes/reports", "82% · 137.8 h", "38 ms", "2.1 s"], stale: ["Unknown", "82% · 137.8 h"], blocked: ["notes/reports", "82% · 137.8 h"], empty: ["No workload sleeps"] } },
+  { path: "/recovery", title:"Recovery", says:{fresh:["Snapshot within 24 hours","Latest point checked","7 daily","Run drill"],stale:["Operation pending"],blocked:["Drill failed"],empty:["Set up a backup target"]}},
   { path: "/backups", title: "Backups", says: { fresh: ["Protected", "Not protected", "812 MiB", "/mnt/usb/backups on arch"], stale: ["Backup in progress"], blocked: ["Failed"], empty: ["No stack keeps data", "No target yet"] } },
   {
     path: "/backups/notes", title: "Backups of notes",

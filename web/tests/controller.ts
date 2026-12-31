@@ -361,7 +361,7 @@ export function clusterIn(condition: Condition): FakeController {
       supportsFilters: true,
       channels: empty ? [] : [{ name: "phone", kind: ChannelKind.NTFY, host: "ntfy.sh", sentAt: ago(90 * minute), problem: blocked ? "ntfy.sh refused the message: 403 Forbidden" : "" }],
     }))
-    .on(BackupService.method.listBackups, () => ({ stacks: empty ? [] : [stackBackups, photos] }))
+    .on(BackupService.method.listBackups, ({recovery}) => ({snapshot: recovery ? {assessment:"Snapshot within 24 hours",newest:ago(minute)}:undefined, stacks: empty ? [] : [{...stackBackups,protection:{assessment:blocked?"Drill failed":stale?"Operation pending":"Latest point checked",checked:!blocked&&!stale,canDrill:!stale,retention:"7 daily, 4 weekly, 3 monthly",workloads:["db"]}}, photos] }))
     .on(BackupService.method.listBackupFiles, ({ path }) => {
       const files = { "": filesOfBackup.top, "notes-db": filesOfBackup.volume }[path];
       return files ? { files } : new Refusal("failed_precondition", `the backup has no "${path}"`);

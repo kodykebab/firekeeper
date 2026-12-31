@@ -78,6 +78,7 @@ message StackBackups {
   BackupCheck check = 15;
   // True when the manifest switches the weekly check off.
   bool skips_check = 16;
+  Protection protection = 17;
 }
 
 // BackupCheck tells whether the apps of a stack started from a backup.
@@ -145,10 +146,27 @@ message SftpTarget {
   string host_key = 6;
 }
 
-message ListBackupsRequest {}
+message ListBackupsRequest {
+  // Include protection evidence and, for cluster admins, controller snapshot health.
+  bool recovery = 1;
+}
+
+message Protection {
+  string assessment = 1;
+  bool checked = 2;
+  bool can_drill = 3;
+  string retention = 4;
+  repeated string workloads = 5;
+}
+
+message ControllerSnapshot {
+  google.protobuf.Timestamp newest = 1;
+  string assessment = 2;
+}
 
 message ListBackupsResponse {
   repeated StackBackups stacks = 1;
+  ControllerSnapshot snapshot = 2;
 }
 
 message StartBackupRequest {

@@ -2,6 +2,14 @@
 
 Firekeeper copies the volumes of a stack every night, encrypts them and keeps them in a place of your choice. It can also save a dump of a database. VMs have no backups yet.
 
+## Review protection
+
+Open Recovery or run `fk recovery`. The report lists visible stacks, workloads, point counts, retention and the last drill. Cluster admins also see the age of the newest encrypted controller snapshot on disk. Check the copies on other hosts with `fk node show NODE`. Keep the recovery key separately.
+
+"Latest point checked" means a service drill succeeded on that exact point. The node is online, the point is at most 48 hours old on the current target and it covers every managed volume. Check the application data and off-host copies separately. A drill cannot prove that external dependencies or a database dump will work. VMs are outside this check.
+
+Choose **Run drill** or use `fk backup check STACK` as an operator. The agent restores temporary copies and starts the services without a network. Open a stack to see results and choose a recovery point. The history shows backup events from the last 100 cluster events, including points that disappear from the reported list after retention or a repository change.
+
 ## 1. Choose a place
 
 A place for backups is a **target**. One target can hold the backups of all stacks. An admin of the cluster adds it here or on the page Backups of the web UI.
