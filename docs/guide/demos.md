@@ -1,6 +1,16 @@
 # Web walkthroughs
 
-These silent clips use a real single-node installation with rootless Podman. Each step pauses for reading. Switch appearances in [Settings](command-line.md#choose-the-web-ui) after saving any edits.
+[Watch the launch video](../media/firekeeper-launch.mp4) (30 seconds, music) or [follow the two-minute tour](../media/firekeeper-tour.mp4) (silent, with on-screen instructions). Both show Firekeeper v0.5.0 on one Debian host with rootless Podman.
+
+| Time in the tour | What to try |
+| --- | --- |
+| 0:06 | Check the host with `fk doctor` and open Carbon with `fk ui`. |
+| 0:18 | Review the [nginx manifest](quick-start.md#4-run-a-stack), apply the plan and check port 8080. |
+| 0:54 | [Deploy from a Dockerfile](deploy.md#2-create-and-deploy-the-app) with an [image directory](deploy.md#1-choose-a-node-for-the-images) and a [router](routes.md). |
+| 1:02 | Save your edits, then [switch to Bonfire](command-line.md#choose-the-web-ui). The shrine shows the same two running apps. |
+| 1:19 | Read the failed build log, check the running version and deploy the fix. |
+
+The tour shortens waits and terminal output. The shorter clips below show each workflow separately.
 
 ## Run your first app
 

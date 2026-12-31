@@ -30,6 +30,8 @@ Expect an online node, a running `hello/web` and the nginx welcome page. Run `fk
 
 ## See it work
 
+[Watch the 30-second launch video](https://kodykebab.xyz/firekeeper/media/firekeeper-launch.mp4) · [Take the two-minute tour](https://kodykebab.xyz/firekeeper/media/firekeeper-tour.mp4)
+
 **Carbon** · Review a manifest and run a web server. [Steps and video](docs/guide/demos.md#run-your-first-app)
 
 ![Carbon shows the plan, the running hello stack and its nginx response](docs/media/first-app.gif)
