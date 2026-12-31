@@ -46,6 +46,9 @@ const (
 	// CatalogServiceStartUpdateProcedure is the fully-qualified name of the CatalogService's
 	// StartUpdate RPC.
 	CatalogServiceStartUpdateProcedure = "/firekeeper.v1.CatalogService/StartUpdate"
+	// CatalogServiceCancelUpdateProcedure is the fully-qualified name of the CatalogService's
+	// CancelUpdate RPC.
+	CatalogServiceCancelUpdateProcedure = "/firekeeper.v1.CatalogService/CancelUpdate"
 	// CatalogServiceListCatalogsProcedure is the fully-qualified name of the CatalogService's
 	// ListCatalogs RPC.
 	CatalogServiceListCatalogsProcedure = "/firekeeper.v1.CatalogService/ListCatalogs"
@@ -68,6 +71,8 @@ type CatalogServiceClient interface {
 	CheckImage(context.Context, *connect.Request[v1.CheckImageRequest]) (*connect.Response[v1.CheckImageResponse], error)
 	// StartUpdate backs up the stack and starts the new version. When that fails, the old version and its data come back.
 	StartUpdate(context.Context, *connect.Request[v1.StartUpdateRequest]) (*connect.Response[v1.StartUpdateResponse], error)
+	// CancelUpdate cancels only an approval that has not started.
+	CancelUpdate(context.Context, *connect.Request[v1.CancelUpdateRequest]) (*connect.Response[v1.CancelUpdateResponse], error)
 	ListCatalogs(context.Context, *connect.Request[v1.ListCatalogsRequest]) (*connect.Response[v1.ListCatalogsResponse], error)
 	// SetCatalog downloads a catalog of somebody else, and adds or replaces it. Nobody checks its apps. One that
 	// asks for more access says so.
@@ -117,6 +122,12 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("StartUpdate")),
 			connect.WithClientOptions(opts...),
 		),
+		cancelUpdate: connect.NewClient[v1.CancelUpdateRequest, v1.CancelUpdateResponse](
+			httpClient,
+			baseURL+CatalogServiceCancelUpdateProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("CancelUpdate")),
+			connect.WithClientOptions(opts...),
+		),
 		listCatalogs: connect.NewClient[v1.ListCatalogsRequest, v1.ListCatalogsResponse](
 			httpClient,
 			baseURL+CatalogServiceListCatalogsProcedure,
@@ -145,6 +156,7 @@ type catalogServiceClient struct {
 	listUpdates   *connect.Client[v1.ListUpdatesRequest, v1.ListUpdatesResponse]
 	checkImage    *connect.Client[v1.CheckImageRequest, v1.CheckImageResponse]
 	startUpdate   *connect.Client[v1.StartUpdateRequest, v1.StartUpdateResponse]
+	cancelUpdate  *connect.Client[v1.CancelUpdateRequest, v1.CancelUpdateResponse]
 	listCatalogs  *connect.Client[v1.ListCatalogsRequest, v1.ListCatalogsResponse]
 	setCatalog    *connect.Client[v1.SetCatalogRequest, v1.SetCatalogResponse]
 	removeCatalog *connect.Client[v1.RemoveCatalogRequest, v1.RemoveCatalogResponse]
@@ -175,6 +187,11 @@ func (c *catalogServiceClient) StartUpdate(ctx context.Context, req *connect.Req
 	return c.startUpdate.CallUnary(ctx, req)
 }
 
+// CancelUpdate calls firekeeper.v1.CatalogService.CancelUpdate.
+func (c *catalogServiceClient) CancelUpdate(ctx context.Context, req *connect.Request[v1.CancelUpdateRequest]) (*connect.Response[v1.CancelUpdateResponse], error) {
+	return c.cancelUpdate.CallUnary(ctx, req)
+}
+
 // ListCatalogs calls firekeeper.v1.CatalogService.ListCatalogs.
 func (c *catalogServiceClient) ListCatalogs(ctx context.Context, req *connect.Request[v1.ListCatalogsRequest]) (*connect.Response[v1.ListCatalogsResponse], error) {
 	return c.listCatalogs.CallUnary(ctx, req)
@@ -201,6 +218,8 @@ type CatalogServiceHandler interface {
 	CheckImage(context.Context, *connect.Request[v1.CheckImageRequest]) (*connect.Response[v1.CheckImageResponse], error)
 	// StartUpdate backs up the stack and starts the new version. When that fails, the old version and its data come back.
 	StartUpdate(context.Context, *connect.Request[v1.StartUpdateRequest]) (*connect.Response[v1.StartUpdateResponse], error)
+	// CancelUpdate cancels only an approval that has not started.
+	CancelUpdate(context.Context, *connect.Request[v1.CancelUpdateRequest]) (*connect.Response[v1.CancelUpdateResponse], error)
 	ListCatalogs(context.Context, *connect.Request[v1.ListCatalogsRequest]) (*connect.Response[v1.ListCatalogsResponse], error)
 	// SetCatalog downloads a catalog of somebody else, and adds or replaces it. Nobody checks its apps. One that
 	// asks for more access says so.
@@ -246,6 +265,12 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		connect.WithSchema(catalogServiceMethods.ByName("StartUpdate")),
 		connect.WithHandlerOptions(opts...),
 	)
+	catalogServiceCancelUpdateHandler := connect.NewUnaryHandler(
+		CatalogServiceCancelUpdateProcedure,
+		svc.CancelUpdate,
+		connect.WithSchema(catalogServiceMethods.ByName("CancelUpdate")),
+		connect.WithHandlerOptions(opts...),
+	)
 	catalogServiceListCatalogsHandler := connect.NewUnaryHandler(
 		CatalogServiceListCatalogsProcedure,
 		svc.ListCatalogs,
@@ -276,6 +301,8 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceCheckImageHandler.ServeHTTP(w, r)
 		case CatalogServiceStartUpdateProcedure:
 			catalogServiceStartUpdateHandler.ServeHTTP(w, r)
+		case CatalogServiceCancelUpdateProcedure:
+			catalogServiceCancelUpdateHandler.ServeHTTP(w, r)
 		case CatalogServiceListCatalogsProcedure:
 			catalogServiceListCatalogsHandler.ServeHTTP(w, r)
 		case CatalogServiceSetCatalogProcedure:
@@ -309,6 +336,10 @@ func (UnimplementedCatalogServiceHandler) CheckImage(context.Context, *connect.R
 
 func (UnimplementedCatalogServiceHandler) StartUpdate(context.Context, *connect.Request[v1.StartUpdateRequest]) (*connect.Response[v1.StartUpdateResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.CatalogService.StartUpdate is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) CancelUpdate(context.Context, *connect.Request[v1.CancelUpdateRequest]) (*connect.Response[v1.CancelUpdateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.CatalogService.CancelUpdate is not implemented"))
 }
 
 func (UnimplementedCatalogServiceHandler) ListCatalogs(context.Context, *connect.Request[v1.ListCatalogsRequest]) (*connect.Response[v1.ListCatalogsResponse], error) {

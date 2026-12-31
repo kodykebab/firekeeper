@@ -11,19 +11,29 @@ import (
 type UpdateStep string
 
 const (
-	UpdateBackup  UpdateStep = "BACKUP"
-	UpdateStart   UpdateStep = "START"
-	UpdateReturn  UpdateStep = "RETURN" // to the old version and its data
-	UpdateSuccess UpdateStep = "SUCCESS"
-	UpdateFailure UpdateStep = "FAILURE"
+	UpdateScheduled UpdateStep = "SCHEDULED"
+	UpdateCanceled  UpdateStep = "CANCELED"
+	UpdateBackup    UpdateStep = "BACKUP"
+	UpdateStart     UpdateStep = "START"
+	UpdateReturn    UpdateStep = "RETURN" // to the old version and its data
+	UpdateSuccess   UpdateStep = "SUCCESS"
+	UpdateFailure   UpdateStep = "FAILURE"
 )
+
+// UpdateWindow binds a pending approval to the reviewed stack and its administrator.
+type UpdateWindow struct {
+	ID, DeviceID, NodeID, Architecture string
+	Revision                           uint64
+	Starts, Ends                       time.Time
+}
 
 // Update is the last update of an app in a stack.
 type Update struct {
-	Stack string `json:"stack"`
-	App   string `json:"app"`
-	From  string `json:"from"`
-	To    string `json:"to"`
+	Window *UpdateWindow `json:"window,omitempty"`
+	Stack  string        `json:"stack"`
+	App    string        `json:"app"`
+	From   string        `json:"from"`
+	To     string        `json:"to"`
 	// Workloads holds what changes, by name.
 	Workloads map[string]UpdatedWorkload `json:"workloads"`
 	Step      UpdateStep                 `json:"step"`
@@ -52,7 +62,20 @@ type UpdatedAccess struct {
 }
 
 // Finished reports whether the update has a result.
-func (u Update) Finished() bool { return u.Step == UpdateSuccess || u.Step == UpdateFailure }
+func (u Update) Finished() bool {
+	return u.Step == UpdateSuccess || u.Step == UpdateFailure || u.Step == UpdateCanceled
+}
+
+// Update returns the latest attempt inside the current transaction.
+func (t *Tx) Update(stack string) (Update, error) {
+	var u Update
+	var content string
+	if err := t.tx.QueryRow("SELECT content FROM updates WHERE stack=?", stack).Scan(&content); err != nil {
+		return u, found(err)
+	}
+	err := json.Unmarshal([]byte(content), &u)
+	return u, err
+}
 
 // Updates returns the last update of each stack.
 func (t *Tx) Updates() ([]Update, error) {

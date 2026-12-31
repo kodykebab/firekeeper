@@ -3,9 +3,11 @@ package controller
 import (
 	"context"
 	"errors"
+	"github.com/google/uuid"
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -17,11 +19,13 @@ import (
 )
 
 var updateStates = map[store.UpdateStep]pb.UpdateState{
-	store.UpdateBackup:  pb.UpdateState_UPDATE_STATE_BACKING_UP,
-	store.UpdateStart:   pb.UpdateState_UPDATE_STATE_STARTING,
-	store.UpdateReturn:  pb.UpdateState_UPDATE_STATE_RETURNING,
-	store.UpdateSuccess: pb.UpdateState_UPDATE_STATE_SUCCEEDED,
-	store.UpdateFailure: pb.UpdateState_UPDATE_STATE_FAILED,
+	store.UpdateScheduled: pb.UpdateState_UPDATE_STATE_SCHEDULED,
+	store.UpdateCanceled:  pb.UpdateState_UPDATE_STATE_CANCELED,
+	store.UpdateBackup:    pb.UpdateState_UPDATE_STATE_BACKING_UP,
+	store.UpdateStart:     pb.UpdateState_UPDATE_STATE_STARTING,
+	store.UpdateReturn:    pb.UpdateState_UPDATE_STATE_RETURNING,
+	store.UpdateSuccess:   pb.UpdateState_UPDATE_STATE_SUCCEEDED,
+	store.UpdateFailure:   pb.UpdateState_UPDATE_STATE_FAILED,
 }
 
 func (s catalogService) ListUpdates(ctx context.Context, _ *connect.Request[pb.ListUpdatesRequest]) (*connect.Response[pb.ListUpdatesResponse], error) {
@@ -89,6 +93,21 @@ func updatesOf(tx *store.Tx, apps []catalog.App, stack store.Stack, saved []stor
 		result = append(result, &pb.AppUpdate{
 			Stack: stack.Name, App: last.App, Title: last.App, From: last.From, To: last.To, State: updateStates[last.Step], Error: last.Error, ChangedAt: wire.FromTime(last.ChangedAt),
 		})
+		if last.Step == store.UpdateScheduled {
+			result[0].ScheduleId = last.Window.ID
+			result[0].Starts = wire.FromTime(last.Window.Starts)
+			result[0].Ends = wire.FromTime(last.Window.Ends)
+			result[0].Images = map[string]string{}
+			for name, w := range last.Workloads {
+				result[0].Images[name] = w.New
+			}
+		}
+		if !last.Finished() {
+			return result, nil
+		}
+		if last.Step == store.UpdateCanceled {
+			result = nil
+		}
 	}
 	for _, update := range available {
 		message := &pb.AppUpdate{Stack: stack.Name, App: update.App.ID(), State: pb.UpdateState_UPDATE_STATE_AVAILABLE}
@@ -164,21 +183,55 @@ func (s catalogService) StartUpdate(ctx context.Context, request *connect.Reques
 		if err != nil {
 			return nil, err
 		}
-		if stack.Backup == nil || len(stack.Volumes) == 0 {
-			return []string{node.ID}, s.startNewVersion(tx, &update, node)
+		if wanted.Starts != nil || wanted.Ends != nil {
+			if !wanted.Starts.IsValid() || !wanted.Ends.IsValid() || !wanted.Starts.AsTime().Before(wanted.Ends.AsTime()) || !time.Now().Before(wanted.Ends.AsTime()) {
+				return nil, invalid("choose a start and a later end in the future")
+			}
+			if len(wanted.Images) == 0 || wanted.Revision == 0 {
+				return nil, invalid("review the pinned images before scheduling")
+			}
+			if len(stack.Volumes) > 0 && stack.Backup == nil {
+				return nil, invalid("configure a backup target before scheduling a stateful update")
+			}
+			update.Window = &store.UpdateWindow{ID: uuid.NewString(), DeviceID: callerOf(ctx).ID, NodeID: node.ID, Architecture: node.Information.Architecture, Revision: stack.Revision, Starts: wanted.Starts.AsTime(), Ends: wanted.Ends.AsTime()}
+			update.Step = store.UpdateScheduled
+			if err := tx.SaveUpdate(update); err != nil {
+				return nil, err
+			}
+			return nil, tx.AddEvent(store.Event{Kind: "app.scheduled", Node: node.Name, Stack: stack.Name, Message: update.App + " approved for " + update.Window.Starts.Format(time.RFC3339) + " to " + update.Window.Ends.Format(time.RFC3339)})
 		}
-		update.Step = store.UpdateBackup
-		update.RequestID, err = addBackupRequest(tx, store.BackupRequest{
-			NodeID: node.ID, Target: stack.Backup.Target, BackupRequest: model.BackupRequest{Action: model.BackupCreate, Stack: stack.Name},
-		}, node.Name)
-		if err != nil {
-			return nil, err
-		}
-		return []string{node.ID}, tx.SaveUpdate(update)
+		return []string{node.ID}, s.beginUpdate(tx, &update, stack, node)
 	})
 	if err == nil {
 		s.fleet.allIntentsChanged()
 	}
+	return connect.NewResponse(response), err
+}
+
+func (s catalogService) CancelUpdate(ctx context.Context, request *connect.Request[pb.CancelUpdateRequest]) (*connect.Response[pb.CancelUpdateResponse], error) {
+	response := &pb.CancelUpdateResponse{}
+	r := request.Msg
+	err := s.change(ctx, r, response, func(tx *store.Tx) ([]string, error) {
+		stack, node, _, err := s.stack(ctx, tx, r.Stack, store.RoleViewer)
+		if err != nil {
+			return nil, err
+		}
+		if err := callerOf(ctx).require(store.RoleAdmin, node.ID, stack.Name); err != nil {
+			return nil, err
+		}
+		u, err := tx.Update(r.Stack)
+		if err != nil {
+			return nil, err
+		}
+		if u.Step != store.UpdateScheduled || u.Window.ID != r.ScheduleId {
+			return nil, invalid("the schedule changed or the update started. Refresh its status")
+		}
+		u.Step = store.UpdateCanceled
+		if err := tx.SaveUpdate(u); err != nil {
+			return nil, err
+		}
+		return nil, tx.AddEvent(store.Event{Kind: "app.canceled", Node: node.Name, Stack: stack.Name, Message: "canceled the scheduled update of " + u.App})
+	})
 	return connect.NewResponse(response), err
 }
 
@@ -206,6 +259,9 @@ func newUpdate(tx *store.Tx, apps []catalog.App, stack store.Stack, node store.N
 		return update, invalid("the stack %s has no update for %s", stack.Name, wanted.GetApp())
 	}
 	found := available[index]
+	if found.Major && (wanted.Starts != nil || wanted.Ends != nil) {
+		return update, invalid("a major version needs immediate review and cannot be scheduled")
+	}
 	if found.Major && !wanted.AcceptMajor {
 		return update, invalid("review and accept the major version change first")
 	}

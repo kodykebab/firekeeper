@@ -9,7 +9,8 @@ import { backups, catalog, change, deadline, ifAllowed, nodes, secrets, stacks }
 import { Loaded, Notice, useLive } from "../live";
 import { Confirm, Facts, Rows, Screen, Section, useAction } from "../parts";
 import { State, type Tone } from "../status";
-import { bytes, word } from "../words";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { bytes, localTime, word } from "../words";
 
 const load = async () => {
   const [list, updateList, nodeList, targetList, catalogList] = await Promise.all([
@@ -204,7 +205,19 @@ export function Updates({ updates, refresh }: { updates: AppUpdate[]; refresh: (
           { title: "App", cell: (update) => update.title },
           { title: "Stack", cell: (update) => <Link to={`/stacks/${update.stack}`}>{update.stack}</Link> },
           { title: "Version", cell: (update) => `${update.from} to ${update.to}` },
-          { title: "State", cell: (update) => <State tone={updateTones[update.state]} text={word(UpdateState, update.state)} /> },
+          {
+            title: "State",
+            cell: (update) => (
+              <>
+                <State tone={updateTones[update.state]} text={word(UpdateState, update.state)} />
+                {update.starts && (
+                  <p>
+                    {localTime(update.starts)} to {localTime(update.ends)}
+                  </p>
+                )}
+              </>
+            ),
+          },
           {
             title: "Update",
             cell: (update) => (
@@ -218,6 +231,8 @@ export function Updates({ updates, refresh }: { updates: AppUpdate[]; refresh: (
 }
 
 const updateTones: Record<UpdateState, Tone> = {
+  [UpdateState.SCHEDULED]: "active",
+  [UpdateState.CANCELED]: "quiet",
   [UpdateState.UNSPECIFIED]: "unknown",
   [UpdateState.AVAILABLE]: "quiet",
   [UpdateState.BACKING_UP]: "active",
@@ -249,6 +264,22 @@ const agreesTo = (rights: string[], agreed: string[]) => rights.every((right) =>
 
 function Update({ update, refresh }: { update: AppUpdate; refresh: () => void }) {
   const [agreed, setAgreed] = useState<string[]>([]);
+  const [scheduled, setScheduled] = useState(false);
+  const [startAt, setStartAt] = useState("");
+  const [until, setUntil] = useState("");
+  if (!update.readOnly && update.state === UpdateState.SCHEDULED) {
+    return (
+      <Confirm
+        label="Cancel schedule"
+        title={"Cancel the update of " + update.stack + "?"}
+        confirm="Cancel update"
+        action={() => change((change) => catalog.cancelUpdate({ change, stack: update.stack, scheduleId: update.scheduleId }, deadline()))}
+        done={refresh}
+      >
+        <p>The current version keeps running. Only the pending approval is removed.</p>
+      </Confirm>
+    );
+  }
   if (update.readOnly || (update.state !== UpdateState.AVAILABLE && (update.state !== UpdateState.FAILED || !Object.keys(update.images).length))) return null;
   const start = () =>
     change((id) =>
@@ -263,6 +294,8 @@ function Update({ update, refresh }: { update: AppUpdate; refresh: () => void })
           images: update.images,
           revision: update.revision,
           acceptMajor: update.major,
+          starts: scheduled ? timestampFromDate(new Date(startAt)) : undefined,
+          ends: scheduled ? timestampFromDate(new Date(until)) : undefined,
         },
         deadline(),
       ),
@@ -271,9 +304,9 @@ function Update({ update, refresh }: { update: AppUpdate; refresh: () => void })
     <Confirm
       label="Update"
       title={`Update ${update.title} in ${update.stack}`}
-      confirm="Update"
+      confirm={scheduled ? "Schedule update" : "Update"}
       danger={update.withoutBackup || update.major}
-      ready={agreesTo(update.newRights, agreed)}
+      ready={agreesTo(update.newRights, agreed) && (!scheduled || (Date.parse(startAt) < Date.parse(until) && Date.parse(until) > Date.now()))}
       action={start}
       done={refresh}
     >
@@ -297,6 +330,27 @@ function Update({ update, refresh }: { update: AppUpdate; refresh: () => void })
           </a>{" "}
           first.
         </p>
+      )}
+      {!update.major && !update.withoutBackup && (
+        <Checkbox
+          id={"schedule-" + update.stack + "-" + update.app}
+          labelText="Schedule a maintenance window"
+          checked={scheduled}
+          onChange={(_, value) => setScheduled(value.checked)}
+        />
+      )}
+      {scheduled && (
+        <>
+          <label>
+            Start in local time
+            <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} />
+          </label>
+          <label>
+            End in local time
+            <input type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} />
+          </label>
+          <p>The image must start deploying in this window. Health checks and recovery can continue afterward.</p>
+        </>
       )}
       <Rights rights={update.newRights} agreed={agreed} setAgreed={setAgreed} />
     </Confirm>

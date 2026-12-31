@@ -119,7 +119,7 @@ test("drain holds the node only after verified moves, failure="+failure,async({p
 }
 
 test("catalog filters and previews without installing",async({page})=>{
- await clusterIn("fresh").on(CatalogService.method.draft,r=>({manifest:"name: "+r.stack+"\\nnode: arch"})).attach(page)
+ await clusterIn("fresh").on(CatalogService.method.draft,r=>({manifest:"name: "+r.stack+"\nnode: arch"})).attach(page)
  await page.goto("/apps")
  await page.getByLabel("Find an app").fill("notes")
  await page.getByLabel("Category",{exact:true}).selectOption("Reading")
@@ -169,6 +169,22 @@ test("image update sends the reviewed pin and stack revision",async({page})=>{
  expect(pin).toBe(image)
 })
 
+test("schedule and cancel a reviewed update",async({page})=>{
+ let scheduled=false
+ await clusterIn("fresh").on(CatalogService.method.listUpdates,()=>({updates:[{stack:"shop",app:"@web",title:"web",revision:3n,images:{web:"web:1.5"},stateless:true,state:scheduled?7:1,scheduleId:scheduled?"pending":""}]})).on(CatalogService.method.startUpdate,r=>{scheduled=Boolean(r.starts&&r.ends&&r.starts.seconds<r.ends.seconds);return {}}).on(CatalogService.method.cancelUpdate,r=>{if(r.scheduleId==="pending")scheduled=false;return {}}).attach(page)
+ await page.goto("/updates")
+ const dialog=page.getByRole("dialog")
+ await page.getByRole("button",{name:"Update",exact:true}).click()
+ await dialog.getByText("Schedule a maintenance window").click()
+ await dialog.getByLabel("Start in local time").fill("2099-01-01T11:00")
+ await dialog.getByLabel("End in local time").fill("2099-01-01T12:00")
+ await expectUsable(page)
+ await dialog.getByRole("button",{name:"Schedule update"}).click()
+ await page.getByRole("button",{name:"Cancel schedule"}).click()
+ await dialog.getByRole("button",{name:"Cancel update"}).click()
+ await expect(page.getByRole("button",{name:"Update",exact:true})).toBeVisible()
+ expect(scheduled).toBe(false)
+})
 const text404 = (texts: string[]) => texts.some((text) => text.endsWith("does not exist"));
 
 for (const failed of [false, true]) {

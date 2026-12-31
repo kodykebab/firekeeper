@@ -16,7 +16,7 @@ import (
 
 func appCommand() *cobra.Command {
 	command := &cobra.Command{Use: "app", Short: "Install and update apps and databases from the catalog"}
-	command.AddCommand(appListCommand(), appShowCommand(), appCheckCommand(), appInstallCommand(), appUpdatesCommand(), appUpdateCommand(), appCatalogCommand())
+	command.AddCommand(appListCommand(), appShowCommand(), appCheckCommand(), appCancelCommand(), appInstallCommand(), appUpdatesCommand(), appUpdateCommand(), appCatalogCommand())
 	return command
 }
 
