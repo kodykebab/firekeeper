@@ -15,6 +15,7 @@ import (
 
 // NodeInformation is what an agent says about its host.
 type NodeInformation struct {
+	HasController   bool                             `json:"has_controller,omitempty"`
 	Locations       map[string]model.StorageLocation `json:"locations,omitempty"`
 	Addresses       []string                         `json:"addresses,omitempty"`
 	AgentVersion    string                           `json:"agent_version,omitempty"`

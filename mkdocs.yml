@@ -66,6 +66,7 @@ nav:
       - Container shells: guide/shell.md
       - Notifications: guide/messages.md
       - Topology: guide/topology.md
+      - Maintenance: guide/maintenance.md
       - Resources: guide/resources.md
       - Storage: guide/storage.md
       - Insights: guide/insights.md

@@ -40,6 +40,7 @@ service DiscoveryService {
 service MetricsService {
   rpc ReviewInsight(ReviewInsightRequest) returns (ReviewInsightResponse);
   rpc StartRebalanceStep(StartRebalanceStepRequest) returns (StartRebalanceStepResponse);
+  rpc PlanDrain(PlanDrainRequest) returns (PlanDrainResponse);
   rpc PlanRebalance(PlanRebalanceRequest) returns (PlanRebalanceResponse);
   rpc SetPlacement(SetPlacementRequest) returns (SetPlacementResponse);
   rpc ListTopology(ListTopologyRequest) returns (ListTopologyResponse);
@@ -433,6 +434,17 @@ message StartRebalanceStepRequest {
 }
 
 message StartRebalanceStepResponse {}
+
+message PlanDrainRequest {
+  string node = 1;
+  map<string, string> destinations = 2;
+}
+
+message PlanDrainResponse {
+  PlanRebalanceResponse plan = 1;
+  bool held = 2;
+  repeated string blockers = 3;
+}
 
 message PlanRebalanceRequest {
   string strategy = 1;

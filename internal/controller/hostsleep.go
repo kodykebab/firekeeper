@@ -94,6 +94,22 @@ func (c *Controller) wakeObstacles(tx *store.Tx, node store.Node) (obstacles []s
 	if err != nil {
 		return nil, err
 	}
+	obstacles, err = c.fixedRoles(tx, node, nodes)
+	if err != nil {
+		return nil, err
+	}
+	card := node.Information.NetworkCard
+	if card.IsZero() {
+		return append(obstacles, "its agent found no Ethernet card with an address in a private network"), nil
+	}
+	// Two hosts that sleep could not wake each other, so the sender must never sleep.
+	if !slices.ContainsFunc(c.wakeSenders(nodes, node), func(sender store.Node) bool { return sender.Sleep.After == 0 }) {
+		obstacles = append(obstacles, "no other node that stays awake is connected in the network "+card.Network.Masked().String())
+	}
+	return obstacles, nil
+}
+
+func (c *Controller) fixedRoles(tx *store.Tx, node store.Node, nodes []store.Node) (obstacles []string, err error) {
 	targets, err := c.backupTargets(tx)
 	if err != nil {
 		return nil, err
@@ -110,19 +126,13 @@ func (c *Controller) wakeObstacles(tx *store.Tx, node store.Node) (obstacles []s
 		}
 	}
 	card := node.Information.NetworkCard
-	if slices.ContainsFunc(c.addresses(), func(address string) bool {
+	if node.Information.HasController || slices.ContainsFunc(c.addresses(), func(address string) bool {
 		parsed, err := netip.ParseAddrPort(address)
 		return err == nil && parsed.Addr() == card.Network.Addr()
 	}) {
 		obstacles = append(obstacles, "the controller runs there")
 	}
-	if card.IsZero() {
-		return append(obstacles, "its agent found no Ethernet card with an address in a private network"), nil
-	}
-	// Two hosts that sleep could not wake each other, so the sender must never sleep.
-	if !slices.ContainsFunc(c.wakeSenders(nodes, node), func(sender store.Node) bool { return sender.Sleep.After == 0 }) {
-		obstacles = append(obstacles, "no other node that stays awake is connected in the network "+card.Network.Masked().String())
-	}
+
 	return obstacles, nil
 }
 

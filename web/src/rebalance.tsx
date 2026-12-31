@@ -1,4 +1,4 @@
-import { Button, Select, SelectItem } from "@carbon/react";
+import { Button, Select, SelectItem, TextInput } from "@carbon/react";
 import { useEffect, useRef, useState } from "react";
 import { MoveState } from "./gen/firekeeper/v1/stack_pb";
 import { Notice } from "./live";
@@ -7,7 +7,9 @@ import type { PlanRebalanceResponse } from "./gen/firekeeper/v1/node_pb";
 import { Confirm, Section, useAction } from "./parts";
 import { bytes } from "./words";
 
-export function Rebalance({ strategy }: { strategy: string }) {
+export function Rebalance({ strategy, drain }: { strategy: string; drain?: { node: string; stacks: string[] } }) {
+  const [targets, setTargets] = useState<Record<string, string>>({});
+  const [blockers, setBlockers] = useState<string[]>([]);
   const [choice, setChoice] = useState(strategy);
   const [plan, setPlan] = useState<PlanRebalanceResponse>();
   const action = useAction(() => {});
@@ -51,7 +53,9 @@ export function Rebalance({ strategy }: { strategy: string }) {
       if (active.current) setProgress("Moves complete. Update your manifests with the new nodes.");
     } catch (error) {
       setProgress("");
-      setProblem(`Stopped at ${current}. ${messageOf(error)} Completed ${completed} of ${reviewed.steps.length}. Later moves have not started. Check the stack before planning again.`);
+      setProblem(
+        `Stopped at ${current}. ${messageOf(error)} Completed ${completed} of ${reviewed.steps.length}. Later moves have not started. Check the stack before planning again.`,
+      );
     } finally {
       active.current = false;
       setRunning(false);
@@ -59,22 +63,42 @@ export function Rebalance({ strategy }: { strategy: string }) {
     }
   };
   return (
-    <Section title="Rebalance">
+    <Section title={drain ? "Evacuate " + drain.node : "Rebalance"}>
       <p>Preview moves in order. Each move interrupts service. Previewing makes no changes.</p>
-      <Select
-        id="plan-strategy"
-        labelText="Plan strategy"
-        value={choice}
-        disabled={action.running || running}
-        onChange={(e) => {
-          setChoice(e.target.value);
-          setPlan(undefined);
-        }}
-      >
-        {["balanced", "spread", "consolidate", "performance"].map((value) => (
-          <SelectItem key={value} value={value} text={value} />
-        ))}
-      </Select>
+      {drain ? (
+        <>
+          <p>Leave destinations blank for automatic placement. Check the whole plan before maintenance.</p>
+          {drain.stacks.map((stack) => (
+            <TextInput
+              key={stack}
+              id={"destination-" + stack}
+              labelText={"Destination for " + stack}
+              placeholder="Automatic"
+              value={targets[stack] ?? ""}
+              disabled={running || action.running}
+              onChange={(e) => {
+                setTargets({ ...targets, [stack]: e.target.value });
+                setPlan(undefined);
+              }}
+            />
+          ))}
+        </>
+      ) : (
+        <Select
+          id="plan-strategy"
+          labelText="Plan strategy"
+          value={choice}
+          disabled={action.running || running}
+          onChange={(e) => {
+            setChoice(e.target.value);
+            setPlan(undefined);
+          }}
+        >
+          {["balanced", "spread", "consolidate", "performance"].map((value) => (
+            <SelectItem key={value} value={value} text={value} />
+          ))}
+        </Select>
+      )}
       <Button
         size="md"
         disabled={action.running || running}
@@ -83,11 +107,16 @@ export function Rebalance({ strategy }: { strategy: string }) {
             setProgress("");
             setProblem("");
             setPlan(undefined);
-            setPlan(await metrics.planRebalance({ strategy: choice }, deadline()));
+            if (drain) {
+              const destinations = Object.fromEntries(Object.entries(targets).filter(([name, value]) => value && drain.stacks.includes(name)));
+              const response = await metrics.planDrain({ node: drain.node, destinations }, deadline());
+              setBlockers(response.held ? ["Maintenance hold active.", ...response.blockers] : response.blockers);
+              setPlan(response.plan);
+            } else setPlan(await metrics.planRebalance({ strategy: choice }, deadline()));
           })
         }
       >
-        Preview moves
+        {drain ? "Preview evacuation" : "Preview moves"}
       </Button>
       {action.status}
       {progress && <p role="status">{progress}</p>}
@@ -107,6 +136,9 @@ export function Rebalance({ strategy }: { strategy: string }) {
       )}
       {plan && (
         <>
+          {blockers.map((reason, i) => (
+            <p key={i}>Blocked: {reason}</p>
+          ))}
           {plan.steps.length === 0 && <p>No eligible moves.</p>}
           {plan.steps.map((s, i) => (
             <div key={s.stack}>
@@ -126,7 +158,7 @@ export function Rebalance({ strategy }: { strategy: string }) {
               ))}
             </div>
           ))}
-          {!running && plan.steps.length > 0 && (
+          {!drain && !running && plan.steps.length > 0 && (
             <Confirm
               label="Apply moves"
               title="Apply these moves in order?"

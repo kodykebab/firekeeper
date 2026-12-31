@@ -81,6 +81,8 @@ func (from *rebalanceNode) benefit(to *rebalanceNode, strategy string, size int6
 		return ""
 	}
 	switch strategy {
+	case "drain":
+		return "Evacuate " + from.Name
 	case "spread":
 		if from.count > to.count+1 {
 			return fmt.Sprintf("Reduce the stack count gap from %d to %d", from.count-to.count, from.count-to.count-2)
@@ -210,7 +212,10 @@ type rebalanceChoice struct {
 
 func (c *Controller) rebalanceChoice(ctx context.Context, tx *store.Tx, stack movableStack, from, to *rebalanceNode, strategy string) (*rebalanceChoice, error) {
 	benefit := from.benefit(to, strategy, stack.memoryBytes)
-	if benefit == "" || to.Sleep.After > 0 || (stack.Placement.Strategy != "" && stack.Placement.Strategy != strategy) {
+	if benefit == "" || to.Sleep.After > 0 || (strategy != "drain" && stack.Placement.Strategy != "" && stack.Placement.Strategy != strategy) {
+		if strategy == "drain" {
+			return nil, invalid("needs an awake destination with 25%% memory free after the move")
+		}
 		return nil, invalid("this move no longer improves placement")
 	}
 	if strategy == "consolidate" {
