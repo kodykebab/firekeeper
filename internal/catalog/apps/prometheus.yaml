@@ -1,0 +1,18 @@
+title: Prometheus
+description: Collect metrics and query time series.
+homepage: https://prometheus.io
+version: "3.17.0"
+page: { workload: prometheus, port: 9090 }
+notes: "Includes the default self-monitoring target. Keep access private. Configure extra scrape targets separately."
+stack:
+  volumes:
+    prometheus-data: {}
+  workloads:
+    prometheus:
+      container:
+        image: docker.io/prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+        memory: 768Mi
+        user: "0"
+        mounts:
+          - { volume: prometheus-data, path: /prometheus }
+      health: { http: { port: 9090, path: /-/ready } }

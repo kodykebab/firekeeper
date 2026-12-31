@@ -1,0 +1,18 @@
+title: Actual Budget
+description: Plan a household budget and track spending across accounts.
+homepage: https://actualbudget.org
+version: "26.12.0"
+page: { workload: actual, port: 5006 }
+notes: "Use HTTPS so the browser can open budgets. Set the server password before sharing."
+stack:
+  volumes:
+    actual-data: {}
+  workloads:
+    actual:
+      container:
+        image: docker.io/actualbudget/actual-server:26.12.0@sha256:8d54b6672b0f006b24280899baa16feb84f68b4e79b14040aaaed4227ebe3316
+        memory: 512Mi
+        user: "0"
+        mounts:
+          - { volume: actual-data, path: /data }
+      health: { http: { port: 5006, path: / } }

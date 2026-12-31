@@ -1,0 +1,19 @@
+title: Gotify
+description: Send notifications to a browser or phone.
+homepage: https://gotify.net
+version: "3.2.0"
+page: { workload: gotify, port: 80 }
+notes: "Sign in as admin and create an application for Firekeeper."
+stack:
+  volumes:
+    gotify-data: {}
+  workloads:
+    gotify:
+      container:
+        image: docker.io/gotify/server:3.2.0@sha256:0d136716127ca81f2ffd451b9aaf98c3e9e335e50c0c16d5a49180b5a40468eb
+        memory: 256Mi
+        env:
+          GOTIFY_DEFAULTUSER_PASS: { secret: gotify-password }
+        mounts:
+          - { volume: gotify-data, path: /app/data }
+      health: { http: { port: 80, path: /health } }

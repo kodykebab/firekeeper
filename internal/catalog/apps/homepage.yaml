@@ -1,0 +1,19 @@
+title: Homepage
+description: Organize links to your services on one dashboard.
+homepage: https://gethomepage.dev
+version: "2.11.0"
+page: { workload: homepage, port: 3000 }
+notes: "Choose the browser address on installation. Customize the dashboard in /app/config. No runtime socket is shared."
+stack:
+  volumes:
+    homepage-data: {}
+  workloads:
+    homepage:
+      container:
+        image: ghcr.io/gethomepage/homepage:v2.11.0@sha256:4a82cc6e2cd63d709039a9ea8827274751a1bb04575ef354b8f7295c1d5403b3
+        memory: 384Mi
+        env:
+          HOMEPAGE_ALLOWED_HOSTS: ${host},localhost
+        mounts:
+          - { volume: homepage-data, path: /app/config }
+      health: { http: { port: 3000, path: / } }
