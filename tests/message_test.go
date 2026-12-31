@@ -54,6 +54,47 @@ func (i *inbox) got() string {
 	return strings.Join(i.titles, ", ")
 }
 
+func TestUpdateMessages(t *testing.T) {
+	t.Parallel()
+	c := imageCluster(t)
+	c.stop()
+	c.configuration.MessageDelay = 800 * time.Millisecond
+	c.startController()
+	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+	line := c.commandLine(pb.Role_ROLE_ADMIN)
+	setup := func(name string, flags ...string) *inbox {
+		box := &inbox{}
+		server := httptest.NewServer(box)
+		t.Cleanup(server.Close)
+		cmd := line.command(append([]string{"channel", "set", "webhook", name, "--category", "updates"}, flags...)...)
+		cmd.Stdin = strings.NewReader(server.URL + "/?key=hidden\n")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatal(err, string(out))
+		}
+		return box
+	}
+	shop := setup("shop", "--stack", "shop")
+	other := setup("elsewhere", "--stack", "other")
+	failures := setup("failed", "--errors-only")
+	for range 2 {
+		_, err := c.admin.catalog().CheckImage(t.Context(), connect.NewRequest(&pb.CheckImageRequest{Change: change(), Stack: "shop", Workload: "web", Current: registryFixture}))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	c.waitFor("an update notification", func() bool { return strings.Contains(shop.got(), "Update available for shop") })
+	c.stop()
+	c.startController()
+	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+	if out, err := line.command("app", "update", "shop", "@web", "--yes").CombinedOutput(); err != nil {
+		t.Fatal(err, string(out))
+	}
+	c.waitLonger("the update result", func() bool { return strings.Contains(shop.got(), "Update complete for shop") })
+	if strings.Count(shop.got(), "Update available") != 1 || strings.Contains(other.got(), "for shop") || strings.Contains(failures.got(), "for shop") {
+		t.Fatal(shop.got(), other.got(), failures.got())
+	}
+}
+
 // TestMessages follows a failing backup, a service that is away, and a restart of the controller.
 func TestMessages(t *testing.T) {
 	c := newBackupCluster(t)

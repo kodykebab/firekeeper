@@ -325,7 +325,30 @@ func finishUpdate(tx *store.Tx, update *store.Update, node, problem string) erro
 		event = store.Event{Kind: "app.update-failed", Node: node, Stack: update.Stack, Severity: store.SeverityError,
 			Message: "the update of " + update.App + " to " + update.To + " failed. " + problem}
 	}
-	return errors.Join(tx.SaveUpdate(*update), tx.AddEvent(event))
+	title := "Update complete"
+	if problem != "" {
+		title = "Update failed"
+	}
+	return errors.Join(tx.SaveUpdate(*update), recordUpdate(tx, event, title))
+}
+
+// An update is a transition. Queue it with the saved result so retries cannot publish it twice.
+func recordUpdate(tx *store.Tx, event store.Event, title string) error {
+	if err := tx.AddEvent(event); err != nil {
+		return err
+	}
+	channels, err := tx.Channels()
+	if err != nil {
+		return err
+	}
+	f := finding{category: "updates", warning: event.Severity != store.SeverityError, problem: model.Problem{Stack: event.Stack}}
+	messages := map[string]*model.Message{}
+	for _, channel := range channels {
+		if f.matches(channel.Filter) {
+			messages[channel.Name] = &model.Message{Title: title + " for " + event.Stack, Text: event.Message}
+		}
+	}
+	return tx.AddMessages(messages)
 }
 
 // requestResult returns the end of a backup or a restore.

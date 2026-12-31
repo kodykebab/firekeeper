@@ -51,7 +51,7 @@ export function Channels({ channels: list, refresh, supportsFilters }: { channel
   );
 }
 
-const categories = ["nodes", "workloads", "deployments", "backups", "tasks", "storage"];
+const categories = ["nodes", "workloads", "deployments", "backups", "tasks", "storage","updates"];
 
 function readFilter(form: HTMLFormElement) {
   const data = new FormData(form);
