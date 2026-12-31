@@ -40,6 +40,13 @@ func TestBackupCommands(t *testing.T) {
 	run(c.target+" on nas", "backup", "target", "list")
 	c.waitForBackups(1)
 
+	run("Possible destination: nas", "recovery", "--lost", "arch")
+	run("it keeps the backups of the target disk", "recovery", "--lost", "nas")
+	run("notes | arch |", "recovery", "--guide")
+	viewer := c.commandLine(pb.Role_ROLE_VIEWER)
+	if output, err := viewer.command("recovery", "--guide").CombinedOutput(); err == nil || strings.Contains(string(output), "Lost host") {
+		t.Fatal("viewer received the guide")
+	}
 	run("backup on arch is complete", "backup", "now", "notes", "--wait")
 	c.write("broken")
 	run("restore on arch is complete", "backup", "restore", "notes", "latest", "--yes", "--wait")

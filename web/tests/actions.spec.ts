@@ -11,6 +11,27 @@ import { AccessService, IdentityService, SecretService } from "../src/gen/fireke
 import { clusterIn, lost, Refusal } from "./controller";
 import { expectUsable } from "./usable";
 
+
+test("recovery plan only extracts on the reviewed destination",async({page})=>{
+ const controller=clusterIn("fresh").on(NodeService.method.list,()=>({nodes:[{id:"n-new",name:"new",approved:true,ready:true,connectivity:Connectivity.ONLINE}]})).on(BackupService.method.extractBackup,()=>({requestId:"new"}))
+ await controller.attach(page)
+ await page.goto("/recovery")
+ const file=page.waitForEvent("download")
+ await page.getByRole("button",{name:"Download recovery guide"}).click()
+ expect((await file).suggestedFilename()).toBe("firekeeper-recovery.txt")
+ await page.getByLabel("Host to review").selectOption("arch")
+ await page.getByRole("link",{name:"Choose a point for new"}).first().click()
+ await page.getByRole("button",{name:"Extract copy"}).first().click()
+ const dialog=page.getByRole("dialog")
+ await expect(dialog.getByText("Back into the volumes of the stack")).toHaveCount(0)
+ await expect(dialog.getByLabel("Node",{exact:true})).toHaveValue("new")
+ await dialog.getByLabel("Directory",{exact:true}).fill("/srv/restored/notes")
+ await dialog.getByRole("button",{name:"Extract copy"}).click()
+ await expect(dialog).toHaveCount(0)
+ expect(controller.sent("ExtractBackup")[0]).toMatchObject({node:"new",stack:"notes",backupId:"backup-3",directory:"/srv/restored/notes"})
+ expect(controller.sent("RestoreBackup")).toHaveLength(0)
+})
+
 /** Presses Tab until the element has the focus, as a keyboard user does. */
 async function tabTo(page: Page, name: string, key = "Tab") {
   for (let presses = 0; presses < 80; presses++) {

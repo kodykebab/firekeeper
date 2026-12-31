@@ -1,6 +1,6 @@
 import { Button, RadioButton, RadioButtonGroup, Select, SelectItem, TextInput } from "@carbon/react";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 
 import { type Backup, BackupAction, type BackupRequest, type StackBackups } from "../gen/firekeeper/v1/backup_pb";
 import type { Node } from "../gen/firekeeper/v1/node_pb";
@@ -19,6 +19,8 @@ const load = (name: string) => async () => {
 
 export function StackBackupsScreen() {
   const { name = "" } = useParams();
+  const [params] = useSearchParams();
+  const extract = params.get("extract");
   const live = useLive(load(name), name);
   const { run, running, status } = useAction(live.refresh);
   const stack = live.data?.stack;
@@ -63,6 +65,7 @@ export function StackBackupsScreen() {
               />
               {!stack.target && stack.node && <Protect stack={stack} />}
             </Section>
+            {extract !== null && <p>Choose a point to extract on {extract}. Check its target, space and contents before applying the recovered manifest.</p>}
             <Section title="Backups">
               <Rows
                 label="Backups"
@@ -75,7 +78,7 @@ export function StackBackupsScreen() {
                   { title: "Files", cell: (backup) => <FilesLink stack={stack} backup={backup} /> },
                   { title: "Volumes", cell: (backup) => backup.volumes.join(", ") || "-" },
                   { title: "Dumps", cell: (backup) => backup.dumps.join(", ") || "-" },
-                  { title: "Actions", cell: (backup) => <Restore stack={stack} backup={backup} nodes={nodes} refresh={live.refresh} /> },
+                  { title: "Actions", cell: (backup) => <Restore key={extract} extract={extract} stack={stack} backup={backup} nodes={nodes} refresh={live.refresh} /> },
                 ]}
               />
             </Section>
@@ -145,31 +148,34 @@ function Protect({ stack }: { stack: StackBackups }) {
   );
 }
 
-function Restore({ stack, backup, nodes, refresh }: { stack: StackBackups; backup: Backup; nodes: Node[]; refresh: () => void }) {
-  const canReplace = stack.target !== "" && backup.volumes.length > 0;
+function Restore({ stack, backup, nodes, refresh, extract }: { extract: string | null; stack: StackBackups; backup: Backup; nodes: Node[]; refresh: () => void }) {
+  const guided = extract !== null;
+  const available = nodes.some((n) => n.name === extract && n.name !== stack.node && n.approved && n.ready);
+  const canReplace = !guided && stack.target !== "" && backup.volumes.length > 0;
   const [inPlace, setInPlace] = useState(canReplace);
-  const [node, setNode] = useState(stack.node || nodes[0]?.name || "");
+  const [node, setNode] = useState(extract ?? (stack.node || nodes[0]?.name || ""));
   const [directory, setDirectory] = useState("");
   const restore = () => {
+    if (guided && !available) throw new Error("Return to Recovery and choose another ready host.");
     if (inPlace) return change((id) => backups.restoreBackup({ change: id, stack: stack.stack, backupId: backup.id }, deadline()));
     if (!directory.startsWith("/")) throw new Error("Enter the full path of an empty directory.");
     return change((id) => backups.extractBackup({ change: id, stack: stack.stack, backupId: backup.id, node, directory }, deadline()));
   };
   const field = `${backup.id}-`;
   return (
-    <Confirm label="Restore" title={`Restore ${stack.stack}`} confirm="Restore" disabled={isOpen(stack.request)} action={restore} done={refresh}>
+    <Confirm label={guided ? "Extract copy" : "Restore"} title={`Restore ${stack.stack}`} confirm={guided ? "Extract copy" : "Restore"} ready={!guided || (available && directory.startsWith("/"))} disabled={isOpen(stack.request)} action={restore} done={refresh}>
       <p>The backup is from {localTime(backup.at)}.</p>
-      <RadioButtonGroup legendText="Where to" name={`${field}place`} orientation="vertical" valueSelected={inPlace ? "volumes" : "directory"} onChange={(value) => setInPlace(value === "volumes")}>
+      {guided ? <p>{available ? "Only an empty directory on the selected host will receive this copy." : "Return to Recovery and choose another ready host."}</p> : <RadioButtonGroup legendText="Where to" name={`${field}place`} orientation="vertical" valueSelected={inPlace ? "volumes" : "directory"} onChange={(value) => setInPlace(value === "volumes")}>
         <RadioButton id={`${field}volumes`} labelText="Back into the volumes of the stack" value="volumes" disabled={!canReplace} />
         <RadioButton id={`${field}directory`} labelText="Into an empty directory" value="directory" />
-      </RadioButtonGroup>
+      </RadioButtonGroup>}
       {inPlace ? (
         <p>The containers of the stack stop for a moment. The present data stays in the volumes until you delete it.</p>
       ) : (
         <>
           <p>The volumes, the dumps and a changed manifest go into the directory. The stack stays as it is. Create the directory on the node first:</p>
           <Command text="sudo install -d -o firekeeper -m 700 DIRECTORY" />
-          <Select id={`${field}node`} labelText="Node" value={node} onChange={(event) => setNode(event.target.value)}>
+          <Select id={`${field}node`} labelText="Node" disabled={guided} value={node} onChange={(event) => setNode(event.target.value)}>
             {nodes.map(({ name }) => (
               <SelectItem key={name} value={name} text={name} />
             ))}

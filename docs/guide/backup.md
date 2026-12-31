@@ -142,6 +142,12 @@ For a second copy of the app, change `name` and the `route` in `manifest.yaml`, 
 
 ## Move an app after the loss of a host
 
+Before an incident, download the guide in Recovery or print it with `fk recovery --guide` as a cluster admin. Keep it private. It includes host names, roles, encrypted snapshot dates, stacks and the newest known points. It leaves out credentials, directories, endpoints and raw errors. Refresh it after changes.
+
+Use **Plan for a lost host** or `fk recovery --lost homelab` for a read-only rehearsal. Check the listed roles, surviving disks and backups. A ready destination still needs access to the target and enough space. Select a destination in the plan to choose a point. **Extract copy** only writes to an empty directory. It never starts a second live stack. For a rehearsal stop there and inspect the files.
+
+For a permanent loss:
+
 1. Keep the lost host off. If it starts again, it still runs its apps, and you have two copies with different data.
 2. If a target was a directory of the lost host, give it a new place with `fk backup target set directory`. When its disk still works, attach the disk to another node. Run `sudo chown -R firekeeper: DIRECTORY` there, and then `backup-target create`.
 3. Tell Firekeeper that the host is lost. This works one minute after its last contact:

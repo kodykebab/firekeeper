@@ -3,7 +3,10 @@ package controller
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"time"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
@@ -108,4 +111,82 @@ func (s backupService) snapshotHealth() *pb.ControllerSnapshot {
 		snapshot.Assessment = "Snapshot within 24 hours"
 	}
 	return snapshot
+}
+func (s backupService) recoveryHosts(tx *store.Tx, report *pb.ListBackupsResponse) error {
+	nodes, err := tx.Nodes()
+	if err != nil {
+		return err
+	}
+	for _, node := range nodes {
+		if !node.Approved {
+			continue
+		}
+		roles, err := s.fixedRoles(tx, node, nodes)
+		if err != nil {
+			return err
+		}
+		state := s.fleet.node(node.ID)
+		report.Hosts = append(report.Hosts, &pb.RecoveryHost{Node: node.Name, Roles: roles, Ready: state.online() && len(state.reasons) == 0 && s.checkHold(node) == nil, SnapshotAt: wire.FromTime(state.snapshotAt)})
+	}
+	return nil
+}
+
+// recoveryGuide includes only names, dates, fixed role descriptions and counts.
+// Backup errors, requests, configuration and manifests can contain private data.
+func recoveryGuide(report *pb.ListBackupsResponse) string {
+	stamp := func(t *timestamppb.Timestamp) string {
+		if t == nil {
+			return "none reported"
+		}
+		return t.AsTime().UTC().Format(time.RFC3339)
+	}
+	var b strings.Builder
+	fmt.Fprintln(&b, "Firekeeper recovery plan |", time.Now().UTC().Format(time.RFC3339))
+	fmt.Fprintln(&b, "Keep this inventory private. Refresh it after changes. Store the recovery key separately.")
+	fmt.Fprintln(&b, "\nController snapshot:", stamp(report.Snapshot.Newest))
+	for _, h := range report.Hosts {
+		fmt.Fprintf(&b, "- %s | snapshot %s\n", h.Node, stamp(h.SnapshotAt))
+		for _, role := range h.Roles {
+			fmt.Fprintln(&b, "  Review:", role)
+		}
+	}
+	fmt.Fprintln(&b, "\nStacks | host | latest point and target | points")
+	for _, s := range report.Stacks {
+		host := "removed"
+		if s.Node != "" {
+			host = s.Node
+		}
+		latest := "no known point"
+		if len(s.Backups) > 0 {
+			latest = stamp(s.Backups[0].At) + " on " + s.Backups[0].Target
+		}
+		fmt.Fprintf(&b, "- %s | %s | %s | %d\n", s.Stack, host, latest, len(s.Backups))
+	}
+	b.WriteString(`
+Lost controller
+1. Isolate the old controller permanently. Select the newest surviving encrypted snapshot.
+   On a node run sudo firekeeper-agent snapshot export controller.age
+   With only a backup target, look inside each stack repository for firekeeper-snapshot or firekeeper-snapshot.f.
+2. Install the CLI and controller on the replacement. Copy the snapshot there.
+   Run sudo fk controller restore controller.age and enter the recovery key at the prompt.
+   Changes after the snapshot can be lost. Keep only one controller running.
+3. Run sudo systemctl enable --now firekeeper-controller and check fk node list
+   Reconnect devices with fk controller address ADDRESS:7443
+   For each recovery hold, inspect fk node recover NODE before choosing which copy to keep.
+
+Lost host
+1. Keep the host off. Review fk recovery --lost NODE and replace lost infrastructure roles first.
+   Locate surviving backup disks. Reattach directory targets before removing a host.
+   Without a surviving point, recover from an independent copy. VM disks require separate backups.
+2. Only after isolation and review, an admin may declare permanent loss with fk node remove NODE --lost
+   This forgets the host and its stacks. Never let the old copies run again.
+3. Choose a point with fk backup show STACK and a ready replacement with fk node list
+   Verify target access and free space. Create a new empty directory on the replacement:
+   sudo install -d -o firekeeper -m 700 /srv/restored/STACK
+   fk backup restore STACK ID --node DESTINATION --directory /srv/restored/STACK --wait
+4. Inspect files, dumps, secrets, routes and manifest.yaml. Copy the manifest to your admin device.
+   Review fk diff -f manifest.yaml before fk apply -f manifest.yaml
+   Verify the app and its data, then take a fresh backup and run fk backup check STACK
+`)
+	return b.String()
 }
