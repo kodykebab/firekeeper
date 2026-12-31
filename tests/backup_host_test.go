@@ -111,7 +111,7 @@ func TestHostBackup(t *testing.T) {
 // TestHostBackupFiles reads files with real helper containers, next to a backup and after the end of an agent.
 func TestHostBackupFiles(t *testing.T) {
 	h := newHost(t)
-	volumes, _ := h.volume()
+	volumes, data := h.volume()
 	target := h.directoryFor("target")
 	uuid, err := volume.Create(target)
 	if err != nil {
@@ -122,10 +122,16 @@ func TestHostBackupFiles(t *testing.T) {
 	}})); err != nil {
 		t.Fatal(err)
 	}
-	write := "umask 077; head -c 60000000 /dev/urandom > /data/big; sha256sum < /data/big > /data/sum; exec sleep 9999"
-	h.applyWorkloads("backup: { target: disk }\n"+volumes, shell("app", write, ", mounts: [{ volume: data, path: /data }]"))
+	write := "set -e; umask 077; head -c 60000000 /dev/urandom > /data/big; sha256sum < /data/big > /data/sum; exec sleep 9999"
+	// The cgroup can charge the writer for the entire 60 MB of dirty pages.
+	workload := strings.Replace(shell("app", write, ", mounts: [{ volume: data, path: /data }]"), "memory: 32Mi", "memory: 128Mi", 1)
+	h.applyWorkloads("backup: { target: disk }\n"+volumes, workload)
 	h.waitForSummary(h.name, pb.Summary_SUMMARY_RUNNING)
-	time.Sleep(3 * time.Second) // the first backup can miss the files, the second one cannot
+	h.waitLonger("the app finishes writing both files", func() bool {
+		big, err := os.Stat(filepath.Join(data, "big"))
+		sum, readErr := os.ReadFile(filepath.Join(data, "sum"))
+		return err == nil && big.Size() == 60000000 && readErr == nil && len(sum) == sha256.Size*2+4
+	})
 	c := &backupCluster{cluster: h.cluster}
 	request, err := h.admin.backups().StartBackup(t.Context(), connect.NewRequest(&pb.StartBackupRequest{Change: change(), Stack: h.name}))
 	if err != nil {
