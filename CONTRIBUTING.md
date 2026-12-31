@@ -18,6 +18,12 @@ go test ./...
 
 The tags remove parts of the Tailscale library that would listen on every address of the host, open a port on the home router or send logs. Without them, the controller refuses to connect to Tailscale, and one test is skipped.
 
+On a disposable Linux host, set `FIREKEEPER_TEST_AGENT` to the absolute path of the built agent and `FIREKEEPER_TEST_RUNTIME` to its runtime socket, such as `unix:///var/run/docker.sock`. The following test contacts Docker Hub, schedules a BusyBox update, restarts the test controller and reads back both the live and backed-up marker. Use a local filesystem for `TMPDIR`.
+
+```sh
+FIREKEEPER_TEST_REGISTRY=1 go test ./tests -run '^TestHostRegistryUpdate$' -count=1 -v
+```
+
 This command builds the packages with [GoReleaser](https://goreleaser.com). They appear in `.tmp/release`.
 
 ```sh
