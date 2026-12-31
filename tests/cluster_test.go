@@ -5,11 +5,14 @@ import (
 	"crypto/tls"
 	"errors"
 	"log/slog"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -94,9 +97,22 @@ func newCluster(t *testing.T) *cluster {
 	return c
 }
 
+// Controllers and subprocesses restart on the same address. Keep ports out of the
+// default ephemeral ranges on Linux and macOS, and avoid reuse across test clusters.
+var firstTestPort = rand.Uint32()
+var nextTestPort atomic.Uint32
+
 func (c *cluster) reserveAddress() string {
 	c.Helper()
-	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	var listener *net.TCPListener
+	var err error
+	for range 64 {
+		port := 16384 + int((firstTestPort+nextTestPort.Add(1))%16384)
+		listener, err = net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: port})
+		if !errors.Is(err, syscall.EADDRINUSE) {
+			break
+		}
+	}
 	if err != nil {
 		c.Fatal(err)
 	}
