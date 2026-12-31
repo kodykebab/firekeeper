@@ -38,6 +38,7 @@ service DiscoveryService {
 }
 
 service MetricsService {
+  rpc PlanRebalance(PlanRebalanceRequest) returns (PlanRebalanceResponse);
   rpc SetPlacement(SetPlacementRequest) returns (SetPlacementResponse);
   rpc ListResources(ListResourcesRequest) returns (ListResourcesResponse);
   rpc Query(QueryRequest) returns (QueryResponse);
@@ -406,6 +407,30 @@ message SetMemorySuggestionsRequest {
 }
 
 message SetMemorySuggestionsResponse {}
+
+message PlanRebalanceRequest {
+  string strategy = 1;
+}
+
+message RebalanceStep {
+  string stack = 1;
+  uint64 revision = 2;
+  string from = 3;
+  string to = 4;
+  int64 source_before_bytes = 5;
+  int64 source_after_bytes = 6;
+  int64 destination_before_bytes = 7;
+  int64 destination_after_bytes = 8;
+  int64 copy_bytes = 9;
+  string benefit = 10;
+  repeated string warnings = 11;
+}
+
+message PlanRebalanceResponse {
+  string strategy = 1;
+  repeated RebalanceStep steps = 2;
+  repeated string skipped = 3;
+}
 
 message SetPlacementRequest {
   Change change = 1;

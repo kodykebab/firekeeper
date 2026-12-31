@@ -75,6 +75,9 @@ const (
 	// DiscoveryServiceDraftTakeoverProcedure is the fully-qualified name of the DiscoveryService's
 	// DraftTakeover RPC.
 	DiscoveryServiceDraftTakeoverProcedure = "/firekeeper.v1.DiscoveryService/DraftTakeover"
+	// MetricsServicePlanRebalanceProcedure is the fully-qualified name of the MetricsService's
+	// PlanRebalance RPC.
+	MetricsServicePlanRebalanceProcedure = "/firekeeper.v1.MetricsService/PlanRebalance"
 	// MetricsServiceSetPlacementProcedure is the fully-qualified name of the MetricsService's
 	// SetPlacement RPC.
 	MetricsServiceSetPlacementProcedure = "/firekeeper.v1.MetricsService/SetPlacement"
@@ -616,6 +619,7 @@ func (UnimplementedDiscoveryServiceHandler) DraftTakeover(context.Context, *conn
 
 // MetricsServiceClient is a client for the firekeeper.v1.MetricsService service.
 type MetricsServiceClient interface {
+	PlanRebalance(context.Context, *connect.Request[v1.PlanRebalanceRequest]) (*connect.Response[v1.PlanRebalanceResponse], error)
 	SetPlacement(context.Context, *connect.Request[v1.SetPlacementRequest]) (*connect.Response[v1.SetPlacementResponse], error)
 	ListResources(context.Context, *connect.Request[v1.ListResourcesRequest]) (*connect.Response[v1.ListResourcesResponse], error)
 	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
@@ -639,6 +643,12 @@ func NewMetricsServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 	baseURL = strings.TrimRight(baseURL, "/")
 	metricsServiceMethods := v1.File_firekeeper_v1_node_proto.Services().ByName("MetricsService").Methods()
 	return &metricsServiceClient{
+		planRebalance: connect.NewClient[v1.PlanRebalanceRequest, v1.PlanRebalanceResponse](
+			httpClient,
+			baseURL+MetricsServicePlanRebalanceProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("PlanRebalance")),
+			connect.WithClientOptions(opts...),
+		),
 		setPlacement: connect.NewClient[v1.SetPlacementRequest, v1.SetPlacementResponse](
 			httpClient,
 			baseURL+MetricsServiceSetPlacementProcedure,
@@ -686,6 +696,7 @@ func NewMetricsServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // metricsServiceClient implements MetricsServiceClient.
 type metricsServiceClient struct {
+	planRebalance        *connect.Client[v1.PlanRebalanceRequest, v1.PlanRebalanceResponse]
 	setPlacement         *connect.Client[v1.SetPlacementRequest, v1.SetPlacementResponse]
 	listResources        *connect.Client[v1.ListResourcesRequest, v1.ListResourcesResponse]
 	query                *connect.Client[v1.QueryRequest, v1.QueryResponse]
@@ -693,6 +704,11 @@ type metricsServiceClient struct {
 	listInsights         *connect.Client[v1.ListInsightsRequest, v1.ListInsightsResponse]
 	getMemorySuggestions *connect.Client[v1.GetMemorySuggestionsRequest, v1.GetMemorySuggestionsResponse]
 	setMemorySuggestions *connect.Client[v1.SetMemorySuggestionsRequest, v1.SetMemorySuggestionsResponse]
+}
+
+// PlanRebalance calls firekeeper.v1.MetricsService.PlanRebalance.
+func (c *metricsServiceClient) PlanRebalance(ctx context.Context, req *connect.Request[v1.PlanRebalanceRequest]) (*connect.Response[v1.PlanRebalanceResponse], error) {
+	return c.planRebalance.CallUnary(ctx, req)
 }
 
 // SetPlacement calls firekeeper.v1.MetricsService.SetPlacement.
@@ -732,6 +748,7 @@ func (c *metricsServiceClient) SetMemorySuggestions(ctx context.Context, req *co
 
 // MetricsServiceHandler is an implementation of the firekeeper.v1.MetricsService service.
 type MetricsServiceHandler interface {
+	PlanRebalance(context.Context, *connect.Request[v1.PlanRebalanceRequest]) (*connect.Response[v1.PlanRebalanceResponse], error)
 	SetPlacement(context.Context, *connect.Request[v1.SetPlacementRequest]) (*connect.Response[v1.SetPlacementResponse], error)
 	ListResources(context.Context, *connect.Request[v1.ListResourcesRequest]) (*connect.Response[v1.ListResourcesResponse], error)
 	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
@@ -751,6 +768,12 @@ type MetricsServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	metricsServiceMethods := v1.File_firekeeper_v1_node_proto.Services().ByName("MetricsService").Methods()
+	metricsServicePlanRebalanceHandler := connect.NewUnaryHandler(
+		MetricsServicePlanRebalanceProcedure,
+		svc.PlanRebalance,
+		connect.WithSchema(metricsServiceMethods.ByName("PlanRebalance")),
+		connect.WithHandlerOptions(opts...),
+	)
 	metricsServiceSetPlacementHandler := connect.NewUnaryHandler(
 		MetricsServiceSetPlacementProcedure,
 		svc.SetPlacement,
@@ -795,6 +818,8 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 	)
 	return "/firekeeper.v1.MetricsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case MetricsServicePlanRebalanceProcedure:
+			metricsServicePlanRebalanceHandler.ServeHTTP(w, r)
 		case MetricsServiceSetPlacementProcedure:
 			metricsServiceSetPlacementHandler.ServeHTTP(w, r)
 		case MetricsServiceListResourcesProcedure:
@@ -817,6 +842,10 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 
 // UnimplementedMetricsServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedMetricsServiceHandler struct{}
+
+func (UnimplementedMetricsServiceHandler) PlanRebalance(context.Context, *connect.Request[v1.PlanRebalanceRequest]) (*connect.Response[v1.PlanRebalanceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.MetricsService.PlanRebalance is not implemented"))
+}
 
 func (UnimplementedMetricsServiceHandler) SetPlacement(context.Context, *connect.Request[v1.SetPlacementRequest]) (*connect.Response[v1.SetPlacementResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.MetricsService.SetPlacement is not implemented"))

@@ -43,3 +43,18 @@ After [disk, sleep and backup considerations](manifest.md#automatic-choice-of-th
 | `performance` | Lowest recent CPU usage in ten percentage point bands, with missing readings last |
 
 Remaining ties use memory and node name. View the effective strategy with `fk diff` for a new stack. Saving a strategy changes future decisions only.
+
+## Preview a rebalance
+
+As a cluster admin, run `fk rebalance` or open **Resources → Rebalance → Preview moves**. Override the default for one plan with `fk rebalance --strategy spread`. Nothing moves during a preview.
+
+- **Balanced** relieves hosts with less than 10% available memory.
+- **Spread** narrows the gap in stack counts.
+- **Consolidate** packs workloads onto occupied hosts with at least as many stacks.
+- **Performance** compares recent CPU usage in ten-point bands. A gap of two bands qualifies. Each host appears once so the next decision can use a fresh reading.
+
+Each step shows the interruption, available memory before and after, port changes and estimated data transfer. The controller tries smaller stacks first and accounts for prior moves. It leaves at least 25% memory available at the destination. It skips busy stacks, conflicting stack strategies, incomplete memory data and destinations configured to sleep. Normal move checks still apply.
+
+Volume estimates use the latest successful backup. Planning requires a known size, a healthy backup status and a disk sample less than three hours old and enough free space after prior copies to leave 10% and at least 10 GB. Data can grow between backups. A preview reserves no space.
+
+One preview considers up to 512 source and destination combinations and lists up to 16 moves. A host can send or receive within a plan. It cannot do both.
