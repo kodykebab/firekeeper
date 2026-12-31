@@ -319,7 +319,8 @@ export function clusterIn(condition: Condition): FakeController {
     }))
     .on(MetricsService.method.query, ({ metrics, workloadId }) => ({ series: empty ? [] : metrics.map((metric) => seriesOf(metric, workloadId)) }))
     .on(MetricsService.method.listResources, () => ({strategy:"balanced",nodes: empty ? [] : [{node:"arch", online:!stale, capacityBytes:8n<<30n, reserveBytes:1n<<30n, containersBytes:2n<<30n, availableBytes:blocked?undefined:5n<<30n, usedBytes:stale?undefined:3n<<30n, cpuPercent:stale?undefined:14}]}))
-    .on(MetricsService.method.listInsights, () => ({
+    .on(MetricsService.method.listInsights, ({explain}) => ({
+      history: explain&&!empty?[{workloadId:"w-web",workload:"notes/web",memory:"P95 84 MiB",cpu:"P95 15%",pressure:"No pressure"}]:[],
       insights: empty
         ? []
         : [

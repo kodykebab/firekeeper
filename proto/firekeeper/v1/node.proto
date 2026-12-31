@@ -396,11 +396,13 @@ message GetMemorySuggestionsRequest {}
 
 message GetMemorySuggestionsResponse {
   MemorySuggestions suggestions = 1;
+  int32 margin_percent = 2;
 }
 
 message SetMemorySuggestionsRequest {
   Change change = 1;
   MemorySuggestions suggestions = 2;
+  optional int32 margin_percent = 3;
 }
 
 message SetMemorySuggestionsResponse {}
@@ -441,8 +443,20 @@ message ListResourcesResponse {
   string strategy = 2;
 }
 
-message ListInsightsRequest {}
+message ListInsightsRequest {
+  bool explain = 1;
+}
+
+message UsageHistory {
+  string workload_id = 1;
+  string workload = 2;
+  string node = 3;
+  string memory = 4;
+  string cpu = 5;
+  string pressure = 6;
+}
 
 message ListInsightsResponse {
   repeated Insight insights = 1;
+  repeated UsageHistory history = 2;
 }

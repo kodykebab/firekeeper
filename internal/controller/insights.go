@@ -37,7 +37,7 @@ type suggestion struct {
 }
 
 // ListInsights suggests changes and makes none.
-func (s metricsService) ListInsights(ctx context.Context, _ *connect.Request[pb.ListInsightsRequest]) (*connect.Response[pb.ListInsightsResponse], error) {
+func (s metricsService) ListInsights(ctx context.Context, request *connect.Request[pb.ListInsightsRequest]) (*connect.Response[pb.ListInsightsResponse], error) {
 	type candidate struct {
 		store.Workload
 		changedAt time.Time
@@ -46,11 +46,12 @@ func (s metricsService) ListInsights(ctx context.Context, _ *connect.Request[pb.
 	var nodes []store.Node
 	var moves []*pb.Insight
 	saving := false
+	var margin int32
 	err := s.store.Read(ctx, func(tx *store.Tx) (err error) {
 		if nodes, err = tx.Nodes(); err != nil {
 			return err
 		}
-		if saving, err = tx.SavingSuggestions(); err != nil {
+		if saving, margin, err = tx.SavingSuggestions(); err != nil {
 			return err
 		}
 		if moves, err = s.suggestMoves(ctx, tx, nodes); err != nil {
@@ -92,7 +93,11 @@ func (s metricsService) ListInsights(ctx context.Context, _ *connect.Request[pb.
 		}
 		for _, workload := range workloads[node.ID] {
 			intent := workload.Intent
-			found := append(suggestLimits(intent, usage.workloads[intent.WorkloadID], workload.changedAt, saving), suggestIdle(intent, usage.idle[intent.WorkloadID], now.Sub(workload.changedAt))...)
+			hours := usage.workloads[intent.WorkloadID]
+			if request.Msg.GetExplain() {
+				response.History = append(response.History, usageHistory(node.Name, intent, hours, workload.changedAt, now))
+			}
+			found := append(suggestLimits(intent, hours, workload.changedAt, saving, margin), suggestIdle(intent, usage.idle[intent.WorkloadID], now.Sub(workload.changedAt))...)
 			for _, one := range found {
 				response.Insights = append(response.Insights, &pb.Insight{
 					Kind: one.kind, Node: node.Name, Stack: intent.Stack, Workload: intent.Name, WorkloadId: intent.WorkloadID, Text: one.text, Change: one.change,
@@ -105,10 +110,10 @@ func (s metricsService) ListInsights(ctx context.Context, _ *connect.Request[pb.
 }
 
 // suggestLimits looks only at whole hours with the present limits. A saving suggestion counts the average use, not the peak.
-func suggestLimits(intent model.Intent, hours []hourOfUse, changedAt time.Time, saving bool) []suggestion {
+func suggestLimits(intent model.Intent, hours []hourOfUse, changedAt time.Time, saving bool, margin int32) []suggestion {
 	var found []suggestion
 	var used, peak, kills float64
-	var measured, throttled int
+	var measured, averages, cpuHours, throttled int
 	for _, hour := range hours {
 		if hour.start.Before(changedAt) {
 			continue
@@ -117,7 +122,13 @@ func suggestLimits(intent model.Intent, hours []hourOfUse, changedAt time.Time, 
 		if hour.peakBytes >= 0 {
 			measured++
 			peak = max(peak, hour.peakBytes)
-			used += max(0, hour.usedBytes)
+			if hour.usedBytes >= 0 {
+				used += hour.usedBytes
+				averages++
+			}
+		}
+		if hour.throttledPercent >= 0 {
+			cpuHours++
 		}
 		if hour.throttledPercent >= throttledPercent {
 			throttled++
@@ -126,25 +137,28 @@ func suggestLimits(intent model.Intent, hours []hourOfUse, changedAt time.Time, 
 	limit := intent.Container.MemoryBytes
 	// The peak has the file cache too, so the app itself needs less.
 	needed, reason := peak, fmt.Sprintf("It never used more than %d MiB", int64(peak)/mebibyte)
+	if saving {
+		measured = averages
+	}
 	if saving && measured > 0 {
 		needed = used / float64(measured)
 		reason = fmt.Sprintf("It used %d MiB on average", int64(needed)/mebibyte)
 	}
-	enough := max(smallestLimit, (int64(needed*1.5)+memoryStepBytes-1)/memoryStepBytes*memoryStepBytes)
+	enough := max(smallestLimit, (int64(math.Ceil(needed*float64(100+margin)/100))+memoryStepBytes-1)/memoryStepBytes*memoryStepBytes)
 	switch {
 	case kills > 0:
 		found = append(found, suggestion{pb.InsightKind_INSIGHT_KIND_MORE_MEMORY,
 			fmt.Sprintf("The system ended a process because %d MiB of memory are too little.", limit/mebibyte), fmt.Sprintf("container.memory: %dMi", 2*limit/mebibyte)})
 	case measured >= recordedHours && enough <= limit/2:
-		text := fmt.Sprintf("%s of its %d MiB of memory in %d days.", reason, limit/mebibyte, measured/24)
+		text := fmt.Sprintf("%s of its %d MiB of memory in %d hours. With a %d%% margin and rounding, this frees %d MiB of reservations.", reason, limit/mebibyte, measured, margin, (limit-enough)/mebibyte)
 		if int64(peak) > enough {
 			text += fmt.Sprintf(" At its peak, it needed %d MiB, so the system can end it then.", int64(peak)/mebibyte)
 		}
 		found = append(found, suggestion{pb.InsightKind_INSIGHT_KIND_LESS_MEMORY, text, fmt.Sprintf("container.memory: %dMi", enough/mebibyte)})
 	}
-	if processors := intent.Container.CPUs; processors > 0 && measured >= recordedHours && throttled*20 >= measured {
+	if processors := intent.Container.CPUs; processors > 0 && cpuHours >= recordedHours && throttled*20 >= cpuHours {
 		found = append(found, suggestion{pb.InsightKind_INSIGHT_KIND_MORE_PROCESSOR,
-			fmt.Sprintf("Its limit of %g CPUs slowed it down in %d of %d hours.", processors, throttled, measured), fmt.Sprintf("container.cpus: %g", 2*processors)})
+			fmt.Sprintf("Its limit of %g CPUs slowed it down in %d of %d hours.", processors, throttled, cpuHours), fmt.Sprintf("container.cpus: %g", 2*processors)})
 	}
 	return found
 }
@@ -182,7 +196,8 @@ func minutes(period time.Duration) string {
 func (s metricsService) GetMemorySuggestions(ctx context.Context, _ *connect.Request[pb.GetMemorySuggestionsRequest]) (*connect.Response[pb.GetMemorySuggestionsResponse], error) {
 	response := &pb.GetMemorySuggestionsResponse{Suggestions: pb.MemorySuggestions_MEMORY_SUGGESTIONS_CAREFUL}
 	err := s.store.Read(ctx, func(tx *store.Tx) error {
-		saving, err := tx.SavingSuggestions()
+		saving, margin, err := tx.SavingSuggestions()
+		response.MarginPercent = margin
 		if saving {
 			response.Suggestions = pb.MemorySuggestions_MEMORY_SUGGESTIONS_SAVING
 		}
@@ -195,11 +210,15 @@ func (s metricsService) GetMemorySuggestions(ctx context.Context, _ *connect.Req
 func (s metricsService) SetMemorySuggestions(ctx context.Context, request *connect.Request[pb.SetMemorySuggestionsRequest]) (*connect.Response[pb.SetMemorySuggestionsResponse], error) {
 	response := &pb.SetMemorySuggestionsResponse{}
 	err := s.change(ctx, request.Msg, response, func(tx *store.Tx) ([]string, error) {
+		margin := request.Msg.MarginPercent
+		if margin != nil && (*margin < 10 || *margin > 200) {
+			return nil, invalid("choose a memory margin from 10 to 200 percent")
+		}
 		switch request.Msg.GetSuggestions() {
 		case pb.MemorySuggestions_MEMORY_SUGGESTIONS_CAREFUL:
-			return nil, tx.SaveSuggestions(false)
+			return nil, tx.SaveSuggestions(false, margin)
 		case pb.MemorySuggestions_MEMORY_SUGGESTIONS_SAVING:
-			return nil, tx.SaveSuggestions(true)
+			return nil, tx.SaveSuggestions(true, margin)
 		}
 		return nil, invalid("choose careful or saving")
 	})

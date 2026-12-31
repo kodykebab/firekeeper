@@ -456,6 +456,17 @@ test("saving suggestions name their risk first", async ({ page }) => {
   expect(controller.sent("SetMemorySuggestions")).toMatchObject([{ suggestions: MemorySuggestions.SAVING }]);
 });
 
+test("memory margin keeps the selected calculation", async ({page})=>{
+ const controller=clusterIn("fresh")
+ .on(MetricsService.method.getMemorySuggestions,()=>({suggestions:MemorySuggestions.CAREFUL,marginPercent:50}))
+ .on(MetricsService.method.setMemorySuggestions,()=>({}))
+ await controller.attach(page)
+ await page.goto("/settings")
+ await page.locator("#memory-margin").fill("75")
+ await page.getByRole("button",{name:"Save margin"}).click()
+ await expect.poll(()=>controller.sent("SetMemorySuggestions")).toMatchObject([{suggestions:MemorySuggestions.CAREFUL,marginPercent:75}])
+})
+
 test("a terminal takes the keys and shows how the shell ended", async ({ page }) => {
   await clusterIn("fresh").attach(page);
   const typed: string[] = [];

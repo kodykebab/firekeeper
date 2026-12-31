@@ -59,6 +59,10 @@ func TestInsights(t *testing.T) {
 	})
 	c.startController()
 
+	report, err := c.admin.metrics().ListInsights(t.Context(), connect.NewRequest(&pb.ListInsightsRequest{Explain: true}))
+	if err != nil || len(report.Msg.GetHistory()) != 1 || !strings.Contains(report.Msg.GetHistory()[0].GetMemory(), "Highest recorded use 5.0 MiB") {
+		t.Fatalf("unexpected history %v %v", report, err)
+	}
 	found := c.insights(c.admin)
 	if len(found) != 2 || found[0].GetKind() != pb.InsightKind_INSIGHT_KIND_DISK_FULL || found[0].GetNode() != "arch" ||
 		found[1].GetKind() != pb.InsightKind_INSIGHT_KIND_MORE_MEMORY || found[1].GetWorkloadId() != workload || found[1].GetChange() == "" {
@@ -67,6 +71,26 @@ func TestInsights(t *testing.T) {
 	if found := c.insights(c.deviceWith(pb.Role_ROLE_VIEWER)); len(found) != 2 {
 		t.Errorf("a viewer sees %v", found)
 	}
+}
+
+func TestInsightSettings(t *testing.T) {
+	c := newCluster(t)
+	margin := int32(75)
+	for _, value := range []*int32{&margin, nil} {
+		_, err := c.admin.metrics().SetMemorySuggestions(t.Context(), connect.NewRequest(&pb.SetMemorySuggestionsRequest{Change: change(), Suggestions: pb.MemorySuggestions_MEMORY_SUGGESTIONS_CAREFUL, MarginPercent: value}))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	c.stop()
+	c.startController()
+	got, err := c.admin.metrics().GetMemorySuggestions(t.Context(), connect.NewRequest(&pb.GetMemorySuggestionsRequest{}))
+	if err != nil || got.Msg.GetMarginPercent() != 75 {
+		t.Fatalf("margin after restart: %v %v", got, err)
+	}
+	margin = 0
+	_, err = c.admin.metrics().SetMemorySuggestions(t.Context(), connect.NewRequest(&pb.SetMemorySuggestionsRequest{Change: change(), Suggestions: pb.MemorySuggestions_MEMORY_SUGGESTIONS_CAREFUL, MarginPercent: &margin}))
+	wantCode(t, "zero margin", err, connect.CodeInvalidArgument)
 }
 
 // recordDisk replaces the metrics of a node with a week in which its disk of 1000 GB changed.

@@ -56,22 +56,22 @@ func TestSuggestLimits(t *testing.T) {
 	}
 	for name, test := range tests {
 		intent := model.Intent{Container: &model.Container{MemoryBytes: 1024 * mebibyte, CPUs: test.cpus}}
-		if got := changesOf(suggestLimits(intent, test.hours, test.changedAt, false)); got != test.want {
+		if got := changesOf(suggestLimits(intent, test.hours, test.changedAt, false, 50)); got != test.want {
 			t.Errorf("%s: %q, want %q", name, got, test.want)
 		}
 	}
 	small := model.Intent{Container: &model.Container{MemoryBytes: 192 * mebibyte}}
-	if found := suggestLimits(small, hoursOf(100, hourOfUse{peakBytes: mebibyte}), time.Time{}, false); len(found) > 0 {
+	if found := suggestLimits(small, hoursOf(100, hourOfUse{peakBytes: mebibyte}), time.Time{}, false, 50); len(found) > 0 {
 		t.Errorf("a small limit: %v", found)
 	}
 
 	// A saving suggestion names the peak that it does not cover.
 	large := model.Intent{Container: &model.Container{MemoryBytes: 1024 * mebibyte}}
 	peaks := hoursOf(100, hourOfUse{usedBytes: 100 * mebibyte, peakBytes: 700 * mebibyte})
-	if found := suggestLimits(large, peaks, time.Time{}, true); changesOf(found) != "container.memory: 160Mi;" || !strings.Contains(found[0].text, "needed 700 MiB") {
+	if found := suggestLimits(large, peaks, time.Time{}, true, 50); changesOf(found) != "container.memory: 160Mi;" || !strings.Contains(found[0].text, "needed 700 MiB") {
 		t.Errorf("a saving suggestion: %v", found)
 	}
-	if found := suggestLimits(large, hoursOf(100, hourOfUse{usedBytes: 100 * mebibyte, peakBytes: 120 * mebibyte}), time.Time{}, true); len(found) != 1 || strings.Contains(found[0].text, "needed") {
+	if found := suggestLimits(large, hoursOf(100, hourOfUse{usedBytes: 100 * mebibyte, peakBytes: 120 * mebibyte}), time.Time{}, true, 50); len(found) != 1 || strings.Contains(found[0].text, "needed") {
 		t.Errorf("a saving suggestion that covers the peak: %v", found)
 	}
 }
@@ -134,7 +134,7 @@ func TestUsageReadsFrames(t *testing.T) {
 		metrics.Node: {"disk.free:/srv": metrics.Value(5), "disk.total:/srv": metrics.Value(9), "disk.free:/gone": metrics.Missing(metrics.GapReadFailed), "cpu.user": metrics.Value(1)},
 		"w-1":        {"memory.used": metrics.Value(3), "memory.peak": metrics.Value(7), "memory.kills": metrics.Missing(metrics.GapNotSupported)},
 	})
-	if got := usage.workloads["w-1"]; len(got) != 1 || got[0] != (hourOfUse{monday, 3, 7, -1, -1}) {
+	if got := usage.workloads["w-1"]; len(got) != 1 || got[0] != (hourOfUse{monday, 3, 7, -1, -1, -1}) {
 		t.Errorf("the workload used %v", got)
 	}
 	if got := usage.disks; len(got) != 1 || got["/srv"][0] != (freeSpace{monday, 5, 9}) {
