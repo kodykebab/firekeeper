@@ -863,7 +863,12 @@ type AppUpdate struct {
 	Error     string                 `protobuf:"bytes,10,opt,name=error,proto3" json:"error,omitempty"`
 	ChangedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=changed_at,json=changedAt,proto3" json:"changed_at,omitempty"`
 	// The access that the app does not have yet. The user must agree to each one.
-	NewRights     []string `protobuf:"bytes,12,rep,name=new_rights,json=newRights,proto3" json:"new_rights,omitempty"`
+	NewRights     []string          `protobuf:"bytes,12,rep,name=new_rights,json=newRights,proto3" json:"new_rights,omitempty"`
+	Images        map[string]string `protobuf:"bytes,13,rep,name=images,proto3" json:"images,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Revision      uint64            `protobuf:"varint,14,opt,name=revision,proto3" json:"revision,omitempty"`
+	Stateless     bool              `protobuf:"varint,15,opt,name=stateless,proto3" json:"stateless,omitempty"`
+	BackupTarget  string            `protobuf:"bytes,16,opt,name=backup_target,json=backupTarget,proto3" json:"backup_target,omitempty"`
+	ReadOnly      bool              `protobuf:"varint,17,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -980,6 +985,41 @@ func (x *AppUpdate) GetNewRights() []string {
 		return x.NewRights
 	}
 	return nil
+}
+
+func (x *AppUpdate) GetImages() map[string]string {
+	if x != nil {
+		return x.Images
+	}
+	return nil
+}
+
+func (x *AppUpdate) GetRevision() uint64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *AppUpdate) GetStateless() bool {
+	if x != nil {
+		return x.Stateless
+	}
+	return false
+}
+
+func (x *AppUpdate) GetBackupTarget() string {
+	if x != nil {
+		return x.BackupTarget
+	}
+	return ""
+}
+
+func (x *AppUpdate) GetReadOnly() bool {
+	if x != nil {
+		return x.ReadOnly
+	}
+	return false
 }
 
 type ListUpdatesRequest struct {
@@ -1308,7 +1348,10 @@ type StartUpdateRequest struct {
 	// The user accepts that the old data cannot come back.
 	WithoutBackup bool `protobuf:"varint,5,opt,name=without_backup,json=withoutBackup,proto3" json:"without_backup,omitempty"`
 	// The new rights that the user agreed to, as AppUpdate has them.
-	AgreedRights  []string `protobuf:"bytes,6,rep,name=agreed_rights,json=agreedRights,proto3" json:"agreed_rights,omitempty"`
+	AgreedRights  []string          `protobuf:"bytes,6,rep,name=agreed_rights,json=agreedRights,proto3" json:"agreed_rights,omitempty"`
+	AcceptMajor   bool              `protobuf:"varint,7,opt,name=accept_major,json=acceptMajor,proto3" json:"accept_major,omitempty"`
+	Images        map[string]string `protobuf:"bytes,8,rep,name=images,proto3" json:"images,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Revision      uint64            `protobuf:"varint,9,opt,name=revision,proto3" json:"revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1383,6 +1426,27 @@ func (x *StartUpdateRequest) GetAgreedRights() []string {
 		return x.AgreedRights
 	}
 	return nil
+}
+
+func (x *StartUpdateRequest) GetAcceptMajor() bool {
+	if x != nil {
+		return x.AcceptMajor
+	}
+	return false
+}
+
+func (x *StartUpdateRequest) GetImages() map[string]string {
+	if x != nil {
+		return x.Images
+	}
+	return nil
+}
+
+func (x *StartUpdateRequest) GetRevision() uint64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
 }
 
 type StartUpdateResponse struct {
@@ -1480,7 +1544,7 @@ const file_firekeeper_v1_catalog_proto_rawDesc = "" +
 	"\x14RemoveCatalogRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"\x17\n" +
-	"\x15RemoveCatalogResponse\"\xe8\x02\n" +
+	"\x15RemoveCatalogResponse\"\xdd\x04\n" +
 	"\tAppUpdate\x12\x14\n" +
 	"\x05stack\x18\x01 \x01(\tR\x05stack\x12\x10\n" +
 	"\x03app\x18\x02 \x01(\tR\x03app\x12\x14\n" +
@@ -1496,7 +1560,15 @@ const file_firekeeper_v1_catalog_proto_rawDesc = "" +
 	"\n" +
 	"changed_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tchangedAt\x12\x1d\n" +
 	"\n" +
-	"new_rights\x18\f \x03(\tR\tnewRights\"\x14\n" +
+	"new_rights\x18\f \x03(\tR\tnewRights\x12<\n" +
+	"\x06images\x18\r \x03(\v2$.firekeeper.v1.AppUpdate.ImagesEntryR\x06images\x12\x1a\n" +
+	"\brevision\x18\x0e \x01(\x04R\brevision\x12\x1c\n" +
+	"\tstateless\x18\x0f \x01(\bR\tstateless\x12#\n" +
+	"\rbackup_target\x18\x10 \x01(\tR\fbackupTarget\x12\x1b\n" +
+	"\tread_only\x18\x11 \x01(\bR\breadOnly\x1a9\n" +
+	"\vImagesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x14\n" +
 	"\x12ListUpdatesRequest\"\x7f\n" +
 	"\x13ListUpdatesResponse\x122\n" +
 	"\aupdates\x18\x01 \x03(\v2\x18.firekeeper.v1.AppUpdateR\aupdates\x124\n" +
@@ -1520,14 +1592,20 @@ const file_firekeeper_v1_catalog_proto_rawDesc = "" +
 	"\bworkload\x18\x03 \x01(\tR\bworkload\x12\x18\n" +
 	"\acurrent\x18\x04 \x01(\tR\acurrent\"H\n" +
 	"\x12CheckImageResponse\x122\n" +
-	"\x05image\x18\x01 \x01(\v2\x1c.firekeeper.v1.RegistryImageR\x05image\"\xc7\x01\n" +
+	"\x05image\x18\x01 \x01(\v2\x1c.firekeeper.v1.RegistryImageR\x05image\"\x88\x03\n" +
 	"\x12StartUpdateRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x14\n" +
 	"\x05stack\x18\x02 \x01(\tR\x05stack\x12\x10\n" +
 	"\x03app\x18\x03 \x01(\tR\x03app\x12\x0e\n" +
 	"\x02to\x18\x04 \x01(\tR\x02to\x12%\n" +
 	"\x0ewithout_backup\x18\x05 \x01(\bR\rwithoutBackup\x12#\n" +
-	"\ragreed_rights\x18\x06 \x03(\tR\fagreedRights\"\x15\n" +
+	"\ragreed_rights\x18\x06 \x03(\tR\fagreedRights\x12!\n" +
+	"\faccept_major\x18\a \x01(\bR\vacceptMajor\x12E\n" +
+	"\x06images\x18\b \x03(\v2-.firekeeper.v1.StartUpdateRequest.ImagesEntryR\x06images\x12\x1a\n" +
+	"\brevision\x18\t \x01(\x04R\brevision\x1a9\n" +
+	"\vImagesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x15\n" +
 	"\x13StartUpdateResponse*\xd0\x01\n" +
 	"\vUpdateState\x12\x1c\n" +
 	"\x18UPDATE_STATE_UNSPECIFIED\x10\x00\x12\x1a\n" +
@@ -1562,7 +1640,7 @@ func file_firekeeper_v1_catalog_proto_rawDescGZIP() []byte {
 }
 
 var file_firekeeper_v1_catalog_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_firekeeper_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_firekeeper_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_firekeeper_v1_catalog_proto_goTypes = []any{
 	(UpdateState)(0),                    // 0: firekeeper.v1.UpdateState
 	(*App)(nil),                         // 1: firekeeper.v1.App
@@ -1585,44 +1663,48 @@ var file_firekeeper_v1_catalog_proto_goTypes = []any{
 	(*CheckImageResponse)(nil),          // 18: firekeeper.v1.CheckImageResponse
 	(*StartUpdateRequest)(nil),          // 19: firekeeper.v1.StartUpdateRequest
 	(*StartUpdateResponse)(nil),         // 20: firekeeper.v1.StartUpdateResponse
-	(*timestamppb.Timestamp)(nil),       // 21: google.protobuf.Timestamp
-	(*Change)(nil),                      // 22: firekeeper.v1.Change
+	nil,                                 // 21: firekeeper.v1.AppUpdate.ImagesEntry
+	nil,                                 // 22: firekeeper.v1.StartUpdateRequest.ImagesEntry
+	(*timestamppb.Timestamp)(nil),       // 23: google.protobuf.Timestamp
+	(*Change)(nil),                      // 24: firekeeper.v1.Change
 }
 var file_firekeeper_v1_catalog_proto_depIdxs = []int32{
 	1,  // 0: firekeeper.v1.CatalogServiceListResponse.apps:type_name -> firekeeper.v1.App
-	21, // 1: firekeeper.v1.Catalog.tried_at:type_name -> google.protobuf.Timestamp
+	23, // 1: firekeeper.v1.Catalog.tried_at:type_name -> google.protobuf.Timestamp
 	6,  // 2: firekeeper.v1.ListCatalogsResponse.catalogs:type_name -> firekeeper.v1.Catalog
-	22, // 3: firekeeper.v1.SetCatalogRequest.change:type_name -> firekeeper.v1.Change
-	22, // 4: firekeeper.v1.RemoveCatalogRequest.change:type_name -> firekeeper.v1.Change
+	24, // 3: firekeeper.v1.SetCatalogRequest.change:type_name -> firekeeper.v1.Change
+	24, // 4: firekeeper.v1.RemoveCatalogRequest.change:type_name -> firekeeper.v1.Change
 	0,  // 5: firekeeper.v1.AppUpdate.state:type_name -> firekeeper.v1.UpdateState
-	21, // 6: firekeeper.v1.AppUpdate.changed_at:type_name -> google.protobuf.Timestamp
-	13, // 7: firekeeper.v1.ListUpdatesResponse.updates:type_name -> firekeeper.v1.AppUpdate
-	16, // 8: firekeeper.v1.ListUpdatesResponse.images:type_name -> firekeeper.v1.RegistryImage
-	21, // 9: firekeeper.v1.RegistryImage.checked_at:type_name -> google.protobuf.Timestamp
-	22, // 10: firekeeper.v1.CheckImageRequest.change:type_name -> firekeeper.v1.Change
-	16, // 11: firekeeper.v1.CheckImageResponse.image:type_name -> firekeeper.v1.RegistryImage
-	22, // 12: firekeeper.v1.StartUpdateRequest.change:type_name -> firekeeper.v1.Change
-	2,  // 13: firekeeper.v1.CatalogService.List:input_type -> firekeeper.v1.CatalogServiceListRequest
-	4,  // 14: firekeeper.v1.CatalogService.Draft:input_type -> firekeeper.v1.CatalogServiceDraftRequest
-	14, // 15: firekeeper.v1.CatalogService.ListUpdates:input_type -> firekeeper.v1.ListUpdatesRequest
-	17, // 16: firekeeper.v1.CatalogService.CheckImage:input_type -> firekeeper.v1.CheckImageRequest
-	19, // 17: firekeeper.v1.CatalogService.StartUpdate:input_type -> firekeeper.v1.StartUpdateRequest
-	7,  // 18: firekeeper.v1.CatalogService.ListCatalogs:input_type -> firekeeper.v1.ListCatalogsRequest
-	9,  // 19: firekeeper.v1.CatalogService.SetCatalog:input_type -> firekeeper.v1.SetCatalogRequest
-	11, // 20: firekeeper.v1.CatalogService.RemoveCatalog:input_type -> firekeeper.v1.RemoveCatalogRequest
-	3,  // 21: firekeeper.v1.CatalogService.List:output_type -> firekeeper.v1.CatalogServiceListResponse
-	5,  // 22: firekeeper.v1.CatalogService.Draft:output_type -> firekeeper.v1.CatalogServiceDraftResponse
-	15, // 23: firekeeper.v1.CatalogService.ListUpdates:output_type -> firekeeper.v1.ListUpdatesResponse
-	18, // 24: firekeeper.v1.CatalogService.CheckImage:output_type -> firekeeper.v1.CheckImageResponse
-	20, // 25: firekeeper.v1.CatalogService.StartUpdate:output_type -> firekeeper.v1.StartUpdateResponse
-	8,  // 26: firekeeper.v1.CatalogService.ListCatalogs:output_type -> firekeeper.v1.ListCatalogsResponse
-	10, // 27: firekeeper.v1.CatalogService.SetCatalog:output_type -> firekeeper.v1.SetCatalogResponse
-	12, // 28: firekeeper.v1.CatalogService.RemoveCatalog:output_type -> firekeeper.v1.RemoveCatalogResponse
-	21, // [21:29] is the sub-list for method output_type
-	13, // [13:21] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	23, // 6: firekeeper.v1.AppUpdate.changed_at:type_name -> google.protobuf.Timestamp
+	21, // 7: firekeeper.v1.AppUpdate.images:type_name -> firekeeper.v1.AppUpdate.ImagesEntry
+	13, // 8: firekeeper.v1.ListUpdatesResponse.updates:type_name -> firekeeper.v1.AppUpdate
+	16, // 9: firekeeper.v1.ListUpdatesResponse.images:type_name -> firekeeper.v1.RegistryImage
+	23, // 10: firekeeper.v1.RegistryImage.checked_at:type_name -> google.protobuf.Timestamp
+	24, // 11: firekeeper.v1.CheckImageRequest.change:type_name -> firekeeper.v1.Change
+	16, // 12: firekeeper.v1.CheckImageResponse.image:type_name -> firekeeper.v1.RegistryImage
+	24, // 13: firekeeper.v1.StartUpdateRequest.change:type_name -> firekeeper.v1.Change
+	22, // 14: firekeeper.v1.StartUpdateRequest.images:type_name -> firekeeper.v1.StartUpdateRequest.ImagesEntry
+	2,  // 15: firekeeper.v1.CatalogService.List:input_type -> firekeeper.v1.CatalogServiceListRequest
+	4,  // 16: firekeeper.v1.CatalogService.Draft:input_type -> firekeeper.v1.CatalogServiceDraftRequest
+	14, // 17: firekeeper.v1.CatalogService.ListUpdates:input_type -> firekeeper.v1.ListUpdatesRequest
+	17, // 18: firekeeper.v1.CatalogService.CheckImage:input_type -> firekeeper.v1.CheckImageRequest
+	19, // 19: firekeeper.v1.CatalogService.StartUpdate:input_type -> firekeeper.v1.StartUpdateRequest
+	7,  // 20: firekeeper.v1.CatalogService.ListCatalogs:input_type -> firekeeper.v1.ListCatalogsRequest
+	9,  // 21: firekeeper.v1.CatalogService.SetCatalog:input_type -> firekeeper.v1.SetCatalogRequest
+	11, // 22: firekeeper.v1.CatalogService.RemoveCatalog:input_type -> firekeeper.v1.RemoveCatalogRequest
+	3,  // 23: firekeeper.v1.CatalogService.List:output_type -> firekeeper.v1.CatalogServiceListResponse
+	5,  // 24: firekeeper.v1.CatalogService.Draft:output_type -> firekeeper.v1.CatalogServiceDraftResponse
+	15, // 25: firekeeper.v1.CatalogService.ListUpdates:output_type -> firekeeper.v1.ListUpdatesResponse
+	18, // 26: firekeeper.v1.CatalogService.CheckImage:output_type -> firekeeper.v1.CheckImageResponse
+	20, // 27: firekeeper.v1.CatalogService.StartUpdate:output_type -> firekeeper.v1.StartUpdateResponse
+	8,  // 28: firekeeper.v1.CatalogService.ListCatalogs:output_type -> firekeeper.v1.ListCatalogsResponse
+	10, // 29: firekeeper.v1.CatalogService.SetCatalog:output_type -> firekeeper.v1.SetCatalogResponse
+	12, // 30: firekeeper.v1.CatalogService.RemoveCatalog:output_type -> firekeeper.v1.RemoveCatalogResponse
+	23, // [23:31] is the sub-list for method output_type
+	15, // [15:23] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_catalog_proto_init() }
@@ -1637,7 +1719,7 @@ func file_firekeeper_v1_catalog_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_firekeeper_v1_catalog_proto_rawDesc), len(file_firekeeper_v1_catalog_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   20,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

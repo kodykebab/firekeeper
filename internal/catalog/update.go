@@ -27,6 +27,27 @@ type Update struct {
 	Major bool
 }
 
+// RegistryUpdate changes only the pinned image, never access, commands or mounts.
+func RegistryUpdate(intent model.Intent, candidate, releases string) (Update, bool) {
+	current := intent.Container.Image
+	older, major, same := compare(current, candidate)
+	if !same || !older || !pinned.MatchString(candidate) {
+		return Update{}, false
+	}
+	if major {
+		image, err := reference.ParseNormalizedNamed(current)
+		if err != nil {
+			return Update{}, false
+		}
+		switch reference.Path(image) {
+		case "library/postgres", "library/mysql", "library/mariadb":
+			return Update{}, false
+		}
+	}
+	app := App{Name: "@" + intent.Name, Title: intent.Name, Version: version(candidate), Homepage: releases}
+	return Update{App: app, From: version(current), Major: major, Images: map[string]string{intent.Name: candidate}}, true
+}
+
 // UpdateFor returns the update of the app in a stack, which can have no images. It returns false when the stack does not
 // have the app. It knows an app by the names and the images of its workloads.
 func (a App) UpdateFor(intents []model.Intent) (Update, bool) {

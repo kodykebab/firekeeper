@@ -115,7 +115,7 @@ func (c *Controller) startNewVersion(tx *store.Tx, update *store.Update, node st
 	}
 	for name, workload := range update.Workloads {
 		intent, found := intents[name]
-		if !found || intent.Container == nil || intent.Container.Image != workload.Old || intent.Desired == model.DesiredRemoved ||
+		if !found || !registryWorkload(intent) || intent.Container.Image != workload.Old || intent.Desired == model.DesiredRemoved ||
 			workload.Access != nil && !reflect.DeepEqual(intent.Container.Access(), workload.Access.Old) {
 			return finishUpdate(tx, update, node.Name, "somebody changed "+name+" at the same time, so nothing changed")
 		}

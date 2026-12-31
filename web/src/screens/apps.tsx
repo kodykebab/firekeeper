@@ -189,7 +189,7 @@ function Requirements({ app }: { app: App }) {
 
 export function Updates({ updates, refresh }: { updates: AppUpdate[]; refresh: () => void }) {
   return (
-    <Section title="Catalog updates">
+    <Section title="Application updates">
       {updates
         .filter(({ error }) => error)
         .map((update) => (
@@ -205,7 +205,12 @@ export function Updates({ updates, refresh }: { updates: AppUpdate[]; refresh: (
           { title: "Stack", cell: (update) => <Link to={`/stacks/${update.stack}`}>{update.stack}</Link> },
           { title: "Version", cell: (update) => `${update.from} to ${update.to}` },
           { title: "State", cell: (update) => <State tone={updateTones[update.state]} text={word(UpdateState, update.state)} /> },
-          { title: "Update", cell: (update) => <Update update={update} refresh={refresh} /> },
+          {
+            title: "Update",
+            cell: (update) => (
+              <Update key={JSON.stringify([update.to, update.images, update.newRights, String(update.revision)])} update={update} refresh={refresh} />
+            ),
+          },
         ]}
       />
     </Section>
@@ -244,11 +249,21 @@ const agreesTo = (rights: string[], agreed: string[]) => rights.every((right) =>
 
 function Update({ update, refresh }: { update: AppUpdate; refresh: () => void }) {
   const [agreed, setAgreed] = useState<string[]>([]);
-  if (update.state !== UpdateState.AVAILABLE && update.state !== UpdateState.FAILED) return null;
+  if (update.readOnly || (update.state !== UpdateState.AVAILABLE && (update.state !== UpdateState.FAILED || !Object.keys(update.images).length))) return null;
   const start = () =>
     change((id) =>
       catalog.startUpdate(
-        { change: id, stack: update.stack, app: update.app, to: update.to, withoutBackup: update.withoutBackup, agreedRights: agreed },
+        {
+          change: id,
+          stack: update.stack,
+          app: update.app,
+          to: update.to,
+          withoutBackup: update.withoutBackup,
+          agreedRights: agreed,
+          images: update.images,
+          revision: update.revision,
+          acceptMajor: update.major,
+        },
         deadline(),
       ),
     );
@@ -257,12 +272,19 @@ function Update({ update, refresh }: { update: AppUpdate; refresh: () => void })
       label="Update"
       title={`Update ${update.title} in ${update.stack}`}
       confirm="Update"
-      danger={update.withoutBackup}
+      danger={update.withoutBackup || update.major}
       ready={agreesTo(update.newRights, agreed)}
       action={start}
       done={refresh}
     >
-      {update.withoutBackup ? (
+      {Object.entries(update.images).map(([name, image]) => (
+        <p key={name}>
+          {name} <code style={{ overflowWrap: "anywhere" }}>{image}</code>
+        </p>
+      ))}
+      {update.stateless ? (
+        <p>This stack has no volumes. Firekeeper starts the new image and checks its health.</p>
+      ) : update.withoutBackup ? (
         <p>This stack has no backups. If the new version fails, the old version comes back, but changes to its data stay.</p>
       ) : (
         <p>Firekeeper backs up the stack first. If the new version does not become healthy, the old version and its data come back.</p>

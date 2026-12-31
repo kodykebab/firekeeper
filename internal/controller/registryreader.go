@@ -159,8 +159,8 @@ func (r registryReader) check(ctx context.Context, check *store.ImageCheck) erro
 		}
 		for _, m := range index.Manifests {
 			if m.Platform.OS == "linux" && m.Platform.Architecture == check.Architecture && platformDigest.MatchString(m.Digest) {
-				repository, _, _ := strings.Cut(check.Current, ":")
-				check.Candidate = repository + ":" + tag.name + "@" + digest
+				repository, _ := reference.ParseNormalizedNamed(check.Current)
+				check.Candidate = repository.Name() + ":" + tag.name + "@" + digest
 				check.Major = tag.numbers[0] != r.current.numbers[0]
 				if source := index.Annotations["org.opencontainers.image.source"]; releaseSource.MatchString(source) {
 					check.Releases = strings.TrimSuffix(source, ".git") + "/releases"

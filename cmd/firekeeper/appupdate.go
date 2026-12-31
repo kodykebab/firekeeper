@@ -86,7 +86,7 @@ func appUpdatesCommand() *cobra.Command {
 }
 
 func appUpdateCommand() *cobra.Command {
-	var withoutBackup, yes, agreed bool
+	var withoutBackup, yes, agreed, major bool
 	var waiting waitOptions
 	command := &cobra.Command{
 		Use: "update STACK [APP]", Short: "Back up a stack and start the new version of its app", Args: arguments(1, 2),
@@ -97,8 +97,14 @@ func appUpdateCommand() *cobra.Command {
 				return err
 			}
 			fmt.Printf("%s in %s: %s to %s\n", update.GetTitle(), update.GetStack(), update.GetFrom(), update.GetTo())
+			for name, image := range update.Images {
+				fmt.Printf("  %s: %s\\n", name, image)
+			}
 			if update.GetMajor() {
 				fmt.Println("  " + warned("this is a new major version. Read what changed first: "+update.GetHomepage()))
+			}
+			if update.Major && !major {
+				return usageError("read the release notes and pass --accept-major to confirm")
 			}
 			if update.GetWithoutBackup() && withoutBackup {
 				fmt.Println("  " + warned("the stack has no backups, so its data cannot come back after a failed update"))
@@ -110,7 +116,7 @@ func appUpdateCommand() *cobra.Command {
 				return err
 			}
 			_, err = change(command.Context(), c, c.catalog.StartUpdate, &pb.StartUpdateRequest{
-				Stack: update.GetStack(), App: update.GetApp(), To: update.GetTo(), WithoutBackup: withoutBackup, AgreedRights: update.GetNewRights(),
+				AcceptMajor: major, Images: update.Images, Revision: update.Revision, Stack: update.GetStack(), App: update.GetApp(), To: update.GetTo(), WithoutBackup: withoutBackup, AgreedRights: update.GetNewRights(),
 			})
 			if err != nil {
 				return err
@@ -122,6 +128,7 @@ func appUpdateCommand() *cobra.Command {
 			return follow(command.Context(), waiting.limit(), "fk app updates", func(ctx context.Context) (progress, error) { return c.updateProgress(ctx, update.GetStack()) })
 		}),
 	}
+	command.Flags().BoolVar(&major, "accept-major", false, "accept a reviewed major version change")
 	command.Flags().BoolVar(&withoutBackup, "without-backup", false, "update a stack without backups. Its data cannot come back after a failure")
 	command.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask")
 	command.Flags().BoolVar(&agreed, "agree-rights", false, agreeUsage)
@@ -136,7 +143,7 @@ func (c *client) findUpdate(ctx context.Context, given []string) (*pb.AppUpdate,
 	}
 	var found []*pb.AppUpdate
 	for _, update := range response.GetUpdates() {
-		open := update.GetState() != pb.UpdateState_UPDATE_STATE_SUCCEEDED
+		open := update.GetState() == pb.UpdateState_UPDATE_STATE_AVAILABLE || update.GetState() == pb.UpdateState_UPDATE_STATE_FAILED && len(update.Images) > 0
 		if open && update.GetStack() == given[0] && (len(given) == 1 || update.GetApp() == given[1]) {
 			found = append(found, update)
 		}
