@@ -1,5 +1,7 @@
 # What Firekeeper can do
 
+Use [search and notifications](command-line.md#navigate-the-cluster) in Carbon or Bonfire, or [follow jobs in the terminal](command-line.md#dashboard).
+
 Start on [one Linux host](installation.md) with Docker or Podman. Add [more nodes](quick-start.md#3-add-the-host) as your apps grow. Each agent keeps its workloads running from saved instructions when the controller goes offline.
 
 [Watch the one-minute overview](../media/firekeeper-launch.mp4) or [follow a notebook and recipe site across two servers](demos.md).
@@ -8,7 +10,7 @@ Start on [one Linux host](installation.md) with Docker or Podman. Add [more node
 
 | Starting point | What Firekeeper does | Guide |
 | --- | --- | --- |
-| A service you want to install | Sets up storage, credentials and health checks. Attach PostgreSQL or Valkey and pass its address to the app as a secret. | [Catalog and databases](apps.md) |
+| A service you want to install | Search 40 apps by category and resource needs. Firekeeper sets up storage, credentials and health checks. Attach PostgreSQL or Valkey and pass its address to the app as a secret. | [Catalog and databases](apps.md) |
 | Source on your computer | Builds a Dockerfile or uses buildpacks. A node stores the images for the cluster. | [Deploy from source](deploy.md) |
 | A GitHub repository | Suggests a build, port and databases. Follows a branch and can build from a subdirectory. | [Connect GitHub](deploy.md#deploy-from-github) |
 | A Compose file | Writes a manifest for review and offers to save sensitive values as secrets. | [Import Compose](import.md) |
@@ -21,7 +23,7 @@ Start on [one Linux host](installation.md) with Docker or Podman. Add [more node
 
 [Follow connections on the topology map](topology.md) from a host to an app, its routes, dependencies, storage and backups.
 
-[Inspect disk capacity, device state and growth](storage.md) in **Storage**.
+[Inspect disk capacity, device state and growth](storage.md) in **Storage**. See what each app uses, identify copies left by moves and [choose a storage location](storage.md#choose-storage-for-a-stack).
 
 [Compare node capacity and current usage](resources.md) in the CLI or **Resources**. Choose a [placement strategy](resources.md#placement-rules), review [power history](resources.md#plan-for-host-sleep) and [preview a rebalance](resources.md#preview-a-rebalance) before approving moves.
 
@@ -31,7 +33,11 @@ Start on [one Linux host](installation.md) with Docker or Podman. Add [more node
 
 **What can sleep?** An [idle container](manifest.md#idle-workloads) can freeze to save CPU and later stop to release memory. The next routed visit wakes it. Use `fk idle` to compare time asleep with wake latency. For a whole [sleeping host](host-sleep.md), a second node can wake it over the LAN.
 
+**How do I take a host offline?** [Preview an evacuation](maintenance.md), resolve blockers and confirm the moves. Check the maintenance hold. When the node returns, end the hold and review redistribution.
+
 ## Ship changes
+
+[Check for new images](apps.md#update) in public registries and review catalog releases. Approve updates individually or [in batches](apps.md#review-several-updates). [Schedule a window](apps.md#schedule-a-maintenance-window) for reviewed changes and cancel before they start.
 
 Use [variables](manifest.md#variables) for configuration and [secrets](manifest.md#secrets) for credentials. Import a Compose `.env` file or edit several values in the web UI and apply them in one restart. For GitHub deployments, choose the steps you need.
 
@@ -42,6 +48,8 @@ Use [variables](manifest.md#variables) for configuration and [secrets](manifest.
 5. Inspect logs and deployment history, [roll back an image](deploy.md#roll-back) or [restore data](backup.md#4-restore). An image rollback leaves database writes in place.
 
 ## Protect and move data
+
+Open [Recovery](backup.md#review-protection) to compare protection across apps, run a drill, review controller snapshots and [plan for the loss of a host](backup.md#move-an-app-after-the-loss-of-a-host).
 
 - Keep files in [named volumes](manifest.md#volumes). For an existing disk, pin the directory to its filesystem UUID so the app waits for the right mount.
 - Schedule [encrypted backups](backup.md) to another disk, S3 or SFTP. Set [retention](manifest.md#backups), include database dumps and have Firekeeper [start an isolated copy](backup.md#3-check-that-a-backup-works) each week.
