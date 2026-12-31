@@ -70,13 +70,18 @@ func averageFree(samples []freeSpace) freeSpace {
 
 // diskProblem says why a node has too little room for one more stack, or nothing. It looks at the disks of the system and
 // of the volumes only, because a disk with films can be full on purpose.
-func (c *Controller) diskProblem(ctx context.Context, node store.Node) (string, error) {
+func (c *Controller) diskProblem(ctx context.Context, node store.Node, rules model.Placement) (string, error) {
 	usage, err := c.usageOf(ctx, node.ID, time.Now())
 	if err != nil {
 		return "", err
 	}
 	disks := forecastDisks(usage.disks)
-	for _, directory := range []string{diskOf(node.Information.VolumeDirectory, disks), "/"} {
+	_, loc := storageLocation(node, rules)
+	mount := loc.Mount
+	if mount == "" {
+		mount = diskOf(loc.Directory, disks)
+	}
+	for _, directory := range []string{mount, "/"} {
 		index := slices.IndexFunc(disks, func(disk diskForecast) bool { return disk.directory == directory })
 		if index < 0 {
 			continue

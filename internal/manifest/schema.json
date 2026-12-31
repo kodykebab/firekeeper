@@ -13,6 +13,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "storage": { "enum": ["fast", "general", "archival"], "description": "Prefer a storage class for new managed volumes." },
+        "location": { "$ref": "#/$defs/name", "description": "Require a named location for new managed volumes." },
         "strategy": { "enum": ["balanced", "spread", "consolidate", "performance"] },
         "require": { "$ref": "#/$defs/labels" },
         "prefer": { "$ref": "#/$defs/labels" },

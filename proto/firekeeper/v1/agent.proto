@@ -111,6 +111,7 @@ message Register {
   bool creates_vms = 17;
   bool supports_open_tests = 18;
   bool supports_before_deploy = 19;
+  repeated StorageLocation locations = 20;
 }
 
 // NetworkCard is where a Wake-on-LAN packet for a host must arrive.

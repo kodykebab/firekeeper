@@ -22,6 +22,8 @@ fk node label studio location=office
 
 Use `fk node label studio location=` to remove a label. Use short lowercase names and values with digits or internal hyphens. Labels describe your hardware. Firekeeper takes your word for them.
 
+[Prefer a storage class or require a location](storage.md#choose-storage-for-a-stack) for managed volumes.
+
 Override the default in a manifest. Required labels apply even to a named destination, a move or a replacement after a host loss. Changing a label never relocates a running stack. Restore a required label or edit the rule before the next apply.
 
 ```yaml

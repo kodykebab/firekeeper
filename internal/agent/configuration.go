@@ -50,7 +50,9 @@ type Configuration struct {
 	// of the addresses in the networks of Tailscale and NetBird.
 	Listen []string `yaml:"listen,omitempty"`
 	// Volumes is the directory for volumes that the agent creates. The user of the agent must own it.
-	Volumes string `yaml:"volumes,omitempty"`
+	Volumes      string                           `yaml:"volumes,omitempty"`
+	StorageClass string                           `yaml:"storage_class,omitempty"`
+	Locations    map[string]model.StorageLocation `yaml:"locations,omitempty"`
 	// Router is the private address for browsers, such as 192.168.1.20:80. Set it on one node of the cluster.
 	Router string `yaml:"router,omitempty"`
 }
@@ -76,6 +78,9 @@ func LoadConfiguration(path string) (Configuration, error) {
 	}
 	if !filepath.IsAbs(configuration.Volumes) {
 		return Configuration{}, fmt.Errorf("%s: volumes must be an absolute path", path)
+	}
+	if err := configuration.checkLocations(); err != nil {
+		return Configuration{}, err
 	}
 	if configuration.ImageAddress == "" {
 		configuration.ImageAddress = imageAddress

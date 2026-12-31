@@ -57,6 +57,33 @@ export function StorageScreen() {
                     />
                   </>
                 )}
+                {!!node.locations.length && (
+                  <Rows
+                    label="Storage locations"
+                    rows={node.locations}
+                    id={(r) => r.name}
+                    empty=""
+                    columns={[
+                      { title: "Location", cell: (r) => r.name },
+                      { title: "Class", cell: (r) => r.storageClass || "Unknown" },
+                      { title: "Directory", cell: (r) => r.directory },
+                      {
+                        title: "Free on mount",
+                        cell: (r) => {
+                          const m = node.mounts.find((m) => m.directory === r.mount);
+                          if (!node.fresh || !m?.totalBytes) return "Unknown";
+                          if (m.readOnly) return "Read-only";
+                          return (
+                            <>
+                              {bytes(m.freeBytes)} on {m.directory}
+                              {m.daysLeft !== undefined && m.daysLeft <= 7n && <p>Consider a location on another disk.</p>}
+                            </>
+                          );
+                        },
+                      },
+                    ]}
+                  />
+                )}
                 <VolumeUsage node={node} />
               </Section>
             ))}

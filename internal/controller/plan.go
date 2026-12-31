@@ -134,6 +134,20 @@ func (c *Controller) planOn(ctx context.Context, tx *store.Tx, wanted manifest.S
 		return stackPlan{}, err
 	}
 	plan.volumes = keepVolumes(wanted, workloads)
+	if plan.rules.Storage != "" || plan.rules.Location != "" {
+		name, loc := storageLocation(node, plan.rules)
+		for _, v := range plan.volumes {
+			if !v.Managed || v.Preview {
+				continue
+			}
+			if path.Dir(path.Dir(v.Directory)) != loc.Directory {
+				plan.warnings = append(plan.warnings, "the volume "+v.Name+" stays in "+v.Directory+". Changing placement does not move data")
+			} else if plan.rules.Storage != "" && plan.rules.Storage != loc.Class {
+				plan.warnings = append(plan.warnings, "location "+name+" does not match the preferred storage class "+plan.rules.Storage)
+				break
+			}
+		}
+	}
 	plan.backup = keepDumps(wanted, saved, workloads)
 	plan.backupChanged = !reflect.DeepEqual(saved.Backup, plan.backup)
 	if saved.Backup != nil && plan.backup == nil {
@@ -208,6 +222,11 @@ func (c *Controller) planOn(ctx context.Context, tx *store.Tx, wanted manifest.S
 // placeVolumes gives a directory to each volume that has none. A saved volume keeps its directory. It copies what it changes,
 // because the same manifest can have a plan for each node.
 func placeVolumes(wanted *manifest.Stack, saved store.Stack, node store.Node, forPreview bool) error {
+	rules := wanted.Placement
+	if forPreview {
+		rules = model.Placement{}
+	}
+	name, loc := storageLocation(node, rules)
 	placed := map[string]model.Volume{}
 	wanted.Volumes, wanted.Workloads = slices.Clone(wanted.Volumes), slices.Clone(wanted.Workloads)
 	for index, volume := range wanted.Volumes {
@@ -220,11 +239,13 @@ func placeVolumes(wanted *manifest.Stack, saved store.Stack, node store.Node, fo
 			return invalid("the volume %s of %s is in %s. Name this place in the manifest, as `fk export` does", volume.Name, wanted.Name, saved.Volumes[before].Place())
 		case before >= 0:
 			volume = saved.Volumes[before]
-		case node.Information.VolumeDirectory == "":
+		case loc.Directory == "" && name != "default":
+			return invalid("the node %s has no available storage location %s", node.Name, name)
+		case loc.Directory == "":
 			return invalid("the node %s cannot create the volume %s, because its agent is too old or its disk has no UUID. Create a directory with `firekeeper-agent volume create`, and name it in the manifest", node.Name, volume.Name)
 		default:
-			volume.Directory = path.Join(node.Information.VolumeDirectory, wanted.Name, volume.Name)
-			volume.FilesystemUUID, volume.Preview = node.Information.VolumeFilesystem, forPreview
+			volume.Directory = path.Join(loc.Directory, wanted.Name, volume.Name)
+			volume.FilesystemUUID, volume.Preview = loc.Filesystem, forPreview
 		}
 		wanted.Volumes[index], placed[volume.Name] = volume, volume
 	}

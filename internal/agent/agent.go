@@ -177,6 +177,8 @@ type Options struct {
 	Filesystem func(directory string) (string, error)
 	// VolumeDirectory is where the agent creates volumes.
 	VolumeDirectory string
+	StorageClass    string
+	Locations       map[string]model.StorageLocation
 	// Listen returns the addresses for tunnels.
 	Listen func(context.Context) ([]string, error)
 	// Observed holds the runtimes with containers to discover.
@@ -229,7 +231,7 @@ func Run(ctx context.Context, options Options) error {
 	if err != nil {
 		return err
 	}
-	volumes := &volumes{store: database, root: options.VolumeDirectory, check: options.CheckVolume, filesystem: options.Filesystem, inRuntime: containers.HasVolume}
+	volumes := &volumes{store: database, root: options.VolumeDirectory, storageClass: options.StorageClass, locations: options.Locations, check: options.CheckVolume, filesystem: options.Filesystem, inRuntime: containers.HasVolume}
 	agent := &Agent{
 		volumes: volumes,
 		store:   database, containers: containers, key: key, log: options.Log, host: options.Host,
@@ -400,6 +402,7 @@ func (a *Agent) register(ctx context.Context) (*pb.Register, error) {
 	} else {
 		message.VolumeDirectory, message.VolumeFilesystem = a.volumes.root, filesystem
 	}
+	a.registerLocations(message)
 	for _, encoded := range intents {
 		message.Workloads = append(message.Workloads, &pb.KnownWorkload{WorkloadId: encoded.WorkloadID, Generation: encoded.Generation, Hash: encoded.Hash})
 	}

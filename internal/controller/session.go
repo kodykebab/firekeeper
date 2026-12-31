@@ -137,6 +137,15 @@ func (s agentService) accept(ctx context.Context, node store.Node, register *pb.
 		PublicAddresses: register.GetPublicAddresses(), NetworkCard: wire.ToNetworkCard(register.GetNetworkCard()),
 		VolumeDirectory: register.GetVolumeDirectory(), VolumeFilesystem: register.GetVolumeFilesystem(), CreatesVMs: register.GetCreatesVms(), SupportsOpenTests: register.GetSupportsOpenTests(), SupportsBeforeDeploy: register.GetSupportsBeforeDeploy(),
 	}
+	if len(register.Locations) > 17 {
+		return authority, connect.NewError(connect.CodeInvalidArgument, errors.New("too many storage locations"))
+	}
+	for _, loc := range register.Locations {
+		if information.Locations == nil {
+			information.Locations = map[string]model.StorageLocation{}
+		}
+		information.Locations[loc.Name] = model.StorageLocation{Directory: loc.Directory, Filesystem: loc.Filesystem, Class: loc.StorageClass, Mount: loc.Mount}
+	}
 	err = s.store.Write(ctx, actorController, func(tx *store.Tx) error { return tx.SaveNodeInformation(node.ID, information) })
 	old := node.Information
 	if old.AgentVersion == "" || old.KeepsImages != information.KeepsImages || old.RouterAddress != information.RouterAddress || !old.NetworkCard.Equal(information.NetworkCard) ||

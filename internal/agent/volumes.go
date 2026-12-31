@@ -13,10 +13,12 @@ import (
 
 // volumes creates the directories of managed volumes and checks all others.
 type volumes struct {
-	store      *store.Store
-	root       string
-	check      func(model.Volume) string
-	filesystem func(directory string) (uuid string, err error)
+	storageClass string
+	locations    map[string]model.StorageLocation
+	store        *store.Store
+	root         string
+	check        func(model.Volume) string
+	filesystem   func(directory string) (uuid string, err error)
 	// inRuntime reports whether the runtime has a volume with this name.
 	inRuntime func(ctx context.Context, name string) (bool, error)
 }
@@ -121,11 +123,21 @@ func (v *volumes) create(volume model.Volume) error {
 // checkPlace refuses a new directory outside the root of the agent.
 func (v *volumes) checkPlace(volume model.Volume) error {
 	stack := filepath.Dir(volume.Directory)
-	if filepath.Dir(stack) != filepath.Clean(v.root) {
+	root := filepath.Dir(stack)
+	allowed := v.root != "" && root == filepath.Clean(v.root)
+	if !volume.Preview {
+		for _, loc := range v.locations {
+			if root == loc.Directory && volume.FilesystemUUID == loc.Filesystem {
+				allowed = true
+				break
+			}
+		}
+	}
+	if !allowed {
 		return errors.New("the directory " + volume.Directory + " does not exist, and it is not in " + v.root)
 	}
 	// A disk that is not mounted leaves an empty directory with another filesystem.
-	if problem := v.check(model.Volume{Name: volume.Name, Directory: v.root, FilesystemUUID: volume.FilesystemUUID}); problem != "" {
+	if problem := v.check(model.Volume{Name: volume.Name, Directory: root, FilesystemUUID: volume.FilesystemUUID}); problem != "" {
 		return errors.New(problem)
 	}
 	return nil

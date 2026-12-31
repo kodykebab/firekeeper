@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/kodykebab/firekeeper/internal/controller/store"
+	"github.com/kodykebab/firekeeper/internal/model"
 )
 
 // samplesOf returns a week of a disk with 1000 GB.
@@ -32,7 +33,7 @@ func TestDiskProblem(t *testing.T) {
 		c := &Controller{}
 		c.usage.nodes, c.usage.readAt = map[string]nodeUsage{"n-1": {disks: test.disks}}, map[string]time.Time{"n-1": time.Now()}
 		node := store.Node{ID: "n-1", Name: "arch", Information: store.NodeInformation{VolumeDirectory: "/srv/firekeeper/volumes"}}
-		if got, err := c.diskProblem(t.Context(), node); err != nil || got != test.want {
+		if got, err := c.diskProblem(t.Context(), node, model.Placement{}); err != nil || got != test.want {
 			t.Errorf("%s: %q, %v, want %q", name, got, err, test.want)
 		}
 	}

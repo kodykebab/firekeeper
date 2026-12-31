@@ -6,8 +6,18 @@ import (
 	"regexp"
 )
 
+// StorageLocation is an agent-owned root for managed volumes.
+type StorageLocation struct {
+	Directory  string `yaml:"directory" json:"directory"`
+	Filesystem string `yaml:"filesystem" json:"filesystem"`
+	Class      string `yaml:"class,omitempty" json:"class,omitempty"`
+	Mount      string `yaml:"-" json:"mount,omitempty"`
+}
+
 // Placement describes the rules a stack keeps across changes of node.
 type Placement struct {
+	Storage    string            `yaml:"storage,omitempty" json:"storage,omitempty"`
+	Location   string            `yaml:"location,omitempty" json:"location,omitempty"`
 	Strategy   string            `yaml:"strategy,omitempty" json:"strategy,omitempty"`
 	Require    map[string]string `yaml:"require,omitempty" json:"require,omitempty"`
 	Prefer     map[string]string `yaml:"prefer,omitempty" json:"prefer,omitempty"`
@@ -19,6 +29,14 @@ var labelName = regexp.MustCompile("^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$")
 
 // Validate checks the placement rules before saving a stack.
 func (p Placement) Validate(stack string) error {
+	switch p.Storage {
+	case "", "fast", "general", "archival":
+	default:
+		return errors.New("placement.storage must be fast, general or archival")
+	}
+	if p.Location != "" && !labelName.MatchString(p.Location) {
+		return errors.New("placement.location needs 1 to 32 lowercase letters, digits or internal hyphens")
+	}
 	switch p.Strategy {
 	case "", "balanced", "consolidate", "spread", "performance":
 	default:

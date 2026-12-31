@@ -56,6 +56,7 @@ func (s Stack) Repository() *model.Repository {
 // secrets and the links of the stack, it needs no port of the node, it is not public, and nothing in it starts at set times.
 func (s Stack) Preview(name string, pullRequest int) Stack {
 	preview := Stack{Name: name, Node: s.Node, Placement: s.Placement}
+	preview.Placement.Location, preview.Placement.Storage = "", ""
 	for _, workload := range s.Workloads {
 		intent := workload.Intent
 		if intent.Task != nil {
