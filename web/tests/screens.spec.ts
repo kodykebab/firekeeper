@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { CatalogService } from "../src/gen/firekeeper/v1/catalog_pb"
 import { MetricsService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
 import { MoveState, StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { clusterIn, type Condition } from "./controller";
@@ -117,6 +118,29 @@ test("drain holds the node only after verified moves, failure="+failure,async({p
 })
 }
 
+test("catalog filters and previews without installing",async({page})=>{
+ await clusterIn("fresh").on(CatalogService.method.draft,r=>({manifest:"name: "+r.stack+"\\nnode: arch"})).attach(page)
+ await page.goto("/apps")
+ await page.getByLabel("Find an app").fill("notes")
+ await page.getByLabel("Category",{exact:true}).selectOption("Reading")
+ await page.getByLabel("Storage",{exact:true}).selectOption("managed")
+ await page.getByLabel("Memory limit (MiB)",{exact:true}).selectOption("128")
+ await expect(page.getByText(/No matches/)).toBeVisible()
+ await page.getByLabel("Memory limit (MiB)",{exact:true}).selectOption("256")
+ await expect(page.getByText("1 of 3 apps")).toBeVisible()
+ await page.getByText("Requirements for Memos").click()
+ await expect(page.getByText("memos-data")).toBeVisible()
+ await expectUsable(page)
+ await page.getByRole("button",{name:"Install Memos"}).click()
+ const dialog=page.getByRole("dialog")
+ await dialog.getByText("Preview manifest").click()
+ await expect(dialog.getByText(/name: memos/)).toBeVisible()
+ await dialog.getByLabel("Stack",{exact:true}).fill("elsewhere")
+ await expect(dialog.getByText(/name: memos/)).toHaveCount(0)
+ await dialog.getByText("Cancel").click()
+ await page.getByText("Clear filters").click()
+ await expect(page.getByText("3 of 3 apps")).toBeVisible()
+})
 const text404 = (texts: string[]) => texts.some((text) => text.endsWith("does not exist"));
 
 for (const failed of [false, true]) {

@@ -104,6 +104,12 @@ type App struct {
 	Catalog string `protobuf:"bytes,10,opt,name=catalog,proto3" json:"catalog,omitempty"`
 	// The access that the app asks for beyond other apps, such as an open port. The user must agree to each one.
 	Rights        []string `protobuf:"bytes,11,rep,name=rights,proto3" json:"rights,omitempty"`
+	Category      string   `protobuf:"bytes,12,opt,name=category,proto3" json:"category,omitempty"`
+	Companions    []string `protobuf:"bytes,13,rep,name=companions,proto3" json:"companions,omitempty"`
+	Architectures []string `protobuf:"bytes,14,rep,name=architectures,proto3" json:"architectures,omitempty"`
+	Volumes       []string `protobuf:"bytes,15,rep,name=volumes,proto3" json:"volumes,omitempty"`
+	CpuLimit      float64  `protobuf:"fixed64,16,opt,name=cpu_limit,json=cpuLimit,proto3" json:"cpu_limit,omitempty"`
+	Images        []string `protobuf:"bytes,17,rep,name=images,proto3" json:"images,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -211,6 +217,48 @@ func (x *App) GetCatalog() string {
 func (x *App) GetRights() []string {
 	if x != nil {
 		return x.Rights
+	}
+	return nil
+}
+
+func (x *App) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+func (x *App) GetCompanions() []string {
+	if x != nil {
+		return x.Companions
+	}
+	return nil
+}
+
+func (x *App) GetArchitectures() []string {
+	if x != nil {
+		return x.Architectures
+	}
+	return nil
+}
+
+func (x *App) GetVolumes() []string {
+	if x != nil {
+		return x.Volumes
+	}
+	return nil
+}
+
+func (x *App) GetCpuLimit() float64 {
+	if x != nil {
+		return x.CpuLimit
+	}
+	return 0
+}
+
+func (x *App) GetImages() []string {
+	if x != nil {
+		return x.Images
 	}
 	return nil
 }
@@ -1141,7 +1189,7 @@ var File_firekeeper_v1_catalog_proto protoreflect.FileDescriptor
 
 const file_firekeeper_v1_catalog_proto_rawDesc = "" +
 	"\n" +
-	"\x1bfirekeeper/v1/catalog.proto\x12\rfirekeeper.v1\x1a\x1afirekeeper/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xac\x02\n" +
+	"\x1bfirekeeper/v1/catalog.proto\x12\rfirekeeper.v1\x1a\x1afirekeeper/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xdd\x03\n" +
 	"\x03App\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -1155,7 +1203,15 @@ const file_firekeeper_v1_catalog_proto_rawDesc = "" +
 	"\fmemory_bytes\x18\t \x01(\x03R\vmemoryBytes\x12\x18\n" +
 	"\acatalog\x18\n" +
 	" \x01(\tR\acatalog\x12\x16\n" +
-	"\x06rights\x18\v \x03(\tR\x06rights\"\x1b\n" +
+	"\x06rights\x18\v \x03(\tR\x06rights\x12\x1a\n" +
+	"\bcategory\x18\f \x01(\tR\bcategory\x12\x1e\n" +
+	"\n" +
+	"companions\x18\r \x03(\tR\n" +
+	"companions\x12$\n" +
+	"\rarchitectures\x18\x0e \x03(\tR\rarchitectures\x12\x18\n" +
+	"\avolumes\x18\x0f \x03(\tR\avolumes\x12\x1b\n" +
+	"\tcpu_limit\x18\x10 \x01(\x01R\bcpuLimit\x12\x16\n" +
+	"\x06images\x18\x11 \x03(\tR\x06images\"\x1b\n" +
 	"\x19CatalogServiceListRequest\"D\n" +
 	"\x1aCatalogServiceListResponse\x12&\n" +
 	"\x04apps\x18\x01 \x03(\v2\x12.firekeeper.v1.AppR\x04apps\"\x91\x01\n" +

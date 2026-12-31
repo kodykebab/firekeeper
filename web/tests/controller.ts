@@ -252,8 +252,8 @@ export function clusterIn(condition: Condition): FakeController {
       apps: empty
         ? []
         : [
-            { name: "memos", title: "Memos", description: "Short notes, like a private timeline.", homepage: "https://usememos.com", version: "26.11.3", hasPage: true, memoryBytes: 256n << 20n },
-            { name: "postgres", title: "PostgreSQL", description: "A relational database.", homepage: "https://www.postgresql.org", version: "18.7", memoryBytes: 512n << 20n },
+            { name: "memos", category:"Reading",volumes:["memos-data"],companions:["linkding"],architectures:["amd64","arm64"], title: "Memos", description: "Short notes, like a private timeline.", homepage: "https://usememos.com", version: "26.11.3", hasPage: true, memoryBytes: 256n << 20n },
+            { name: "postgres",category:"Databases", title: "PostgreSQL", description: "A relational database.", homepage: "https://www.postgresql.org", version: "18.7", memoryBytes: 512n << 20n },
             { name: "friends/wiki", catalog: "friends", title: "Wiki", description: "Pages that everyone at home can edit.", homepage: "https://example.com", version: "1.2.0", hasPage: true, memoryBytes: 128n << 20n },
           ],
     }))

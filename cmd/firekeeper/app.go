@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -15,27 +16,90 @@ import (
 
 func appCommand() *cobra.Command {
 	command := &cobra.Command{Use: "app", Short: "Install and update apps and databases from the catalog"}
-	command.AddCommand(appListCommand(), appInstallCommand(), appUpdatesCommand(), appUpdateCommand(), appCatalogCommand())
+	command.AddCommand(appListCommand(), appShowCommand(), appInstallCommand(), appUpdatesCommand(), appUpdateCommand(), appCatalogCommand())
 	return command
 }
 
 func appListCommand() *cobra.Command {
-	return &cobra.Command{
+	var category, query string
+	var memory uint32
+	cmd := &cobra.Command{
 		Use: "list", Short: "List the apps of the catalog", Args: arguments(0, 0),
 		RunE: withClient(func(command *cobra.Command, c *client, _ []string) error {
 			response, err := read(command.Context(), c.catalog.List, &pb.CatalogServiceListRequest{})
 			if err != nil {
 				return err
 			}
+			response.Apps = slices.DeleteFunc(response.Apps, func(app *pb.App) bool {
+				text := strings.Join([]string{app.Name, app.Title, app.Description, app.Category}, " ")
+				return category != "" && !strings.EqualFold(category, app.Category) ||
+					memory > 0 && app.MemoryBytes > int64(memory)<<20 ||
+					!strings.Contains(strings.ToLower(text), strings.ToLower(query))
+			})
 			return show(command, response, func() {
-				rows := [][]string{{"APP", "VERSION", "MEMORY", "DESCRIPTION"}}
+				rows := [][]string{{"APP", "CATEGORY", "VERSION", "MEMORY", "DESCRIPTION"}}
 				for _, app := range response.GetApps() {
-					rows = append(rows, []string{app.GetName(), app.GetVersion(), fmt.Sprintf("%d MiB", app.GetMemoryBytes()>>20), app.GetDescription()})
+					rows = append(rows, []string{app.GetName(), app.Category, app.GetVersion(), fmt.Sprintf("%d MiB", app.GetMemoryBytes()>>20), app.GetDescription()})
 				}
 				table(rows...)
 			})
 		}),
 	}
+	cmd.Flags().StringVar(&category, "category", "", "choose one category")
+	cmd.Flags().StringVar(&query, "search", "", "find text in a name, description or category")
+	cmd.Flags().Uint32Var(&memory, "max-memory-mib", 0, "maximum combined memory limit in MiB")
+	return cmd
+}
+
+func appShowCommand() *cobra.Command {
+	return &cobra.Command{Use: "show APP", Short: "Review requirements and network access before installation", Args: arguments(1, 1),
+		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
+			response, err := read(command.Context(), c.catalog.List, &pb.CatalogServiceListRequest{})
+			if err != nil {
+				return err
+			}
+			for _, app := range response.Apps {
+				if app.Name != given[0] {
+					continue
+				}
+				return show(command, app, func() {
+					fmt.Println(app.Title, app.Version, app.Category)
+					fmt.Println(app.Description)
+					fmt.Println(app.Homepage)
+					if len(app.Architectures) > 0 {
+						fmt.Println("Linux on", strings.Join(app.Architectures, ", "), "with Docker or Podman")
+					} else {
+						fmt.Println("Check the image platforms and runtime with the publisher.")
+					}
+					fmt.Printf("Memory: %d MiB. ", app.MemoryBytes>>20)
+					if app.CpuLimit > 0 {
+						fmt.Println("CPU limit:", app.CpuLimit)
+					} else {
+						fmt.Println("Shared CPU.")
+					}
+					if len(app.Volumes) > 0 {
+						fmt.Println("Managed volumes:", strings.Join(app.Volumes, ", "), "(choose a target with --backup)")
+					} else {
+						fmt.Println("No managed volumes.")
+					}
+					fmt.Println("Network: same stack and internet.")
+					for _, right := range app.Rights {
+						fmt.Println("Additional access:", right)
+					}
+					for _, image := range app.Images {
+						fmt.Println("Pinned image:", image)
+					}
+					if len(app.Companions) > 0 {
+						fmt.Println("Related apps:", strings.Join(app.Companions, ", "))
+					}
+					if app.Notes != "" {
+						fmt.Println(app.Notes)
+					}
+					fmt.Println("Review updates with fk app updates.")
+				})
+			}
+			return fmt.Errorf("the catalog has no app %q", given[0])
+		})}
 }
 
 func appInstallCommand() *cobra.Command {

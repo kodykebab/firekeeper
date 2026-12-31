@@ -48,6 +48,30 @@ func (c *cluster) addNodeWithVolumes(name string) *fake.Containers {
 }
 
 // TestCatalogInstall installs a new app and adds a database to an existing stack.
+func TestCatalogBrowse(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	line := c.commandLine(pb.Role_ROLE_VIEWER)
+	run := func(args ...string) string {
+		t.Helper()
+		out, err := line.command(append([]string{"app"}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatal(err, string(out))
+		}
+		return string(out)
+	}
+	list := run("list", "--category", "media", "--max-memory-mib", "512", "--search", "music")
+	if !strings.Contains(list, "navidrome") || strings.Contains(list, "jellyfin") {
+		t.Fatal(list)
+	}
+	info := run("show", "navidrome")
+	for _, item := range []string{"arm64", "navidrome-music", "@sha256:", "jellyfin"} {
+		if !strings.Contains(info, item) {
+			t.Fatal(info)
+		}
+	}
+}
+
 func TestCatalogInstall(t *testing.T) {
 	t.Parallel()
 	c := newCluster(t)

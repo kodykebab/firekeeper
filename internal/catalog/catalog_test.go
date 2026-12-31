@@ -18,6 +18,31 @@ func TestEachAppIsSafeAndComplete(t *testing.T) {
 	}
 }
 
+func TestCollection(t *testing.T) {
+	apps, err := Apps()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(apps) != len(collection) {
+		t.Fatalf("%d listings for %d apps", len(collection), len(apps))
+	}
+	for _, app := range apps {
+		listing := app.Listing()
+		if listing.Category == "" {
+			t.Errorf("%s lacks a category", app.Name)
+		}
+		for _, name := range listing.Companions {
+			if name == app.Name || collection[name].Category == "" {
+				t.Errorf("%s has an invalid companion %s", app.Name, name)
+			}
+		}
+		app.Catalog = "external"
+		if app.Listing().Category != "" {
+			t.Fatal("classified a community app")
+		}
+	}
+}
+
 func TestAppThatNeedsItsAddress(t *testing.T) {
 	apps, _ := Apps()
 	vikunja := apps[slices.IndexFunc(apps, func(app App) bool { return app.Name == "vikunja" })]

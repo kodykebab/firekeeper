@@ -35,8 +35,25 @@ func (s catalogService) List(context.Context, *connect.Request[pb.CatalogService
 		if err != nil {
 			return nil, err
 		}
+		if app.Catalog == "" {
+			listing := app.Listing()
+			message.Category = listing.Category
+			message.Companions = listing.Companions
+			message.Architectures = []string{"amd64", "arm64"}
+		}
+		for _, volume := range stack.Volumes {
+			message.Volumes = append(message.Volumes, volume.Name)
+		}
+		limited := true
 		for _, workload := range stack.Workloads {
-			message.MemoryBytes += workload.Intent.Container.MemoryBytes
+			container := workload.Intent.Container
+			message.Images = append(message.Images, container.Image)
+			message.MemoryBytes += container.MemoryBytes
+			message.CpuLimit += container.CPUs
+			limited = limited && container.CPUs > 0
+		}
+		if !limited {
+			message.CpuLimit = 0
 		}
 		message.Rights = catalog.Rights(stack)
 		response.Apps = append(response.Apps, message)

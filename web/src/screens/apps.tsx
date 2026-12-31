@@ -1,4 +1,5 @@
 import { Button, Checkbox, CheckboxGroup, Modal, Select, SelectItem, TextInput } from "@carbon/react";
+import { Application, Book, DataBase, ChartLine, Development, Music, Tools, WorkflowAutomation, Task } from "@carbon/icons-react";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 
@@ -18,7 +19,12 @@ const load = async () => {
     ifAllowed(backups.listBackupTargets({}, deadline())),
     ifAllowed(catalog.listCatalogs({}, deadline())),
   ]);
-  return { apps: list.apps, updates: updateList.updates, catalogs: catalogList?.catalogs, places: { nodes: nodeList.nodes.map(({ name }) => name), targets: (targetList?.targets ?? []).map(({ name }) => name) } };
+  return {
+    apps: list.apps,
+    updates: updateList.updates,
+    catalogs: catalogList?.catalogs,
+    places: { nodes: nodeList.nodes.map(({ name }) => name), targets: (targetList?.targets ?? []).map(({ name }) => name) },
+  };
 };
 
 interface Places {
@@ -35,20 +41,7 @@ export function AppsScreen() {
         {({ apps, updates, catalogs, places }) => (
           <>
             {updates.length > 0 && <Updates updates={updates} refresh={live.refresh} />}
-            <Rows
-              label="Apps"
-              rows={apps}
-              id={(app) => app.name}
-              empty="The catalog is empty."
-              columns={[
-                { title: "Name", cell: (app) => <a href={app.homepage} target="_blank" rel="noreferrer">{app.title}</a> },
-                { title: "What it does", cell: (app) => app.description },
-                ...(catalogs?.length ? [{ title: "Catalog", cell: (app: App) => (app.catalog ? `${app.catalog}, not checked` : "Firekeeper") }] : []),
-                { title: "Version", cell: (app) => app.version },
-                { title: "Memory", cell: (app) => bytes(app.memoryBytes) },
-                { title: "Install", cell: (app) => <Install app={app} places={places} /> },
-              ]}
-            />
+            <Collection apps={apps} places={places} showCatalog={Boolean(catalogs?.length)} />
             {catalogs && <Catalogs catalogs={catalogs} refresh={live.refresh} />}
           </>
         )}
@@ -57,10 +50,151 @@ export function AppsScreen() {
   );
 }
 
+const icons: Record<string, typeof Application> = {
+  Media: Music,
+  Reading: Book,
+  Monitoring: ChartLine,
+  Automation: WorkflowAutomation,
+  Development,
+  Utilities: Tools,
+  Productivity: Task,
+  Databases: DataBase,
+};
+function Collection({ apps, places, showCatalog }: { apps: App[]; places: Places; showCatalog: boolean }) {
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
+  const [memory, setMemory] = useState("");
+  const [storage, setStorage] = useState("");
+  const groups = [...new Set(apps.map((a) => a.category).filter(Boolean))].sort();
+  const query = search.trim().toLowerCase();
+  const visible = apps.filter(
+    (app) =>
+      (!category || app.category === category) &&
+      (!memory || app.memoryBytes <= BigInt(memory) << 20n) &&
+      (!storage || app.volumes.length > 0 === (storage === "managed")) &&
+      [app.name, app.title, app.description, app.category].join(" ").toLowerCase().includes(query),
+  );
+  return (
+    <>
+      {apps.length > 0 && (
+        <>
+          <div className="filters">
+            <TextInput
+              id="find-app"
+              labelText="Find an app"
+              placeholder="Name or description"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <Select id="app-category" labelText="Category" value={category} onChange={(event) => setCategory(event.target.value)}>
+              <SelectItem value="" text="All categories" />
+              {groups.map((group) => (
+                <SelectItem key={group} value={group} text={group} />
+              ))}
+            </Select>
+            <Select id="app-memory" labelText="Memory limit (MiB)" value={memory} onChange={(event) => setMemory(event.target.value)}>
+              <SelectItem value="" text="Any memory" />
+              {[128, 256, 512, 1024].map((limit) => (
+                <SelectItem key={limit} value={String(limit)} text={"Up to " + limit} />
+              ))}
+            </Select>
+            <Select id="app-volumes" labelText="Storage" value={storage} onChange={(event) => setStorage(event.target.value)}>
+              <SelectItem value="" text="Any storage" />
+              <SelectItem value="managed" text="Managed volumes" />
+              <SelectItem value="none" text="No volumes" />
+            </Select>
+          </div>
+          <div className="actions actions--start">
+            <p role="status">
+              {visible.length} of {apps.length} apps
+            </p>
+            {(search || category || memory || storage) && (
+              <Button
+                size="md"
+                kind="ghost"
+                onClick={() => {
+                  setSearch("");
+                  setCategory("");
+                  setMemory("");
+                  setStorage("");
+                }}
+              >
+                Clear filters
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+      <Rows
+        label="Apps"
+        rows={visible}
+        id={(app) => app.name}
+        empty={apps.length ? "No matches. Try another category or raise the memory limit." : "The catalog is empty."}
+        columns={[
+          {
+            title: "Name",
+            cell: (app) => {
+              const Icon = icons[app.category] ?? Application;
+              return (
+                <>
+                  <Icon aria-hidden="true" size={20} />{" "}
+                  <a href={app.homepage} target="_blank" rel="noreferrer">
+                    {app.title}
+                  </a>
+                  {app.category && <div>{app.category}</div>}
+                </>
+              );
+            },
+          },
+          {
+            title: "What it does",
+            cell: (app) => (
+              <>
+                {app.description}
+                <details>
+                  <summary>Requirements for {app.title}</summary>
+                  <Requirements app={app} />
+                </details>
+              </>
+            ),
+          },
+          ...(showCatalog ? [{ title: "Catalog", cell: (app: App) => (app.catalog ? `${app.catalog}, not checked` : "Firekeeper") }] : []),
+          { title: "Version", cell: (app) => app.version },
+          { title: "Memory", cell: (app) => bytes(app.memoryBytes) },
+          { title: "Install", cell: (app) => <Install app={app} places={places} /> },
+        ]}
+      />
+    </>
+  );
+}
+function Requirements({ app }: { app: App }) {
+  return (
+    <>
+      <Facts
+        narrow
+        facts={[
+          ["Runtime", app.architectures.length ? "Linux " + app.architectures.join(" or ") + ", Docker or Podman" : "Check platforms with the publisher."],
+          ["CPU", app.cpuLimit ? app.cpuLimit + " CPUs" : "Shared"],
+          ["Volumes", app.volumes.join(", ") || "None"],
+          ["Backup", app.volumes.length ? "Select a target for nightly backups. Plan space for your data." : "No managed data"],
+          ["Access", ["Internet and the same stack", ...app.rights].join(". ")],
+          ["Updates", "Pinned images. Review changes before applying."],
+          ["Related apps", app.companions.join(", ")],
+        ]}
+      />
+      {app.notes && <p>{app.notes}</p>}
+    </>
+  );
+}
+
 function Updates({ updates, refresh }: { updates: AppUpdate[]; refresh: () => void }) {
   return (
     <Section title="Updates">
-      {updates.filter(({ error }) => error).map((update) => <Notice key={update.stack} kind="error" title={`The update of ${update.title} in ${update.stack} failed`} text={update.error} />)}
+      {updates
+        .filter(({ error }) => error)
+        .map((update) => (
+          <Notice key={update.stack} kind="error" title={`The update of ${update.title} in ${update.stack} failed`} text={update.error} />
+        ))}
       <Rows
         label="Updates"
         rows={updates}
@@ -94,7 +228,13 @@ function Rights({ rights, agreed, setAgreed }: { rights: string[]; agreed: strin
   return (
     <CheckboxGroup legendText="This app asks for more access than others. Agree to each line, or do not continue.">
       {rights.map((right) => (
-        <Checkbox key={right} id={right} labelText={right} checked={agreed.includes(right)} onChange={(_, { checked }) => setAgreed(checked ? [...agreed, right] : agreed.filter((other) => other !== right))} />
+        <Checkbox
+          key={right}
+          id={right}
+          labelText={right}
+          checked={agreed.includes(right)}
+          onChange={(_, { checked }) => setAgreed(checked ? [...agreed, right] : agreed.filter((other) => other !== right))}
+        />
       ))}
     </CheckboxGroup>
   );
@@ -105,9 +245,23 @@ const agreesTo = (rights: string[], agreed: string[]) => rights.every((right) =>
 function Update({ update, refresh }: { update: AppUpdate; refresh: () => void }) {
   const [agreed, setAgreed] = useState<string[]>([]);
   if (update.state !== UpdateState.AVAILABLE && update.state !== UpdateState.FAILED) return null;
-  const start = () => change((id) => catalog.startUpdate({ change: id, stack: update.stack, app: update.app, to: update.to, withoutBackup: update.withoutBackup, agreedRights: agreed }, deadline()));
+  const start = () =>
+    change((id) =>
+      catalog.startUpdate(
+        { change: id, stack: update.stack, app: update.app, to: update.to, withoutBackup: update.withoutBackup, agreedRights: agreed },
+        deadline(),
+      ),
+    );
   return (
-    <Confirm label="Update" title={`Update ${update.title} in ${update.stack}`} confirm="Update" danger={update.withoutBackup} ready={agreesTo(update.newRights, agreed)} action={start} done={refresh}>
+    <Confirm
+      label="Update"
+      title={`Update ${update.title} in ${update.stack}`}
+      confirm="Update"
+      danger={update.withoutBackup}
+      ready={agreesTo(update.newRights, agreed)}
+      action={start}
+      done={refresh}
+    >
       {update.withoutBackup ? (
         <p>This stack has no backups. If the new version fails, the old version comes back, but changes to its data stay.</p>
       ) : (
@@ -115,7 +269,11 @@ function Update({ update, refresh }: { update: AppUpdate; refresh: () => void })
       )}
       {update.major && (
         <p>
-          {update.to} is a new major version, so the app can work differently. <a href={update.homepage} target="_blank" rel="noreferrer">Read what changed</a> first.
+          {update.to} is a new major version, so the app can work differently.{" "}
+          <a href={update.homepage} target="_blank" rel="noreferrer">
+            Read what changed
+          </a>{" "}
+          first.
         </p>
       )}
       <Rights rights={update.newRights} agreed={agreed} setAgreed={setAgreed} />
@@ -141,12 +299,14 @@ function Install({ app, places }: { app: App; places: Places }) {
   const [host, setHost] = useState("");
   const [target, setTarget] = useState("");
   const [installed, setInstalled] = useState<Installed>();
+  const [preview, setPreview] = useState<CatalogServiceDraftResponse>();
   const [accepted, setAccepted] = useState("");
   const [agreed, setAgreed] = useState<string[]>([]);
   const { run, running, status } = useAction(() => {});
   const close = () => {
     setOpen(false);
     setInstalled(undefined);
+    setPreview(undefined);
     setAccepted("");
     setAgreed([]);
     button.current?.focus();
@@ -154,6 +314,10 @@ function Install({ app, places }: { app: App; places: Places }) {
   const install = () =>
     run("Install", async () => {
       const draft = await catalog.draft({ app: app.name, stack, node, host, backupTarget: target }, deadline());
+      if (preview && draft.manifest !== preview.manifest) {
+        setPreview(draft);
+        throw new Error("The manifest changed. Review the updated preview and try again.");
+      }
       if (!agreesTo(draft.rights, agreed)) throw new Error("The app asks for other access than before. Load the page again.");
       const readable = draft.existingSecrets.join(", ");
       if (readable && readable !== accepted) return setAccepted(readable);
@@ -181,20 +345,77 @@ function Install({ app, places }: { app: App; places: Places }) {
               <Result installed={installed} />
             ) : (
               <>
-                {app.catalog && <p>Nobody checked this app of the catalog {app.catalog}. Install it only if you trust the author. It can reach the internet{app.rights.length === 0 && ", but not your local network"}.</p>}
-                {accepted && <Notice kind="warning" title="The app can read secrets that exist already" text={`${accepted}. Install again to agree, or choose another name for the stack.`} />}
-                <TextInput id={`${field}stack`} labelText="Stack" helperText="A new name, or a stack that gets this app too." value={stack} onChange={(event) => setStack(event.target.value)} data-modal-primary-focus />
-                <Select id={`${field}node`} labelText="Node" value={node} onChange={(event) => setNode(event.target.value)}>
-                  <SelectItem value="" text="Firekeeper chooses" />
-                  {places.nodes.map((name) => <SelectItem key={name} value={name} text={name} />)}
-                </Select>
-                {app.hasPage && (
-                  <TextInput id={`${field}host`} labelText={app.needsHost ? "Address" : "Address (optional)"} placeholder={`${shortName}.local`} helperText="The name for the browser. The router must run on one node." value={host} onChange={(event) => setHost(event.target.value)} />
+                {app.catalog && (
+                  <p>
+                    Nobody checked this app of the catalog {app.catalog}. Install it only if you trust the author. It can reach the internet
+                    {app.rights.length === 0 && ", but not your local network"}.
+                  </p>
                 )}
-                <Select id={`${field}target`} labelText="Backup every night" value={target} onChange={(event) => setTarget(event.target.value)}>
-                  <SelectItem value="" text={places.targets.length > 0 ? "As the stack has it now" : "No backup target yet"} />
-                  {places.targets.map((name) => <SelectItem key={name} value={name} text={`To ${name}`} />)}
-                </Select>
+                {accepted && (
+                  <Notice
+                    kind="warning"
+                    title="The app can read secrets that exist already"
+                    text={`${accepted}. Install again to agree, or choose another name for the stack.`}
+                  />
+                )}
+                <fieldset
+                  disabled={running}
+                  className="stack"
+                  onChange={() => {
+                    setPreview(undefined);
+                    setAccepted("");
+                  }}
+                >
+                  <TextInput
+                    id={`${field}stack`}
+                    labelText="Stack"
+                    helperText="A new name, or a stack that gets this app too."
+                    value={stack}
+                    onChange={(event) => setStack(event.target.value)}
+                    data-modal-primary-focus
+                  />
+                  <Select id={`${field}node`} labelText="Node" value={node} onChange={(event) => setNode(event.target.value)}>
+                    <SelectItem value="" text="Firekeeper chooses" />
+                    {places.nodes.map((name) => (
+                      <SelectItem key={name} value={name} text={name} />
+                    ))}
+                  </Select>
+                  {app.hasPage && (
+                    <TextInput
+                      id={`${field}host`}
+                      labelText={app.needsHost ? "Address" : "Address (optional)"}
+                      placeholder={`${shortName}.local`}
+                      helperText="The name for the browser. The router must run on one node."
+                      value={host}
+                      onChange={(event) => setHost(event.target.value)}
+                    />
+                  )}
+                  <Select id={`${field}target`} labelText="Backup every night" value={target} onChange={(event) => setTarget(event.target.value)}>
+                    <SelectItem value="" text={places.targets.length > 0 ? "As the stack has it now" : "No backup target yet"} />
+                    {places.targets.map((name) => (
+                      <SelectItem key={name} value={name} text={`To ${name}`} />
+                    ))}
+                  </Select>
+                </fieldset>
+                <Button
+                  size="md"
+                  kind="tertiary"
+                  disabled={running || !stack || (app.needsHost && !host)}
+                  onClick={() =>
+                    run("Preview", async () => {
+                      setPreview(await catalog.draft({ app: app.name, stack, node, host, backupTarget: target }, deadline()));
+                    })
+                  }
+                >
+                  Preview manifest
+                </Button>
+                {preview && (
+                  <>
+                    <p>Memory limit: {bytes(app.memoryBytes)}</p>
+                    <Requirements app={app} />
+                    <pre>{preview.manifest}</pre>
+                  </>
+                )}
                 <Rights rights={app.rights} agreed={agreed} setAgreed={setAgreed} />
               </>
             )}
@@ -210,7 +431,9 @@ function Result({ installed }: { installed: Installed }) {
   return (
     <>
       {installed.notes && <p>{installed.notes}</p>}
-      {installed.warnings.map((warning) => <Notice key={warning} kind="warning" title="Warning" text={warning} />)}
+      {installed.warnings.map((warning) => (
+        <Notice key={warning} kind="warning" title="Warning" text={warning} />
+      ))}
       {installed.passwords.length > 0 && (
         <>
           <p>Keep these passwords now. Firekeeper does not show them again.</p>
@@ -228,7 +451,9 @@ async function apply(draft: CatalogServiceDraftResponse): Promise<Pick<Installed
   for (const [name, value] of passwords) await change((id) => secrets.set({ change: id, name, value: new TextEncoder().encode(value) }, deadline()));
   try {
     const plan = (await stacks.plan({ manifest: draft.manifest }, deadline())).stacks[0];
-    await change((id) => stacks.apply({ change: id, manifest: draft.manifest, revisions: { [plan.stack]: plan.revision }, nodes: { [plan.stack]: plan.node } }, deadline()));
+    await change((id) =>
+      stacks.apply({ change: id, manifest: draft.manifest, revisions: { [plan.stack]: plan.revision }, nodes: { [plan.stack]: plan.node } }, deadline()),
+    );
     return { node: plan.node, warnings: plan.warnings, passwords };
   } catch (failure) {
     // The controller keeps a secret that a stack uses, such as after a lost reply.
