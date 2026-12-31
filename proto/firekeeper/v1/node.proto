@@ -38,6 +38,7 @@ service DiscoveryService {
 }
 
 service MetricsService {
+  rpc ListResources(ListResourcesRequest) returns (ListResourcesResponse);
   rpc Query(QueryRequest) returns (QueryResponse);
   // Says how the workloads with `idle` slept.
   rpc ListIdle(ListIdleRequest) returns (ListIdleResponse);
@@ -402,6 +403,29 @@ message SetMemorySuggestionsRequest {
 }
 
 message SetMemorySuggestionsResponse {}
+
+message ListResourcesRequest {
+  // Optionally compare destinations for an existing stack.
+  string stack = 1;
+}
+
+message NodeResources {
+  string node = 1;
+  bool online = 2;
+  int64 capacity_bytes = 3;
+  int64 reserve_bytes = 4;
+  int64 containers_bytes = 5;
+  int64 vms_bytes = 6;
+  int64 observed_bytes = 7;
+  optional int64 available_bytes = 8;
+  optional int64 used_bytes = 9;
+  optional double cpu_percent = 10;
+  string placement = 11;
+}
+
+message ListResourcesResponse {
+  repeated NodeResources nodes = 1;
+}
 
 message ListInsightsRequest {}
 

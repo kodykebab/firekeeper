@@ -380,7 +380,8 @@ type StackPlan struct {
 	// The manifest changes the number of previews. This needs no job.
 	ChangesPreviews bool `protobuf:"varint,9,opt,name=changes_previews,json=changesPreviews,proto3" json:"changes_previews,omitempty"`
 	// The manifest changes replace_on_unreachable. This needs no job.
-	ChangesReplacement bool `protobuf:"varint,10,opt,name=changes_replacement,json=changesReplacement,proto3" json:"changes_replacement,omitempty"`
+	ChangesReplacement bool     `protobuf:"varint,10,opt,name=changes_replacement,json=changesReplacement,proto3" json:"changes_replacement,omitempty"`
+	Alternatives       []string `protobuf:"bytes,11,rep,name=alternatives,proto3" json:"alternatives,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -483,6 +484,13 @@ func (x *StackPlan) GetChangesReplacement() bool {
 		return x.ChangesReplacement
 	}
 	return false
+}
+
+func (x *StackPlan) GetAlternatives() []string {
+	if x != nil {
+		return x.Alternatives
+	}
+	return nil
 }
 
 // NewDatabase puts a database of the catalog into the stack of a workload, and its address with the password into a secret
@@ -2482,7 +2490,7 @@ const file_firekeeper_v1_stack_proto_rawDesc = "" +
 	"\x06fields\x18\x05 \x03(\tR\x06fields\x12'\n" +
 	"\x0fadded_variables\x18\x06 \x03(\tR\x0eaddedVariables\x12+\n" +
 	"\x11changed_variables\x18\a \x03(\tR\x10changedVariables\x12+\n" +
-	"\x11removed_variables\x18\b \x03(\tR\x10removedVariables\"\xf1\x02\n" +
+	"\x11removed_variables\x18\b \x03(\tR\x10removedVariables\"\x95\x03\n" +
 	"\tStackPlan\x12\x14\n" +
 	"\x05stack\x18\x01 \x01(\tR\x05stack\x12\x12\n" +
 	"\x04node\x18\x02 \x01(\tR\x04node\x12\x1a\n" +
@@ -2494,7 +2502,8 @@ const file_firekeeper_v1_stack_proto_rawDesc = "" +
 	"\rchanges_links\x18\b \x01(\bR\fchangesLinks\x12)\n" +
 	"\x10changes_previews\x18\t \x01(\bR\x0fchangesPreviews\x12/\n" +
 	"\x13changes_replacement\x18\n" +
-	" \x01(\bR\x12changesReplacement\"\x99\x01\n" +
+	" \x01(\bR\x12changesReplacement\x12\"\n" +
+	"\falternatives\x18\v \x03(\tR\falternatives\"\x99\x01\n" +
 	"\vNewDatabase\x12\x14\n" +
 	"\x05stack\x18\x01 \x01(\tR\x05stack\x12\x1a\n" +
 	"\bworkload\x18\x02 \x01(\tR\bworkload\x123\n" +

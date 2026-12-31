@@ -75,6 +75,9 @@ const (
 	// DiscoveryServiceDraftTakeoverProcedure is the fully-qualified name of the DiscoveryService's
 	// DraftTakeover RPC.
 	DiscoveryServiceDraftTakeoverProcedure = "/firekeeper.v1.DiscoveryService/DraftTakeover"
+	// MetricsServiceListResourcesProcedure is the fully-qualified name of the MetricsService's
+	// ListResources RPC.
+	MetricsServiceListResourcesProcedure = "/firekeeper.v1.MetricsService/ListResources"
 	// MetricsServiceQueryProcedure is the fully-qualified name of the MetricsService's Query RPC.
 	MetricsServiceQueryProcedure = "/firekeeper.v1.MetricsService/Query"
 	// MetricsServiceListIdleProcedure is the fully-qualified name of the MetricsService's ListIdle RPC.
@@ -610,6 +613,7 @@ func (UnimplementedDiscoveryServiceHandler) DraftTakeover(context.Context, *conn
 
 // MetricsServiceClient is a client for the firekeeper.v1.MetricsService service.
 type MetricsServiceClient interface {
+	ListResources(context.Context, *connect.Request[v1.ListResourcesRequest]) (*connect.Response[v1.ListResourcesResponse], error)
 	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
 	// Says how the workloads with `idle` slept.
 	ListIdle(context.Context, *connect.Request[v1.ListIdleRequest]) (*connect.Response[v1.ListIdleResponse], error)
@@ -631,6 +635,12 @@ func NewMetricsServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 	baseURL = strings.TrimRight(baseURL, "/")
 	metricsServiceMethods := v1.File_firekeeper_v1_node_proto.Services().ByName("MetricsService").Methods()
 	return &metricsServiceClient{
+		listResources: connect.NewClient[v1.ListResourcesRequest, v1.ListResourcesResponse](
+			httpClient,
+			baseURL+MetricsServiceListResourcesProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ListResources")),
+			connect.WithClientOptions(opts...),
+		),
 		query: connect.NewClient[v1.QueryRequest, v1.QueryResponse](
 			httpClient,
 			baseURL+MetricsServiceQueryProcedure,
@@ -666,11 +676,17 @@ func NewMetricsServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // metricsServiceClient implements MetricsServiceClient.
 type metricsServiceClient struct {
+	listResources        *connect.Client[v1.ListResourcesRequest, v1.ListResourcesResponse]
 	query                *connect.Client[v1.QueryRequest, v1.QueryResponse]
 	listIdle             *connect.Client[v1.ListIdleRequest, v1.ListIdleResponse]
 	listInsights         *connect.Client[v1.ListInsightsRequest, v1.ListInsightsResponse]
 	getMemorySuggestions *connect.Client[v1.GetMemorySuggestionsRequest, v1.GetMemorySuggestionsResponse]
 	setMemorySuggestions *connect.Client[v1.SetMemorySuggestionsRequest, v1.SetMemorySuggestionsResponse]
+}
+
+// ListResources calls firekeeper.v1.MetricsService.ListResources.
+func (c *metricsServiceClient) ListResources(ctx context.Context, req *connect.Request[v1.ListResourcesRequest]) (*connect.Response[v1.ListResourcesResponse], error) {
+	return c.listResources.CallUnary(ctx, req)
 }
 
 // Query calls firekeeper.v1.MetricsService.Query.
@@ -700,6 +716,7 @@ func (c *metricsServiceClient) SetMemorySuggestions(ctx context.Context, req *co
 
 // MetricsServiceHandler is an implementation of the firekeeper.v1.MetricsService service.
 type MetricsServiceHandler interface {
+	ListResources(context.Context, *connect.Request[v1.ListResourcesRequest]) (*connect.Response[v1.ListResourcesResponse], error)
 	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
 	// Says how the workloads with `idle` slept.
 	ListIdle(context.Context, *connect.Request[v1.ListIdleRequest]) (*connect.Response[v1.ListIdleResponse], error)
@@ -717,6 +734,12 @@ type MetricsServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	metricsServiceMethods := v1.File_firekeeper_v1_node_proto.Services().ByName("MetricsService").Methods()
+	metricsServiceListResourcesHandler := connect.NewUnaryHandler(
+		MetricsServiceListResourcesProcedure,
+		svc.ListResources,
+		connect.WithSchema(metricsServiceMethods.ByName("ListResources")),
+		connect.WithHandlerOptions(opts...),
+	)
 	metricsServiceQueryHandler := connect.NewUnaryHandler(
 		MetricsServiceQueryProcedure,
 		svc.Query,
@@ -749,6 +772,8 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 	)
 	return "/firekeeper.v1.MetricsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case MetricsServiceListResourcesProcedure:
+			metricsServiceListResourcesHandler.ServeHTTP(w, r)
 		case MetricsServiceQueryProcedure:
 			metricsServiceQueryHandler.ServeHTTP(w, r)
 		case MetricsServiceListIdleProcedure:
@@ -767,6 +792,10 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 
 // UnimplementedMetricsServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedMetricsServiceHandler struct{}
+
+func (UnimplementedMetricsServiceHandler) ListResources(context.Context, *connect.Request[v1.ListResourcesRequest]) (*connect.Response[v1.ListResourcesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.MetricsService.ListResources is not implemented"))
+}
 
 func (UnimplementedMetricsServiceHandler) Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.MetricsService.Query is not implemented"))

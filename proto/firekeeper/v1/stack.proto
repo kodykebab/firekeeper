@@ -68,6 +68,7 @@ message StackPlan {
   bool changes_previews = 9;
   // The manifest changes replace_on_unreachable. This needs no job.
   bool changes_replacement = 10;
+  repeated string alternatives = 11;
 }
 
 enum Database {

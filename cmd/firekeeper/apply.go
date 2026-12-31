@@ -58,6 +58,9 @@ func printPlan(plan *pb.PlanResponse) (changes bool) {
 		if stack.GetPlacement() != "" {
 			fmt.Printf("  Firekeeper chose %s: %s\n", stack.GetNode(), stack.GetPlacement())
 		}
+		for _, other := range stack.GetAlternatives() {
+			fmt.Println("  ", other)
+		}
 		for _, workload := range stack.GetWorkloads() {
 			line := "  " + paint(changeTones[workload.GetChange()], fmt.Sprintf("%-8s", word(workload.GetChange(), "PLANNED_CHANGE_"))) + " " + workload.GetName()
 			switch workload.GetChange() {

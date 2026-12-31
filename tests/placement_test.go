@@ -96,6 +96,44 @@ func TestPlacement(t *testing.T) {
 	})
 }
 
+func TestResourceAccounting(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	c.addNode("base")
+	c.addNode("spare")
+	for _, name := range []string{"base", "spare"} {
+		c.waitForNode(name, pb.Connectivity_CONNECTIVITY_ONLINE)
+	}
+	text := anywhere("notes", "1Gi", "")
+	p, err := c.plan(c.admin, text)
+	if err != nil || len(p.GetAlternatives()) != 1 || !strings.Contains(p.GetAlternatives()[0], "spare") {
+		t.Fatalf("%v: %v", p, err)
+	}
+	if _, err = c.apply(c.admin, text); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		r, err := c.admin.metrics().ListResources(t.Context(), connect.NewRequest(&pb.ListResourcesRequest{Stack: "notes"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(r.Msg.GetNodes()) != 2 {
+			t.Fatal(r.Msg)
+		}
+		for _, n := range r.Msg.GetNodes() {
+			if n.GetReserveBytes() != 1<<30 || !n.GetOnline() {
+				t.Error(n)
+			}
+			if n.GetNode() == "base" && (n.GetAvailableBytes() != 6<<30 || !strings.Contains(n.GetPlacement(), "Current host")) {
+				t.Error(n)
+			}
+			if n.GetNode() == "spare" && (n.GetAvailableBytes() != 7<<30 || !strings.Contains(n.GetPlacement(), "Can move")) {
+				t.Error(n)
+			}
+		}
+	}
+}
+
 // TestPlacementAndSleep keeps stacks that run all the time away from a host that sleeps.
 func TestPlacementAndSleep(t *testing.T) {
 	t.Parallel()

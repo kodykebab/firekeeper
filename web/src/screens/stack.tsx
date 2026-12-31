@@ -32,6 +32,7 @@ export function StackScreen() {
           <>
             <MoveNotice move={stack.move} />
             <ConversionNotice conversion={stack.conversion} />
+            <Link to={`/resources?stack=${name}`}>Compare move destinations</Link>
             <OldCopies workloads={stack.workloads} />
             <WorkloadList list={stack.workloads} receivedAt={live.receivedAt} refresh={live.refresh} />
             <Section title="Volumes" action={<Link to={backupsPath(name)}>Backups</Link>}>

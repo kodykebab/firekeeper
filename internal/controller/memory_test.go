@@ -56,7 +56,7 @@ func TestObservedMemory(t *testing.T) {
 				return err
 			}
 		}
-		if got, err := c.observedMemory(t.Context(), tx, node.ID, nil); err != nil || got != 1300 {
+		if got, missing, err := c.observedMemory(t.Context(), tx, node.ID, nil); err != nil || got != 1300 || !missing {
 			t.Errorf("observed memory: %d, %v", got, err)
 		}
 		return nil

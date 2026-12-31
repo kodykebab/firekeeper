@@ -80,7 +80,7 @@ func newRoot() *cobra.Command {
 		title    string
 		commands []*cobra.Command
 	}{
-		{"Look:", []*cobra.Command{statusCommand(), listCommand(), showCommand(), logsCommand(), eventsCommand(), jobCommand(), topCommand(), insightsCommand(), idleCommand()}},
+		{"Look:", []*cobra.Command{statusCommand(), listCommand(), showCommand(), logsCommand(), eventsCommand(), jobCommand(), topCommand(), resourcesCommand(), placementCommand(), insightsCommand(), idleCommand()}},
 		{"Run apps:", []*cobra.Command{deployCommand(), deploysCommand(), rollbackCommand(), appCommand(), databaseCommand(), envCommand(), previewsCommand()}},
 		{"Change stacks:", []*cobra.Command{applyCommand(), diffCommand(), exportCommand(), removeCommand(), moveCommand()}},
 		{"Control workloads:", []*cobra.Command{startCommand(), stopCommand(), restartCommand(), runCommand(), retryCommand(), resolveCommand(), keepAwakeCommand()}},
