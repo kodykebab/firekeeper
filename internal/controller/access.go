@@ -159,6 +159,7 @@ var rules = map[string]rule{
 	pbconnect.MetricsServiceStartRebalanceStepProcedure:   {role: store.RoleAdmin},
 	pbconnect.MetricsServicePlanRebalanceProcedure:        {role: store.RoleAdmin},
 	pbconnect.MetricsServiceSetPlacementProcedure:         {role: store.RoleAdmin},
+	pbconnect.MetricsServiceListTopologyProcedure:         {role: store.RoleViewer, scoped: true},
 	pbconnect.MetricsServiceListStorageProcedure:          {role: store.RoleViewer, scoped: true},
 	pbconnect.MetricsServiceListResourcesProcedure:        {role: store.RoleViewer, scoped: true},
 	pbconnect.MetricsServiceListInsightsProcedure:         {role: store.RoleViewer, scoped: true},

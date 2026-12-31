@@ -1,6 +1,6 @@
 # Firekeeper
 
-Run apps and virtual machines on your own Linux hosts. Start with the catalog, import Compose or deploy from GitHub. Firekeeper helps you choose a server, move apps with their data and wake idle containers on demand.
+Run apps and virtual machines on your own Linux hosts. Start with the catalog, import Compose or deploy from GitHub. [Explore your cluster](docs/guide/topology.md), [compare resources](docs/guide/resources.md), move apps with their data and wake idle containers on demand.
 
 [Explore all features](docs/guide/features.md) · [Watch the one-minute launch video](https://kodykebab.xyz/firekeeper/media/firekeeper-launch.mp4) · [Take the two-minute tour](https://kodykebab.xyz/firekeeper/media/firekeeper-tour.mp4)
 
