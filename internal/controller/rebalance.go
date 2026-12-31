@@ -313,21 +313,39 @@ func (c *Controller) rebalanceCopy(ctx context.Context, tx *store.Tx, stack stor
 		if err != nil {
 			return 0, err
 		}
-		disks := forecastDisks(usage.disks)
 		_, loc := storageLocation(to.Node, stack.Placement)
-		directory := loc.Mount
-		if directory == "" {
-			directory = diskOf(loc.Directory, disks)
+		var mounts []*pb.MountedFilesystem
+		if found, fresh := c.inventoryOf(to.ID); fresh {
+			mounts = found.mounts
 		}
-		for _, disk := range disks {
-			samples := usage.disks[disk.directory]
-			if disk.directory == directory && time.Since(samples[len(samples)-1].at) < 3*usageAge && disk.free-float64(to.copied)-float64(size) >= max(leastFreeBytes, leastFreeShare*disk.total) {
-				return size, nil
-			}
+		if usage.canCopy(loc, mounts, to.copied, size, time.Now()) {
+			return size, nil
 		}
 		return 0, invalid("insufficient or unknown disk space for the estimated copy")
 	}
 	return 0, invalid("needs a successful backup with a known size")
+}
+
+func (u nodeUsage) canCopy(location model.StorageLocation, mounts []*pb.MountedFilesystem, reserved, size int64, now time.Time) bool {
+	fits := func(free, total float64) bool {
+		return total > 0 && free-float64(reserved)-float64(size) >= max(leastFreeBytes, leastFreeShare*total)
+	}
+	// A new agent can report the destination before its first hourly average.
+	for _, mount := range mounts {
+		if location.Mount != "" && mount.Directory == location.Mount {
+			return !mount.ReadOnly && fits(float64(mount.FreeBytes), float64(mount.TotalBytes))
+		}
+	}
+	directory := location.Mount
+	if directory == "" {
+		directory = diskOf(location.Directory, forecastDisks(u.disks))
+	}
+	samples := u.disks[directory]
+	if len(samples) == 0 {
+		return false
+	}
+	last := samples[len(samples)-1]
+	return now.Sub(last.at) < 3*usageAge && fits(last.free, last.total)
 }
 
 func completedMove(tx *store.Tx, previous *pb.RebalanceStep) (store.Move, error) {

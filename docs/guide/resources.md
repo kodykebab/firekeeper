@@ -59,7 +59,7 @@ As a cluster admin, run `fk rebalance` or open **Resources → Rebalance → Pre
 
 Each step shows the interruption, available memory before and after, port changes and estimated data transfer. The controller tries smaller stacks first and accounts for prior moves. It leaves at least 25% memory available at the destination. It skips busy stacks, conflicting stack strategies, incomplete memory data and destinations configured to sleep. The plan flags links that disconnect while a stack moves. It skips a stack with a missing, stopped or offline link target. Normal move checks still apply.
 
-Volume estimates use the latest successful backup. Planning requires a known size, a healthy backup status, an online backup host for directory targets, a disk sample less than three hours old and enough free space after prior copies to leave 10% and at least 10 GB. Data can grow between backups. A preview reserves no space.
+Volume estimates use the latest successful backup. Planning requires a known size, a healthy backup status, an online backup host for directory targets, a current reading for the destination mount or an hourly sample less than three hours old and enough free space after prior copies to leave 10% and at least 10 GB. Data can grow between backups. A preview reserves no space.
 
 One preview considers up to 512 source and destination combinations and lists up to 16 moves. A host can send or receive within a plan. It cannot do both.
 
