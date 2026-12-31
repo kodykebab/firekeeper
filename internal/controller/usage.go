@@ -23,6 +23,7 @@ type hourOfUse struct {
 	peakBytes        float64
 	kills            float64
 	throttledPercent float64
+	cpuPercent       float64
 }
 
 type freeSpace struct {
@@ -68,7 +69,7 @@ func (c *Controller) usageOf(ctx context.Context, nodeID string, now time.Time) 
 func (u nodeUsage) add(start time.Time, frame metrics.Frame) {
 	for target, set := range frame {
 		if target != metrics.Node {
-			u.workloads[target] = append(u.workloads[target], hourOfUse{start, known(set, "memory.used"), known(set, "memory.peak"), known(set, "memory.kills"), known(set, "cpu.throttled")})
+			u.workloads[target] = append(u.workloads[target], hourOfUse{start, known(set, "memory.used"), known(set, "memory.peak"), known(set, "memory.kills"), known(set, "cpu.throttled"), known(set, "cpu.use")})
 			continue
 		}
 		for name := range set {

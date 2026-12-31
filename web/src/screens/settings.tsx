@@ -68,7 +68,7 @@ function Groups({ data, refresh }: { data: Awaited<ReturnType<typeof load>>; ref
       sections: [
         data.secrets && <Secrets key="secrets" secrets={data.secrets} refresh={refresh} />,
         data.shells && <Shells key="shells" allowed={data.shells.allowed} refresh={refresh} />,
-        data.suggestions && <Suggestions key="suggestions" memory={data.suggestions.suggestions} refresh={refresh} />,
+        data.suggestions && <Suggestions key={`suggestions-${data.suggestions.marginPercent}`} margin={data.suggestions.marginPercent} memory={data.suggestions.suggestions} refresh={refresh} />,
       ],
     },
     { title: "Appearance", sections: [<Appearance key="appearance" />] },

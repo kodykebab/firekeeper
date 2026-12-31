@@ -15,15 +15,15 @@ export function ResourcesScreen() {
   const live = useLive(async () => {
     const [resources, insights, admin] = await Promise.all([
       metrics.listResources({ stack }, deadline()),
-      metrics.listInsights({}, deadline()),
+      metrics.listInsights({ explain: true }, deadline()),
       clusterAdmin(),
     ]);
-    return { admin, strategy: resources.strategy, nodes: resources.nodes, insights: insights.insights };
+    return { admin, strategy: resources.strategy, nodes: resources.nodes, history: insights.history, insights: insights.insights };
   }, stack);
   return (
     <Screen title="Resources" live={live}>
       <Loaded live={live}>
-        {({ nodes, insights, strategy, admin }) => (
+        {({ nodes, insights, strategy, admin, history }) => (
           <>
             {stack && (
               <Section title={`Placement of ${stack}`} action={<Link to="/resources">All resources</Link>}>
@@ -84,6 +84,23 @@ export function ResourcesScreen() {
               {admin && <PlacementSettings key={strategy} strategy={strategy} nodes={nodes} refresh={live.refresh} />}
             </Section>
             {insights.length > 0 && <Suggestions insights={insights} />}
+            <Section title="Usage history">
+              <p>
+                Hourly readings since the last change, up to seven days. P95 covers 95% of recorded hours. Projections extend the last daily change by one day.
+              </p>
+              <Rows
+                label="Usage history"
+                rows={history}
+                empty="No visible services."
+                id={(h) => h.workloadId}
+                columns={[
+                  { title: "Service", cell: (h) => <Link to={`/workloads/${h.workloadId}`}>{h.workload}</Link> },
+                  { title: "Memory", cell: (h) => h.memory },
+                  { title: "CPU", cell: (h) => h.cpu },
+                  { title: "Pressure", cell: (h) => h.pressure },
+                ]}
+              />
+            </Section>
           </>
         )}
       </Loaded>

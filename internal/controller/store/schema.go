@@ -343,4 +343,6 @@ INSERT INTO problem_channels SELECT problems.id, channels.name FROM problems CRO
 ALTER TABLE meta ADD COLUMN strategy TEXT NOT NULL DEFAULT 'balanced';
 ALTER TABLE nodes ADD COLUMN labels TEXT NOT NULL DEFAULT '{}';
 ALTER TABLE stacks ADD COLUMN placement TEXT NOT NULL DEFAULT '{}';
+`, `
+ALTER TABLE meta ADD COLUMN margin_percent INTEGER NOT NULL DEFAULT 50;
 `}
