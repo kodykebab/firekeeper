@@ -81,6 +81,10 @@ A [message about a failure](messages.md) contains the names of nodes, stacks and
 
 The checksums of each release have a signature. The key for it is in no package, and each `fk` contains the public part. `fk upgrade` refuses a package that does not fit, also when it comes from GitHub. The first `fk` cannot check itself, so [check it by hand](quick-start.md#1-install). The signature does not cover the container image of the controller.
 
+## Approve invitations
+
+Compare the fingerprint on the joining machine with the one on the admin device. Both `fk node invite` and `fk device invite` accept `--without-approval`. This skips the fingerprint check and lets whoever receives the invitation join directly. Keep the default approval step when sharing an invitation.
+
 ## Lost devices
 
 Run `fk device revoke` on another admin device. The controller refuses new calls of the lost device at once and ends its open streams within 60 seconds. An agent closes the open tunnels of this device when it next hears from the controller. A ticket for a new tunnel is valid for 60 seconds. For a phone, also remove its passkey from your passkey manager, and remove the phone from your Tailscale network.

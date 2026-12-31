@@ -240,6 +240,8 @@ Without an account, Firekeeper waits at least 10 minutes between polls of public
 - `fk deploy shop/web DIRECTORY` deploys a directory of your computer instead, until the next commit.
 - Submodules and files in Git LFS are not part of the source.
 
+Check the connection with `fk github status`. Run `fk github disconnect` to remove the token from the controller. Revoke the token on GitHub if you no longer need it.
+
 ### Wait for GitHub
 
 Add `wait_for` to a GitHub build to require results for the exact commit. Choose at least one workflow file in `.github/workflows/` or one commit status context. For a token, give **Actions** read access for workflows and **Commit statuses** read access for statuses.

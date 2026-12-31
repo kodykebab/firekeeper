@@ -12,6 +12,17 @@ fk discover
 
 In the web UI, open Nodes and click **Discovered workloads** to see the same list.
 
+### Observe without taking control
+
+Choose **Observe** beside a discovered workload to record metrics and events. The existing runtime still owns its lifecycle and restart policy. For a container, use its ID from `fk discover` to follow the logs.
+
+```sh
+fk observe ID
+fk logs ID --follow
+```
+
+Press Ctrl-C to leave the log stream. Choose **Stop observing** or run `fk unobserve ID` to stop monitoring the workload. Neither action stops the container.
+
 ## 2. Take them over
 
 Name the IDs from the list. The containers of one compose project belong in one stack:

@@ -8,13 +8,15 @@ A place for backups is a **target**. One target can hold the backups of all stac
 
 A backup on the disk of the app does not help when this disk fails. Use another disk, better another host, and best a place outside your home.
 
-**A directory on a node**, such as a USB disk or the disk of another node. Run this on that node, and then the command that it prints:
+**A directory on a node**, such as a USB disk or the disk of another node. Run the following command on that node.
 
 ```sh
 sudo firekeeper-agent backup-target create /mnt/usb/backups
 ```
 
-**S3.** The bucket must exist. The command asks for the secret key:
+Use the `fk backup target set directory` command the agent prints. Its `--filesystem` value identifies the disk even when another device mounts at the same path.
+
+**S3.** Use an existing bucket. Specify `--region` if your provider requires it and `--prefix home/` to group the backups under one prefix. Enter the secret key at the prompt.
 
 ```sh
 fk backup target set s3 cloud --endpoint s3.example.com --bucket my-backups --access-key KEY
@@ -44,6 +46,8 @@ backup: { target: cloud }
 `fk backup` shows each stack with its last backup. A stack with volumes and without backups is `NOT PROTECTED`. Firekeeper can [send you a message](messages.md) when a backup fails. The [manifest reference](manifest.md#backups) has the time, the number of backups and the volumes to leave out.
 
 The app continues to run during the copy. Firekeeper freezes it only for the last changes, usually for less than a few seconds, so the files are the state of one moment. Visitors of a [route](routes.md) wait during this time.
+
+For an immediate backup of a protected stack, run `fk backup now notes --wait`. Use `fk backup show notes` to find its ID, size and time.
 
 ### Databases
 
@@ -99,6 +103,8 @@ fk backup discard notes
 fk backup files notes data/photos
 fk backup download notes data/photos/cat.jpg
 ```
+
+The download creates a new file in the current directory. Choose a different name with `--output recovered.jpg` or stream to standard output with `--output -`.
 
 Without a path, `fk backup files notes` shows the volumes, the dumps and the manifest. Both commands use the newest backup. `--backup ID` names another one. In the web UI, open the backups of the stack and click the number of files. The browser downloads files up to 1 GiB, and `fk` has no limit.
 

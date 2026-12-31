@@ -1,16 +1,19 @@
 # Web walkthroughs
 
-[Watch the launch video](../media/firekeeper-launch.mp4) (30 seconds, music) or [follow the two-minute tour](../media/firekeeper-tour.mp4) (silent, with on-screen instructions). Both show Firekeeper v0.5.0 on one Debian host with rootless Podman.
+[Watch the one-minute launch video](../media/firekeeper-launch.mp4) with music or [take the two-minute tour](../media/firekeeper-tour.mp4) with silent, on-screen instructions. The tour follows two apps across two Debian nodes running rootless Podman with Firekeeper v0.5.0.
 
-| Time in the tour | What to try |
+| Time | Follow along |
 | --- | --- |
-| 0:06 | Check the host with `fk doctor` and open Carbon with `fk ui`. |
-| 0:18 | Review the [nginx manifest](quick-start.md#4-run-a-stack), apply the plan and check port 8080. |
-| 0:54 | [Deploy from a Dockerfile](deploy.md#2-create-and-deploy-the-app) with an [image directory](deploy.md#1-choose-a-node-for-the-images) and a [router](routes.md). |
-| 1:02 | Save your edits, then [switch to Bonfire](command-line.md#choose-the-web-ui). The shrine shows the same two running apps. |
-| 1:19 | Read the failed build log, check the running version and deploy the fix. |
+| 0:04 | Run `fk ui` to see both nodes in Carbon. |
+| 0:09 | [Install Memos](apps.md) on `homelab`. Give it a [route](routes.md) at `notes.local` and a backup target. Write a note. |
+| 0:24 | [Check the backup](backup.md#3-check-that-a-backup-works), then [move the stack](move.md) to `studio`. Open the same address to find the note. |
+| 0:40 | Review a [manifest](deploy.md#start-from-a-manifest) for a recipe site. Leave out `node` to see [which server Firekeeper picks](manifest.md#automatic-choice-of-the-node), then deploy the site. |
+| 0:57 | Visit the [idle site](manifest.md#idle-workloads) and check the wake time. Review a [memory suggestion](insights.md) before moving the site. |
+| 1:14 | Explore [pull request previews](deploy.md#preview-a-pull-request), [GitHub checks](deploy.md#wait-for-github) and [migrations](deploy.md#run-a-command-before-switching-versions). |
+| 1:20 | [Switch to Bonfire](command-line.md#choose-the-web-ui). Watch the shrine, open the failed deployment, search its log and deploy a correction. |
+| 1:47 | Compare [private access over Tailscale](remote-access.md) with [publishing an app through Cloudflare](routes.md#with-your-own-domain-through-cloudflare). Choose [alerts for each channel](messages.md). |
 
-The tour shortens waits and terminal output. The shorter clips below show each workflow separately.
+The shorter clips below use separate sample apps.
 
 ## Run your first app
 

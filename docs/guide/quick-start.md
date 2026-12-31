@@ -52,6 +52,10 @@ fk status
 
 Run `fk init` with sudo from your own account. Your account then becomes the first admin.
 
+### Custom controller settings
+
+To reuse an age recovery key, give `fk init --recovery-recipient` the public recipient and keep the private key offline. Both `fk init` and [`fk controller restore`](restore.md) accept `--listen` for private addresses with ports, `--config` for the configuration file and `--directory` for state. Keep the service configuration in sync with those paths.
+
 ## 3. Add the host
 
 Prepare the host, then create an invitation:
