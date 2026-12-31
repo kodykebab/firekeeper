@@ -290,6 +290,8 @@ GitHub can show the result of each deploy next to its commit, and in the checks 
 | Green | The new version runs, and its health check passes. |
 | Red | The build failed or was stopped, the new version does not run, or another version replaced it before it ran. |
 
+A build can finish while the previous version still serves requests. To verify the switch, wait for the deployment mark to turn green, open a fresh forward with `fk forward shop/web 18081:80` and check the response at `http://127.0.0.1:18081`. Substitute your app and its container port.
+
 - Each app has its own mark, such as `firekeeper/shop/web`, and its previews share the mark `firekeeper/shop/web (preview)`. A rule for your branch can require it.
 - In a private repository, the green mark links to the address of the app or its [preview](#preview-a-pull-request). The address works only where the app is reachable.
 - A public repository gets no link, because everybody could read the names in your network. Everybody still sees the names of the stack and the app.
