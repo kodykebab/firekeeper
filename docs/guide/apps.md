@@ -94,7 +94,16 @@ Each backup of a stack with PostgreSQL, MySQL or MariaDB also contains a [dump](
 
 ## Update
 
-A new version of Firekeeper brings new versions of the apps. Nothing updates by itself.
+Open **Updates** to see catalog releases, previous attempts and registry images. As a stack admin, choose **Check** beside an image. This sends the repository name to Docker Hub or GitHub Container Registry. A check changes no containers.
+
+```sh
+fk app check memos
+fk app check shop web
+```
+
+Checks use public repositories and stable numeric tags. They preserve the prefix, number of version components and supported suffix, such as `-alpine`. A check looks at up to 10,000 tags and tests the three newest matches for Linux on your node's architecture. It requires a multi-platform index and pins its digest. The listed platform does not guarantee application or data compatibility. Read the release information before upgrading.
+
+A new version of Firekeeper can also bring new catalog versions. GitHub builds and preview stacks keep their own deployment policies.
 
 ```sh
 fk app updates

@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file firekeeper/v1/catalog.proto.
  */
 export const file_firekeeper_v1_catalog: GenFile = /*@__PURE__*/
-  fileDesc("ChtmaXJla2VlcGVyL3YxL2NhdGFsb2cucHJvdG8SDWZpcmVrZWVwZXIudjEitwIKA0FwcBIMCgRuYW1lGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhAKCGhvbWVwYWdlGAQgASgJEg8KB3ZlcnNpb24YBSABKAkSDQoFbm90ZXMYBiABKAkSEAoIaGFzX3BhZ2UYByABKAgSEgoKbmVlZHNfaG9zdBgIIAEoCBIUCgxtZW1vcnlfYnl0ZXMYCSABKAMSDwoHY2F0YWxvZxgKIAEoCRIOCgZyaWdodHMYCyADKAkSEAoIY2F0ZWdvcnkYDCABKAkSEgoKY29tcGFuaW9ucxgNIAMoCRIVCg1hcmNoaXRlY3R1cmVzGA4gAygJEg8KB3ZvbHVtZXMYDyADKAkSEQoJY3B1X2xpbWl0GBAgASgBEg4KBmltYWdlcxgRIAMoCSIbChlDYXRhbG9nU2VydmljZUxpc3RSZXF1ZXN0Ij4KGkNhdGFsb2dTZXJ2aWNlTGlzdFJlc3BvbnNlEiAKBGFwcHMYASADKAsyEi5maXJla2VlcGVyLnYxLkFwcCJrChpDYXRhbG9nU2VydmljZURyYWZ0UmVxdWVzdBILCgNhcHAYASABKAkSDQoFc3RhY2sYAiABKAkSDAoEbm9kZRgDIAEoCRIMCgRob3N0GAQgASgJEhUKDWJhY2t1cF90YXJnZXQYBSABKAkigQEKG0NhdGFsb2dTZXJ2aWNlRHJhZnRSZXNwb25zZRIQCghtYW5pZmVzdBgBIAEoCRIXCg9taXNzaW5nX3NlY3JldHMYAiADKAkSDQoFbm90ZXMYAyABKAkSGAoQZXhpc3Rpbmdfc2VjcmV0cxgEIAMoCRIOCgZyaWdodHMYBSADKAkicQoHQ2F0YWxvZxIMCgRuYW1lGAEgASgJEgsKA3VybBgCIAEoCRIMCgRhcHBzGAMgASgFEiwKCHRyaWVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdwcm9ibGVtGAUgASgJIhUKE0xpc3RDYXRhbG9nc1JlcXVlc3QiQAoUTGlzdENhdGFsb2dzUmVzcG9uc2USKAoIY2F0YWxvZ3MYASADKAsyFi5maXJla2VlcGVyLnYxLkNhdGFsb2ciVQoRU2V0Q2F0YWxvZ1JlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USDAoEbmFtZRgCIAEoCRILCgN1cmwYAyABKAkiFAoSU2V0Q2F0YWxvZ1Jlc3BvbnNlIksKFFJlbW92ZUNhdGFsb2dSZXF1ZXN0EiUKBmNoYW5nZRgBIAEoCzIVLmZpcmVrZWVwZXIudjEuQ2hhbmdlEgwKBG5hbWUYAiABKAkiFwoVUmVtb3ZlQ2F0YWxvZ1Jlc3BvbnNlIocCCglBcHBVcGRhdGUSDQoFc3RhY2sYASABKAkSCwoDYXBwGAIgASgJEg0KBXRpdGxlGAMgASgJEgwKBGZyb20YBCABKAkSCgoCdG8YBSABKAkSDQoFbWFqb3IYBiABKAgSEAoIaG9tZXBhZ2UYByABKAkSFgoOd2l0aG91dF9iYWNrdXAYCCABKAgSKQoFc3RhdGUYCSABKA4yGi5maXJla2VlcGVyLnYxLlVwZGF0ZVN0YXRlEg0KBWVycm9yGAogASgJEi4KCmNoYW5nZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCm5ld19yaWdodHMYDCADKAkiFAoSTGlzdFVwZGF0ZXNSZXF1ZXN0IkAKE0xpc3RVcGRhdGVzUmVzcG9uc2USKQoHdXBkYXRlcxgBIAMoCzIYLmZpcmVrZWVwZXIudjEuQXBwVXBkYXRlIpIBChJTdGFydFVwZGF0ZVJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USDQoFc3RhY2sYAiABKAkSCwoDYXBwGAMgASgJEgoKAnRvGAQgASgJEhYKDndpdGhvdXRfYmFja3VwGAUgASgIEhUKDWFncmVlZF9yaWdodHMYBiADKAkiFQoTU3RhcnRVcGRhdGVSZXNwb25zZSrQAQoLVXBkYXRlU3RhdGUSHAoYVVBEQVRFX1NUQVRFX1VOU1BFQ0lGSUVEEAASGgoWVVBEQVRFX1NUQVRFX0FWQUlMQUJMRRABEhsKF1VQREFURV9TVEFURV9CQUNLSU5HX1VQEAISGQoVVVBEQVRFX1NUQVRFX1NUQVJUSU5HEAMSGgoWVVBEQVRFX1NUQVRFX1JFVFVSTklORxAEEhoKFlVQREFURV9TVEFURV9TVUNDRUVERUQQBRIXChNVUERBVEVfU1RBVEVfRkFJTEVEEAYygQUKDkNhdGFsb2dTZXJ2aWNlElsKBExpc3QSKC5maXJla2VlcGVyLnYxLkNhdGFsb2dTZXJ2aWNlTGlzdFJlcXVlc3QaKS5maXJla2VlcGVyLnYxLkNhdGFsb2dTZXJ2aWNlTGlzdFJlc3BvbnNlEl4KBURyYWZ0EikuZmlyZWtlZXBlci52MS5DYXRhbG9nU2VydmljZURyYWZ0UmVxdWVzdBoqLmZpcmVrZWVwZXIudjEuQ2F0YWxvZ1NlcnZpY2VEcmFmdFJlc3BvbnNlElQKC0xpc3RVcGRhdGVzEiEuZmlyZWtlZXBlci52MS5MaXN0VXBkYXRlc1JlcXVlc3QaIi5maXJla2VlcGVyLnYxLkxpc3RVcGRhdGVzUmVzcG9uc2USVAoLU3RhcnRVcGRhdGUSIS5maXJla2VlcGVyLnYxLlN0YXJ0VXBkYXRlUmVxdWVzdBoiLmZpcmVrZWVwZXIudjEuU3RhcnRVcGRhdGVSZXNwb25zZRJXCgxMaXN0Q2F0YWxvZ3MSIi5maXJla2VlcGVyLnYxLkxpc3RDYXRhbG9nc1JlcXVlc3QaIy5maXJla2VlcGVyLnYxLkxpc3RDYXRhbG9nc1Jlc3BvbnNlElEKClNldENhdGFsb2cSIC5maXJla2VlcGVyLnYxLlNldENhdGFsb2dSZXF1ZXN0GiEuZmlyZWtlZXBlci52MS5TZXRDYXRhbG9nUmVzcG9uc2USWgoNUmVtb3ZlQ2F0YWxvZxIjLmZpcmVrZWVwZXIudjEuUmVtb3ZlQ2F0YWxvZ1JlcXVlc3QaJC5maXJla2VlcGVyLnYxLlJlbW92ZUNhdGFsb2dSZXNwb25zZUJJWkdnaXRodWIuY29tL2tvZHlrZWJhYi9maXJla2VlcGVyL2ludGVybmFsL2dlbi9maXJla2VlcGVyL3YxO2ZpcmVrZWVwZXJ2MWIGcHJvdG8z", [file_firekeeper_v1_common, file_google_protobuf_timestamp]);
+  fileDesc("ChtmaXJla2VlcGVyL3YxL2NhdGFsb2cucHJvdG8SDWZpcmVrZWVwZXIudjEitwIKA0FwcBIMCgRuYW1lGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhAKCGhvbWVwYWdlGAQgASgJEg8KB3ZlcnNpb24YBSABKAkSDQoFbm90ZXMYBiABKAkSEAoIaGFzX3BhZ2UYByABKAgSEgoKbmVlZHNfaG9zdBgIIAEoCBIUCgxtZW1vcnlfYnl0ZXMYCSABKAMSDwoHY2F0YWxvZxgKIAEoCRIOCgZyaWdodHMYCyADKAkSEAoIY2F0ZWdvcnkYDCABKAkSEgoKY29tcGFuaW9ucxgNIAMoCRIVCg1hcmNoaXRlY3R1cmVzGA4gAygJEg8KB3ZvbHVtZXMYDyADKAkSEQoJY3B1X2xpbWl0GBAgASgBEg4KBmltYWdlcxgRIAMoCSIbChlDYXRhbG9nU2VydmljZUxpc3RSZXF1ZXN0Ij4KGkNhdGFsb2dTZXJ2aWNlTGlzdFJlc3BvbnNlEiAKBGFwcHMYASADKAsyEi5maXJla2VlcGVyLnYxLkFwcCJrChpDYXRhbG9nU2VydmljZURyYWZ0UmVxdWVzdBILCgNhcHAYASABKAkSDQoFc3RhY2sYAiABKAkSDAoEbm9kZRgDIAEoCRIMCgRob3N0GAQgASgJEhUKDWJhY2t1cF90YXJnZXQYBSABKAkigQEKG0NhdGFsb2dTZXJ2aWNlRHJhZnRSZXNwb25zZRIQCghtYW5pZmVzdBgBIAEoCRIXCg9taXNzaW5nX3NlY3JldHMYAiADKAkSDQoFbm90ZXMYAyABKAkSGAoQZXhpc3Rpbmdfc2VjcmV0cxgEIAMoCRIOCgZyaWdodHMYBSADKAkicQoHQ2F0YWxvZxIMCgRuYW1lGAEgASgJEgsKA3VybBgCIAEoCRIMCgRhcHBzGAMgASgFEiwKCHRyaWVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdwcm9ibGVtGAUgASgJIhUKE0xpc3RDYXRhbG9nc1JlcXVlc3QiQAoUTGlzdENhdGFsb2dzUmVzcG9uc2USKAoIY2F0YWxvZ3MYASADKAsyFi5maXJla2VlcGVyLnYxLkNhdGFsb2ciVQoRU2V0Q2F0YWxvZ1JlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USDAoEbmFtZRgCIAEoCRILCgN1cmwYAyABKAkiFAoSU2V0Q2F0YWxvZ1Jlc3BvbnNlIksKFFJlbW92ZUNhdGFsb2dSZXF1ZXN0EiUKBmNoYW5nZRgBIAEoCzIVLmZpcmVrZWVwZXIudjEuQ2hhbmdlEgwKBG5hbWUYAiABKAkiFwoVUmVtb3ZlQ2F0YWxvZ1Jlc3BvbnNlIocCCglBcHBVcGRhdGUSDQoFc3RhY2sYASABKAkSCwoDYXBwGAIgASgJEg0KBXRpdGxlGAMgASgJEgwKBGZyb20YBCABKAkSCgoCdG8YBSABKAkSDQoFbWFqb3IYBiABKAgSEAoIaG9tZXBhZ2UYByABKAkSFgoOd2l0aG91dF9iYWNrdXAYCCABKAgSKQoFc3RhdGUYCSABKA4yGi5maXJla2VlcGVyLnYxLlVwZGF0ZVN0YXRlEg0KBWVycm9yGAogASgJEi4KCmNoYW5nZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCm5ld19yaWdodHMYDCADKAkiFAoSTGlzdFVwZGF0ZXNSZXF1ZXN0Im4KE0xpc3RVcGRhdGVzUmVzcG9uc2USKQoHdXBkYXRlcxgBIAMoCzIYLmZpcmVrZWVwZXIudjEuQXBwVXBkYXRlEiwKBmltYWdlcxgCIAMoCzIcLmZpcmVrZWVwZXIudjEuUmVnaXN0cnlJbWFnZSLfAQoNUmVnaXN0cnlJbWFnZRINCgVzdGFjaxgBIAEoCRIQCgh3b3JrbG9hZBgCIAEoCRIPCgdjdXJyZW50GAMgASgJEhQKDGFyY2hpdGVjdHVyZRgEIAEoCRIuCgpjaGVja2VkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIRCgljYW5kaWRhdGUYBiABKAkSEAoIcmVsZWFzZXMYByABKAkSDQoFbWFqb3IYCCABKAgSDwoHcHJvYmxlbRgJIAEoCRIRCgljYW5fY2hlY2sYCiABKAgibAoRQ2hlY2tJbWFnZVJlcXVlc3QSJQoGY2hhbmdlGAEgASgLMhUuZmlyZWtlZXBlci52MS5DaGFuZ2USDQoFc3RhY2sYAiABKAkSEAoId29ya2xvYWQYAyABKAkSDwoHY3VycmVudBgEIAEoCSJBChJDaGVja0ltYWdlUmVzcG9uc2USKwoFaW1hZ2UYASABKAsyHC5maXJla2VlcGVyLnYxLlJlZ2lzdHJ5SW1hZ2UikgEKElN0YXJ0VXBkYXRlUmVxdWVzdBIlCgZjaGFuZ2UYASABKAsyFS5maXJla2VlcGVyLnYxLkNoYW5nZRINCgVzdGFjaxgCIAEoCRILCgNhcHAYAyABKAkSCgoCdG8YBCABKAkSFgoOd2l0aG91dF9iYWNrdXAYBSABKAgSFQoNYWdyZWVkX3JpZ2h0cxgGIAMoCSIVChNTdGFydFVwZGF0ZVJlc3BvbnNlKtABCgtVcGRhdGVTdGF0ZRIcChhVUERBVEVfU1RBVEVfVU5TUEVDSUZJRUQQABIaChZVUERBVEVfU1RBVEVfQVZBSUxBQkxFEAESGwoXVVBEQVRFX1NUQVRFX0JBQ0tJTkdfVVAQAhIZChVVUERBVEVfU1RBVEVfU1RBUlRJTkcQAxIaChZVUERBVEVfU1RBVEVfUkVUVVJOSU5HEAQSGgoWVVBEQVRFX1NUQVRFX1NVQ0NFRURFRBAFEhcKE1VQREFURV9TVEFURV9GQUlMRUQQBjLUBQoOQ2F0YWxvZ1NlcnZpY2USWwoETGlzdBIoLmZpcmVrZWVwZXIudjEuQ2F0YWxvZ1NlcnZpY2VMaXN0UmVxdWVzdBopLmZpcmVrZWVwZXIudjEuQ2F0YWxvZ1NlcnZpY2VMaXN0UmVzcG9uc2USXgoFRHJhZnQSKS5maXJla2VlcGVyLnYxLkNhdGFsb2dTZXJ2aWNlRHJhZnRSZXF1ZXN0GiouZmlyZWtlZXBlci52MS5DYXRhbG9nU2VydmljZURyYWZ0UmVzcG9uc2USVAoLTGlzdFVwZGF0ZXMSIS5maXJla2VlcGVyLnYxLkxpc3RVcGRhdGVzUmVxdWVzdBoiLmZpcmVrZWVwZXIudjEuTGlzdFVwZGF0ZXNSZXNwb25zZRJRCgpDaGVja0ltYWdlEiAuZmlyZWtlZXBlci52MS5DaGVja0ltYWdlUmVxdWVzdBohLmZpcmVrZWVwZXIudjEuQ2hlY2tJbWFnZVJlc3BvbnNlElQKC1N0YXJ0VXBkYXRlEiEuZmlyZWtlZXBlci52MS5TdGFydFVwZGF0ZVJlcXVlc3QaIi5maXJla2VlcGVyLnYxLlN0YXJ0VXBkYXRlUmVzcG9uc2USVwoMTGlzdENhdGFsb2dzEiIuZmlyZWtlZXBlci52MS5MaXN0Q2F0YWxvZ3NSZXF1ZXN0GiMuZmlyZWtlZXBlci52MS5MaXN0Q2F0YWxvZ3NSZXNwb25zZRJRCgpTZXRDYXRhbG9nEiAuZmlyZWtlZXBlci52MS5TZXRDYXRhbG9nUmVxdWVzdBohLmZpcmVrZWVwZXIudjEuU2V0Q2F0YWxvZ1Jlc3BvbnNlEloKDVJlbW92ZUNhdGFsb2cSIy5maXJla2VlcGVyLnYxLlJlbW92ZUNhdGFsb2dSZXF1ZXN0GiQuZmlyZWtlZXBlci52MS5SZW1vdmVDYXRhbG9nUmVzcG9uc2VCSVpHZ2l0aHViLmNvbS9rb2R5a2ViYWIvZmlyZWtlZXBlci9pbnRlcm5hbC9nZW4vZmlyZWtlZXBlci92MTtmaXJla2VlcGVydjFiBnByb3RvMw", [file_firekeeper_v1_common, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message firekeeper.v1.App
@@ -496,6 +496,11 @@ export type ListUpdatesResponse = Message<"firekeeper.v1.ListUpdatesResponse"> &
    * @generated from field: repeated firekeeper.v1.AppUpdate updates = 1;
    */
   updates: AppUpdate[];
+
+  /**
+   * @generated from field: repeated firekeeper.v1.RegistryImage images = 2;
+   */
+  images: RegistryImage[];
 };
 
 /**
@@ -504,6 +509,117 @@ export type ListUpdatesResponse = Message<"firekeeper.v1.ListUpdatesResponse"> &
  */
 export const ListUpdatesResponseSchema: GenMessage<ListUpdatesResponse> = /*@__PURE__*/
   messageDesc(file_firekeeper_v1_catalog, 14);
+
+/**
+ * @generated from message firekeeper.v1.RegistryImage
+ */
+export type RegistryImage = Message<"firekeeper.v1.RegistryImage"> & {
+  /**
+   * @generated from field: string stack = 1;
+   */
+  stack: string;
+
+  /**
+   * @generated from field: string workload = 2;
+   */
+  workload: string;
+
+  /**
+   * @generated from field: string current = 3;
+   */
+  current: string;
+
+  /**
+   * @generated from field: string architecture = 4;
+   */
+  architecture: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp checked_at = 5;
+   */
+  checkedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string candidate = 6;
+   */
+  candidate: string;
+
+  /**
+   * @generated from field: string releases = 7;
+   */
+  releases: string;
+
+  /**
+   * @generated from field: bool major = 8;
+   */
+  major: boolean;
+
+  /**
+   * @generated from field: string problem = 9;
+   */
+  problem: string;
+
+  /**
+   * @generated from field: bool can_check = 10;
+   */
+  canCheck: boolean;
+};
+
+/**
+ * Describes the message firekeeper.v1.RegistryImage.
+ * Use `create(RegistryImageSchema)` to create a new message.
+ */
+export const RegistryImageSchema: GenMessage<RegistryImage> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_catalog, 15);
+
+/**
+ * @generated from message firekeeper.v1.CheckImageRequest
+ */
+export type CheckImageRequest = Message<"firekeeper.v1.CheckImageRequest"> & {
+  /**
+   * @generated from field: firekeeper.v1.Change change = 1;
+   */
+  change?: Change | undefined;
+
+  /**
+   * @generated from field: string stack = 2;
+   */
+  stack: string;
+
+  /**
+   * @generated from field: string workload = 3;
+   */
+  workload: string;
+
+  /**
+   * @generated from field: string current = 4;
+   */
+  current: string;
+};
+
+/**
+ * Describes the message firekeeper.v1.CheckImageRequest.
+ * Use `create(CheckImageRequestSchema)` to create a new message.
+ */
+export const CheckImageRequestSchema: GenMessage<CheckImageRequest> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_catalog, 16);
+
+/**
+ * @generated from message firekeeper.v1.CheckImageResponse
+ */
+export type CheckImageResponse = Message<"firekeeper.v1.CheckImageResponse"> & {
+  /**
+   * @generated from field: firekeeper.v1.RegistryImage image = 1;
+   */
+  image?: RegistryImage | undefined;
+};
+
+/**
+ * Describes the message firekeeper.v1.CheckImageResponse.
+ * Use `create(CheckImageResponseSchema)` to create a new message.
+ */
+export const CheckImageResponseSchema: GenMessage<CheckImageResponse> = /*@__PURE__*/
+  messageDesc(file_firekeeper_v1_catalog, 17);
 
 /**
  * @generated from message firekeeper.v1.StartUpdateRequest
@@ -551,7 +667,7 @@ export type StartUpdateRequest = Message<"firekeeper.v1.StartUpdateRequest"> & {
  * Use `create(StartUpdateRequestSchema)` to create a new message.
  */
 export const StartUpdateRequestSchema: GenMessage<StartUpdateRequest> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_catalog, 15);
+  messageDesc(file_firekeeper_v1_catalog, 18);
 
 /**
  * @generated from message firekeeper.v1.StartUpdateResponse
@@ -564,7 +680,7 @@ export type StartUpdateResponse = Message<"firekeeper.v1.StartUpdateResponse"> &
  * Use `create(StartUpdateResponseSchema)` to create a new message.
  */
 export const StartUpdateResponseSchema: GenMessage<StartUpdateResponse> = /*@__PURE__*/
-  messageDesc(file_firekeeper_v1_catalog, 16);
+  messageDesc(file_firekeeper_v1_catalog, 19);
 
 /**
  * @generated from enum firekeeper.v1.UpdateState
@@ -645,6 +761,16 @@ export const CatalogService: GenService<{
     methodKind: "unary";
     input: typeof ListUpdatesRequestSchema;
     output: typeof ListUpdatesResponseSchema;
+  },
+  /**
+   * CheckImage checks public tags for an installed container without deploying it.
+   *
+   * @generated from rpc firekeeper.v1.CatalogService.CheckImage
+   */
+  checkImage: {
+    methodKind: "unary";
+    input: typeof CheckImageRequestSchema;
+    output: typeof CheckImageResponseSchema;
   },
   /**
    * StartUpdate backs up the stack and starts the new version. When that fails, the old version and its data come back.

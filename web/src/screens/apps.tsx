@@ -187,9 +187,9 @@ function Requirements({ app }: { app: App }) {
   );
 }
 
-function Updates({ updates, refresh }: { updates: AppUpdate[]; refresh: () => void }) {
+export function Updates({ updates, refresh }: { updates: AppUpdate[]; refresh: () => void }) {
   return (
-    <Section title="Updates">
+    <Section title="Catalog updates">
       {updates
         .filter(({ error }) => error)
         .map((update) => (

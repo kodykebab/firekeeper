@@ -119,6 +119,7 @@ var rules = map[string]rule{
 	pbconnect.StackServiceUndoConversionProcedure:  {role: store.RoleAdmin},
 	pbconnect.CatalogServiceListProcedure:          {role: store.RoleViewer, scoped: true},
 	pbconnect.CatalogServiceListUpdatesProcedure:   {role: store.RoleViewer, scoped: true},
+	pbconnect.CatalogServiceCheckImageProcedure:    {role: store.RoleAdmin, scoped: true},
 	pbconnect.CatalogServiceStartUpdateProcedure:   {role: store.RoleAdmin, scoped: true},
 	pbconnect.CatalogServiceDraftProcedure:         {role: store.RoleAdmin, scoped: true},
 	pbconnect.CatalogServiceListCatalogsProcedure:  {role: store.RoleAdmin},
