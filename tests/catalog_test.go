@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"crypto/rand"
 	"strings"
 	"testing"
 
@@ -25,7 +26,7 @@ func (c *cluster) installApp(request *pb.CatalogServiceDraftRequest) *pb.Catalog
 		c.Fatal(err)
 	}
 	for _, name := range draft.Msg.GetMissingSecrets() {
-		if _, err := c.admin.secrets().Set(c.Context(), connect.NewRequest(&pb.SetRequest{Change: change(), Name: name, Value: []byte("test-password-1")})); err != nil {
+		if _, err := c.admin.secrets().Set(c.Context(), connect.NewRequest(&pb.SetRequest{Change: change(), Name: name, Value: []byte(rand.Text())})); err != nil {
 			c.Fatal(err)
 		}
 	}
@@ -52,7 +53,7 @@ func TestCatalogInstall(t *testing.T) {
 	c := newCluster(t)
 	c.addNodeWithVolumes("arch")
 	list, err := c.deviceWith(pb.Role_ROLE_VIEWER).catalog().List(t.Context(), connect.NewRequest(&pb.CatalogServiceListRequest{}))
-	if err != nil || len(list.Msg.GetApps()) < 20 {
+	if err != nil || len(list.Msg.GetApps()) < 40 {
 		t.Fatalf("the catalog has %d apps: %v", len(list.Msg.GetApps()), err)
 	}
 	_, err = c.deviceWith(pb.Role_ROLE_OPERATOR).catalog().Draft(t.Context(), connect.NewRequest(&pb.CatalogServiceDraftRequest{App: "memos", Node: "arch"}))

@@ -1,0 +1,12 @@
+title: Memcached
+description: Cache frequently requested data in memory.
+homepage: https://memcached.org
+version: "1.6.47-alpine"
+notes: "Connect to memcached on port 11211 from the same stack. A restart clears the cache."
+stack:
+  workloads:
+    memcached:
+      container:
+        image: docker.io/library/memcached:1.6.47-alpine@sha256:6cddaa7796e9322de7ca2778b48ed7878c51b6514acaa68773f3282a75c76f32
+        memory: 128Mi
+      health: { tcp: 11211 }

@@ -1,0 +1,16 @@
+title: Distribution Registry
+description: Keep images for services that share a private stack.
+homepage: https://distribution.github.io/distribution/
+version: "3.1.5"
+notes: "Reach registry on port 5000 in the same stack. It has no authentication. Keep it private."
+stack:
+  volumes:
+    registry-data: {}
+  workloads:
+    registry:
+      container:
+        image: docker.io/library/registry:3.1.5@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
+        memory: 256Mi
+        mounts:
+          - { volume: registry-data, path: /var/lib/registry }
+      health: { tcp: 5000 }

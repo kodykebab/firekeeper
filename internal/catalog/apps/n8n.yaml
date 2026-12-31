@@ -1,0 +1,22 @@
+title: n8n
+description: Build workflows that connect services and run on a schedule.
+homepage: https://n8n.io
+version: "3.7.9"
+page: { workload: n8n, port: 5678 }
+notes: "Open via HTTPS and create the owner privately. Retain the encryption key with your backup. Local services require separate network access."
+stack:
+  volumes:
+    n8n-data: {}
+  workloads:
+    n8n:
+      container:
+        image: docker.io/n8nio/n8n:3.7.9@sha256:99c1425f3661ec39acabcb81d0155957a928e4b56a484c29cf15272bb1153bdc
+        memory: 1024Mi
+        user: "0"
+        env:
+          N8N_ENCRYPTION_KEY: { secret: n8n-key }
+          N8N_DIAGNOSTICS_ENABLED: "false"
+          N8N_USER_FOLDER: /home/node
+        mounts:
+          - { volume: n8n-data, path: /home/node/.n8n }
+      health: { http: { port: 5678, path: /healthz } }

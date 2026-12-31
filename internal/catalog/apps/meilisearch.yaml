@@ -1,0 +1,19 @@
+title: Meilisearch
+description: Index documents for full-text search inside an app stack.
+homepage: https://meilisearch.com
+version: "1.60.2"
+notes: "Connect to meilisearch on port 7700 from the same stack. Create a limited search key before using the index in a browser."
+stack:
+  volumes:
+    meilisearch-data: {}
+  workloads:
+    meilisearch:
+      container:
+        image: docker.io/getmeili/meilisearch:v1.60.2@sha256:b157ba34b1b66bd0a9bfe88a67b50bcd75048a33eea23d5b3a421b42de9fcc64
+        memory: 768Mi
+        env:
+          MEILI_MASTER_KEY: { secret: meilisearch-key }
+          MEILI_NO_ANALYTICS: "true"
+        mounts:
+          - { volume: meilisearch-data, path: /meili_data }
+      health: { tcp: 7700 }

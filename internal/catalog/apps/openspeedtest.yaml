@@ -1,0 +1,13 @@
+title: OpenSpeedTest
+description: Measure browser throughput to the host running the test.
+homepage: https://openspeedtest.com
+version: "2.0.9"
+page: { workload: openspeedtest, port: 3000 }
+notes: "Results include your route to this server. A test can use substantial bandwidth."
+stack:
+  workloads:
+    openspeedtest:
+      container:
+        image: docker.io/openspeedtest/latest:v2.0.9@sha256:ba63bc8396e5ea334b58b96d925cd173957649935abb88efc9d8ada112cc45f8
+        memory: 128Mi
+      health: { http: { port: 3000, path: / } }

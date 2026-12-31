@@ -1,0 +1,21 @@
+title: code-server
+description: Edit a project from a web browser.
+homepage: https://coder.com/docs/code-server
+version: "4.151.0"
+page: { workload: code-server, port: 8080 }
+notes: "Use HTTPS and keep the editor private. Terminal commands run inside the editor container. Save projects under /home/coder."
+stack:
+  volumes:
+    code-server-data: {}
+  workloads:
+    code-server:
+      container:
+        image: docker.io/codercom/code-server:4.151.0@sha256:b38b1610d4571f3d63ef45ee6382ec5737fc333224f3e2e5a10e53bcead028ea
+        memory: 1024Mi
+        user: "0"
+        env:
+          PASSWORD: { secret: code-server-password }
+          HOME: /home/coder
+        mounts:
+          - { volume: code-server-data, path: /home/coder }
+      health: { http: { port: 8080, path: /healthz } }

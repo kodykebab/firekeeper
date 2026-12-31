@@ -30,6 +30,8 @@ Use `fk app list` for the versions in your installation. These apps are availabl
 | Personal files and sharing | Nextcloud, flatnotes, PrivateBin |
 | Budgeting, cooking and knowledge | Actual Budget, Mealie, SilverBullet |
 | Monitoring and dashboards | Beszel Hub, Prometheus, Homepage, Gotify |
+| Browser tools | IT-Tools, OpenSpeedTest, code-server |
+| Development and automation | Memcached, Meilisearch, Distribution Registry, n8n |
 | Projects and code | Gitea, Opengist, Kanboard, Vikunja |
 | Monitoring and alerts | Grafana, Uptime Kuma, changedetection.io, ntfy |
 | Databases and administration | PostgreSQL, MySQL, MariaDB, Redis (Valkey), Adminer |
@@ -38,6 +40,8 @@ Use `fk app list` for the versions in your installation. These apps are availabl
 Set up the first administrator on a private address. Choose enough space for both your library and its backups. The media apps start with empty managed folders. Use `/music` for Navidrome, `/media` for Jellyfin and `/audiobooks` and `/podcasts` for Audiobookshelf. Jellyfin uses software transcoding.
 
 Use HTTPS for Actual Budget. Beszel installs the hub only. Pair its agents separately. Prometheus starts with a self-monitoring target. Homepage needs a browser address. Keep editable dashboards and wikis private. [Connect Gotify to Firekeeper](messages.md) to receive alerts.
+
+Install Memcached, Meilisearch and the registry in the same stack as the client that needs them. Memcached and the registry have no login. Keep them private. A cache loses its contents on restart. Use HTTPS for code-server and n8n and keep their credentials private.
 
 ## Add a database to your app
 
