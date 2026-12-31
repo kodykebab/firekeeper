@@ -2,6 +2,14 @@
 
 `fk upgrade` brings the controller and then each agent to the version of your `fk`. It uses your own SSH access and `sudo` on each host. Your workloads continue to run.
 
+## From v0.5.0 to v0.6.0
+
+Keep your recovery key available. Install the matching CLI and run `fk upgrade`. For a manual installation, update the controller first and then every agent. Older agents can show metrics without a storage inventory.
+
+Check `fk node list` and `fk ps` against the hosts and workloads you expect. Open [Storage](storage.md) after the agents report in, then review [Recovery](backup.md#review-protection). Disk growth estimates need several days of history.
+
+Existing volumes keep their paths. New stacks use [balanced placement](resources.md#placement-rules) by default. Review `fk diff -f stack.yaml` before applying placement changes. [Registry checks](apps.md#update) run on request.
+
 ## From v0.4.0 to v0.5.0
 
 The upgrade keeps the images for rollback but discards the last GitHub build log of each app. If you need that log, save it **before installing the new CLI**. Use the v0.4.0 CLI while the old controller still runs. Repeat for each app with a different file name. Keep the files private.

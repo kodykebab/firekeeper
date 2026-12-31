@@ -2,6 +2,8 @@
 
 Use this API to build a status page or inventory from an enrolled computer. For shell scripts, use [CLI JSON and exit codes](command-line.md#in-a-script). The API uses the controller's existing private Connect endpoint on TCP 7443. It needs no extra listener.
 
+For storage, placement, topology, update and recovery reports, use the matching CLI with `--json`. For example, run `fk storage --json` or `fk recovery --json` with the same cluster permissions as the interactive commands. The [client reference](api-reference.md) lists the supported API calls.
+
 ## Enroll a viewer
 
 1. Use a separate OS account for the integration. Give it a private home directory and install the matching CLI.

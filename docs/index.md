@@ -22,6 +22,8 @@ These guides follow the selected branch or tag. For a [published release](https:
 
 ## Operate and recover
 
+- [Compare resources](guide/resources.md), [trace dependencies](guide/topology.md) and [measure disk use](guide/storage.md).
+- [Review updates](guide/apps.md#update), [evacuate a node](guide/maintenance.md) or [check recovery readiness](guide/backup.md#review-protection).
 - [Diagnose a problem](guide/troubleshooting.md), [open a shell](guide/shell.md) or [configure alerts](guide/messages.md).
 - [Explore insights](guide/insights.md), [collect Prometheus metrics](guide/prometheus.md) or [let a host sleep](guide/host-sleep.md).
 - [Back up and restore app data](guide/backup.md), [move a stack](guide/move.md) or [recover the controller](guide/restore.md).

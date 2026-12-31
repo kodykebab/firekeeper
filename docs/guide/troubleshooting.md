@@ -62,6 +62,7 @@ A host that [sleeps](host-sleep.md) is not offline, and `fk status` shows it as 
 
 Read its log: `sudo journalctl -u firekeeper-controller -e`.
 
+- If the journal reports permission denied for `controller.yaml`, check the file and its parent directories with `namei -l /etc/firekeeper/controller.yaml`. A restrictive umask during setup can leave the file readable only by root. With the packaged service account, run `sudo chgrp firekeeper-controller /etc/firekeeper/controller.yaml`, then `sudo chmod 640 /etc/firekeeper/controller.yaml`. Check access with `sudo -u firekeeper-controller test -r /etc/firekeeper/controller.yaml` before running `sudo systemctl restart firekeeper-controller`. Keep the recovery key private.
 - A new LAN address breaks the `listen` entry in `/etc/firekeeper/controller.yaml`. Correct the entry, and give the host a fixed address. Then tell your [nodes and devices](restore.md#4-reconnect-the-nodes).
 - The controller refuses a database that a newer version wrote. Install the newer version.
 

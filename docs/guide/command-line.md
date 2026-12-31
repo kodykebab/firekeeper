@@ -22,7 +22,7 @@ The last line shows only the keys that fit the selected app. `fk` asks before it
 
 ## Navigate the cluster
 
-Choose the search icon or press Ctrl+K (Command+K on Mac) outside text fields, terminals and dialogs. Type a page, node, stack or workload name. Use the arrow keys and Enter to open a result. Escape closes search. The palette opens pages without running changes. The help icon opens the guide for the current section.
+In the web UI, choose the search icon or press Ctrl+K (Command+K on Mac) outside text fields, terminals and dialogs. Type a page, node, stack or workload name. Use the arrow keys and Enter to open a result. Escape closes search. The palette opens pages without running changes. The help icon opens the guide for the current section.
 
 The header shows unfinished jobs and unread notifications for cluster viewers. Open the job count to see progress and blockers in Activity. Clear the Jobs filter to see completed operations. The bell shows the latest 100 cluster events. Filter by severity or unread state, then mark one event or all visible events as read. This changes only read markers in the current browser origin and device. A new local port has separate storage. Notification channels keep their own filters.
 
@@ -50,6 +50,12 @@ Use the stack name for the whole app or add a workload name to target one servic
 | List workloads and check one in detail | `fk ps`, then `fk show hello/web` |
 | Follow a container from the last 50 lines | `fk logs hello/web --tail 50 --follow` |
 | Follow cluster activity from the last 10 events | `fk events --limit 10 --follow` |
+| Compare capacity and [storage](storage.md) | `fk resources`, then `fk storage` |
+| Trace [dependencies](topology.md) | `fk topology stack/hello` |
+| Preview [maintenance](maintenance.md) | `fk node drain NODE` |
+| Find a [catalog app](apps.md) | `fk app list --search music` |
+| Check the public image and [review updates](apps.md#update) | `fk app check hello web`, then `fk app updates` |
+| Review [recovery points](backup.md#review-protection) | `fk recovery` |
 | Find a recent job and inspect its result | `fk job`, then `fk job ID` |
 | Stop or start a service | `fk stop hello/web` or `fk start hello/web` |
 | Restart the stack or retry a failed workload | `fk restart hello` or `fk retry hello/web` |
