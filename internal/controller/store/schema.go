@@ -339,4 +339,8 @@ CREATE TABLE problem_channels (
 ) STRICT;
 INSERT INTO problem_channels SELECT problems.id, channels.name FROM problems CROSS JOIN channels
  WHERE json_extract(problems.content, '$.reported') = 1 AND problems.id NOT LIKE 'disk/%';
+`, `
+ALTER TABLE meta ADD COLUMN strategy TEXT NOT NULL DEFAULT 'balanced';
+ALTER TABLE nodes ADD COLUMN labels TEXT NOT NULL DEFAULT '{}';
+ALTER TABLE stacks ADD COLUMN placement TEXT NOT NULL DEFAULT '{}';
 `}

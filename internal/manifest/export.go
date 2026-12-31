@@ -11,7 +11,7 @@ import (
 
 // Export writes a stack as a manifest. Secrets stay references, so the text holds no secret value.
 func Export(stack Stack) ([]byte, error) {
-	file := document{APIVersion: APIVersion, Kind: Kind, Name: stack.Name, Node: stack.Node, Previews: stack.Previews, Replace: stack.ReplaceOnUnreachable, Workloads: map[string]workload{}}
+	file := document{Placement: stack.Placement, APIVersion: APIVersion, Kind: Kind, Name: stack.Name, Node: stack.Node, Previews: stack.Previews, Replace: stack.ReplaceOnUnreachable, Workloads: map[string]workload{}}
 	for _, entry := range stack.Volumes {
 		if file.Volumes == nil {
 			file.Volumes = map[string]volume{}

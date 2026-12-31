@@ -44,6 +44,7 @@ type Machine struct {
 
 // Node is a host that runs one agent.
 type Node struct {
+	Labels      map[string]string
 	ID          string
 	Name        string
 	Key         identity.PublicKey
@@ -87,7 +88,7 @@ func (t *Tx) EnrollNode(secret []byte, hostname string, key identity.PublicKey) 
 	return node, err
 }
 
-const selectNode = "SELECT id, name, public_key, approved, created_at, information, epoch, machine, refused_machine, build_limits, sleep, wake_test FROM nodes "
+const selectNode = "SELECT id, name, public_key, approved, created_at, information, epoch, machine, refused_machine, build_limits, sleep, wake_test, labels FROM nodes "
 
 // Nodes returns all nodes.
 func (t *Tx) Nodes() ([]Node, error) { return t.nodes(selectNode + "ORDER BY name") }
@@ -122,13 +123,13 @@ func (t *Tx) nodes(query string, values ...any) ([]Node, error) {
 	for rows.Next() {
 		var node Node
 		var createdAt int64
-		var information, machine, refused, limits, sleep, wakeTest string
-		if err := rows.Scan(&node.ID, &node.Name, (*[]byte)(&node.Key), &node.Approved, &createdAt, &information, &node.Epoch, &machine, &refused, &limits, &sleep, &wakeTest); err != nil {
+		var information, machine, refused, limits, sleep, wakeTest, labels string
+		if err := rows.Scan(&node.ID, &node.Name, (*[]byte)(&node.Key), &node.Approved, &createdAt, &information, &node.Epoch, &machine, &refused, &limits, &sleep, &wakeTest, &labels); err != nil {
 			return nil, err
 		}
 		if err := errors.Join(json.Unmarshal([]byte(information), &node.Information), json.Unmarshal([]byte(machine), &node.Machine),
 			json.Unmarshal([]byte(refused), &node.RefusedMachine), json.Unmarshal([]byte(limits), &node.BuildLimits),
-			json.Unmarshal([]byte(sleep), &node.Sleep), json.Unmarshal([]byte(wakeTest), &node.WakeTest)); err != nil {
+			json.Unmarshal([]byte(sleep), &node.Sleep), json.Unmarshal([]byte(wakeTest), &node.WakeTest), json.Unmarshal([]byte(labels), &node.Labels)); err != nil {
 			return nil, err
 		}
 		node.Key, node.CreatedAt = bytes.Clone(node.Key), timeOf(createdAt)
@@ -140,6 +141,23 @@ func (t *Tx) nodes(query string, values ...any) ([]Node, error) {
 // SaveNodeInformation saves what the agent said about its host.
 func (t *Tx) SaveNodeInformation(id string, information NodeInformation) error {
 	return t.saveNodeField("information", id, information)
+}
+
+// SaveLabels changes the labels of one node without changing agent information.
+func (t *Tx) SaveLabels(id string, labels map[string]string) error {
+	return t.saveNodeField("labels", id, labels)
+}
+
+// Strategy returns the default placement strategy.
+func (t *Tx) Strategy() (string, error) {
+	var name string
+	err := t.tx.QueryRow("SELECT strategy FROM meta").Scan(&name)
+	return name, err
+}
+
+// SaveStrategy changes the cluster default for future placements.
+func (t *Tx) SaveStrategy(name string) error {
+	return t.exec(nil, "UPDATE meta SET strategy = ?", name)
 }
 
 // SaveBuildLimits replaces the limits that an admin set.

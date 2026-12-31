@@ -12,10 +12,11 @@ import (
 
 // Stack is one saved stack.
 type Stack struct {
-	Name     string
-	NodeID   string
-	Revision uint64
-	Volumes  []model.Volume
+	Placement model.Placement
+	Name      string
+	NodeID    string
+	Revision  uint64
+	Volumes   []model.Volume
 	// Backup is nil for a stack without backups.
 	Backup *model.BackupPolicy
 	Links  []model.Link
@@ -38,9 +39,13 @@ type Workload struct {
 // Stack returns one stack, or ErrNotFound.
 func (t *Tx) Stack(name string) (Stack, error) {
 	stack := Stack{Name: name}
-	err := t.tx.QueryRow("SELECT node_id, revision, previews, replace_on_unreachable FROM stacks WHERE name = ?", name).Scan(&stack.NodeID, &stack.Revision, &stack.Previews, &stack.ReplaceOnUnreachable)
+	var placement string
+	err := t.tx.QueryRow("SELECT node_id, revision, previews, replace_on_unreachable, placement FROM stacks WHERE name = ?", name).Scan(&stack.NodeID, &stack.Revision, &stack.Previews, &stack.ReplaceOnUnreachable, &placement)
 	if err != nil {
 		return Stack{}, found(err)
+	}
+	if err = json.Unmarshal([]byte(placement), &stack.Placement); err != nil {
+		return Stack{}, err
 	}
 	if stack.Backup, err = t.backupPolicy(name); err != nil {
 		return Stack{}, err
@@ -70,14 +75,18 @@ func (t *Tx) StackNames() ([]string, error) {
 // SaveStack saves a stack with the next revision. The caller read it at the expected revision,
 // which is zero for a new stack.
 func (t *Tx) SaveStack(stack Stack, expected uint64) error {
+	placement, err := json.Marshal(stack.Placement)
+	if err != nil {
+		return err
+	}
 	if expected == 0 {
-		err := t.exec(ErrVersion, "INSERT INTO stacks (name, node_id, revision, previews, replace_on_unreachable) VALUES (?, ?, 1, ?, ?) ON CONFLICT DO NOTHING",
-			stack.Name, stack.NodeID, stack.Previews, stack.ReplaceOnUnreachable)
+		err := t.exec(ErrVersion, "INSERT INTO stacks (name, node_id, revision, previews, replace_on_unreachable, placement) VALUES (?, ?, 1, ?, ?, ?) ON CONFLICT DO NOTHING",
+			stack.Name, stack.NodeID, stack.Previews, stack.ReplaceOnUnreachable, string(placement))
 		if err != nil {
 			return err
 		}
-	} else if err := t.exec(ErrVersion, "UPDATE stacks SET revision = revision + 1, node_id = ?, previews = ?, replace_on_unreachable = ? WHERE name = ? AND revision = ?",
-		stack.NodeID, stack.Previews, stack.ReplaceOnUnreachable, stack.Name, expected); err != nil {
+	} else if err := t.exec(ErrVersion, "UPDATE stacks SET revision = revision + 1, node_id = ?, previews = ?, replace_on_unreachable = ?, placement = ? WHERE name = ? AND revision = ?",
+		stack.NodeID, stack.Previews, stack.ReplaceOnUnreachable, string(placement), stack.Name, expected); err != nil {
 		return err
 	}
 	if err := errors.Join(t.saveBackupPolicy(stack.Name, stack.Backup), t.saveLinks(stack.Name, stack.Links)); err != nil {

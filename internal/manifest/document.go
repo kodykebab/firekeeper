@@ -14,6 +14,7 @@ import (
 
 // document is the YAML form of a stack.
 type document struct {
+	Placement  model.Placement     `yaml:"placement,omitempty"`
 	APIVersion string              `yaml:"apiVersion"`
 	Kind       string              `yaml:"kind"`
 	Name       string              `yaml:"name"`

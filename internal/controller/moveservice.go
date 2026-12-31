@@ -167,7 +167,10 @@ func newPlaces(stack store.Stack, to store.Node) (volumes []model.Volume, err er
 
 // planMove checks a stack against everything else on its new node.
 func (c *Controller) planMove(ctx context.Context, tx *store.Tx, stack store.Stack, workloads []model.Intent, to store.Node) (stackPlan, error) {
-	plan := stackPlan{name: stack.Name, node: to, backup: stack.Backup, cloudflare: c.publicNames.status.Load()}
+	if err := checkLabels(stack.Placement, to); err != nil {
+		return stackPlan{}, err
+	}
+	plan := stackPlan{rules: stack.Placement, name: stack.Name, node: to, backup: stack.Backup, cloudflare: c.publicNames.status.Load()}
 	for _, intent := range workloads {
 		plan.changes = append(plan.changes, plannedChange{kind: pb.PlannedChange_PLANNED_CHANGE_UPDATE, intent: intent})
 		for _, port := range intent.Container.Ports {

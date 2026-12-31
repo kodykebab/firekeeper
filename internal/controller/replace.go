@@ -176,6 +176,12 @@ func (r *replacer) newNode(ctx context.Context, tx *store.Tx, stack store.Stack,
 			return store.Node{}, err
 		}
 		option := candidate{plan: plan, staysAwake: node.Sleep.After == 0 || !slices.ContainsFunc(workloads, needsAwakeHost)}
+		if err := r.rank(ctx, tx, &option); err != nil {
+			return store.Node{}, err
+		}
+		if option.diskProblem, err = r.diskProblem(ctx, node); err != nil {
+			return store.Node{}, err
+		}
 		if best == nil || option.compare(*best) < 0 {
 			best = &option
 		}

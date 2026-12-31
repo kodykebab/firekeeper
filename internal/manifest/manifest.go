@@ -25,6 +25,7 @@ const (
 
 // Stack is one checked manifest document.
 type Stack struct {
+	Placement model.Placement
 	Name      string
 	Node      string
 	Volumes   []model.Volume

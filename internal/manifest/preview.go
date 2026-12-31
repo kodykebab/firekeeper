@@ -55,7 +55,7 @@ func (s Stack) Repository() *model.Repository {
 // Preview returns a copy of the stack for a pull request. It has empty volumes of its own. It cannot reach the data, the
 // secrets and the links of the stack, it needs no port of the node, it is not public, and nothing in it starts at set times.
 func (s Stack) Preview(name string, pullRequest int) Stack {
-	preview := Stack{Name: name, Node: s.Node}
+	preview := Stack{Name: name, Node: s.Node, Placement: s.Placement}
 	for _, workload := range s.Workloads {
 		intent := workload.Intent
 		if intent.Task != nil {

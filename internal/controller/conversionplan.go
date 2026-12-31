@@ -165,7 +165,7 @@ func (p *conversionPlan) take(planned stackPlan) error {
 			return invalid("only the existing containers change now. Change %s later with fk apply", change.intent.Name)
 		}
 	}
-	if planned.linksChanged || planned.previewsChanged || planned.replaceableChanged {
+	if planned.rulesChanged || planned.linksChanged || planned.previewsChanged || planned.replaceableChanged {
 		return invalid("only the existing containers change now. Change the links, the previews and the replacement later with fk apply")
 	}
 	slices.SortFunc(p.New, func(a, b model.Intent) int { return strings.Compare(a.Name, b.Name) })

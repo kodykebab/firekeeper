@@ -43,7 +43,10 @@ func (d document) stack() (Stack, error) {
 	case len(d.Workloads) == 0:
 		return Stack{}, errors.New("workloads is empty")
 	}
-	stack := Stack{Name: d.Name, Node: d.Node, Previews: d.Previews, ReplaceOnUnreachable: d.Replace}
+	if err := d.Placement.Validate(d.Name); err != nil {
+		return Stack{}, err
+	}
+	stack := Stack{Placement: d.Placement, Name: d.Name, Node: d.Node, Previews: d.Previews, ReplaceOnUnreachable: d.Replace}
 	for _, name := range slices.Sorted(maps.Keys(d.Volumes)) {
 		volume, err := d.Volumes[name].model(name)
 		if err != nil {
