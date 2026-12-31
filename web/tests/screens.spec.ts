@@ -40,6 +40,7 @@ const screens: { path: string; title: string; says: Record<Condition, string[]> 
   { path: "/apps", title: "Apps", says: { fresh: ["Memos", "PostgreSQL", "512 MiB", "25.2.0 to 26.11.3", "friends, not checked"], stale: ["Memos"], blocked: ["The old version and its data are back", "answered with the status 404"], empty: ["The catalog is empty", "Nobody checks their apps"] } },
   { path: "/resources?tab=suggestions",title:"Resources",says:{fresh:["container.memory: 160Mi"],stale:["container.memory: 160Mi"],blocked:["container.memory: 160Mi"],empty:["No current suggestions"]}},
   { path: "/resources?tab=power",title:"Resources",says:{fresh:["14.0 h","2 host resumes","Review consolidation"],stale:["Unavailable"],blocked:["A backup runs"],empty:["No hosts available for power planning"]}},
+  { path:"/topology",title:"Topology",says:{fresh:["Node actions","6 connections"],stale:["unreachable"],blocked:["Low memory"],empty:["No visible items"]}},
   { path: "/storage", title:"Storage", says:{fresh:["solid-state","cache","fast","About 12 days","24.0 GiB","Latest backup checked","Previous host after move"],stale:["No current inventory"],blocked:["read-only","No forecast","Backup shares this filesystem"],empty:["No visible nodes"]}},
   { path: "/resources", title: "Resources", says: { fresh: ["14%","P95 84 MiB"], stale:["Offline"], blocked:["Unknown"], empty:["No visible nodes"] } },
   { path: "/idle", title: "Idle", says: { fresh: ["notes/reports", "82% · 137.8 h", "38 ms", "2.1 s"], stale: ["Unknown", "82% · 137.8 h"], blocked: ["notes/reports", "82% · 137.8 h"], empty: ["No workload sleeps"] } },
@@ -69,6 +70,22 @@ for (const { path, title, says } of screens) {
     });
   }
 }
+
+test("topology follows connections and keeps focus across views",async({page})=>{
+ await clusterIn("fresh").attach(page)
+ await page.goto("/topology")
+ await page.getByRole("button",{name:"Next",exact:true}).click()
+ await expect(page.getByRole("button",{name:/hosts files stack/})).toBeVisible()
+ await page.getByRole("button",{name:"Previous",exact:true}).click()
+ await page.getByRole("button",{name:/hosts notes stack/}).click()
+ await page.getByRole("button",{name:/contains notes\/web container/}).click()
+ await page.getByLabel("Map view").selectOption("health")
+ await expect(page.getByRole("link",{name:"Read logs"})).toHaveAttribute("href","/workloads/w-web?tab=logs")
+ await page.getByLabel("Find an item").fill("arch")
+ await page.getByRole("button",{name:"host · arch"}).click()
+ await expect(page.getByText("CPU 21%",{exact:false})).toBeVisible()
+ await expectUsable(page)
+})
 
 const text404 = (texts: string[]) => texts.some((text) => text.endsWith("does not exist"));
 

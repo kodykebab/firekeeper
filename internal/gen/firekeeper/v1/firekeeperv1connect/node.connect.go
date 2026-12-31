@@ -87,6 +87,9 @@ const (
 	// MetricsServiceSetPlacementProcedure is the fully-qualified name of the MetricsService's
 	// SetPlacement RPC.
 	MetricsServiceSetPlacementProcedure = "/firekeeper.v1.MetricsService/SetPlacement"
+	// MetricsServiceListTopologyProcedure is the fully-qualified name of the MetricsService's
+	// ListTopology RPC.
+	MetricsServiceListTopologyProcedure = "/firekeeper.v1.MetricsService/ListTopology"
 	// MetricsServiceListStorageProcedure is the fully-qualified name of the MetricsService's
 	// ListStorage RPC.
 	MetricsServiceListStorageProcedure = "/firekeeper.v1.MetricsService/ListStorage"
@@ -632,6 +635,7 @@ type MetricsServiceClient interface {
 	StartRebalanceStep(context.Context, *connect.Request[v1.StartRebalanceStepRequest]) (*connect.Response[v1.StartRebalanceStepResponse], error)
 	PlanRebalance(context.Context, *connect.Request[v1.PlanRebalanceRequest]) (*connect.Response[v1.PlanRebalanceResponse], error)
 	SetPlacement(context.Context, *connect.Request[v1.SetPlacementRequest]) (*connect.Response[v1.SetPlacementResponse], error)
+	ListTopology(context.Context, *connect.Request[v1.ListTopologyRequest]) (*connect.Response[v1.ListTopologyResponse], error)
 	ListStorage(context.Context, *connect.Request[v1.ListStorageRequest]) (*connect.Response[v1.ListStorageResponse], error)
 	ListResources(context.Context, *connect.Request[v1.ListResourcesRequest]) (*connect.Response[v1.ListResourcesResponse], error)
 	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
@@ -677,6 +681,12 @@ func NewMetricsServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+MetricsServiceSetPlacementProcedure,
 			connect.WithSchema(metricsServiceMethods.ByName("SetPlacement")),
+			connect.WithClientOptions(opts...),
+		),
+		listTopology: connect.NewClient[v1.ListTopologyRequest, v1.ListTopologyResponse](
+			httpClient,
+			baseURL+MetricsServiceListTopologyProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ListTopology")),
 			connect.WithClientOptions(opts...),
 		),
 		listStorage: connect.NewClient[v1.ListStorageRequest, v1.ListStorageResponse](
@@ -730,6 +740,7 @@ type metricsServiceClient struct {
 	startRebalanceStep   *connect.Client[v1.StartRebalanceStepRequest, v1.StartRebalanceStepResponse]
 	planRebalance        *connect.Client[v1.PlanRebalanceRequest, v1.PlanRebalanceResponse]
 	setPlacement         *connect.Client[v1.SetPlacementRequest, v1.SetPlacementResponse]
+	listTopology         *connect.Client[v1.ListTopologyRequest, v1.ListTopologyResponse]
 	listStorage          *connect.Client[v1.ListStorageRequest, v1.ListStorageResponse]
 	listResources        *connect.Client[v1.ListResourcesRequest, v1.ListResourcesResponse]
 	query                *connect.Client[v1.QueryRequest, v1.QueryResponse]
@@ -757,6 +768,11 @@ func (c *metricsServiceClient) PlanRebalance(ctx context.Context, req *connect.R
 // SetPlacement calls firekeeper.v1.MetricsService.SetPlacement.
 func (c *metricsServiceClient) SetPlacement(ctx context.Context, req *connect.Request[v1.SetPlacementRequest]) (*connect.Response[v1.SetPlacementResponse], error) {
 	return c.setPlacement.CallUnary(ctx, req)
+}
+
+// ListTopology calls firekeeper.v1.MetricsService.ListTopology.
+func (c *metricsServiceClient) ListTopology(ctx context.Context, req *connect.Request[v1.ListTopologyRequest]) (*connect.Response[v1.ListTopologyResponse], error) {
+	return c.listTopology.CallUnary(ctx, req)
 }
 
 // ListStorage calls firekeeper.v1.MetricsService.ListStorage.
@@ -800,6 +816,7 @@ type MetricsServiceHandler interface {
 	StartRebalanceStep(context.Context, *connect.Request[v1.StartRebalanceStepRequest]) (*connect.Response[v1.StartRebalanceStepResponse], error)
 	PlanRebalance(context.Context, *connect.Request[v1.PlanRebalanceRequest]) (*connect.Response[v1.PlanRebalanceResponse], error)
 	SetPlacement(context.Context, *connect.Request[v1.SetPlacementRequest]) (*connect.Response[v1.SetPlacementResponse], error)
+	ListTopology(context.Context, *connect.Request[v1.ListTopologyRequest]) (*connect.Response[v1.ListTopologyResponse], error)
 	ListStorage(context.Context, *connect.Request[v1.ListStorageRequest]) (*connect.Response[v1.ListStorageResponse], error)
 	ListResources(context.Context, *connect.Request[v1.ListResourcesRequest]) (*connect.Response[v1.ListResourcesResponse], error)
 	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
@@ -841,6 +858,12 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 		MetricsServiceSetPlacementProcedure,
 		svc.SetPlacement,
 		connect.WithSchema(metricsServiceMethods.ByName("SetPlacement")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceListTopologyHandler := connect.NewUnaryHandler(
+		MetricsServiceListTopologyProcedure,
+		svc.ListTopology,
+		connect.WithSchema(metricsServiceMethods.ByName("ListTopology")),
 		connect.WithHandlerOptions(opts...),
 	)
 	metricsServiceListStorageHandler := connect.NewUnaryHandler(
@@ -895,6 +918,8 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 			metricsServicePlanRebalanceHandler.ServeHTTP(w, r)
 		case MetricsServiceSetPlacementProcedure:
 			metricsServiceSetPlacementHandler.ServeHTTP(w, r)
+		case MetricsServiceListTopologyProcedure:
+			metricsServiceListTopologyHandler.ServeHTTP(w, r)
 		case MetricsServiceListStorageProcedure:
 			metricsServiceListStorageHandler.ServeHTTP(w, r)
 		case MetricsServiceListResourcesProcedure:
@@ -932,6 +957,10 @@ func (UnimplementedMetricsServiceHandler) PlanRebalance(context.Context, *connec
 
 func (UnimplementedMetricsServiceHandler) SetPlacement(context.Context, *connect.Request[v1.SetPlacementRequest]) (*connect.Response[v1.SetPlacementResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.MetricsService.SetPlacement is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) ListTopology(context.Context, *connect.Request[v1.ListTopologyRequest]) (*connect.Response[v1.ListTopologyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.MetricsService.ListTopology is not implemented"))
 }
 
 func (UnimplementedMetricsServiceHandler) ListStorage(context.Context, *connect.Request[v1.ListStorageRequest]) (*connect.Response[v1.ListStorageResponse], error) {

@@ -19,6 +19,8 @@ Start on [one Linux host](installation.md) with Docker or Podman. Add [more node
 
 ## Decide what runs where
 
+[Follow connections on the topology map](topology.md) from a host to an app, its routes, dependencies, storage and backups.
+
 [Inspect disk capacity, device state and growth](storage.md) in **Storage**.
 
 [Compare node capacity and current usage](resources.md) in the CLI or **Resources**. Choose a [placement strategy](resources.md#placement-rules), review [power history](resources.md#plan-for-host-sleep) and [preview a rebalance](resources.md#preview-a-rebalance) before approving moves.

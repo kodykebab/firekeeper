@@ -42,6 +42,7 @@ service MetricsService {
   rpc StartRebalanceStep(StartRebalanceStepRequest) returns (StartRebalanceStepResponse);
   rpc PlanRebalance(PlanRebalanceRequest) returns (PlanRebalanceResponse);
   rpc SetPlacement(SetPlacementRequest) returns (SetPlacementResponse);
+  rpc ListTopology(ListTopologyRequest) returns (ListTopologyResponse);
   rpc ListStorage(ListStorageRequest) returns (ListStorageResponse);
   rpc ListResources(ListResourcesRequest) returns (ListResourcesResponse);
   rpc Query(QueryRequest) returns (QueryResponse);
@@ -468,6 +469,34 @@ message SetPlacementRequest {
 }
 
 message SetPlacementResponse {}
+
+message ListTopologyRequest {
+  string view = 1;
+}
+
+message ListTopologyResponse {
+  repeated MapItem items = 1;
+  repeated MapConnection connections = 2;
+}
+
+message MapItem {
+  string id = 1;
+  string kind = 2;
+  string name = 3;
+  string state = 4;
+  string detail = 5;
+  string workload_id = 6;
+  string stack = 7;
+  int64 memory_bytes = 8;
+  optional double cpu_percent = 9;
+  optional int64 used_bytes = 10;
+}
+
+message MapConnection {
+  string source = 1;
+  string relation = 2;
+  string target = 3;
+}
 
 message ListStorageRequest {}
 
