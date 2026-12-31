@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -10,14 +11,37 @@ import (
 
 func rebalanceCommand() *cobra.Command {
 	var strategy string
+	var apply, yes bool
 	cmd := &cobra.Command{Use: "rebalance", Short: "Preview stack moves and their effect on capacity", Args: arguments(0, 0),
 		RunE: withClient(func(command *cobra.Command, c *client, _ []string) error {
 			plan, err := read(command.Context(), c.metrics.PlanRebalance, &pb.PlanRebalanceRequest{Strategy: strategy})
 			if err != nil {
 				return err
 			}
-			return show(command, plan, func() { printRebalance(plan) })
+			if !apply || len(plan.Steps) == 0 {
+				return show(command, plan, func() { printRebalance(plan) })
+			}
+			printRebalance(plan)
+			ctx := command.Context()
+			if err := confirm(ctx, "Start the reviewed moves in order?", yes); err != nil {
+				return err
+			}
+			for i, step := range plan.Steps {
+				if err := ctx.Err(); err != nil {
+					return err
+				}
+				_, err := change(ctx, c, c.metrics.StartRebalanceStep, &pb.StartRebalanceStepRequest{Strategy: plan.Strategy, Step: step, Completed: plan.Steps[:i]})
+				if err != nil {
+					return fmt.Errorf("stopped at %s. Check fk move %s before planning again: %w", step.Stack, step.Stack, err)
+				}
+				if err := follow(ctx, patience, "fk move "+step.Stack, func(ctx context.Context) (progress, error) { return c.moveProgress(ctx, step.Stack, step) }); err != nil {
+					return err
+				}
+			}
+			return nil
 		})}
+	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "confirm the moves with --apply")
+	cmd.Flags().BoolVar(&apply, "apply", false, "ask before executing the preview in order")
 	cmd.Flags().StringVar(&strategy, "strategy", "", "balanced, spread, consolidate or performance (defaults to cluster strategy)")
 	return cmd
 }

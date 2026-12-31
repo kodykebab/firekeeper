@@ -28,6 +28,7 @@ export function ResourcesScreen() {
           <>
             {stack && (
               <Section title={`Placement of ${stack}`} action={<Link to="/resources">All resources</Link>}>
+              <Link to={`/stacks/${stack}`}>Review a move on the stack page</Link>
                 <Rows
                   label="Placement"
                   rows={nodes}
@@ -85,7 +86,7 @@ export function ResourcesScreen() {
               {admin && <PlacementSettings key={strategy} strategy={strategy} nodes={nodes} refresh={live.refresh} />}
             </Section>
             {admin && <Rebalance key={strategy} strategy={strategy} />}
-            {insights.length > 0 && <Suggestions insights={insights} />}
+            {insights.length > 0 && <Suggestions insights={insights} admin={admin} />}
             <Section title="Usage history">
               <p>
                 Hourly readings since the last change, up to seven days. P95 covers 95% of recorded hours. Projections extend the last daily change by one day.

@@ -3,13 +3,17 @@ package controller
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
@@ -45,6 +49,15 @@ func (c *Controller) rebalanceNode(ctx context.Context, tx *store.Tx, node store
 	live := c.fleet.node(node.ID)
 	if !node.Approved || !live.online() || live.inMaintenance() || c.checkHold(node) != nil {
 		return nil, invalid("needs an approved, online host outside maintenance or recovery")
+	}
+	moves, err := tx.Moves()
+	if err != nil {
+		return nil, err
+	}
+	for _, move := range moves {
+		if !move.Finished() && (node.ID == move.From || node.ID == move.To) {
+			return nil, invalid("a move is in progress")
+		}
 	}
 	need, err := c.memoryNeed(ctx, tx, &stackPlan{node: node})
 	if err != nil {
@@ -174,8 +187,10 @@ func (c *Controller) rebalance(ctx context.Context, tx *store.Tx, plan *pb.PlanR
 			}
 			from.sending, to.receiving = true, true
 			from.freeBytes, to.freeBytes = best.step.SourceAfterBytes, best.step.DestinationAfterBytes
-			from.count--
-			to.count++
+			if plan.Strategy == "spread" || plan.Strategy == "consolidate" {
+				from.count--
+				to.count++
+			}
 			to.copied += best.step.CopyBytes
 			plan.Steps = append(plan.Steps, best.step)
 		}
@@ -243,6 +258,12 @@ func (c *Controller) rebalanceChoice(ctx context.Context, tx *store.Tx, stack mo
 	if err := c.rank(ctx, tx, &option); err != nil {
 		return nil, err
 	}
+	// A name may be reused after removing a stack or replacing a node.
+	version, err := json.Marshal([]any{strategy, from.ID, to.ID, from.Labels, to.Labels, from.Information.Architecture, to.Information.Architecture, to.Information.VolumeFilesystem, option.matches, from.count, to.count, saved.Placement, move.Workloads[0].WorkloadID})
+	if err != nil {
+		return nil, err
+	}
+	step.PlacementVersion = fmt.Sprintf("%x", sha256.Sum256(version))
 	return &rebalanceChoice{step, move, to, option}, nil
 }
 
@@ -282,4 +303,76 @@ func (c *Controller) rebalanceCopy(ctx context.Context, tx *store.Tx, stack stor
 		return 0, invalid("insufficient or unknown disk space for the estimated copy")
 	}
 	return 0, invalid("needs a successful backup with a known size")
+}
+
+func (s metricsService) StartRebalanceStep(ctx context.Context, request *connect.Request[pb.StartRebalanceStepRequest]) (*connect.Response[pb.StartRebalanceStepResponse], error) {
+	response := &pb.StartRebalanceStepResponse{}
+	r := request.Msg
+	err := s.change(ctx, r, response, func(tx *store.Tx) ([]string, error) {
+		step := r.GetStep()
+		if step == nil || step.Stack == "" || step.From == step.To || len(r.Completed) >= 16 || r.Strategy == "" || (model.Placement{Strategy: r.Strategy}).Validate("") != nil {
+			return nil, invalid("preview a rebalance first")
+		}
+		fromNode, err := tx.Node(step.From)
+		if err != nil {
+			return nil, err
+		}
+		toNode, err := tx.Node(step.To)
+		if err != nil {
+			return nil, err
+		}
+		from, err := s.rebalanceNode(ctx, tx, fromNode, r.Strategy)
+		if err != nil {
+			return nil, err
+		}
+		to, err := s.rebalanceNode(ctx, tx, toNode, r.Strategy)
+		if err != nil {
+			return nil, err
+		}
+		for _, previous := range r.Completed {
+			if previous == nil || previous.CopyBytes < 0 {
+				return nil, invalid("invalid previous step")
+			}
+			move, err := tx.Move(previous.Stack)
+			if err != nil {
+				return nil, err
+			}
+			stack, err := tx.Stack(previous.Stack)
+			if err != nil {
+				return nil, err
+			}
+			// Starting and placing the stack each advance its revision once.
+			if move.Step != store.MoveSuccess || stack.Revision != previous.Revision+2 || stack.NodeID != move.To {
+				return nil, invalid("previous move of %s is incomplete or changed", previous.Stack)
+			}
+			if move.To == to.ID {
+				if previous.CopyBytes > math.MaxInt64-to.copied {
+					return nil, invalid("invalid size")
+				}
+				to.copied += previous.CopyBytes
+			}
+		}
+		stacks, err := movableStacks(tx, from.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, stack := range stacks {
+			if stack.Name != step.Stack {
+				continue
+			}
+			current, err := s.rebalanceChoice(ctx, tx, stack, from, to, r.Strategy)
+			if err != nil {
+				return nil, err
+			}
+			if !proto.Equal(current.step, step) {
+				break
+			}
+			return beginMove(tx, current.move, stack.Stack, step.Revision, to.Name)
+		}
+		return nil, invalid("the plan changed. Preview it again")
+	})
+	if err == nil {
+		s.fleet.allIntentsChanged()
+	}
+	return connect.NewResponse(response), err
 }

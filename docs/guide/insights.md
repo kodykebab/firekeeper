@@ -33,3 +33,9 @@ fk insights memory saving
 Set the extra room above measured use with `fk insights memory careful --margin 75` or **Settings → Memory suggestions**. The default is 50%. The margin ranges from 10% to 200%. Firekeeper rounds up to 32 MiB, with a floor of 128 MiB. It suggests a reduction only if the new limit is at most half the current limit.
 
 In saving mode, suggestions for less memory count the average use of a container, and not its highest one. More apps fit on a node, but the system can end an app when it needs more for a moment. The suggestion names the peak in this case. `fk insights memory careful` goes back. The page Settings of the web UI has the same choice, and it counts for the whole cluster.
+
+## Review a suggestion
+
+As a stack admin, run `fk insights review notes/web memory`. Substitute `cpu` or `idle` to review processor or idle settings. Add `--apply` to see the current plan and confirm it. For noninteractive use, `--apply --yes` accepts the freshly calculated change. In **Resources** or **Overview**, cluster admins can select **Review suggestion** and then **Apply suggestion**.
+
+Firekeeper builds a draft from the current stack and checks the revision before applying it. Review the setting, warnings and any container replacement. Copy the change to your source manifest so a later apply keeps it. A disk warning needs your investigation. For moves, [compare hosts](resources.md#compare-hosts) first.

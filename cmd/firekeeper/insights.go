@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -27,7 +28,7 @@ func insightsCommand() *cobra.Command {
 		}),
 	}
 	command.Flags().BoolVar(&explain, "explain", false, "include historical usage and projections for each service")
-	command.AddCommand(insightsMemoryCommand())
+	command.AddCommand(insightsMemoryCommand(), insightReviewCommand())
 	return command
 }
 
@@ -91,4 +92,69 @@ func printInsights(insights []*pb.Insight) {
 		rows = append(rows, []string{insight.GetNode(), workload, insight.GetText(), orDash(insight.GetChange())})
 	}
 	table(rows...)
+}
+
+func insightReviewCommand() *cobra.Command {
+	var apply, yes bool
+	var waiting waitOptions
+	command := &cobra.Command{Use: "review STACK/WORKLOAD memory|cpu|idle", Short: "Review a current suggestion and optionally apply it", Args: arguments(2, 2),
+		RunE: withClient(func(command *cobra.Command, c *client, args []string) error {
+			stack, workload, ok := strings.Cut(args[0], "/")
+			if !ok || stack == "" || workload == "" {
+				return usageError("name a stack/workload")
+			}
+			ctx := command.Context()
+			report, err := read(ctx, c.metrics.ListInsights, &pb.ListInsightsRequest{})
+			if err != nil {
+				return err
+			}
+			for _, insight := range report.Insights {
+				if insight.Stack != stack || insight.Workload != workload {
+					continue
+				}
+				var setting string
+				switch insight.Kind {
+				case pb.InsightKind_INSIGHT_KIND_LESS_MEMORY, pb.InsightKind_INSIGHT_KIND_MORE_MEMORY:
+					setting = "memory"
+				case pb.InsightKind_INSIGHT_KIND_MORE_PROCESSOR:
+					setting = "cpu"
+				case pb.InsightKind_INSIGHT_KIND_UNUSED, pb.InsightKind_INSIGHT_KIND_LONGER_AWAKE:
+					setting = "idle"
+				default:
+					continue
+				}
+				if args[1] != setting {
+					continue
+				}
+				draft, err := read(ctx, c.metrics.ReviewInsight, &pb.ReviewInsightRequest{Stack: stack, Workload: workload, Kind: insight.Kind})
+				if err != nil {
+					return err
+				}
+				plan, err := read(ctx, c.stacks.Plan, &pb.PlanRequest{Manifest: draft.Manifest})
+				if err != nil {
+					return err
+				}
+				if len(plan.Stacks) != 1 || plan.Stacks[0].Stack != stack || plan.Stacks[0].Revision != draft.Revision {
+					return fmt.Errorf("the stack changed. Review its suggestions again")
+				}
+				fmt.Println(draft.Reason)
+				fmt.Printf("%s: %s\n", args[0], draft.Setting)
+				if !printPlan(plan) || !apply {
+					return nil
+				}
+				if err := confirm(ctx, "Apply this suggestion?", yes); err != nil {
+					return err
+				}
+				jobs, err := c.save(ctx, plan, draft.Manifest, false)
+				if err != nil {
+					return err
+				}
+				return c.finish(ctx, jobs, waiting)
+			}
+			return usageError("no current %s suggestion for %s. Check fk insights", args[1], args[0])
+		})}
+	command.Flags().BoolVarP(&yes, "yes", "y", false, "confirm the change with --apply")
+	command.Flags().BoolVar(&apply, "apply", false, "ask before applying the reviewed change")
+	waiting.register(command)
+	return command
 }

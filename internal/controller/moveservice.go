@@ -54,26 +54,31 @@ func (s stackService) StartMove(ctx context.Context, request *connect.Request[pb
 		if err != nil {
 			return nil, err
 		}
-		if err := tx.TouchStack(stack.Name, request.Msg.GetRevision()); err != nil {
-			return nil, err
-		}
-		message := "the stack moves to " + request.Msg.GetNode()
-		if err := tx.AddEvent(store.Event{Kind: "stack.move", Stack: stack.Name, Message: message}); err != nil {
-			return nil, err
-		}
-		if len(move.Volumes) == 0 {
-			return []string{move.From}, stopOldNode(tx, &move)
-		}
-		move.Step = store.MoveBackup
-		move.RequestID, err = addBackupRequest(tx, store.BackupRequest{
-			NodeID: move.From, Target: stack.Backup.Target, BackupRequest: model.BackupRequest{Action: model.BackupCreate, Stack: stack.Name},
-		}, "of the stack")
-		return []string{move.From}, errors.Join(err, tx.SaveMove(move))
+		return beginMove(tx, move, stack, request.Msg.GetRevision(), request.Msg.GetNode())
 	})
 	if err == nil {
 		s.fleet.allIntentsChanged()
 	}
 	return connect.NewResponse(response), err
+}
+
+func beginMove(tx *store.Tx, move store.Move, stack store.Stack, revision uint64, node string) ([]string, error) {
+	if err := tx.TouchStack(stack.Name, revision); err != nil {
+		return nil, err
+	}
+	message := "the stack moves to " + node
+	if err := tx.AddEvent(store.Event{Kind: "stack.move", Stack: stack.Name, Message: message}); err != nil {
+		return nil, err
+	}
+	if len(move.Volumes) == 0 {
+		return []string{move.From}, stopOldNode(tx, &move)
+	}
+	move.Step = store.MoveBackup
+	var err error
+	move.RequestID, err = addBackupRequest(tx, store.BackupRequest{
+		NodeID: move.From, Target: stack.Backup.Target, BackupRequest: model.BackupRequest{Action: model.BackupCreate, Stack: stack.Name},
+	}, "of the stack")
+	return []string{move.From}, errors.Join(err, tx.SaveMove(move))
 }
 
 // newMove checks everything that is known before the move.

@@ -38,6 +38,8 @@ service DiscoveryService {
 }
 
 service MetricsService {
+  rpc ReviewInsight(ReviewInsightRequest) returns (ReviewInsightResponse);
+  rpc StartRebalanceStep(StartRebalanceStepRequest) returns (StartRebalanceStepResponse);
   rpc PlanRebalance(PlanRebalanceRequest) returns (PlanRebalanceResponse);
   rpc SetPlacement(SetPlacementRequest) returns (SetPlacementResponse);
   rpc ListResources(ListResourcesRequest) returns (ListResourcesResponse);
@@ -408,6 +410,28 @@ message SetMemorySuggestionsRequest {
 
 message SetMemorySuggestionsResponse {}
 
+message ReviewInsightRequest {
+  string stack = 1;
+  string workload = 2;
+  InsightKind kind = 3;
+}
+
+message ReviewInsightResponse {
+  string manifest = 1;
+  uint64 revision = 2;
+  string reason = 3;
+  string setting = 4;
+}
+
+message StartRebalanceStepRequest {
+  Change change = 1;
+  string strategy = 2;
+  RebalanceStep step = 3;
+  repeated RebalanceStep completed = 4;
+}
+
+message StartRebalanceStepResponse {}
+
 message PlanRebalanceRequest {
   string strategy = 1;
 }
@@ -424,6 +448,7 @@ message RebalanceStep {
   int64 copy_bytes = 9;
   string benefit = 10;
   repeated string warnings = 11;
+  string placement_version = 12;
 }
 
 message PlanRebalanceResponse {
