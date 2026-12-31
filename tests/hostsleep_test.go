@@ -193,6 +193,7 @@ func TestHostSleep(t *testing.T) {
 	c.waitForObstacle("ada is logged in")
 	c.waitForObstacle("shop-db-1 runs, and Firekeeper does not manage it")
 	run("ada is logged in", "node", "show", "attic")
+	run("ada is logged in", "resources", "--node", "attic", "--power")
 	c.waitForSummary("notes", pb.Summary_SUMMARY_ASLEEP)
 	run("sleeps when nothing", "node", "sleep-after", "attic", "1s", "--ignore", "shop-db-1")
 	c.waitFor("only one obstacle", func() bool {
@@ -212,6 +213,7 @@ func TestHostSleep(t *testing.T) {
 
 	// A new controller remembers the sleep, and nothing wakes the host without a need.
 	packets := c.lan.sent()
+	run("Asleep", "resources", "--node", "attic", "--power")
 	c.stop()
 	c.startController()
 	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)

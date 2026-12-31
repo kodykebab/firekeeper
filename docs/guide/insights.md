@@ -36,6 +36,6 @@ In saving mode, suggestions for less memory count the average use of a container
 
 ## Review a suggestion
 
-As a stack admin, run `fk insights review notes/web memory`. Substitute `cpu` or `idle` to review processor or idle settings. Add `--apply` to see the current plan and confirm it. For noninteractive use, `--apply --yes` accepts the freshly calculated change. In **Resources** or **Overview**, cluster admins can select **Review suggestion** and then **Apply suggestion**.
+As a stack admin, run `fk insights review notes/web memory`. Substitute `cpu` or `idle` to review processor or idle settings. Add `--apply` to see the current plan and confirm it. For noninteractive use, `--apply --yes` accepts the freshly calculated change. In **Resources → Suggestions** or **Overview**, cluster admins can select **Review suggestion** and then **Apply suggestion**.
 
 Firekeeper builds a draft from the current stack and checks the revision before applying it. Review the setting, warnings and any container replacement. Copy the change to your source manifest so a later apply keeps it. A disk warning needs your investigation. For moves, [compare hosts](resources.md#compare-hosts) first.

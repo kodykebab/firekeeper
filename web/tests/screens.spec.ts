@@ -38,7 +38,9 @@ const screens: { path: string; title: string; says: Record<Condition, string[]> 
   { path: "/workloads/w-cleanup?tab=summary", title: "notes/cleanup", says: { fresh: ["Ready"], stale: ["Unknown"], blocked: ["it ran longer than 1h", "Missed run"], empty: ["w-cleanup does not exist"] } },
   { path: "/workloads/w-reports?tab=summary", title: "notes/reports", says: { fresh: ["Asleep", "/reports/daily", "complete", "None yet"], stale: ["/cache/refresh"], blocked: ["it answered with status 500", "Missed call"], empty: ["w-reports does not exist"] } },
   { path: "/apps", title: "Apps", says: { fresh: ["Memos", "PostgreSQL", "512 MiB", "25.2.0 to 26.11.3", "friends, not checked"], stale: ["Memos"], blocked: ["The old version and its data are back", "answered with the status 404"], empty: ["The catalog is empty", "Nobody checks their apps"] } },
-  { path: "/resources", title: "Resources", says: { fresh: ["14%", "container.memory: 160Mi","P95 84 MiB"], stale:["Offline"], blocked:["Unknown"], empty:["No visible nodes"] } },
+  { path: "/resources?tab=suggestions",title:"Resources",says:{fresh:["container.memory: 160Mi"],stale:["container.memory: 160Mi"],blocked:["container.memory: 160Mi"],empty:["No current suggestions"]}},
+  { path: "/resources?tab=power",title:"Resources",says:{fresh:["14.0 h","2 host resumes","Review consolidation"],stale:["Unavailable"],blocked:["A backup runs"],empty:["No hosts available for power planning"]}},
+  { path: "/resources", title: "Resources", says: { fresh: ["14%","P95 84 MiB"], stale:["Offline"], blocked:["Unknown"], empty:["No visible nodes"] } },
   { path: "/idle", title: "Idle", says: { fresh: ["notes/reports", "82% · 137.8 h", "38 ms", "2.1 s"], stale: ["Unknown", "82% · 137.8 h"], blocked: ["notes/reports", "82% · 137.8 h"], empty: ["No workload sleeps"] } },
   { path: "/backups", title: "Backups", says: { fresh: ["Protected", "Not protected", "812 MiB", "/mnt/usb/backups on arch"], stale: ["Backup in progress"], blocked: ["Failed"], empty: ["No stack keeps data", "No target yet"] } },
   {
@@ -88,7 +90,7 @@ for (const failed of [false, true]) {
         },
       }))
       .attach(page);
-    await page.goto("/resources");
+    await page.goto("/resources?tab=rebalance");
     await page.getByRole("button", { name: "Preview moves" }).click();
     await page.getByRole("button", { name: "Apply moves" }).click();
     expect(started).toEqual([]);
@@ -113,7 +115,7 @@ for (const stale of [false, true]) {
         return { jobIds: ["job"] };
       })
       .attach(page);
-    await page.goto("/resources");
+    await page.goto("/resources?tab=suggestions");
     await page.getByRole("link", { name: "Review suggestion" }).click();
     if (stale) {
       await expect(page.getByText(/Stack changed/)).toBeVisible();
@@ -130,7 +132,7 @@ for (const stale of [false, true]) {
 
 test("rebalance preview resets when the strategy changes",async ({page})=>{
   await clusterIn("fresh").on(MetricsService.method.planRebalance,r=>({strategy:r.strategy,steps:[{stack:"notes",from:"studio",to:"base",benefit:"Reduce pressure",sourceBeforeBytes:1n<<30n,sourceAfterBytes:2n<<30n,destinationBeforeBytes:4n<<30n,destinationAfterBytes:3n<<30n,copyBytes:256n<<20n,warnings:["Port changes address"]}],skipped:["db: missing backup"]})).attach(page)
-  await page.goto("/resources")
+  await page.goto("/resources?tab=rebalance")
   await page.getByRole("button",{name:"Preview moves"}).click()
   await expect(page.getByText("1. notes from studio to base")).toBeVisible()
   await expect(page.getByText(/Estimated copy: 256 MiB/)).toBeVisible()
@@ -144,7 +146,7 @@ test("rebalance preview resets when the strategy changes",async ({page})=>{
 test("placement strategy and labels are separate changes", async ({page})=>{
  const seen:string[]=[]
  await clusterIn("fresh").on(MetricsService.method.setPlacement,r=>{seen.push([r.strategy,r.node,r.label,r.value].join("/")); return {}}).attach(page)
- await page.goto("/resources")
+ await page.goto("/resources?tab=placement")
  await page.getByLabel("Default strategy").selectOption("spread")
  await page.getByRole("button",{name:"Save strategy"}).click()
  await expect.poll(()=>seen.length).toBe(1)
@@ -207,3 +209,14 @@ for (const { from, link, title } of [
     await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: from })).toHaveAttribute("aria-current", "page");
   });
 }
+
+test("power opens a consolidation preview without changing the default",async({page})=>{
+  await clusterIn("fresh").attach(page)
+  await page.goto("/resources")
+  await page.getByRole("tab",{name:"Power"}).click()
+  await expect(page.getByText(/extra sleep if cleared/)).toBeVisible()
+  await page.getByRole("link",{name:"Preview consolidation"}).click()
+  await expect(page.getByLabel("Plan strategy")).toHaveValue("consolidate")
+  await page.getByRole("tab",{name:"Placement"}).click()
+  await expect(page.getByLabel("Default strategy")).toHaveValue("balanced")
+})

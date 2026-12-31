@@ -28,7 +28,8 @@ type Wake struct {
 type Idle struct {
 	Asleep, Awake time.Duration
 	// Wakes holds the time that each wake took, the shortest first.
-	Wakes []time.Duration
+	Wakes     []time.Duration
+	WakeTimes []time.Time
 }
 
 // Percentile returns the time in which this percent of the wakes was over. It needs at least one wake.
@@ -72,10 +73,12 @@ func (s *Store) Idle(ctx context.Context, nodeID string, from time.Time) (map[st
 	for _, wake := range wakes {
 		idle := result[wake.WorkloadID]
 		idle.Wakes = append(idle.Wakes, wake.Took)
+		idle.WakeTimes = append(idle.WakeTimes, wake.At)
 		result[wake.WorkloadID] = idle
 	}
 	for _, idle := range result {
 		slices.Sort(idle.Wakes)
+		slices.SortFunc(idle.WakeTimes, time.Time.Compare)
 	}
 	return result, nil
 }
@@ -96,17 +99,18 @@ func (s *Store) unsavedWakes(nodeID string, from time.Time) map[string]Wake {
 
 // readWakes adds the saved wakes. A repeated one has the same ID.
 func readWakes(tx *sql.Tx, nodeID string, from time.Time, wakes map[string]Wake) error {
-	rows, err := tx.Query("SELECT id, workload_id, milliseconds FROM wakes WHERE node_id = ? AND at >= ?", nodeID, from.Unix())
+	rows, err := tx.Query("SELECT id, workload_id, milliseconds, at FROM wakes WHERE node_id = ? AND at >= ?", nodeID, from.Unix())
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var wake Wake
-		var milliseconds int64
-		if err := rows.Scan(&wake.ID, &wake.WorkloadID, &milliseconds); err != nil {
+		var milliseconds, seconds int64
+		if err := rows.Scan(&wake.ID, &wake.WorkloadID, &milliseconds, &seconds); err != nil {
 			return err
 		}
+		wake.At = time.Unix(seconds, 0)
 		wake.Took = time.Duration(milliseconds) * time.Millisecond
 		wakes[wake.ID] = wake
 	}

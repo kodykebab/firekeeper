@@ -471,6 +471,19 @@ message SetPlacementResponse {}
 message ListResourcesRequest {
   // Optionally compare destinations for an existing stack.
   string stack = 1;
+  bool include_power = 2;
+}
+
+message HostPower {
+  string state = 1;
+  repeated string blockers = 2;
+  string advice = 3;
+  int64 awake_seconds = 4;
+  int64 asleep_seconds = 5;
+  uint32 resumes = 6;
+  optional int64 additional_seconds = 7;
+  repeated string recurring_wakes = 8;
+  WakeTest test = 9;
 }
 
 message NodeResources {
@@ -486,6 +499,8 @@ message NodeResources {
   optional double cpu_percent = 10;
   string placement = 11;
   map<string, string> labels = 12;
+  HostPower power = 13;
+  bool sleeping = 14;
 }
 
 message ListResourcesResponse {

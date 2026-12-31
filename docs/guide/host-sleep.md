@@ -2,6 +2,8 @@
 
 A host that nobody uses can suspend itself to save power. A visit to one of its apps wakes it again, which takes some seconds. This is off until you turn it on for a node.
 
+Review [power history and consolidation plans](resources.md#plan-for-host-sleep) before changing a policy.
+
 Firekeeper wakes a host with a Wake-on-LAN packet. Not every computer supports this, and some do not wake from every sleep. So a host may sleep only after a test on it passed.
 
 ## What you need

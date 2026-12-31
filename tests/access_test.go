@@ -275,8 +275,8 @@ func TestResourcesRespectNodeScope(t *testing.T) {
 	if _, err := c.admin.identities().RevokeGrant(t.Context(), connect.NewRequest(&pb.RevokeGrantRequest{Change: change(), DeviceId: id, Grant: &pb.GrantEntry{Role: pb.Role_ROLE_VIEWER}})); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := actor.metrics().ListResources(t.Context(), connect.NewRequest(&pb.ListResourcesRequest{}))
-	if err != nil || len(rows.Msg.GetNodes()) != 1 || rows.Msg.GetNodes()[0].GetNode() != "base" {
+	rows, err := actor.metrics().ListResources(t.Context(), connect.NewRequest(&pb.ListResourcesRequest{IncludePower: true}))
+	if err != nil || len(rows.Msg.GetNodes()) != 1 || rows.Msg.GetNodes()[0].GetNode() != "base" || rows.Msg.GetNodes()[0].GetPower() == nil {
 		t.Fatalf("scoped resources: %v %v", rows, err)
 	}
 	_, err = actor.metrics().ListResources(t.Context(), connect.NewRequest(&pb.ListResourcesRequest{Stack: "notes"}))

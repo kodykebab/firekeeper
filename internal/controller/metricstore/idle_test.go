@@ -72,3 +72,23 @@ func TestWakeLimits(t *testing.T) {
 		t.Error("one wake has no percentile")
 	}
 }
+
+func TestPowerHistory(t *testing.T) {
+	h := newHistory(t, at(0))
+	now := at(6 * time.Hour)
+	h.AddSleep(arch, at(-time.Hour), at(time.Hour/2), now)
+	h.AddSleep(arch, at(2*time.Hour), at(3*time.Hour), now)
+	h.AddSleep(arch, at(2*time.Hour), at(3*time.Hour), now)
+	h.Announce(arch, at(5*time.Hour))
+	h.wake("first", time.Hour/2+time.Second, time.Second)
+	h.wake("duplicate", time.Hour/2+2*time.Second, time.Second)
+	h.wake("next", 3*time.Hour+time.Second, 2*time.Second)
+	h.wake("late", 4*time.Hour, 5*time.Second)
+	h.must(h.Save(h.Context(), now))
+	h.crash(now.Add(time.Minute))
+	p := h.PowerSince(arch, at(0), now, []time.Time{at(0), at(time.Hour), at(3 * time.Hour)})
+	idle := h.wantIdle(at(0), 0, 0, 4)
+	if p.Asleep != 150*time.Minute || p.Awake != 150*time.Minute || len(p.Resumes) != 2 || p.NearResumes(idle) != 2 {
+		t.Fatalf("history after restart: %+v, %+v", p, idle)
+	}
+}

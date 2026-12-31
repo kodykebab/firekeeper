@@ -97,3 +97,66 @@ func (s *Store) gap(nodeID string, from, to, recorded time.Time) metrics.Gap {
 	}
 	return metrics.GapNotRecorded
 }
+
+// Power summarizes announced and measured host sleeps. Sampled hours bound the awake estimate.
+type Power struct {
+	Awake, Asleep time.Duration
+	Resumes       []time.Time
+}
+
+// PowerSince clips sleep intervals to the window. Hours without a sample never add awake time.
+func (s *Store) PowerSince(nodeID string, from, to time.Time, hours []time.Time) Power {
+	s.mutex.Lock()
+	var sleeps []period
+	if n := s.nodes[nodeID]; n != nil {
+		sleeps = slices.Clone(n.sleeps)
+	}
+	s.mutex.Unlock()
+	var p Power
+	for _, sample := range hours {
+		if !sample.Before(from) && sample.Before(to) {
+			p.Awake += min(time.Hour, to.Sub(sample))
+		}
+	}
+	slices.SortFunc(sleeps, func(a, b period) int { return a.start.Compare(b.start) })
+	for _, sleep := range sleeps {
+		if !sleep.overlaps(from, to) {
+			continue
+		}
+		start, end := sleep.start, sleep.end
+		if start.Before(from) {
+			start = from
+		}
+		if end.IsZero() || end.After(to) {
+			end = to
+		} else {
+			p.Resumes = append(p.Resumes, end)
+		}
+		p.Asleep += end.Sub(start)
+		index, _ := slices.BinarySearchFunc(hours, start.Truncate(time.Hour), time.Time.Compare)
+		for _, sample := range hours[index:] {
+			if !sample.Before(end) {
+				break
+			}
+			if sample.Before(from) {
+				continue
+			}
+			p.Awake -= min(sample.Add(time.Hour).Sub(start), end.Sub(sample), end.Sub(start), time.Hour)
+		}
+	}
+	return p
+}
+
+// NearResumes counts separate resumes followed by an app wake in the next minute.
+func (p Power) NearResumes(idle Idle) int {
+	count := 0
+	times := idle.WakeTimes
+	for _, at := range p.Resumes {
+		index, _ := slices.BinarySearchFunc(times, at, time.Time.Compare)
+		if index < len(times) && times[index].Sub(at) < time.Minute {
+			count++
+			times = times[index+1:]
+		}
+	}
+	return count
+}

@@ -41,7 +41,13 @@ func (s metricsService) ListResources(ctx context.Context, request *connect.Requ
 			if err != nil {
 				return err
 			}
-			row := &pb.NodeResources{Labels: node.Labels, Node: node.Name, Online: s.fleet.node(node.ID).online(), CapacityBytes: need.total, ReserveBytes: need.reserve, ContainersBytes: need.containers, VmsBytes: need.domains, ObservedBytes: need.observed}
+			row := &pb.NodeResources{Sleeping: s.fleet.node(node.ID).sleeping(), Labels: node.Labels, Node: node.Name, Online: s.fleet.node(node.ID).online(), CapacityBytes: need.total, ReserveBytes: need.reserve, ContainersBytes: need.containers, VmsBytes: need.domains, ObservedBytes: need.observed}
+			if request.Msg.GetIncludePower() {
+				row.Power, err = s.hostPower(ctx, tx, node)
+				if err != nil {
+					return err
+				}
+			}
 			if need.total > 0 && len(need.unknown) == 0 && !need.missingPeak {
 				left := need.freeBytes()
 				row.AvailableBytes = &left

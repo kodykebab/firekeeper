@@ -66,3 +66,13 @@ Run `fk rebalance --strategy spread --apply` to preview and confirm, or select *
 Wait for an active backup check to finish before planning a move with data. Keep the command running or stay on the page. The client requests one move at a time. The controller checks the stack revision, hosts, placement, previous results, estimates and free memory again. A changed plan, failed move, lost connection or 30-minute wait stops later steps. **Stop after this move** leaves the current move running.
 
 The controller keeps the current move through a restart. Inspect it with `fk move notes` or open the stack. A repeated request with the same ID returns the saved result. After an interruption, review the result and preview a new plan. Completed moves stay in place. Update your manifests with the new node names. See [moving a stack](move.md) for handling old data.
+
+## Plan for host sleep
+
+Open **Resources → Power** in either interface. Run `fk resources --power` or `fk resources --node studio --power` for one host. Review the [host sleep requirements](host-sleep.md) and last wake test on each node. Power planning reads existing records and never suspends or wakes a host.
+
+- The last seven days show recorded sleep and resume counts. Estimated awake time counts hours with a host CPU or memory sample, less overlapping sleep. A partial reading can represent a whole hour. Missing hours add no awake time.
+- A host configured for sleep reports current blockers, including active workloads, maintenance and connected users. An idle host still waits for its configured delay. With sleep off, cluster admins see controller prerequisites. Agent checks start when the policy is enabled.
+- When always-on apps are the only reported blockers, **Preview consolidation** looks for moves to occupied hosts that stay awake. A plan can leave other work on the source. Review every proposed move and the remaining blockers.
+- With at least 72 sampled hours, the extra sleep estimate starts with observed awake time and subtracts one idle delay at the start and after each resume. It assumes the host can be cleared and stays idle. The number describes potential time in the sampled week.
+- An app that woke within a minute of at least two host resumes appears with its 14-day P95 wake latency. This timing can help identify recurring activity. Several apps can wake together and a scheduled task can wake the host first.
