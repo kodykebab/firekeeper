@@ -27,6 +27,7 @@ var (
 		pb.DeployState_DEPLOY_STATE_RUNNING: active, pb.DeployState_DEPLOY_STATE_FAILED: bad, pb.DeployState_DEPLOY_STATE_INTERRUPTED: warning,
 	}
 	updateTones = map[pb.UpdateState]tone{
+		pb.UpdateState_UPDATE_STATE_SCHEDULED: active, pb.UpdateState_UPDATE_STATE_CANCELED: warning,
 		pb.UpdateState_UPDATE_STATE_AVAILABLE: warning, pb.UpdateState_UPDATE_STATE_BACKING_UP: active, pb.UpdateState_UPDATE_STATE_STARTING: active,
 		pb.UpdateState_UPDATE_STATE_RETURNING: active, pb.UpdateState_UPDATE_STATE_SUCCEEDED: good, pb.UpdateState_UPDATE_STATE_FAILED: bad,
 	}

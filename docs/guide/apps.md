@@ -128,6 +128,20 @@ A stack with storage and without backups needs `--without-backup`. Its data cann
 
 `fk app updates` marks no major version of a database, because a new PostgreSQL cannot read the files of an old one. Move the data with a dump instead.
 
+### Schedule a maintenance window
+
+In **Updates**, review one update and select **Schedule a maintenance window**. Enter the start and end in local time. The CLI uses timestamps with a time zone.
+
+```sh
+fk app update shop @web --at 2030-01-15T02:00:00Z --until 2030-01-15T03:00:00Z
+fk app updates
+fk app cancel shop
+```
+
+Firekeeper saves one approval per stack. Choose **Cancel schedule** before work starts. Major versions require immediate review. Stacks with volumes require a successful backup before a scheduled deployment.
+
+The controller resumes pending work after restart. It waits for an online node outside maintenance and checks the approving device, node, architecture and stack revision. If these change, review a new update. Allow enough time for the backup. The controller must request the image change before the window ends. Pulls, health checks and recovery can finish later.
+
 ## What an app may do
 
 An app of the catalog of Firekeeper cannot connect to other devices in your local network, and it is not public. Its [manifest](manifest.md#network) can allow the first with `lan: true`, and [make it public](routes.md#open-an-app-to-the-internet). Each image has a fixed digest, so its content cannot change without an update.

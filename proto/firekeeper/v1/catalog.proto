@@ -17,6 +17,8 @@ service CatalogService {
   rpc CheckImage(CheckImageRequest) returns (CheckImageResponse);
   // StartUpdate backs up the stack and starts the new version. When that fails, the old version and its data come back.
   rpc StartUpdate(StartUpdateRequest) returns (StartUpdateResponse);
+  // CancelUpdate cancels only an approval that has not started.
+  rpc CancelUpdate(CancelUpdateRequest) returns (CancelUpdateResponse);
   rpc ListCatalogs(ListCatalogsRequest) returns (ListCatalogsResponse);
   // SetCatalog downloads a catalog of somebody else, and adds or replaces it. Nobody checks its apps. One that
   // asks for more access says so.
@@ -122,6 +124,8 @@ enum UpdateState {
   UPDATE_STATE_RETURNING = 4;
   UPDATE_STATE_SUCCEEDED = 5;
   UPDATE_STATE_FAILED = 6;
+  UPDATE_STATE_SCHEDULED = 7;
+  UPDATE_STATE_CANCELED = 8;
 }
 
 message AppUpdate {
@@ -147,6 +151,9 @@ message AppUpdate {
   bool stateless = 15;
   string backup_target = 16;
   bool read_only = 17;
+  string schedule_id = 18;
+  google.protobuf.Timestamp starts = 19;
+  google.protobuf.Timestamp ends = 20;
 }
 
 message ListUpdatesRequest {}
@@ -193,6 +200,16 @@ message StartUpdateRequest {
   bool accept_major = 7;
   map<string,string> images = 8;
   uint64 revision = 9;
+  google.protobuf.Timestamp starts = 10;
+  google.protobuf.Timestamp ends = 11;
 }
+
+message CancelUpdateRequest {
+  Change change = 1;
+  string stack = 2;
+  string schedule_id = 3;
+}
+
+message CancelUpdateResponse {}
 
 message StartUpdateResponse {}

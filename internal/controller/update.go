@@ -41,7 +41,10 @@ func (c *Controller) advanceUpdates(ctx context.Context) error {
 	var open []store.Update
 	err := c.store.Read(ctx, func(tx *store.Tx) error {
 		updates, err := tx.Updates()
-		open = slices.DeleteFunc(updates, store.Update.Finished)
+		now := time.Now()
+		open = slices.DeleteFunc(updates, func(u store.Update) bool {
+			return u.Finished() || u.Step == store.UpdateScheduled && now.Before(u.Window.Starts)
+		})
 		return err
 	})
 	if err != nil {
@@ -63,7 +66,9 @@ func (c *Controller) advanceUpdates(ctx context.Context) error {
 
 func isUpdating(tx *store.Tx, stack string) (bool, error) {
 	updates, err := tx.Updates()
-	return slices.ContainsFunc(updates, func(update store.Update) bool { return update.Stack == stack && !update.Finished() }), err
+	return slices.ContainsFunc(updates, func(update store.Update) bool {
+		return update.Stack == stack && !update.Finished() && update.Step != store.UpdateScheduled
+	}), err
 }
 
 func (c *Controller) advance(tx *store.Tx, update *store.Update) error {
@@ -78,16 +83,72 @@ func (c *Controller) advance(tx *store.Tx, update *store.Update) error {
 	if err != nil {
 		return err
 	}
+	if update.Step == store.UpdateScheduled {
+		// A cancel or a new approval can commit between reading the batch and taking the write lock.
+		current, err := tx.Update(update.Stack)
+		if err != nil {
+			return err
+		}
+		if current.Step != store.UpdateScheduled || current.Window.ID != update.Window.ID {
+			return nil
+		}
+	}
+	if update.Window != nil && (update.Step == store.UpdateScheduled || update.Step == store.UpdateBackup) {
+		window := update.Window
+		if !time.Now().Before(window.Ends) {
+			return finishUpdate(tx, update, node.Name, "the maintenance window closed before deployment. No images changed")
+		}
+		if window.NodeID != node.ID || window.Architecture != node.Information.Architecture || window.Revision != stack.Revision {
+			return finishUpdate(tx, update, node.Name, "the approved stack or platform changed. Review the update again")
+		}
+		devices, err := tx.Devices()
+		if err != nil {
+			return err
+		}
+		if !slices.ContainsFunc(devices, func(d store.Device) bool {
+			return d.ID == window.DeviceID && d.Approved && (caller{d}).can(store.RoleAdmin, node.ID, stack.Name)
+		}) {
+			return finishUpdate(tx, update, node.Name, "the approving device no longer administers this stack")
+		}
+		live := c.fleet.node(node.ID)
+		if !live.online() || live.inMaintenance() {
+			return nil
+		}
+		busy, err := hasProcedure(tx, stack.Name)
+		if err != nil || busy {
+			return err
+		}
+	}
 	if c.checkHold(node) != nil {
 		return nil // it continues after the hold
 	}
 	switch update.Step {
+	case store.UpdateScheduled:
+		return c.beginUpdate(tx, update, stack, node)
 	case store.UpdateBackup:
 		return c.afterBackup(tx, update, node)
 	case store.UpdateStart:
 		return c.afterStart(tx, update, stack, node)
 	}
 	return afterReturn(tx, update, node)
+}
+
+func (c *Controller) beginUpdate(tx *store.Tx, update *store.Update, stack store.Stack, node store.Node) error {
+	if len(stack.Volumes) == 0 {
+		return c.startNewVersion(tx, update, node)
+	}
+	if stack.Backup == nil {
+		if update.Window != nil {
+			return finishUpdate(tx, update, node.Name, "the stack no longer has backups")
+		}
+		return c.startNewVersion(tx, update, node)
+	}
+	id, err := addBackupRequest(tx, store.BackupRequest{NodeID: node.ID, Target: stack.Backup.Target, BackupRequest: model.BackupRequest{Action: model.BackupCreate, Stack: stack.Name}}, node.Name)
+	if err != nil {
+		return err
+	}
+	update.Step, update.RequestID = store.UpdateBackup, id
+	return tx.SaveUpdate(*update)
 }
 
 func (c *Controller) afterBackup(tx *store.Tx, update *store.Update, node store.Node) error {

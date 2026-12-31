@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"google.golang.org/protobuf/types/known/timestamppb"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -38,7 +40,7 @@ func appCheckCommand() *cobra.Command {
 
 func printRegistryImages(images []*pb.RegistryImage) {
 	for _, image := range images {
-		fmt.Printf("%s/%s on %s: %s\\n", image.Stack, image.Workload, image.Architecture, image.Current)
+		fmt.Printf("%s/%s on %s: %s\n", image.Stack, image.Workload, image.Architecture, image.Current)
 		switch {
 		case image.Problem != "":
 			fmt.Println("  Check failed:", image.Problem)
@@ -76,6 +78,9 @@ func appUpdatesCommand() *cobra.Command {
 				}
 				table(rows...)
 				for _, update := range response.GetUpdates() {
+					if update.ScheduleId != "" {
+						fmt.Printf("%s approved for %s to %s\n", update.Stack, update.Starts.AsTime().Format(time.RFC3339), update.Ends.AsTime().Format(time.RFC3339))
+					}
 					if update.GetError() != "" {
 						fmt.Printf("%s: %s\n", update.GetStack(), update.GetError())
 					}
@@ -85,7 +90,26 @@ func appUpdatesCommand() *cobra.Command {
 	}
 }
 
+func appCancelCommand() *cobra.Command {
+	return &cobra.Command{Use: "cancel STACK", Short: "Cancel a scheduled application update", Args: arguments(1, 1), RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
+		ctx := command.Context()
+		list, err := read(ctx, c.catalog.ListUpdates, &pb.ListUpdatesRequest{})
+		if err != nil {
+			return err
+		}
+		for _, u := range list.Updates {
+			if u.Stack != given[0] || u.ScheduleId == "" {
+				continue
+			}
+			_, err := change(ctx, c, c.catalog.CancelUpdate, &pb.CancelUpdateRequest{Stack: u.Stack, ScheduleId: u.ScheduleId})
+			return err
+		}
+		return usageError("no scheduled update for %s", given[0])
+	})}
+}
+
 func appUpdateCommand() *cobra.Command {
+	var at, until string
 	var withoutBackup, yes, agreed, major bool
 	var waiting waitOptions
 	command := &cobra.Command{
@@ -98,7 +122,7 @@ func appUpdateCommand() *cobra.Command {
 			}
 			fmt.Printf("%s in %s: %s to %s\n", update.GetTitle(), update.GetStack(), update.GetFrom(), update.GetTo())
 			for name, image := range update.Images {
-				fmt.Printf("  %s: %s\\n", name, image)
+				fmt.Printf("  %s: %s\n", name, image)
 			}
 			if update.GetMajor() {
 				fmt.Println("  " + warned("this is a new major version. Read what changed first: "+update.GetHomepage()))
@@ -112,14 +136,29 @@ func appUpdateCommand() *cobra.Command {
 			if err := agree(command.Context(), update.GetNewRights(), agreed, yes); err != nil {
 				return err
 			}
-			if err := confirm(command.Context(), "Update now?", yes); err != nil {
+			var starts, ends *timestamppb.Timestamp
+			question := "Update now?"
+			if at != "" || until != "" {
+				begin, err := time.Parse(time.RFC3339, at)
+				end, endErr := time.Parse(time.RFC3339, until)
+				if err != nil || endErr != nil || !end.After(begin) || !end.After(time.Now()) {
+					return usageError("give --at and --until in RFC3339 format with a later end in the future")
+				}
+				starts, ends = timestamppb.New(begin), timestamppb.New(end)
+				question = "Approve this update from " + at + " to " + until + "?"
+			}
+			if err := confirm(command.Context(), question, yes); err != nil {
 				return err
 			}
 			_, err = change(command.Context(), c, c.catalog.StartUpdate, &pb.StartUpdateRequest{
-				AcceptMajor: major, Images: update.Images, Revision: update.Revision, Stack: update.GetStack(), App: update.GetApp(), To: update.GetTo(), WithoutBackup: withoutBackup, AgreedRights: update.GetNewRights(),
+				Starts: starts, Ends: ends, AcceptMajor: major, Images: update.Images, Revision: update.Revision, Stack: update.GetStack(), App: update.GetApp(), To: update.GetTo(), WithoutBackup: withoutBackup, AgreedRights: update.GetNewRights(),
 			})
 			if err != nil {
 				return err
+			}
+			if starts != nil {
+				fmt.Println("Scheduled. Review with fk app updates or cancel with fk app cancel", update.Stack)
+				return nil
 			}
 			if !waiting.waits() {
 				fmt.Println("The update runs. Follow it with: fk app updates")
@@ -128,6 +167,8 @@ func appUpdateCommand() *cobra.Command {
 			return follow(command.Context(), waiting.limit(), "fk app updates", func(ctx context.Context) (progress, error) { return c.updateProgress(ctx, update.GetStack()) })
 		}),
 	}
+	command.Flags().StringVar(&at, "at", "", "start of the approved window in RFC3339 format")
+	command.Flags().StringVar(&until, "until", "", "end of the approved window in RFC3339 format")
 	command.Flags().BoolVar(&major, "accept-major", false, "accept a reviewed major version change")
 	command.Flags().BoolVar(&withoutBackup, "without-backup", false, "update a stack without backups. Its data cannot come back after a failure")
 	command.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask")
