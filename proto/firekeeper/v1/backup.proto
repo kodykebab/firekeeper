@@ -164,9 +164,19 @@ message ControllerSnapshot {
   string assessment = 2;
 }
 
+message RecoveryHost {
+  string node = 1;
+  bool ready = 2;
+  repeated string roles = 3;
+  google.protobuf.Timestamp snapshot_at = 4;
+}
+
 message ListBackupsResponse {
   repeated StackBackups stacks = 1;
   ControllerSnapshot snapshot = 2;
+  // Cluster admins only. The guide contains no credentials or raw error text.
+  repeated RecoveryHost hosts = 3;
+  string guide = 4;
 }
 
 message StartBackupRequest {

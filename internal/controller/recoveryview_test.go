@@ -3,9 +3,21 @@ package controller
 import (
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	"github.com/kodykebab/firekeeper/internal/wire"
+	"strings"
 	"testing"
 	"time"
 )
+
+func TestRecoveryGuide(t *testing.T) {
+	report := &pb.ListBackupsResponse{Snapshot: &pb.ControllerSnapshot{}, Stacks: []*pb.StackBackups{{
+		Stack: "photos", Node: "studio", Error: "private details", Request: &pb.BackupRequest{Actor: "private name", Directory: "/private/path"},
+		Check: &pb.BackupCheck{Error: "private response"}, Backups: []*pb.Backup{{Target: "disk", Id: "private-id"}},
+	}}}
+	text := recoveryGuide(report)
+	if strings.Contains(text, "private ") || strings.Contains(text, "/private/") || strings.Contains(text, "private-id") || !strings.Contains(text, "photos | studio | none reported on disk") {
+		t.Fatal("unexpected guide content")
+	}
+}
 
 func TestRecoveryEvidence(t *testing.T) {
 	now := time.Now()

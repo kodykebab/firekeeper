@@ -64,10 +64,14 @@ func (s backupService) ListBackups(ctx context.Context, request *connect.Request
 				response.Stacks = append(response.Stacks, view)
 			}
 		}
+		if request.Msg.GetRecovery() && callerOf(ctx).can(store.RoleAdmin, "", "") {
+			return s.recoveryHosts(tx, response)
+		}
 		return nil
 	})
 	if err == nil && request.Msg.GetRecovery() && callerOf(ctx).can(store.RoleAdmin, "", "") {
 		response.Snapshot = s.snapshotHealth()
+		response.Guide = recoveryGuide(response)
 	}
 	return connect.NewResponse(response), err
 }
