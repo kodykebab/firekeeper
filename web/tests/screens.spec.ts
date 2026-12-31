@@ -87,6 +87,19 @@ test("topology follows connections and keeps focus across views",async({page})=>
  await expectUsable(page)
 })
 
+test("drain preview sends overrides and explains blockers",async({page})=>{
+ await clusterIn("fresh").on(MetricsService.method.planDrain,r=>({plan:{strategy:"drain",steps:[{stack:"notes",from:r.node,to:r.destinations.notes}]},blockers:["The router needs this host."]})).attach(page)
+ await page.goto("/nodes/arch?tab=maintenance")
+ await page.getByLabel("Destination for notes").fill("spare")
+ await page.getByText("Preview evacuation").click()
+ await expect(page.getByText("1. notes from arch to spare")).toBeVisible()
+ await expect(page.getByText(/Blocked: The router/)).toBeVisible()
+ await expect(page.getByRole("button",{name:"Evacuate node"})).toHaveCount(0)
+ await expectUsable(page)
+ await page.getByLabel("Destination for notes").clear()
+ await expect(page.getByText("1. notes from arch to spare")).toHaveCount(0)
+})
+
 const text404 = (texts: string[]) => texts.some((text) => text.endsWith("does not exist"));
 
 for (const failed of [false, true]) {

@@ -81,6 +81,9 @@ const (
 	// MetricsServiceStartRebalanceStepProcedure is the fully-qualified name of the MetricsService's
 	// StartRebalanceStep RPC.
 	MetricsServiceStartRebalanceStepProcedure = "/firekeeper.v1.MetricsService/StartRebalanceStep"
+	// MetricsServicePlanDrainProcedure is the fully-qualified name of the MetricsService's PlanDrain
+	// RPC.
+	MetricsServicePlanDrainProcedure = "/firekeeper.v1.MetricsService/PlanDrain"
 	// MetricsServicePlanRebalanceProcedure is the fully-qualified name of the MetricsService's
 	// PlanRebalance RPC.
 	MetricsServicePlanRebalanceProcedure = "/firekeeper.v1.MetricsService/PlanRebalance"
@@ -633,6 +636,7 @@ func (UnimplementedDiscoveryServiceHandler) DraftTakeover(context.Context, *conn
 type MetricsServiceClient interface {
 	ReviewInsight(context.Context, *connect.Request[v1.ReviewInsightRequest]) (*connect.Response[v1.ReviewInsightResponse], error)
 	StartRebalanceStep(context.Context, *connect.Request[v1.StartRebalanceStepRequest]) (*connect.Response[v1.StartRebalanceStepResponse], error)
+	PlanDrain(context.Context, *connect.Request[v1.PlanDrainRequest]) (*connect.Response[v1.PlanDrainResponse], error)
 	PlanRebalance(context.Context, *connect.Request[v1.PlanRebalanceRequest]) (*connect.Response[v1.PlanRebalanceResponse], error)
 	SetPlacement(context.Context, *connect.Request[v1.SetPlacementRequest]) (*connect.Response[v1.SetPlacementResponse], error)
 	ListTopology(context.Context, *connect.Request[v1.ListTopologyRequest]) (*connect.Response[v1.ListTopologyResponse], error)
@@ -669,6 +673,12 @@ func NewMetricsServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+MetricsServiceStartRebalanceStepProcedure,
 			connect.WithSchema(metricsServiceMethods.ByName("StartRebalanceStep")),
+			connect.WithClientOptions(opts...),
+		),
+		planDrain: connect.NewClient[v1.PlanDrainRequest, v1.PlanDrainResponse](
+			httpClient,
+			baseURL+MetricsServicePlanDrainProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("PlanDrain")),
 			connect.WithClientOptions(opts...),
 		),
 		planRebalance: connect.NewClient[v1.PlanRebalanceRequest, v1.PlanRebalanceResponse](
@@ -738,6 +748,7 @@ func NewMetricsServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 type metricsServiceClient struct {
 	reviewInsight        *connect.Client[v1.ReviewInsightRequest, v1.ReviewInsightResponse]
 	startRebalanceStep   *connect.Client[v1.StartRebalanceStepRequest, v1.StartRebalanceStepResponse]
+	planDrain            *connect.Client[v1.PlanDrainRequest, v1.PlanDrainResponse]
 	planRebalance        *connect.Client[v1.PlanRebalanceRequest, v1.PlanRebalanceResponse]
 	setPlacement         *connect.Client[v1.SetPlacementRequest, v1.SetPlacementResponse]
 	listTopology         *connect.Client[v1.ListTopologyRequest, v1.ListTopologyResponse]
@@ -758,6 +769,11 @@ func (c *metricsServiceClient) ReviewInsight(ctx context.Context, req *connect.R
 // StartRebalanceStep calls firekeeper.v1.MetricsService.StartRebalanceStep.
 func (c *metricsServiceClient) StartRebalanceStep(ctx context.Context, req *connect.Request[v1.StartRebalanceStepRequest]) (*connect.Response[v1.StartRebalanceStepResponse], error) {
 	return c.startRebalanceStep.CallUnary(ctx, req)
+}
+
+// PlanDrain calls firekeeper.v1.MetricsService.PlanDrain.
+func (c *metricsServiceClient) PlanDrain(ctx context.Context, req *connect.Request[v1.PlanDrainRequest]) (*connect.Response[v1.PlanDrainResponse], error) {
+	return c.planDrain.CallUnary(ctx, req)
 }
 
 // PlanRebalance calls firekeeper.v1.MetricsService.PlanRebalance.
@@ -814,6 +830,7 @@ func (c *metricsServiceClient) SetMemorySuggestions(ctx context.Context, req *co
 type MetricsServiceHandler interface {
 	ReviewInsight(context.Context, *connect.Request[v1.ReviewInsightRequest]) (*connect.Response[v1.ReviewInsightResponse], error)
 	StartRebalanceStep(context.Context, *connect.Request[v1.StartRebalanceStepRequest]) (*connect.Response[v1.StartRebalanceStepResponse], error)
+	PlanDrain(context.Context, *connect.Request[v1.PlanDrainRequest]) (*connect.Response[v1.PlanDrainResponse], error)
 	PlanRebalance(context.Context, *connect.Request[v1.PlanRebalanceRequest]) (*connect.Response[v1.PlanRebalanceResponse], error)
 	SetPlacement(context.Context, *connect.Request[v1.SetPlacementRequest]) (*connect.Response[v1.SetPlacementResponse], error)
 	ListTopology(context.Context, *connect.Request[v1.ListTopologyRequest]) (*connect.Response[v1.ListTopologyResponse], error)
@@ -846,6 +863,12 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 		MetricsServiceStartRebalanceStepProcedure,
 		svc.StartRebalanceStep,
 		connect.WithSchema(metricsServiceMethods.ByName("StartRebalanceStep")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServicePlanDrainHandler := connect.NewUnaryHandler(
+		MetricsServicePlanDrainProcedure,
+		svc.PlanDrain,
+		connect.WithSchema(metricsServiceMethods.ByName("PlanDrain")),
 		connect.WithHandlerOptions(opts...),
 	)
 	metricsServicePlanRebalanceHandler := connect.NewUnaryHandler(
@@ -914,6 +937,8 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 			metricsServiceReviewInsightHandler.ServeHTTP(w, r)
 		case MetricsServiceStartRebalanceStepProcedure:
 			metricsServiceStartRebalanceStepHandler.ServeHTTP(w, r)
+		case MetricsServicePlanDrainProcedure:
+			metricsServicePlanDrainHandler.ServeHTTP(w, r)
 		case MetricsServicePlanRebalanceProcedure:
 			metricsServicePlanRebalanceHandler.ServeHTTP(w, r)
 		case MetricsServiceSetPlacementProcedure:
@@ -949,6 +974,10 @@ func (UnimplementedMetricsServiceHandler) ReviewInsight(context.Context, *connec
 
 func (UnimplementedMetricsServiceHandler) StartRebalanceStep(context.Context, *connect.Request[v1.StartRebalanceStepRequest]) (*connect.Response[v1.StartRebalanceStepResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.MetricsService.StartRebalanceStep is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) PlanDrain(context.Context, *connect.Request[v1.PlanDrainRequest]) (*connect.Response[v1.PlanDrainResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.MetricsService.PlanDrain is not implemented"))
 }
 
 func (UnimplementedMetricsServiceHandler) PlanRebalance(context.Context, *connect.Request[v1.PlanRebalanceRequest]) (*connect.Response[v1.PlanRebalanceResponse], error) {

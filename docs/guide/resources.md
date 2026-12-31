@@ -46,6 +46,8 @@ After [disk, sleep and backup considerations](manifest.md#automatic-choice-of-th
 
 Remaining ties use memory and node name. View the effective strategy with `fk diff` for a new stack. Saving a strategy changes future decisions only.
 
+[Plan maintenance](maintenance.md) when one host needs to go offline.
+
 ## Preview a rebalance
 
 As a cluster admin, run `fk rebalance` or open **Resources → Rebalance → Preview moves**. Override the default for one plan with `fk rebalance --strategy spread`. Nothing moves during a preview.

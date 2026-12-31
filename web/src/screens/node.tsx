@@ -4,12 +4,13 @@ import { Link, useNavigate, useParams } from "react-router";
 
 import { bonfire } from "../appearance";
 import { type Difference, type Node, Winner } from "../gen/firekeeper/v1/node_pb";
-import { change, deadline, events, ifAllowed, nodes, workloads } from "../api";
+import { change, clusterAdmin, deadline, events, ifAllowed, nodes, workloads } from "../api";
 import { buildLimitsText, ChangeBuildLimits } from "../buildlimits";
 import { HostSleepActions, hostSleepText, StaysAwake, wakeTestText } from "../hostsleep";
 import { Fire } from "../bonfires";
 import { Loaded, Notice, useLive } from "../live";
 import { Metrics } from "../metrics";
+import { Rebalance } from "../rebalance";
 import { Panels } from "../panels";
 import { Confirm, Facts, Rows, Screen, Section, useAction } from "../parts";
 import { NodeState, WorkloadState } from "../status";
@@ -20,17 +21,18 @@ import { workloadPath } from "./workload";
 export function NodeScreen() {
   const { name = "" } = useParams();
   const live = useLive(async () => {
-    const [{ node }, list, history] = await Promise.all([
+    const [{ node }, list, history, admin] = await Promise.all([
       nodes.get({ id: name }, deadline()),
       workloads.list({}, deadline()),
       ifAllowed(events.list({ node: name, page: { limit: 10 } }, deadline())),
+      clusterAdmin(),
     ]);
-    return { node: node!, workloads: list.workloads.filter((workload) => workload.node === name), events: history?.events };
+    return { node: node!, admin, workloads: list.workloads.filter((workload) => workload.node === name), events: history?.events };
   }, name);
   return (
     <Screen title={name} live={live} scene="menu">
       <Loaded live={live}>
-        {({ node, workloads, events }) => (
+        {({ node, workloads, events, admin }) => (
           <>
             {bonfire && <Fire node={node} />}
             <section className={bonfire ? "plate" : "section"}>
@@ -79,6 +81,7 @@ export function NodeScreen() {
                     </>
                   ),
                 },
+                ...(admin && node.approved ? [{ title:"Maintenance",content:<Rebalance key={node.id} strategy="drain" drain={{node:node.name,stacks:[...new Set(workloads.map(w=>w.stack))]}}/> }]:[]),
                 ...(node.approved ? [{ title: "Metrics", content: <Metrics node={name} /> }] : []),
               ]}
             />

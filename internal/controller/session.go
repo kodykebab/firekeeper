@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -136,6 +138,12 @@ func (s agentService) accept(ctx context.Context, node store.Node, register *pb.
 		Architecture: register.GetArchitecture(), KeepsImages: register.GetKeepsImages(), RouterAddress: register.GetRouterAddress(),
 		PublicAddresses: register.GetPublicAddresses(), NetworkCard: wire.ToNetworkCard(register.GetNetworkCard()),
 		VolumeDirectory: register.GetVolumeDirectory(), VolumeFilesystem: register.GetVolumeFilesystem(), CreatesVMs: register.GetCreatesVms(), SupportsOpenTests: register.GetSupportsOpenTests(), SupportsBeforeDeploy: register.GetSupportsBeforeDeploy(),
+	}
+	// The same Linux boot can have several addresses, including loopback only.
+	if register.BootId != "" {
+		if id, err := os.ReadFile("/proc/sys/kernel/random/boot_id"); err == nil {
+			information.HasController = strings.TrimSpace(string(id)) == register.BootId
+		}
 	}
 	if len(register.Locations) > 17 {
 		return authority, connect.NewError(connect.CodeInvalidArgument, errors.New("too many storage locations"))
