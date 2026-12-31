@@ -32,6 +32,24 @@ test("recovery plan only extracts on the reviewed destination",async({page})=>{
  expect(controller.sent("RestoreBackup")).toHaveLength(0)
 })
 
+test("notification markers survive navigation and are scoped to the displayed events", async({page})=>{
+const time={seconds:1790000000n,nanos:0}
+await clusterIn("fresh").on(EventService.method.list,()=>({events:[{id:3n,time,severity:"ERROR",kind:"backup.failed",message:"Backup failed",stack:"notes"},{id:2n,time,severity:"INFO",message:"Started",node:"arch"}]})).attach(page)
+await page.goto("/stacks")
+await page.getByRole("link",{name:"Unfinished jobs 1"}).click()
+await expect(page.getByRole("combobox",{name:"Jobs",exact:true})).toHaveValue("unfinished")
+await page.getByRole("link",{name:"Notifications 2 unread"}).click()
+await page.getByLabel("Severity").selectOption("ERROR")
+await page.getByRole("button",{name:"Mark visible as read"}).click()
+await expect(page.getByRole("link",{name:"Notifications 1 unread"})).toBeVisible()
+await page.reload()
+await expect(page.getByRole("button",{name:"Mark unread"})).toBeVisible()
+await page.getByText("Unread only").click()
+await expect(page.getByText("Backup failed")).toHaveCount(0)
+await expect(page.getByText("Started",{exact:true})).toBeVisible()
+await expectUsable(page)
+})
+
 /** Presses Tab until the element has the focus, as a keyboard user does. */
 async function tabTo(page: Page, name: string, key = "Tab") {
   for (let presses = 0; presses < 80; presses++) {

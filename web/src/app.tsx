@@ -15,6 +15,7 @@ import {
   Settings,
   VirtualMachine,
 } from "@carbon/icons-react";
+import { OperationFeed, OperationLinks, NotificationsScreen } from "./operations";
 import { Palette } from "./palette";
 import { Fragment, useRef, useState, useEffect, lazy, Suspense, useSyncExternalStore } from "react";
 import { Link, Route, Routes, useLocation } from "react-router";
@@ -77,7 +78,7 @@ const sections = [
   {
     name: "System",
     links: [
-      { to: "/activity", title: "Activity", icon: Activity, guide: "troubleshooting" },
+      { to: "/activity", title: "Activity", icon: Activity, parts: ["/notifications"], guide: "troubleshooting" },
       { to: "/settings", title: "Settings", icon: Settings, guide: "security" },
     ],
   },
@@ -114,6 +115,7 @@ function Shell() {
                 Firekeeper
               </HeaderName>
               <div className="tools">
+                <OperationLinks />
                 <button
                   ref={search}
                   type="button"
@@ -161,35 +163,38 @@ export function App() {
   return (
     <Theme theme={bonfire || dark ? "g100" : "white"} className="theme">
       <Gate>
-        <Shell />
-        <Content id="main-content">
-          <Suspense fallback={<p role="status">Loading editor…</p>}>
-            <Routes>
-              <Route index element={<OverviewScreen />} />
-              <Route path="nodes" element={<NodesScreen />} />
-              <Route path="nodes/:name" element={<NodeScreen />} />
-              <Route path="stacks" element={<StacksScreen />} />
-              <Route path="stacks/:name" element={<StackScreen />} />
-              <Route path="apps" element={<AppsScreen />} />
-              <Route path="updates" element={<UpdatesScreen />} />
-              <Route path="apply" element={<ApplyScreen />} />
-              <Route path="new" element={<NewAppScreen />} />
-              <Route path="workloads/:id" element={<WorkloadScreen />} />
-              <Route path="recovery" element={<RecoveryScreen />} />
-              <Route path="backups" element={<BackupsScreen />} />
-              <Route path="backups/:name" element={<StackBackupsScreen />} />
-              <Route path="backups/:name/:id" element={<BackupFilesScreen />} />
-              <Route path="topology" element={<TopologyScreen />} />
-              <Route path="storage" element={<StorageScreen />} />
-              <Route path="resources" element={<ResourcesScreen />} />
-              <Route path="idle" element={<IdleScreen />} />
-              <Route path="discovered" element={<DiscoveredScreen />} />
-              <Route path="activity" element={<ActivityScreen />} />
-              <Route path="settings" element={<SettingsScreen />} />
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </Suspense>
-        </Content>
+        <OperationFeed>
+          <Shell />
+          <Content id="main-content">
+            <Suspense fallback={<p role="status">Loading editor…</p>}>
+              <Routes>
+                <Route index element={<OverviewScreen />} />
+                <Route path="nodes" element={<NodesScreen />} />
+                <Route path="nodes/:name" element={<NodeScreen />} />
+                <Route path="stacks" element={<StacksScreen />} />
+                <Route path="stacks/:name" element={<StackScreen />} />
+                <Route path="apps" element={<AppsScreen />} />
+                <Route path="updates" element={<UpdatesScreen />} />
+                <Route path="apply" element={<ApplyScreen />} />
+                <Route path="new" element={<NewAppScreen />} />
+                <Route path="workloads/:id" element={<WorkloadScreen />} />
+                <Route path="recovery" element={<RecoveryScreen />} />
+                <Route path="backups" element={<BackupsScreen />} />
+                <Route path="backups/:name" element={<StackBackupsScreen />} />
+                <Route path="backups/:name/:id" element={<BackupFilesScreen />} />
+                <Route path="topology" element={<TopologyScreen />} />
+                <Route path="storage" element={<StorageScreen />} />
+                <Route path="resources" element={<ResourcesScreen />} />
+                <Route path="idle" element={<IdleScreen />} />
+                <Route path="discovered" element={<DiscoveredScreen />} />
+                <Route path="notifications" element={<NotificationsScreen />} />
+                <Route path="activity" element={<ActivityScreen />} />
+                <Route path="settings" element={<SettingsScreen />} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </Suspense>
+          </Content>
+        </OperationFeed>
       </Gate>
       {Tweaks && (
         <Suspense fallback={null}>

@@ -730,6 +730,26 @@ main a:focus-visible {
   .tools > a, .tools > button { min-inline-size: 40px; padding: 0 6px; }
 }
 
+.tools > a { position: relative; }
+
+.tool-count {
+  position: absolute;
+  inset: 0 0 auto auto;
+  font: 600 12px/17px var(--mono);
+  text-align: center;
+  min-inline-size: 17px;
+  color: var(--cds-background);
+  background: var(--cds-text-primary);
+  border-radius: 16px;
+}
+
+@media (max-width: 25rem) {
+  a.cds--header__name.cds--header__name {
+    padding-inline: 4px;
+    font-size: 16px;
+  }
+}
+
 .navigation-group {
   padding: 14px 16px 6px;
   font-size: 13px;

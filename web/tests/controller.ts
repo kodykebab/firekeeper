@@ -294,7 +294,7 @@ export function clusterIn(condition: Condition): FakeController {
     .onStream(WorkloadService.method.streamLogs, ({ workloadId }) => [{ data: new TextEncoder().encode(workloadId === "w-web" && blocked ? crashLogs : "18:02:11 ready\n") }])
     .on(WorkloadService.method.keepAwake, () => ({}))
     .on(WorkloadService.method.restart, () => ({ jobIds: ["j-4"] }))
-    .on(JobService.method.list, () => ({ jobs }))
+    .on(JobService.method.list, ({unfinishedOnly}) => ({ jobs: unfinishedOnly ? jobs.filter(job=>!("finishedAt" in job)) :jobs }))
     .on(EventService.method.list, () => ({ events }))
     .on(DiscoveryService.method.list, () => ({
       workloads: empty
