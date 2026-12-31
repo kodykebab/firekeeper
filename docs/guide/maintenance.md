@@ -13,4 +13,19 @@ Firekeeper plans the largest memory limits first. Each destination must stay awa
 
 Check hosts that run a router, store images or keep backups. Review unmanaged workloads yourself. Firekeeper cannot evacuate VMs or containers created by another tool. The controller can identify a shared Linux boot or a matching network address. Check where your controller runs before taking a host offline.
 
+## Evacuate and return a node
+
+Choose **Evacuate node** and confirm. Keep the page open. In the CLI, supply the same overrides when you apply.
+
+```sh
+fk node drain studio --to notes=office --apply
+fk node maintenance studio
+```
+
+Firekeeper rechecks each move and waits for success. After the last move, the controller checks its assignments and requests the agent's saved workloads before and after placing the hold. A new stack or migration cannot target a node reporting a hold. Check the hold and any local services before disconnecting power. Update your manifests to match the new placement.
+
+If you leave or lose the connection, the current move can finish. Later steps wait for a new preview. Check `fk move notes` and the maintenance state before continuing. Completed moves stay in place.
+
+When the host returns, choose **End hold** then **Preview redistribution**, or run `fk node resume studio`. Review the new spread plan. Apply it separately with `fk rebalance --strategy spread --apply`.
+
 A maintenance hold alone stops enforcement. It leaves existing containers in place.

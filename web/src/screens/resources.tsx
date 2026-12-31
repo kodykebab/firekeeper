@@ -139,7 +139,7 @@ export function ResourcesScreen() {
                   ? [
                       {
                         title: "Rebalance",
-                        content: <Rebalance key={strategy} strategy={params.get("strategy") === "consolidate" ? "consolidate" : strategy} />,
+                        content: <Rebalance key={params.get("strategy")??strategy} strategy={params.get("strategy")==="spread"?"spread":params.get("strategy") === "consolidate" ? "consolidate" : strategy} />,
                       },
                     ]
                   : []),

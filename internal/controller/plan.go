@@ -119,6 +119,9 @@ func (c *Controller) planOn(ctx context.Context, tx *store.Tx, wanted manifest.S
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return stackPlan{}, err
 	}
+	if saved.Revision == 0 && c.fleet.node(node.ID).inMaintenance() {
+		return stackPlan{}, invalid("the node %s is in maintenance", node.Name)
+	}
 	plan.revision = saved.Revision
 	if err := checkProcedures(tx, wanted.Name); err != nil {
 		return stackPlan{}, err

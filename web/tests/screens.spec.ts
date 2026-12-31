@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { MetricsService } from "../src/gen/firekeeper/v1/node_pb";
+import { MetricsService, NodeService } from "../src/gen/firekeeper/v1/node_pb";
 import { MoveState, StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { clusterIn, type Condition } from "./controller";
 import { expectUsable } from "./usable";
@@ -99,6 +99,23 @@ test("drain preview sends overrides and explains blockers",async({page})=>{
  await page.getByLabel("Destination for notes").clear()
  await expect(page.getByText("1. notes from arch to spare")).toHaveCount(0)
 })
+
+for(const failure of [false,true]){
+test("drain holds the node only after verified moves, failure="+failure,async({page})=>{
+ const finished:string[]=[]
+ await clusterIn("fresh").on(MetricsService.method.planDrain,()=>({nodeId:"source",plan:{strategy:"drain",steps:[{stack:"notes",from:"arch",to:"spare",revision:2n}]}}))
+ .on(MetricsService.method.startRebalanceStep,()=>({}))
+ .on(StackService.method.get,()=>({stack:{name:"notes",node:"spare",revision:4n,move:{from:"arch",to:"spare",state:failure?MoveState.FAILED:MoveState.SUCCEEDED,error:failure?"Backup failed":""}}}))
+ .on(NodeService.method.finishDrain,r=>{finished.push(r.nodeId+"/"+r.completed[0].stack);return {}}).attach(page)
+ await page.goto("/nodes/arch?tab=maintenance")
+ await page.getByText("Preview evacuation").click()
+ await page.getByRole("button",{name:"Evacuate node"}).click()
+ await page.getByRole("button",{name:"Start evacuation"}).click()
+ await expect(page.getByText(failure?/Stopped at notes/:/Maintenance hold confirmed/)).toBeVisible()
+ expect(finished).toEqual(failure?[]:["source/notes"])
+ await expectUsable(page)
+})
+}
 
 const text404 = (texts: string[]) => texts.some((text) => text.endsWith("does not exist"));
 

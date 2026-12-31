@@ -17,7 +17,7 @@ import (
 
 func nodeCommand() *cobra.Command {
 	command := &cobra.Command{Use: "node", Short: "Manage nodes"}
-	command.AddCommand(nodeDrainCommand(), nodeLabelCommand(), nodeInviteCommand(), nodeListCommand(), nodeShowCommand(), nodeApproveCommand(), nodeRemoveCommand(), nodeRecoverCommand(),
+	command.AddCommand(nodeDrainCommand(), nodeMaintenanceCommand(), nodeResumeCommand(), nodeLabelCommand(), nodeInviteCommand(), nodeListCommand(), nodeShowCommand(), nodeApproveCommand(), nodeRemoveCommand(), nodeRecoverCommand(),
 		nodeHoldCommand("hold", "Stop all changes on a node. The agent only observes", true),
 		nodeHoldCommand("unhold", "End the maintenance hold", false),
 		nodeBuildLimitsCommand(), nodeSleepCommand(), nodeTestWakeCommand(), nodeWakeCommand(),

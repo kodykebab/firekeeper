@@ -266,7 +266,11 @@ func (c *cluster) commandLine(role pb.Role) commandLine {
 }
 
 func (l commandLine) command(arguments ...string) *exec.Cmd {
-	ctx, cancel := context.WithTimeout(l.Context(), 30*time.Second)
+	return l.commandWithin(30*time.Second, arguments...)
+}
+
+func (l commandLine) commandWithin(limit time.Duration, arguments ...string) *exec.Cmd {
+	ctx, cancel := context.WithTimeout(l.Context(), limit)
 	l.Cleanup(cancel)
 	command := exec.CommandContext(ctx, l.program, arguments...)
 	command.WaitDelay = time.Second

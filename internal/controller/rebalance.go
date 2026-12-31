@@ -330,17 +330,42 @@ func (c *Controller) rebalanceCopy(ctx context.Context, tx *store.Tx, stack stor
 	return 0, invalid("needs a successful backup with a known size")
 }
 
+func completedMove(tx *store.Tx, previous *pb.RebalanceStep) (store.Move, error) {
+	if previous == nil || previous.CopyBytes < 0 {
+		return store.Move{}, invalid("invalid previous step")
+	}
+	move, err := tx.Move(previous.Stack)
+	if err != nil {
+		return store.Move{}, err
+	}
+	stack, err := tx.Stack(previous.Stack)
+	if err != nil {
+		return store.Move{}, err
+	}
+	// Starting and placing the stack each advance its revision once.
+	if move.Step != store.MoveSuccess || stack.Revision != previous.Revision+2 || stack.NodeID != move.To {
+		return store.Move{}, invalid("previous move of %s is incomplete or changed", previous.Stack)
+	}
+
+	return move, nil
+}
+
 func (s metricsService) StartRebalanceStep(ctx context.Context, request *connect.Request[pb.StartRebalanceStepRequest]) (*connect.Response[pb.StartRebalanceStepResponse], error) {
 	response := &pb.StartRebalanceStepResponse{}
 	r := request.Msg
 	err := s.change(ctx, r, response, func(tx *store.Tx) ([]string, error) {
 		step := r.GetStep()
-		if step == nil || step.Stack == "" || step.From == step.To || len(r.Completed) >= 16 || r.Strategy == "" || (model.Placement{Strategy: r.Strategy}).Validate("") != nil {
+		if step == nil || step.Stack == "" || step.From == step.To || len(r.Completed) >= 16 || r.Strategy == "" || r.Strategy != "drain" && (model.Placement{Strategy: r.Strategy}).Validate("") != nil {
 			return nil, invalid("preview a rebalance first")
 		}
 		fromNode, err := tx.Node(step.From)
 		if err != nil {
 			return nil, err
+		}
+		if r.Strategy == "drain" {
+			if err := s.checkDrain(tx, fromNode); err != nil {
+				return nil, err
+			}
 		}
 		toNode, err := tx.Node(step.To)
 		if err != nil {
@@ -355,20 +380,9 @@ func (s metricsService) StartRebalanceStep(ctx context.Context, request *connect
 			return nil, err
 		}
 		for _, previous := range r.Completed {
-			if previous == nil || previous.CopyBytes < 0 {
-				return nil, invalid("invalid previous step")
-			}
-			move, err := tx.Move(previous.Stack)
+			move, err := completedMove(tx, previous)
 			if err != nil {
 				return nil, err
-			}
-			stack, err := tx.Stack(previous.Stack)
-			if err != nil {
-				return nil, err
-			}
-			// Starting and placing the stack each advance its revision once.
-			if move.Step != store.MoveSuccess || stack.Revision != previous.Revision+2 || stack.NodeID != move.To {
-				return nil, invalid("previous move of %s is incomplete or changed", previous.Stack)
 			}
 			if move.To == to.ID {
 				if previous.CopyBytes > math.MaxInt64-to.copied {

@@ -14,6 +14,7 @@ service NodeService {
   rpc Remove(NodeServiceRemoveRequest) returns (NodeServiceRemoveResponse);
   rpc Get(NodeServiceGetRequest) returns (NodeServiceGetResponse);
   rpc List(NodeServiceListRequest) returns (NodeServiceListResponse);
+  rpc FinishDrain(FinishDrainRequest) returns (FinishDrainResponse);
   rpc SetHold(SetHoldRequest) returns (SetHoldResponse);
   // Changes the limits of the next builds on the node. A running build keeps its own.
   rpc SetBuildLimits(SetBuildLimitsRequest) returns (SetBuildLimitsResponse);
@@ -154,6 +155,14 @@ message NodeServiceListRequest {}
 message NodeServiceListResponse {
   repeated Node nodes = 1;
 }
+
+message FinishDrainRequest {
+  Change change = 1;
+  string node_id = 2;
+  repeated RebalanceStep completed = 3;
+}
+
+message FinishDrainResponse {}
 
 message SetHoldRequest {
   Change change = 1;
@@ -444,6 +453,7 @@ message PlanDrainResponse {
   PlanRebalanceResponse plan = 1;
   bool held = 2;
   repeated string blockers = 3;
+  string node_id = 4;
 }
 
 message PlanRebalanceRequest {
