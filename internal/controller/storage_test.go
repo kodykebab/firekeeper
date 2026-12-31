@@ -1,6 +1,8 @@
 package controller
 
 import (
+	"encoding/json"
+	"github.com/kodykebab/firekeeper/internal/metrics"
 	"testing"
 	"time"
 
@@ -17,6 +19,19 @@ func TestStorageForecast(t *testing.T) {
 	}
 	if u.storageView(mounts, now.Add(4*time.Hour))[0].DaysLeft != nil {
 		t.Fatal("old history")
+	}
+	mounts[0].TotalBytes += 4096
+	raw, err := json.Marshal(metrics.Value(float64(mounts[0].TotalBytes)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range u.disks["/"] {
+		if err := json.Unmarshal(raw, &u.disks["/"][i].total); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if u.storageView(mounts, now)[0].DaysLeft == nil {
+		t.Fatal("lost forecast after metrics encoding")
 	}
 	mounts[0].TotalBytes *= 2
 	if u.storageView(mounts, now)[0].GrowthBytesPerDay != nil {
