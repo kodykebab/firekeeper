@@ -44,9 +44,8 @@ func forecastDisks(disks map[string][]freeSpace) []diskForecast {
 		newest := samples[len(samples)-1]
 		disk := diskForecast{directory: directory, free: newest.free, total: newest.total, daysLeft: math.Inf(1)}
 		if disk.measured = len(samples) >= recordedHours; disk.measured {
-			first, last := averageFree(samples[:24]), averageFree(samples[len(samples)-24:])
-			lostPerDay := (first.free - last.free) / (last.at.Sub(first.at).Hours() / 24)
-			if lostPerDay*7 >= smallestDiskShare*last.total {
+			lostPerDay := dailyGrowth(samples)
+			if lostPerDay*7 >= smallestDiskShare*newest.total {
 				disk.daysLeft = newest.free / lostPerDay
 			}
 		}
@@ -54,6 +53,11 @@ func forecastDisks(disks map[string][]freeSpace) []diskForecast {
 	}
 	slices.SortFunc(found, func(a, b diskForecast) int { return cmp.Compare(a.directory, b.directory) })
 	return found
+}
+
+func dailyGrowth(samples []freeSpace) float64 {
+	first, last := averageFree(samples[:24]), averageFree(samples[len(samples)-24:])
+	return (first.free - last.free) / (last.at.Sub(first.at).Hours() / 24)
 }
 
 func averageFree(samples []freeSpace) freeSpace {

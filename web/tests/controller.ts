@@ -318,6 +318,7 @@ export function clusterIn(condition: Condition): FakeController {
       failedRuntimes: blocked ? [{ node: "arch", runtime: "podman (alex)" }] : [],
     }))
     .on(MetricsService.method.query, ({ metrics, workloadId }) => ({ series: empty ? [] : metrics.map((metric) => seriesOf(metric, workloadId)) }))
+    .on(MetricsService.method.listStorage, () => ({nodes:empty ? [] : [{node:"arch", fresh:!stale, volumeDirectory:"/srv/volumes", devices:[{name:"sda",medium:"solid-state",state:"running",capacityBytes:128n<<30n}],mounts:[{source:"/dev/sda1",directory:"/srv",filesystem:"ext4",readOnly:blocked,totalBytes:128n<<30n,freeBytes:24n<<30n,growthBytesPerDay:blocked?undefined:2n<<30n,daysLeft:blocked?undefined:12n}]}]}))
     .on(MetricsService.method.listResources, ({includePower}) => ({strategy:"balanced",nodes: empty ? [] : [{node:"arch", power:includePower?{state:stale?"Unavailable":"Awake",advice:"Review consolidation",awakeSeconds:72000n,asleepSeconds:50400n,resumes:8,additionalSeconds:36000n,blockers:blocked?["A backup runs"]:[],recurringWakes:["notes/web woke within one minute of 2 host resumes."]}:undefined, online:!stale, capacityBytes:8n<<30n, reserveBytes:1n<<30n, containersBytes:2n<<30n, availableBytes:blocked?undefined:5n<<30n, usedBytes:stale?undefined:3n<<30n, cpuPercent:stale?undefined:14}]}))
     .on(MetricsService.method.listInsights, ({explain}) => ({
       history: explain&&!empty?[{workloadId:"w-web",workload:"notes/web",memory:"P95 84 MiB",cpu:"P95 15%",pressure:"No pressure"}]:[],

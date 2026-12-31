@@ -32,6 +32,8 @@ type discoveries struct {
 }
 
 type discovery struct {
+	devices   []*pb.StorageDevice
+	mounts    []*pb.MountedFilesystem
 	workloads []model.Discovered
 	failed    []string
 	at        time.Time
@@ -62,14 +64,14 @@ func observedID(nodeID string, workload model.Discovered) string {
 
 // inventory takes the list of workloads that Firekeeper does not manage.
 func (s *agentSession) inventory(ctx context.Context, message *pb.Inventory) error {
-	if len(message.GetWorkloads()) > maximumDiscovered || len(message.GetFailedRuntimes()) > maximumDiscovered {
+	if len(message.GetDevices()) > 64 || len(message.GetMounts()) > 16 || len(message.GetWorkloads()) > maximumDiscovered || len(message.GetFailedRuntimes()) > maximumDiscovered {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("the inventory is too long"))
 	}
 	at, valid := s.fleet.sampledAt(s.live, message.GetChallenge(), message.GetSampleAge().AsDuration())
 	if !valid || time.Since(at) >= discoveryAge {
 		return nil
 	}
-	found := discovery{failed: message.GetFailedRuntimes(), at: at, session: s.live}
+	found := discovery{devices: message.GetDevices(), mounts: message.GetMounts(), failed: message.GetFailedRuntimes(), at: at, session: s.live}
 	for _, workload := range message.GetWorkloads() {
 		found.workloads = append(found.workloads, wire.ToDiscovered(workload))
 	}
@@ -132,6 +134,11 @@ func transition(before, now model.Discovered) string {
 	return ""
 }
 
+func (c *Controller) inventoryOf(id string) (discovery, bool) {
+	found, live := c.discoveries.of(id), c.fleet.node(id)
+	return found, time.Since(found.at) < discoveryAge && live.online() && live.sleepAnnounced.IsZero() && c.fleet.isCurrent(found.session)
+}
+
 // discoveredView returns the discovered workloads of a node, and the observed ones that the
 // last inventory does not contain.
 func (c *Controller) discoveredView(tx *store.Tx, node store.Node) ([]*pb.Discovered, error) {
@@ -139,8 +146,7 @@ func (c *Controller) discoveredView(tx *store.Tx, node store.Node) ([]*pb.Discov
 	if err != nil {
 		return nil, err
 	}
-	found, live := c.discoveries.of(node.ID), c.fleet.node(node.ID)
-	fresh := time.Since(found.at) < discoveryAge && live.online() && live.sleepAnnounced.IsZero() && c.fleet.isCurrent(found.session)
+	found, fresh := c.inventoryOf(node.ID)
 	var views []*pb.Discovered
 	add := func(workload model.Discovered, at time.Time, observed, fresh bool) {
 		view := wire.FromDiscovered(workload)

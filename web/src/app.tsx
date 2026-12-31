@@ -10,7 +10,7 @@ import {
   SkipToContent,
   Theme,
 } from "@carbon/react";
-import { Activity, ChartLine, Catalog, Dashboard, DataBackup, Layers, Settings, VirtualMachine } from "@carbon/icons-react";
+import { Activity, ChartLine, DataBase, Catalog, Dashboard, DataBackup, Layers, Settings, VirtualMachine } from "@carbon/icons-react";
 import { lazy, Suspense, useSyncExternalStore } from "react";
 import { Link, Route, Routes, useLocation } from "react-router";
 
@@ -19,6 +19,7 @@ import { ActivityScreen } from "./screens/activity";
 import { AppsScreen } from "./screens/apps";
 import { BackupsScreen } from "./screens/backups";
 import { DiscoveredScreen } from "./screens/discovered";
+import { StorageScreen } from "./screens/storage";
 import { ResourcesScreen } from "./screens/resources";
 import { IdleScreen } from "./screens/idle";
 import { NodeScreen } from "./screens/node";
@@ -45,6 +46,7 @@ const links = [
   { to: "/stacks", title: "Stacks", icon: Layers, parts: ["/workloads", "/apply", "/new", "/idle"] },
   { to: "/apps", title: "Apps", icon: Catalog },
   { to: "/resources", title: "Resources", icon: ChartLine },
+  { to: "/storage", title: "Storage", icon: DataBase },
   { to: "/backups", title: "Backups", icon: DataBackup },
   { to: "/activity", title: "Activity", icon: Activity },
   { to: "/settings", title: "Settings", icon: Settings },
@@ -88,6 +90,7 @@ export function App() {
               <Route path="backups" element={<BackupsScreen />} />
               <Route path="backups/:name" element={<StackBackupsScreen />} />
               <Route path="backups/:name/:id" element={<BackupFilesScreen />} />
+              <Route path="storage" element={<StorageScreen />} />
               <Route path="resources" element={<ResourcesScreen />} />
               <Route path="idle" element={<IdleScreen />} />
               <Route path="discovered" element={<DiscoveredScreen />} />

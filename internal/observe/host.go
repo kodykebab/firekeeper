@@ -8,8 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"golang.org/x/sys/unix"
-
 	"github.com/kodykebab/firekeeper/internal/metrics"
 )
 
@@ -162,30 +160,6 @@ func (h host) disks(count counters) {
 		count["disk.read"] += parse(fields, 2) * sectorBytes
 		count["disk.write"] += parse(fields, 6) * sectorBytes
 		count["disk.busy:"+entry.Name()] = percent(parse(fields, 9) / 1000)
-	}
-}
-
-func (h host) filesystems(set metrics.Set) {
-	content, err := h.read("/proc/mounts")
-	if err != nil {
-		return
-	}
-	devices := map[string]bool{}
-	for line := range strings.Lines(content) {
-		fields := strings.Fields(line)
-		if len(fields) < 3 || !strings.HasPrefix(fields[0], "/dev/") || strings.HasPrefix(fields[0], "/dev/loop") || devices[fields[0]] || len(devices) >= maximumFilesystems {
-			continue
-		}
-		devices[fields[0]] = true
-		// The kernel writes a space in a path as \040.
-		path := strings.ReplaceAll(fields[1], `\040`, " ")
-		var status unix.Statfs_t
-		if err := unix.Statfs(filepath.Join(h.root, path), &status); err != nil {
-			set["disk.free:"+path] = metrics.Missing(metrics.GapReadFailed)
-			continue
-		}
-		set["disk.free:"+path] = metrics.Value(float64(status.Bavail) * float64(status.Bsize))
-		set["disk.total:"+path] = metrics.Value(float64(status.Blocks) * float64(status.Bsize))
 	}
 }
 

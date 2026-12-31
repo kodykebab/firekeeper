@@ -42,6 +42,7 @@ service MetricsService {
   rpc StartRebalanceStep(StartRebalanceStepRequest) returns (StartRebalanceStepResponse);
   rpc PlanRebalance(PlanRebalanceRequest) returns (PlanRebalanceResponse);
   rpc SetPlacement(SetPlacementRequest) returns (SetPlacementResponse);
+  rpc ListStorage(ListStorageRequest) returns (ListStorageResponse);
   rpc ListResources(ListResourcesRequest) returns (ListResourcesResponse);
   rpc Query(QueryRequest) returns (QueryResponse);
   // Says how the workloads with `idle` slept.
@@ -467,6 +468,39 @@ message SetPlacementRequest {
 }
 
 message SetPlacementResponse {}
+
+message ListStorageRequest {}
+
+message ListStorageResponse {
+  repeated NodeStorage nodes = 1;
+}
+
+message NodeStorage {
+  string node = 1;
+  string volume_directory = 2;
+  bool fresh = 3;
+  repeated StorageDevice devices = 4;
+  repeated MountedFilesystem mounts = 5;
+}
+
+message StorageDevice {
+  string name = 1;
+  string medium = 2;
+  string state = 3;
+  int64 capacity_bytes = 4;
+}
+
+message MountedFilesystem {
+  string source = 1;
+  string directory = 2;
+  string filesystem = 3;
+  string device = 4;
+  int64 total_bytes = 5;
+  int64 free_bytes = 6;
+  bool read_only = 7;
+  optional int64 growth_bytes_per_day = 8;
+  optional int64 days_left = 9;
+}
 
 message ListResourcesRequest {
   // Optionally compare destinations for an existing stack.
