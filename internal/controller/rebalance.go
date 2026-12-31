@@ -206,8 +206,32 @@ func (c *Controller) rebalanceChoice(ctx context.Context, tx *store.Tx, stack mo
 	if err != nil {
 		return nil, err
 	}
+	links, err := tx.Links()
+	if err != nil {
+		return nil, err
+	}
+	for _, link := range links {
+		if link.Link.Stack == stack.Name {
+			warnings = append(warnings, fmt.Sprintf("%s loses its connection to %s/%s while the stack moves", link.Stack, stack.Name, link.Workload))
+		}
+		if link.Stack != stack.Name {
+			continue
+		}
+		target, err := linkTarget(tx, link.Link)
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, invalid("the link %s has no target", link.Name)
+		}
+		if err != nil {
+			return nil, err
+		}
+		if !c.fleet.node(target.NodeID).online() || target.Intent.Desired != model.DesiredRunning {
+			return nil, invalid("the target of the link %s is stopped or offline", link.Name)
+		}
+		warnings = append(warnings, fmt.Sprintf("the link %s reconnects to %s/%s", link.Name, link.Link.Stack, link.Workload))
+	}
 	step := &pb.RebalanceStep{Stack: saved.Name, Revision: saved.Revision, From: from.Name, To: to.Name, SourceBeforeBytes: from.freeBytes, SourceAfterBytes: from.freeBytes + stack.memoryBytes, DestinationBeforeBytes: to.freeBytes, DestinationAfterBytes: left, Benefit: benefit, Warnings: warnings}
 	if len(move.Volumes) > 0 {
+		step.Warnings = append(step.Warnings, fmt.Sprintf("Volumes to copy: %d. Old copies stay on %s", len(move.Volumes), from.Name))
 		step.CopyBytes, err = c.rebalanceCopy(ctx, tx, saved, to)
 		if err != nil {
 			return nil, err
@@ -223,6 +247,13 @@ func (c *Controller) rebalanceChoice(ctx context.Context, tx *store.Tx, stack mo
 }
 
 func (c *Controller) rebalanceCopy(ctx context.Context, tx *store.Tx, stack store.Stack, to *rebalanceNode) (int64, error) {
+	targets, err := c.backupTargets(tx)
+	if err != nil {
+		return 0, err
+	}
+	if directory := targets[stack.Backup.Target].Directory; directory != nil && !c.fleet.node(directory.NodeID).online() {
+		return 0, invalid("the backup host is offline")
+	}
 	repos, err := tx.BackupRepositories()
 	if err != nil {
 		return 0, err
