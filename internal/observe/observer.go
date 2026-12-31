@@ -57,6 +57,8 @@ type Inventory struct {
 	// SampledAt is the start of the scan. Zero means that no scan is complete.
 	SampledAt time.Time
 	Workloads []model.Discovered
+	Devices   []Device
+	Mounts    []Mount
 	// Failed names the runtimes that did not answer. Their workloads are missing from the list.
 	Failed  []string
 	targets []Target
@@ -197,6 +199,7 @@ func (o *Observer) discover(ctx context.Context) {
 
 func (o *Observer) scan(ctx context.Context) Inventory {
 	inventory := Inventory{SampledAt: time.Now()}
+	o.sampler.host.storage(&inventory)
 	var all []found
 	add := func(name string, list func(context.Context) ([]found, error)) {
 		ctx, cancel := context.WithTimeout(ctx, discoveryTimeout)

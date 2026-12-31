@@ -87,6 +87,9 @@ const (
 	// MetricsServiceSetPlacementProcedure is the fully-qualified name of the MetricsService's
 	// SetPlacement RPC.
 	MetricsServiceSetPlacementProcedure = "/firekeeper.v1.MetricsService/SetPlacement"
+	// MetricsServiceListStorageProcedure is the fully-qualified name of the MetricsService's
+	// ListStorage RPC.
+	MetricsServiceListStorageProcedure = "/firekeeper.v1.MetricsService/ListStorage"
 	// MetricsServiceListResourcesProcedure is the fully-qualified name of the MetricsService's
 	// ListResources RPC.
 	MetricsServiceListResourcesProcedure = "/firekeeper.v1.MetricsService/ListResources"
@@ -629,6 +632,7 @@ type MetricsServiceClient interface {
 	StartRebalanceStep(context.Context, *connect.Request[v1.StartRebalanceStepRequest]) (*connect.Response[v1.StartRebalanceStepResponse], error)
 	PlanRebalance(context.Context, *connect.Request[v1.PlanRebalanceRequest]) (*connect.Response[v1.PlanRebalanceResponse], error)
 	SetPlacement(context.Context, *connect.Request[v1.SetPlacementRequest]) (*connect.Response[v1.SetPlacementResponse], error)
+	ListStorage(context.Context, *connect.Request[v1.ListStorageRequest]) (*connect.Response[v1.ListStorageResponse], error)
 	ListResources(context.Context, *connect.Request[v1.ListResourcesRequest]) (*connect.Response[v1.ListResourcesResponse], error)
 	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
 	// Says how the workloads with `idle` slept.
@@ -673,6 +677,12 @@ func NewMetricsServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+MetricsServiceSetPlacementProcedure,
 			connect.WithSchema(metricsServiceMethods.ByName("SetPlacement")),
+			connect.WithClientOptions(opts...),
+		),
+		listStorage: connect.NewClient[v1.ListStorageRequest, v1.ListStorageResponse](
+			httpClient,
+			baseURL+MetricsServiceListStorageProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ListStorage")),
 			connect.WithClientOptions(opts...),
 		),
 		listResources: connect.NewClient[v1.ListResourcesRequest, v1.ListResourcesResponse](
@@ -720,6 +730,7 @@ type metricsServiceClient struct {
 	startRebalanceStep   *connect.Client[v1.StartRebalanceStepRequest, v1.StartRebalanceStepResponse]
 	planRebalance        *connect.Client[v1.PlanRebalanceRequest, v1.PlanRebalanceResponse]
 	setPlacement         *connect.Client[v1.SetPlacementRequest, v1.SetPlacementResponse]
+	listStorage          *connect.Client[v1.ListStorageRequest, v1.ListStorageResponse]
 	listResources        *connect.Client[v1.ListResourcesRequest, v1.ListResourcesResponse]
 	query                *connect.Client[v1.QueryRequest, v1.QueryResponse]
 	listIdle             *connect.Client[v1.ListIdleRequest, v1.ListIdleResponse]
@@ -746,6 +757,11 @@ func (c *metricsServiceClient) PlanRebalance(ctx context.Context, req *connect.R
 // SetPlacement calls firekeeper.v1.MetricsService.SetPlacement.
 func (c *metricsServiceClient) SetPlacement(ctx context.Context, req *connect.Request[v1.SetPlacementRequest]) (*connect.Response[v1.SetPlacementResponse], error) {
 	return c.setPlacement.CallUnary(ctx, req)
+}
+
+// ListStorage calls firekeeper.v1.MetricsService.ListStorage.
+func (c *metricsServiceClient) ListStorage(ctx context.Context, req *connect.Request[v1.ListStorageRequest]) (*connect.Response[v1.ListStorageResponse], error) {
+	return c.listStorage.CallUnary(ctx, req)
 }
 
 // ListResources calls firekeeper.v1.MetricsService.ListResources.
@@ -784,6 +800,7 @@ type MetricsServiceHandler interface {
 	StartRebalanceStep(context.Context, *connect.Request[v1.StartRebalanceStepRequest]) (*connect.Response[v1.StartRebalanceStepResponse], error)
 	PlanRebalance(context.Context, *connect.Request[v1.PlanRebalanceRequest]) (*connect.Response[v1.PlanRebalanceResponse], error)
 	SetPlacement(context.Context, *connect.Request[v1.SetPlacementRequest]) (*connect.Response[v1.SetPlacementResponse], error)
+	ListStorage(context.Context, *connect.Request[v1.ListStorageRequest]) (*connect.Response[v1.ListStorageResponse], error)
 	ListResources(context.Context, *connect.Request[v1.ListResourcesRequest]) (*connect.Response[v1.ListResourcesResponse], error)
 	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
 	// Says how the workloads with `idle` slept.
@@ -824,6 +841,12 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 		MetricsServiceSetPlacementProcedure,
 		svc.SetPlacement,
 		connect.WithSchema(metricsServiceMethods.ByName("SetPlacement")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceListStorageHandler := connect.NewUnaryHandler(
+		MetricsServiceListStorageProcedure,
+		svc.ListStorage,
+		connect.WithSchema(metricsServiceMethods.ByName("ListStorage")),
 		connect.WithHandlerOptions(opts...),
 	)
 	metricsServiceListResourcesHandler := connect.NewUnaryHandler(
@@ -872,6 +895,8 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 			metricsServicePlanRebalanceHandler.ServeHTTP(w, r)
 		case MetricsServiceSetPlacementProcedure:
 			metricsServiceSetPlacementHandler.ServeHTTP(w, r)
+		case MetricsServiceListStorageProcedure:
+			metricsServiceListStorageHandler.ServeHTTP(w, r)
 		case MetricsServiceListResourcesProcedure:
 			metricsServiceListResourcesHandler.ServeHTTP(w, r)
 		case MetricsServiceQueryProcedure:
@@ -907,6 +932,10 @@ func (UnimplementedMetricsServiceHandler) PlanRebalance(context.Context, *connec
 
 func (UnimplementedMetricsServiceHandler) SetPlacement(context.Context, *connect.Request[v1.SetPlacementRequest]) (*connect.Response[v1.SetPlacementResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.MetricsService.SetPlacement is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) ListStorage(context.Context, *connect.Request[v1.ListStorageRequest]) (*connect.Response[v1.ListStorageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.MetricsService.ListStorage is not implemented"))
 }
 
 func (UnimplementedMetricsServiceHandler) ListResources(context.Context, *connect.Request[v1.ListResourcesRequest]) (*connect.Response[v1.ListResourcesResponse], error) {

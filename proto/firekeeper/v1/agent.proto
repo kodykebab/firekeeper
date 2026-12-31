@@ -239,6 +239,8 @@ message Inventory {
   repeated Discovered workloads = 3;
   // Runtimes that did not answer. Their workloads are missing from the list.
   repeated string failed_runtimes = 4;
+  repeated StorageDevice devices = 5;
+  repeated MountedFilesystem mounts = 6;
 }
 
 message Metrics {

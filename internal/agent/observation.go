@@ -53,6 +53,12 @@ func (s *session) sendInventory() error {
 		return nil
 	}
 	message := &pb.Inventory{Challenge: s.challenge, SampleAge: durationpb.New(model.Age(inventory.SampledAt)), FailedRuntimes: inventory.Failed}
+	for _, d := range inventory.Devices {
+		message.Devices = append(message.Devices, &pb.StorageDevice{Name: d.Name, Medium: d.Medium, State: d.State, CapacityBytes: d.CapacityBytes})
+	}
+	for _, m := range inventory.Mounts {
+		message.Mounts = append(message.Mounts, &pb.MountedFilesystem{Source: m.Source, Directory: m.Directory, Filesystem: m.Filesystem, Device: m.Device, TotalBytes: m.TotalBytes, FreeBytes: m.FreeBytes, ReadOnly: m.ReadOnly})
+	}
 	for _, workload := range inventory.Workloads {
 		message.Workloads = append(message.Workloads, wire.FromDiscovered(workload))
 	}
