@@ -14,13 +14,13 @@ For example, a new workload leaves a node with less than 10% of its memory free 
 | Move a stack | A move relieves memory pressure. Firekeeper skips hosts set to sleep, disks short on space and nodes that store the stack’s backups |
 | Stop when unused | Nobody used a workload with [`idle`](manifest.md#idle-workloads) in the last two weeks, and it still keeps its memory |
 
-To accept a suggestion, change the key in the [manifest](manifest.md) and run `fk apply`, or run the command that it shows.
+To accept a suggestion, [review the proposed change](#review-a-suggestion), edit the [manifest](manifest.md) and run `fk apply`, or run the command shown.
 
 A suggestion for a container only counts hours since its last change. An app that needs much memory once a month can need more than a week shows, so think about its rare jobs before you lower a limit.
 
 ## Read the evidence
 
-Open **Resources → Usage history** or run `fk insights --explain`. For each visible container service, Firekeeper counts completed hours since the latest change, up to a week. CPU use can exceed 100% across multiple cores. P95 is the hourly average at or above 95% of the readings. The highest short memory peak can exceed the busiest hourly average.
+Open **Resources → Overview → Usage history** or run `fk insights --explain`. For each visible container service, Firekeeper counts completed hours since the latest change, up to a week. CPU use can exceed 100% across multiple cores. P95 is the hourly average at or above 95% of the readings. The highest short memory peak can exceed the busiest hourly average.
 
 Coverage is limited below 72 measured hours, moderate from 72 and high from 144. When both of the last two days have at least 18 readings and coverage is moderate or high, Firekeeper adds the change in daily averages to the most recent average to project tomorrow. Missing readings never count as zero. Treat projections as a trend, especially for scheduled jobs. They never change capacity or reservations.
 

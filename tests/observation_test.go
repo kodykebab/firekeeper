@@ -191,6 +191,14 @@ func TestObservedContainer(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	resources, err := c.admin.metrics().ListResources(t.Context(), connect.NewRequest(&pb.ListResourcesRequest{}))
+	if err != nil || len(resources.Msg.Nodes) != 1 || resources.Msg.Nodes[0].AvailableBytes != nil {
+		t.Fatalf("reported unknown memory as available: %v %v", resources, err)
+	}
+	preview, err := c.plan(c.admin, anywhere("example", "64Mi", ""))
+	if err != nil || !strings.Contains(strings.Join(preview.Warnings, " "), "no memory limit or recorded peak") {
+		t.Fatalf("missing accounting warning: %v %v", preview, err)
+	}
 	c.waitFor("the logs of the container", func() bool { return c.logs(id) == "ready\n" })
 	foreign.set("exited")
 	c.waitFor("the event", func() bool { return strings.Contains(c.eventText("observed.changed"), "from RUNNING to ") })
