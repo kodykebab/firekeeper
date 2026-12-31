@@ -61,7 +61,7 @@ func filterText(filter *pb.ChannelFilter) string {
 func channelFilterFlags(command *cobra.Command, filter *pb.ChannelFilter) {
 	flags := command.Flags()
 	flags.BoolVar(&filter.ErrorsOnly, "errors-only", false, "omit warnings")
-	flags.StringSliceVar(&filter.Categories, "category", nil, "nodes, storage, workloads, deployments, backups or tasks (repeat or separate with commas)")
+	flags.StringSliceVar(&filter.Categories, "category", nil, "nodes, storage, workloads, deployments, backups, updates or tasks (repeat or separate with commas)")
 	flags.StringSliceVar(&filter.Stacks, "stack", nil, "only these stacks (repeat or separate with commas). Include nodes or storage explicitly for cluster alerts")
 }
 

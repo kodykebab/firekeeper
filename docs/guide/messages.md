@@ -18,11 +18,13 @@ fk channel filter mail --all
 The phone gets node errors across the cluster and deployment errors for `shop`. Mail gets backup failures and warnings for every stack. The last command restores all messages for mail.
 
 - **Severity.** Disk forecasts and backups older than two days are warnings. Other problems are errors. Use `--errors-only` to leave out warnings.
-- **Categories.** Choose `nodes`, `storage`, `workloads`, `deployments`, `backups` or `tasks`. Storage covers disk forecasts. Deployments covers GitHub problems. Tasks includes scheduled calls.
+- **Categories.** Choose `nodes`, `storage`, `workloads`, `deployments`, `backups`, `updates` or `tasks`. Storage covers disk forecasts. Deployments covers GitHub problems. Tasks includes scheduled calls.
 - **Stacks.** Use exact stack names. With a stack list, the channel skips cluster alerts unless you select `nodes` or `storage` along with a stack category. A node or a disk belongs to no stack.
 - Repeat `--category` or `--stack`, or separate names with commas. Each edit replaces the whole filter. Clear all fields in the UI to receive everything.
 
 You can use the same filter flags with any `fk channel set` command. Without those flags a replacement keeps its filter. Use a new name for a different destination while messages or recoveries are pending. A filter edit needs no credentials and sends no test.
+
+The `updates` category sends a message when a registry check finds a different candidate and when an update completes or fails. The controller queues these events immediately. With `--errors-only`, only failures reach that channel.
 
 Firekeeper chooses recipients when a problem lasts two minutes. It groups only the problems that match each channel. A filter change leaves queued messages alone. The same recipients hear about recovery even after a restart. A disk forecast has no recovery message. Removing a channel also removes its queued messages and pending recoveries.
 

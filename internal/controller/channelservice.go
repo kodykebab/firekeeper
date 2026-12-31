@@ -58,9 +58,9 @@ func channelFilter(filter *pb.ChannelFilter) (store.ChannelFilter, error) {
 	}
 	for _, category := range f.Categories {
 		switch category {
-		case "nodes", "storage", "workloads", "deployments", "backups", "tasks":
+		case "nodes", "storage", "workloads", "deployments", "backups", "tasks", "updates":
 		default:
-			return f, invalid("choose nodes, storage, workloads, deployments, backups or tasks")
+			return f, invalid("choose nodes, storage, workloads, deployments, backups, updates or tasks")
 		}
 	}
 	for _, stack := range f.Stacks {

@@ -111,6 +111,9 @@ func (s catalogService) CheckImage(ctx context.Context, request *connect.Request
 		if err := tx.SaveImageCheck(intent.WorkloadID, result); err != nil {
 			return nil, err
 		}
+		if result.Candidate != "" && result.Candidate != checked.Candidate {
+			return nil, recordUpdate(tx, store.Event{Kind: "app.available", Stack: r.Stack, Message: "A newer image is available for " + r.Workload + ". Review it in Updates."}, "Update available")
+		}
 		return nil, nil
 	})
 	return connect.NewResponse(response), err
