@@ -16,7 +16,7 @@ export function hostSleepText({ after, ignored }: HostSleep): string {
   return ignored.length > 0 ? `${text}, also while these run: ${ignored.join(", ")}` : text;
 }
 
-export function wakeTestText({ test }: HostSleep): string {
+export function wakeTestText({ test }: Pick<HostSleep,"test">): string {
   if (test?.running) return "Runs now";
   if (!test?.at) return "Never";
   if (test.problem) return `Failed ${localTime(test.at)}: ${test.problem}`;

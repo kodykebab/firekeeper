@@ -59,6 +59,7 @@ export function NodeScreen() {
                       <section className="section">
                         <NodeFacts node={node} />
                         {node.sleep && <StaysAwake sleep={node.sleep} />}
+                        <Link to="/resources?tab=power">Compare host sleep</Link>
                       </section>
                       <Section title="Workloads">
                         <Rows

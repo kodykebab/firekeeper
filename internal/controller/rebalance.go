@@ -128,6 +128,9 @@ func (c *Controller) rebalance(ctx context.Context, tx *store.Tx, plan *pb.PlanR
 			order = cmp.Compare(b.count, a.count)
 		case "consolidate":
 			order = cmp.Compare(a.count, b.count)
+			if (a.Sleep.After > 0) != (b.Sleep.After > 0) {
+				order = cmp.Compare(b.Sleep.After, a.Sleep.After)
+			}
 		case "performance":
 			order = cmp.Compare(b.load, a.load)
 		}
@@ -209,6 +212,13 @@ func (c *Controller) rebalanceChoice(ctx context.Context, tx *store.Tx, stack mo
 	benefit := from.benefit(to, strategy, stack.memoryBytes)
 	if benefit == "" || to.Sleep.After > 0 || (stack.Placement.Strategy != "" && stack.Placement.Strategy != strategy) {
 		return nil, invalid("this move no longer improves placement")
+	}
+	if strategy == "consolidate" {
+		effect, err := c.consolidationEffect(tx, from)
+		if err != nil {
+			return nil, err
+		}
+		benefit += effect
 	}
 	left, err := c.roomAfterMove(ctx, tx, stack, from.Node, to.Node)
 	if err != nil {
