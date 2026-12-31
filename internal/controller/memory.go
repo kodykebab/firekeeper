@@ -20,7 +20,8 @@ const (
 type memoryNeed struct {
 	total, containers, domains, observed, reserve int64
 	// unknown names the VMs and the existing containers without a known limit.
-	unknown []string
+	unknown     []string
+	missingPeak bool
 }
 
 func (n memoryNeed) freeBytes() int64 {
@@ -81,7 +82,7 @@ func (c *Controller) memoryNeed(ctx context.Context, tx *store.Tx, p *stackPlan)
 	}
 	need.total = p.node.Information.MemoryBytes
 	need.reserve = max(minimumReserveBytes, need.total/10)
-	need.observed, err = c.observedMemory(ctx, tx, p.node.ID, takenOver)
+	need.observed, need.missingPeak, err = c.observedMemory(ctx, tx, p.node.ID, takenOver)
 	return need, err
 }
 
@@ -102,10 +103,10 @@ func (c *Controller) switchWarning(ctx context.Context, tx *store.Tx, node store
 
 // observedMemory adds the limits of the observed workloads. One without a limit counts with its
 // recorded peak. The ones that a plan takes over count elsewhere.
-func (c *Controller) observedMemory(ctx context.Context, tx *store.Tx, nodeID string, takenOver map[string]bool) (total int64, err error) {
+func (c *Controller) observedMemory(ctx context.Context, tx *store.Tx, nodeID string, takenOver map[string]bool) (total int64, missing bool, err error) {
 	known, err := tx.Observed(nodeID)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	var unlimited []string
 	for _, observed := range known {
@@ -121,7 +122,7 @@ func (c *Controller) observedMemory(ctx context.Context, tx *store.Tx, nodeID st
 	for _, peak := range peaks {
 		total += peak
 	}
-	return total, err
+	return total, len(peaks) < len(unlimited), err
 }
 
 // memoryPeaks returns the highest recorded use of each target. One without records is absent.

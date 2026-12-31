@@ -39,6 +39,7 @@ func (c *Controller) placeStack(ctx context.Context, tx *store.Tx, wanted manife
 	}
 	var best *candidate
 	var problems []string
+	var eligible []candidate
 	for _, node := range nodes {
 		option, err := c.tryNode(ctx, tx, wanted, node, pull)
 		if errors.Is(err, store.ErrInvalid) {
@@ -48,6 +49,7 @@ func (c *Controller) placeStack(ctx context.Context, tx *store.Tx, wanted manife
 		if err != nil {
 			return stackPlan{}, err
 		}
+		eligible = append(eligible, option)
 		if best == nil || option.compare(*best) < 0 {
 			best = &option
 		}
@@ -56,6 +58,12 @@ func (c *Controller) placeStack(ctx context.Context, tx *store.Tx, wanted manife
 		return stackPlan{}, invalid("no node can run the stack %s. %s", wanted.Name, strings.Join(problems, ". "))
 	}
 	best.plan.placement = best.reason()
+	for _, other := range eligible {
+		if other.plan.node.ID != best.plan.node.ID {
+			problems = append(problems, other.plan.node.Name+": "+other.reason()+"; "+best.advantage(other))
+		}
+	}
+	best.plan.alternatives = problems
 	if best.diskProblem != "" {
 		best.plan.warnings = append(best.plan.warnings, best.diskProblem)
 	}
@@ -134,7 +142,27 @@ func (o candidate) compare(other candidate) int {
 		cmp.Compare(other.plan.freeBytes, o.plan.freeBytes), cmp.Compare(o.plan.node.Name, other.plan.node.Name))
 }
 
+func (o candidate) advantage(other candidate) string {
+	switch {
+	case other.diskProblem != "" && o.diskProblem == "":
+		return other.diskProblem
+	case o.staysAwake != other.staysAwake:
+		return "choosing it prevents host sleep"
+	case o.keepsBackups != other.keepsBackups:
+		return "it holds the backup"
+	case o.asleep != other.asleep:
+		return "it needs to wake"
+	case o.plan.freeBytes != other.plan.freeBytes:
+		return "less memory remains"
+	default:
+		return "tie resolved by node name"
+	}
+}
+
 func (o candidate) reason() string {
+	if o.plan.node.Information.MemoryBytes == 0 {
+		return "memory capacity unknown"
+	}
 	reason := fmt.Sprintf("it then has %d MiB of memory free", o.plan.freeBytes>>20)
 	if o.plan.node.Sleep.After > 0 && !o.staysAwake {
 		return reason + ", but its host can no longer sleep"

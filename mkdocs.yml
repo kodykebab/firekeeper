@@ -65,6 +65,7 @@ nav:
       - Troubleshooting: guide/troubleshooting.md
       - Container shells: guide/shell.md
       - Notifications: guide/messages.md
+      - Resources: guide/resources.md
       - Insights: guide/insights.md
       - Prometheus: guide/prometheus.md
       - Host sleep: guide/host-sleep.md

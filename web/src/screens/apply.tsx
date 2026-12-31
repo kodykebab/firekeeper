@@ -129,6 +129,7 @@ function StackPlanView({ plan }: { plan: StackPlan }) {
       {plan.placement && <p>Firekeeper chose {plan.node}: {plan.placement}.</p>}
       {plan.changesLinks && <p>The links of the stack change. No container is replaced for that.</p>}
       {plan.changesPreviews && <p>The previews of the stack change. Its own containers stay.</p>}
+      {plan.alternatives.length > 0 && <details><summary>Compare nodes</summary><ul>{plan.alternatives.map((reason) => <li key={reason}>{reason}</li>)}</ul></details>}
       {plan.changesReplacement && <p>What happens after the loss of the node changes. The containers stay.</p>}
       {plan.changesBackup && <p>The backups of the stack change. No container is replaced for that.</p>}
       <Rows

@@ -41,7 +41,8 @@ type stackPlan struct {
 	replaceable        bool
 	replaceableChanged bool
 	// placement says why Firekeeper chose the node. It is empty when a person did.
-	placement string
+	placement    string
+	alternatives []string
 	// freeBytes is the memory that is left on the node after the plan.
 	freeBytes int64
 	// cloudflare is the last known state of the account.
@@ -467,7 +468,7 @@ func (p stackPlan) save(tx *store.Tx) ([]string, error) {
 }
 
 func (p stackPlan) message() *pb.StackPlan {
-	message := &pb.StackPlan{Stack: p.name, Node: p.node.Name, Revision: p.revision, Warnings: p.warnings, ChangesBackup: p.backupChanged, Placement: p.placement, ChangesLinks: p.linksChanged, ChangesPreviews: p.previewsChanged, ChangesReplacement: p.replaceableChanged}
+	message := &pb.StackPlan{Stack: p.name, Node: p.node.Name, Revision: p.revision, Warnings: p.warnings, ChangesBackup: p.backupChanged, Placement: p.placement, Alternatives: p.alternatives, ChangesLinks: p.linksChanged, ChangesPreviews: p.previewsChanged, ChangesReplacement: p.replaceableChanged}
 	for _, change := range p.changes {
 		message.Workloads = append(message.Workloads, &pb.PlannedWorkload{
 			Name: change.intent.Name, Change: change.kind, Fields: change.fields, Desired: desiredState(change.intent.Desired),

@@ -163,7 +163,7 @@ function Newest({ deploys }: { deploys: Deploy[] }) {
   );
 }
 
-function Suggestions({ insights }: { insights: Insight[] }) {
+export function Suggestions({ insights }: { insights: Insight[] }) {
   return (
     <Section title="Suggestions">
       <Rows
