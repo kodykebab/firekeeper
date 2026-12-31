@@ -1,0 +1,18 @@
+title: SilverBullet
+description: Keep connected Markdown pages in a personal wiki.
+homepage: https://silverbullet.md
+version: "3.0.1"
+page: { workload: silverbullet, port: 3000 }
+notes: "Keep this address private. Anyone with access can edit the space and run its scripts."
+stack:
+  volumes:
+    silverbullet-data: {}
+  workloads:
+    silverbullet:
+      container:
+        image: ghcr.io/silverbulletmd/silverbullet:3.0.1@sha256:c6604f0daef79a842bbee366abb843f88723c4b0504549078da56778a9d854b4
+        memory: 384Mi
+        user: "0"
+        mounts:
+          - { volume: silverbullet-data, path: /space }
+      health: { http: { port: 3000, path: / } }

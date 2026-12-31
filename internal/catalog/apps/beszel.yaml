@@ -1,0 +1,18 @@
+title: Beszel Hub
+description: Track system performance with separately installed Beszel agents.
+homepage: https://beszel.dev
+version: "0.22.0"
+page: { workload: beszel, port: 8090 }
+notes: "Create the first user privately. Connect agents separately. The hub has no access to the container socket."
+stack:
+  volumes:
+    beszel-data: {}
+  workloads:
+    beszel:
+      container:
+        image: docker.io/henrygd/beszel:0.22.0@sha256:656c76dd6673ad5ae6455b1eb467f681145822bcaa9269bf7c6841e6241a9fe4
+        memory: 256Mi
+        user: "0"
+        mounts:
+          - { volume: beszel-data, path: /beszel_data }
+      health: { http: { port: 8090, path: /api/health } }

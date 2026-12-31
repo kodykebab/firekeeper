@@ -28,12 +28,16 @@ Use `fk app list` for the versions in your installation. These apps are availabl
 | Notes, reading and bookmarks | Memos, FreshRSS, Miniflux, linkding |
 | Listening and streaming | Navidrome, Audiobookshelf, Jellyfin |
 | Personal files and sharing | Nextcloud, flatnotes, PrivateBin |
+| Budgeting, cooking and knowledge | Actual Budget, Mealie, SilverBullet |
+| Monitoring and dashboards | Beszel Hub, Prometheus, Homepage, Gotify |
 | Projects and code | Gitea, Opengist, Kanboard, Vikunja |
 | Monitoring and alerts | Grafana, Uptime Kuma, changedetection.io, ntfy |
 | Databases and administration | PostgreSQL, MySQL, MariaDB, Redis (Valkey), Adminer |
 | Automation, documents and passwords | Node-RED, Stirling PDF, Vaultwarden |
 
 Set up the first administrator on a private address. Choose enough space for both your library and its backups. The media apps start with empty managed folders. Use `/music` for Navidrome, `/media` for Jellyfin and `/audiobooks` and `/podcasts` for Audiobookshelf. Jellyfin uses software transcoding.
+
+Use HTTPS for Actual Budget. Beszel installs the hub only. Pair its agents separately. Prometheus starts with a self-monitoring target. Homepage needs a browser address. Keep editable dashboards and wikis private. [Connect Gotify to Firekeeper](messages.md) to receive alerts.
 
 ## Add a database to your app
 

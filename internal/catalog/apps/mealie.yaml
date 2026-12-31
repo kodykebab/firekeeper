@@ -1,0 +1,20 @@
+title: Mealie
+description: Collect recipes and plan meals and shopping lists.
+homepage: https://mealie.io
+version: "3.33.0"
+page: { workload: mealie, port: 9000 }
+notes: "Finish setup privately and change the initial administrator password before inviting others."
+stack:
+  volumes:
+    mealie-data: {}
+  workloads:
+    mealie:
+      container:
+        image: ghcr.io/mealie-recipes/mealie:v3.33.0@sha256:43e341f29ce3929e90ba3492e6f72046793bb18833d81138b0b0149903882392
+        memory: 768Mi
+        env:
+          ALLOW_SIGNUP: "false"
+          BASE_URL: http://${host}
+        mounts:
+          - { volume: mealie-data, path: /app/data }
+      health: { http: { port: 9000, path: / } }
