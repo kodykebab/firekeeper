@@ -46,14 +46,24 @@ type Options struct {
 	Runtimes  []*Runtime
 	Domains   Domains // nil without libvirt
 	// Managed returns the workloads of Firekeeper itself.
-	Managed func() []Target
-	Log     *slog.Logger
+	Managed            func() []Target
+	MeasureDirectories func(context.Context, *Inventory)
+	Log                *slog.Logger
 	// Changed runs after each new inventory and each sample. It must not block.
 	Changed func()
 }
 
-// Inventory is the list of workloads that Firekeeper does not manage.
+// DirectoryUsage describes one managed directory. Bytes is absent after an incomplete scan.
+type DirectoryUsage struct {
+	Directory string
+	At        time.Time
+	Bytes     *int64
+}
+
+// Inventory describes a host and its unmanaged workloads.
 type Inventory struct {
+	Directories          []DirectoryUsage
+	TruncatedDirectories bool
 	// SampledAt is the start of the scan. Zero means that no scan is complete.
 	SampledAt time.Time
 	Workloads []model.Discovered
@@ -200,6 +210,9 @@ func (o *Observer) discover(ctx context.Context) {
 func (o *Observer) scan(ctx context.Context) Inventory {
 	inventory := Inventory{SampledAt: time.Now()}
 	o.sampler.host.storage(&inventory)
+	if o.options.MeasureDirectories != nil {
+		o.options.MeasureDirectories(ctx, &inventory)
+	}
 	var all []found
 	add := func(name string, list func(context.Context) ([]found, error)) {
 		ctx, cancel := context.WithTimeout(ctx, discoveryTimeout)
@@ -310,7 +323,17 @@ func (o *Observer) record(last, now time.Time, frame metrics.Frame) {
 }
 
 func (o *Observer) closeMinute(at time.Time) {
-	content, err := o.minute.Frame().Encode()
+	frame := o.minute.Frame()
+	sizes := metrics.Set{}
+	for _, d := range o.inventory.Directories {
+		if d.Bytes != nil && d.At.Truncate(time.Minute).Equal(at.Truncate(time.Minute)) {
+			sizes[metrics.DirectoryKey(d.Directory)] = metrics.Value(float64(*d.Bytes))
+		}
+	}
+	if len(sizes) > 0 {
+		frame[metrics.Directories] = sizes
+	}
+	content, err := frame.Encode()
 	o.minute = metrics.Average{}
 	if err != nil {
 		o.options.Log.Error("cannot encode a minute", "error", err)

@@ -29,6 +29,23 @@ func (s *Store) SaveVolume(ctx context.Context, directory, preview string) error
 	return err
 }
 
+// ManagedDirectories lists known non-preview locations, including those left by removed stacks.
+func (s *Store) ManagedDirectories(ctx context.Context, limit int) (directories []string, err error) {
+	rows, err := s.database.QueryContext(ctx, "SELECT directory FROM volumes WHERE preview = '' AND ended = 0 ORDER BY directory LIMIT ?", limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var directory string
+		if err := rows.Scan(&directory); err != nil {
+			return nil, err
+		}
+		directories = append(directories, directory)
+	}
+	return directories, rows.Err()
+}
+
 // EndedVolumes returns the directories of previews that are gone.
 func (s *Store) EndedVolumes(ctx context.Context) (directories []string, err error) {
 	rows, err := s.database.QueryContext(ctx, "SELECT directory FROM volumes WHERE ended = 1 AND preview != '' ORDER BY directory")

@@ -481,6 +481,32 @@ message NodeStorage {
   bool fresh = 3;
   repeated StorageDevice devices = 4;
   repeated MountedFilesystem mounts = 5;
+  repeated VolumeUsage volumes = 6;
+  bool truncated_directories = 7;
+  repeated StorageTotal totals = 8;
+}
+
+message StorageTotal {
+  string stack = 1;
+  string workload = 2;
+  int64 allocated_bytes = 3;
+  bool incomplete = 4;
+}
+
+message VolumeUsage {
+  string stack = 1;
+  string volume = 2;
+  string directory = 3;
+  repeated string workloads = 4;
+  string origin = 5;
+  bool retained = 6;
+  optional int64 allocated_bytes = 7;
+  optional int64 growth_bytes_per_day = 8;
+  string target = 9;
+  string protection = 10;
+  bool same_host = 11;
+  bool same_filesystem = 12;
+  google.protobuf.Timestamp measured_at = 13;
 }
 
 message StorageDevice {

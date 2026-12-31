@@ -2,6 +2,8 @@
 package metrics
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -12,6 +14,15 @@ import (
 
 // Node is the target of the metrics of the host itself. Every other target is a workload ID.
 const Node = ""
+
+// Directories is a separate target so disk usage does not displace host metrics.
+const Directories = ":directories"
+
+// DirectoryKey keeps full host paths out of metric frames.
+func DirectoryKey(directory string) string {
+	sum := sha256.Sum256([]byte(directory))
+	return hex.EncodeToString(sum[:16])
+}
 
 // Asleep and Awake count the seconds of a workload that may sleep when nobody uses it.
 const (

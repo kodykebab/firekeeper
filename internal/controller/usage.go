@@ -33,10 +33,11 @@ type freeSpace struct {
 
 // nodeUsage is what the suggestions need to know about a node.
 type nodeUsage struct {
-	hours     []time.Time
-	workloads map[string][]hourOfUse      // by workload ID
-	disks     map[string][]freeSpace      // by directory
-	idle      map[string]metricstore.Idle // by workload ID, for unusedPeriod
+	directories map[string][]freeSpace
+	hours       []time.Time
+	workloads   map[string][]hourOfUse      // by workload ID
+	disks       map[string][]freeSpace      // by directory
+	idle        map[string]metricstore.Idle // by workload ID, for unusedPeriod
 }
 
 // usageCache keeps a page that refreshes from reading a week of metrics each time.
@@ -69,6 +70,17 @@ func (c *Controller) usageOf(ctx context.Context, nodeID string, now time.Time) 
 
 func (u *nodeUsage) add(start time.Time, frame metrics.Frame) {
 	for target, set := range frame {
+		if target == metrics.Directories {
+			if u.directories == nil {
+				u.directories = map[string][]freeSpace{}
+			}
+			for key := range set {
+				if size := known(set, key); size >= 0 {
+					u.directories[key] = append(u.directories[key], freeSpace{at: start, free: -size})
+				}
+			}
+			continue
+		}
 		if target != metrics.Node {
 			u.workloads[target] = append(u.workloads[target], hourOfUse{start, known(set, "memory.used"), known(set, "memory.peak"), known(set, "memory.kills"), known(set, "cpu.throttled"), known(set, "cpu.use")})
 			continue

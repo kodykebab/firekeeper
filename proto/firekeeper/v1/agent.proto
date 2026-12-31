@@ -241,6 +241,14 @@ message Inventory {
   repeated string failed_runtimes = 4;
   repeated StorageDevice devices = 5;
   repeated MountedFilesystem mounts = 6;
+  repeated DirectoryUsage directories = 7;
+  bool truncated_directories = 8;
+}
+
+message DirectoryUsage {
+  string directory = 1;
+  optional int64 allocated_bytes = 2;
+  google.protobuf.Duration sample_age = 3;
 }
 
 message Metrics {

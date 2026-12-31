@@ -2,7 +2,8 @@ import { Link } from "react-router";
 import { deadline, metrics } from "../api";
 import { Loaded, useLive } from "../live";
 import { Rows, Screen, Section } from "../parts";
-import { bytes } from "../words";
+import type { NodeStorage } from "../gen/firekeeper/v1/node_pb";
+import { bytes, localTime } from "../words";
 
 export function StorageScreen() {
   const live = useLive(() => metrics.listStorage({}, deadline()));
@@ -37,12 +38,7 @@ export function StorageScreen() {
                         { title: "Free / total", cell: (m) => (m.totalBytes > 0 ? `${bytes(m.freeBytes)} / ${bytes(m.totalBytes)}` : "Unknown") },
                         {
                           title: "Growth per day",
-                          cell: (m) =>
-                            m.growthBytesPerDay === undefined
-                              ? "Unknown"
-                              : m.growthBytesPerDay < 0n
-                                ? "−" + bytes(-m.growthBytesPerDay)
-                                : bytes(m.growthBytesPerDay),
+                          cell: (m) => growth(m.growthBytesPerDay),
                         },
                         { title: "Full in", cell: (m) => (m.daysLeft === undefined ? "No forecast" : `About ${m.daysLeft} days`) },
                       ]}
@@ -61,11 +57,92 @@ export function StorageScreen() {
                     />
                   </>
                 )}
+                <VolumeUsage node={node} />
               </Section>
             ))}
           </>
         )}
       </Loaded>
     </Screen>
+  );
+}
+
+function growth(value?: bigint) {
+  return value === undefined ? "Unknown" : value < 0n ? "−" + bytes(-value) : bytes(value);
+}
+
+function VolumeUsage({ node }: { node: NodeStorage }) {
+  if (!node.volumes.length && !node.truncatedDirectories) return null;
+  return (
+    <>
+      {node.truncatedDirectories && <p>Only the first 128 managed directories have usage readings.</p>}
+      {!!node.totals.length && (
+        <>
+          <Rows
+            label="Usage by stack and app"
+            rows={node.totals}
+            id={(r) => r.stack + "/" + r.workload}
+            empty=""
+            columns={[
+              { title: "Stack", cell: (r) => <Link to={`/stacks/${r.stack}`}>{r.stack}</Link> },
+              { title: "App", cell: (r) => r.workload || "All apps" },
+              {
+                title: "Allocated",
+                cell: (r) => (r.incomplete ? (r.allocatedBytes > 0 ? "At least " + bytes(r.allocatedBytes) : "Unknown") : bytes(r.allocatedBytes)),
+              },
+            ]}
+          />
+          <p>Each app includes the volumes it shares. The stack counts each volume once.</p>
+        </>
+      )}
+      <Rows
+        label="Volumes"
+        rows={node.volumes}
+        id={(v) => v.stack + "/" + v.volume + "/" + v.directory}
+        empty="No volume records."
+        columns={[
+          {
+            title: "Volume",
+            cell: (v) => (
+              <>
+                {v.stack}/{v.volume}
+                <br />
+                {v.directory}
+              </>
+            ),
+          },
+          { title: "Origin", cell: (v) => v.origin },
+          {
+            title: "Allocated",
+            cell: (v) =>
+              v.allocatedBytes === undefined ? (
+                "Unknown"
+              ) : (
+                <>
+                  {bytes(v.allocatedBytes)}
+                  <br />
+                  {localTime(v.measuredAt)}
+                </>
+              ),
+          },
+          { title: "Growth per day", cell: (v) => growth(v.growthBytesPerDay) },
+          {
+            title: "Protection",
+            cell: (v) =>
+              v.retained ? (
+                "Check before reuse"
+              ) : (
+                <>
+                  <Link to={`/backups/${v.stack}`}>
+                    {v.target ? v.target + " · " : ""}
+                    {v.protection}
+                  </Link>
+                  {v.sameHost && <p>Backup shares this {v.sameFilesystem ? "filesystem" : "host"}. Choose another host.</p>}
+                </>
+              ),
+          },
+        ]}
+      />
+    </>
   );
 }

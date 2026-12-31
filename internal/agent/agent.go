@@ -52,23 +52,24 @@ var ErrEnrolled = errors.New("this node is already enrolled")
 
 // Agent is one running agent.
 type Agent struct {
-	store      *store.Store
-	engine     *engine.Engine
-	observer   *observe.Observer
-	containers runtime.Containers
-	key        identity.Key
-	log        *slog.Logger
-	processID  string
-	host       Host
-	published  chan struct{}
-	directory  string
-	snapshots  snapshot.Directory
-	access     *access
-	images     *images
-	routes     *routes
-	links      *links
-	backups    *backups
-	calls      *calls
+	directoryScan directoryScan
+	store         *store.Store
+	engine        *engine.Engine
+	observer      *observe.Observer
+	containers    runtime.Containers
+	key           identity.Key
+	log           *slog.Logger
+	processID     string
+	host          Host
+	published     chan struct{}
+	directory     string
+	snapshots     snapshot.Directory
+	access        *access
+	images        *images
+	routes        *routes
+	links         *links
+	backups       *backups
+	calls         *calls
 	// building holds a token while a build runs.
 	building chan struct{}
 	// connectNow gets a value when the controller moved or the host resumed, so the next session does not wait.
@@ -240,7 +241,7 @@ func Run(ctx context.Context, options Options) error {
 		Store: database, Containers: containers, VMs: options.VMs, Log: options.Log, CheckVolume: volumes.problem, Changed: agent.publish, Removed: func() { agent.backups.wake() },
 	})
 	agent.observer = observe.New(observe.Options{
-		Authority: authority.ID, Runtimes: options.Observed, Domains: options.Domains, Managed: agent.managed, Log: options.Log, Changed: agent.publish,
+		Authority: authority.ID, Runtimes: options.Observed, Domains: options.Domains, Managed: agent.managed, MeasureDirectories: agent.measureDirectories, Log: options.Log, Changed: agent.publish,
 	})
 	agent.calls = newCalls(database, agent.engine.Dial, options.Log, agent.publish)
 	// SetController can replace the file while the agent runs.
