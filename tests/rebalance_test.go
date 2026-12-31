@@ -1,13 +1,17 @@
 package tests
 
 import (
+	"database/sql"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+	"github.com/kodykebab/firekeeper/internal/metrics"
 )
 
 func TestRebalancePlan(t *testing.T) {
@@ -198,4 +202,67 @@ func TestRebalanceCommand(t *testing.T) {
 	if out, err := line.command("rebalance", "--strategy", "spread", "--apply", "--yes").CombinedOutput(); err != nil || c.stack("alpha").GetNode() != "spare" {
 		t.Fatalf("apply: %v %s", err, out)
 	}
+}
+
+func TestRebalanceVolume(t *testing.T) {
+	t.Parallel()
+	c := newMovable(t)
+	c.attic.containers.ServeHTTP(c.id, 200)
+	for name, node := range map[string]string{"worker": "arch", "first": "attic", "second": "attic"} {
+		if _, err := c.apply(c.admin, anywhere(name, "128Mi", "node: "+node+"\n")); err != nil {
+			t.Fatal(err)
+		}
+		c.waitForSummary(name, pb.Summary_SUMMARY_RUNNING)
+	}
+	plan := func() *pb.PlanRebalanceResponse {
+		t.Helper()
+		p, err := c.admin.metrics().PlanRebalance(t.Context(), connect.NewRequest(&pb.PlanRebalanceRequest{Strategy: "consolidate"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p.Msg
+	}
+	c.waitLonger("the initial backup check finishes", func() bool {
+		state := c.state()
+		return state.GetCheck() != nil && state.GetRunning() == pb.BackupAction_BACKUP_ACTION_UNSPECIFIED
+	})
+	missing := plan()
+	if !strings.Contains(strings.Join(missing.Skipped, " "), "unknown disk space") {
+		t.Fatalf("no disk measurement: %v", missing)
+	}
+	node := c.waitForNode("attic", pb.Connectivity_CONNECTIVITY_ONLINE).GetId()
+	c.stop()
+	c.changeDatabase("metrics.db", func(db *sql.DB) error {
+		sample := metrics.Frame{metrics.Node: {"disk.free:/": metrics.Value(40e9), "disk.total:/": metrics.Value(100e9)}}
+		data, err := sample.Encode()
+		if err != nil {
+			return err
+		}
+		_, err = db.Exec("INSERT OR REPLACE INTO averages VALUES (3600, ?, ?, ?)", node, time.Now().Truncate(time.Hour).Add(-time.Hour).Unix(), data)
+		return err
+	})
+	c.startController()
+	for _, name := range []string{"arch", "nas", "attic"} {
+		c.waitForNode(name, pb.Connectivity_CONNECTIVITY_ONLINE)
+	}
+	ready := plan()
+	if len(ready.Steps) != 2 || ready.Steps[0].Stack != "notes" || ready.Steps[0].CopyBytes <= 0 {
+		t.Fatal(ready)
+	}
+	c.write("saved after preview")
+	for n, step := range ready.Steps {
+		r := &pb.StartRebalanceStepRequest{Change: change(), Strategy: ready.Strategy, Step: step, Completed: ready.Steps[:n]}
+		if _, err := c.admin.metrics().StartRebalanceStep(t.Context(), connect.NewRequest(r)); err != nil {
+			t.Fatal(err)
+		}
+		c.waitLonger("move "+step.Stack, func() bool {
+			m := c.stack(step.Stack).GetMove()
+			if m.GetState() == pb.MoveState_MOVE_STATE_FAILED {
+				t.Fatal(m)
+			}
+			return m.GetState() == pb.MoveState_MOVE_STATE_SUCCEEDED
+		})
+	}
+	c.wantNote("attic", filepath.Join(c.attic.volumes(), "notes", "data"), "saved after preview")
+	c.wantFile(c.data+"/note", "saved after preview")
 }
