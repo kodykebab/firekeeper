@@ -28,7 +28,7 @@ var (
 
 type backupService struct{ *Controller }
 
-func (s backupService) ListBackups(ctx context.Context, _ *connect.Request[pb.ListBackupsRequest]) (*connect.Response[pb.ListBackupsResponse], error) {
+func (s backupService) ListBackups(ctx context.Context, request *connect.Request[pb.ListBackupsRequest]) (*connect.Response[pb.ListBackupsResponse], error) {
 	response := &pb.ListBackupsResponse{}
 	err := s.store.Read(ctx, func(tx *store.Tx) error {
 		repositories, err := tx.BackupRepositories()
@@ -55,11 +55,20 @@ func (s backupService) ListBackups(ctx context.Context, _ *connect.Request[pb.Li
 				return err
 			}
 			if callerOf(ctx).can(store.RoleViewer, nodeID, name) {
+				if request.Msg.GetRecovery() {
+					view.Protection, err = s.protection(tx, callerOf(ctx), view)
+					if err != nil {
+						return err
+					}
+				}
 				response.Stacks = append(response.Stacks, view)
 			}
 		}
 		return nil
 	})
+	if err == nil && request.Msg.GetRecovery() && callerOf(ctx).can(store.RoleAdmin, "", "") {
+		response.Snapshot = s.snapshotHealth()
+	}
 	return connect.NewResponse(response), err
 }
 

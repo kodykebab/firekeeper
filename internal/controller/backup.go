@@ -234,6 +234,24 @@ func (s *agentSession) saveBackupStatus(tx *store.Tx, saved store.BackupReposito
 		return err
 	}
 	event := store.Event{Node: s.node.Name, Stack: saved.Stack}
+	if len(saved.Status.Backups) > 0 && len(status.Backups) > 0 {
+		present := make(map[string]bool, len(status.Backups))
+		for _, point := range status.Backups {
+			present[point.ID] = true
+		}
+		missing := 0
+		for _, point := range saved.Status.Backups {
+			if !present[point.ID] {
+				missing++
+			}
+		}
+		if missing > 0 {
+			event.Kind, event.Message = "backup.retention", fmt.Sprintf("%s no longer lists %d previous recovery point(s), %d remain", saved.Target, missing, len(status.Backups))
+			if err := tx.AddEvent(event); err != nil {
+				return err
+			}
+		}
+	}
 	if check := status.Check; check != nil && (saved.Status.Check == nil || !saved.Status.Check.At.Equal(check.At)) {
 		event.Kind, event.Message = "backup.checked", "the apps started from the backup "+check.BackupID
 		if check.Error != "" {

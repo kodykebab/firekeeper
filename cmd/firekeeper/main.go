@@ -85,7 +85,7 @@ func newRoot() *cobra.Command {
 		{"Change stacks:", []*cobra.Command{applyCommand(), diffCommand(), exportCommand(), removeCommand(), moveCommand()}},
 		{"Control workloads:", []*cobra.Command{startCommand(), stopCommand(), restartCommand(), runCommand(), retryCommand(), resolveCommand(), keepAwakeCommand()}},
 		{"Reach workloads:", []*cobra.Command{shellCommand(), sshCommand(), forwardCommand(), tunnelCommand()}},
-		{"Keep data:", []*cobra.Command{backupCommand(), volumeCommand(), secretCommand()}},
+		{"Keep data:", []*cobra.Command{backupCommand(), recoveryCommand(), volumeCommand(), secretCommand()}},
 		{"Take over what runs already:", []*cobra.Command{discoverCommand(), adoptCommand(), convertCommand(), importCommand(), observeCommand(), unobserveCommand()}},
 		{"Manage the cluster:", []*cobra.Command{
 			setupCommand(), doctorCommand(), initCommand(), nodeCommand(), controllerCommand(), upgradeCommand(), uiCommand(), deviceCommand(), grantCommand(), revokeGrantCommand(), shellAccessCommand(),

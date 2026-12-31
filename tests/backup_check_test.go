@@ -52,6 +52,13 @@ func TestBackupCheck(t *testing.T) {
 	if check := first.GetCheck(); check.GetError() != "" || check.GetBackupId() != first.GetBackups()[0].GetId() {
 		t.Errorf("the check is %v", check)
 	}
+	report, err := c.admin.backups().ListBackups(c.Context(), connect.NewRequest(&pb.ListBackupsRequest{Recovery: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Msg.Snapshot == nil || len(report.Msg.Stacks) != 1 || !report.Msg.Stacks[0].GetProtection().GetChecked() || !report.Msg.Stacks[0].GetProtection().GetCanDrill() {
+		t.Fatalf("recovery after restart: %v", report.Msg)
+	}
 	c.wantClean()
 
 	// Only a request tries the same backup again.
