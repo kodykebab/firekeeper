@@ -27,15 +27,16 @@ func rebalanceCommand() *cobra.Command {
 				return err
 			}
 			for i, step := range plan.Steps {
+				fmt.Printf("Completed %d of %d. Starting %s.\n", i, len(plan.Steps), step.Stack)
 				if err := ctx.Err(); err != nil {
 					return err
 				}
 				_, err := change(ctx, c, c.metrics.StartRebalanceStep, &pb.StartRebalanceStepRequest{Strategy: plan.Strategy, Step: step, Completed: plan.Steps[:i]})
 				if err != nil {
-					return fmt.Errorf("stopped at %s. Check fk move %s before planning again: %w", step.Stack, step.Stack, err)
+					return fmt.Errorf("stopped at %s, %d later moves not started. Check fk move %s before planning again: %w", step.Stack, len(plan.Steps)-i-1, step.Stack, err)
 				}
 				if err := follow(ctx, patience, "fk move "+step.Stack, func(ctx context.Context) (progress, error) { return c.moveProgress(ctx, step.Stack, step) }); err != nil {
-					return err
+					return fmt.Errorf("stopped at %s, %d later moves not started. Check fk move %s: %w", step.Stack, len(plan.Steps)-i-1, step.Stack, err)
 				}
 			}
 			return nil

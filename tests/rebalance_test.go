@@ -93,8 +93,9 @@ func TestRebalanceConstraints(t *testing.T) {
 func TestRebalanceApply(t *testing.T) {
 	t.Parallel()
 	c := newCluster(t)
+	base, _ := c.addNode("base")
+	c.addNode("spare")
 	for _, node := range []string{"base", "spare"} {
-		c.addNode(node)
 		c.waitForNode(node, pb.Connectivity_CONNECTIVITY_ONLINE)
 	}
 	for _, name := range []string{"alpha", "beta", "gamma", "delta"} {
@@ -131,7 +132,32 @@ func TestRebalanceApply(t *testing.T) {
 	steps = preview()
 	for n, step := range steps {
 		request := req(n)
-		if err := start(request); err != nil {
+		if n == 0 {
+			id := c.workload(step.Stack).GetId()
+			base.SetIgnoreStop(id)
+			other := proto.Clone(req(n)).(*pb.StartRebalanceStepRequest)
+			result := make(chan error, 1)
+			go func() { result <- start(other) }()
+			first, second := start(request), <-result
+			if (first == nil) == (second == nil) {
+				t.Fatalf("two concurrent approvals: %v, %v", first, second)
+			}
+			if second == nil {
+				request = other
+			}
+			c.waitFor("in-flight move", func() bool { return c.stack(step.Stack).GetMove().GetState() == pb.MoveState_MOVE_STATE_STOPPING })
+			if err := start(req(1)); err == nil {
+				t.Fatal("second move started too soon")
+			}
+			c.stop()
+			c.startController()
+			c.waitForNode("base", pb.Connectivity_CONNECTIVITY_ONLINE)
+			c.waitForNode("spare", pb.Connectivity_CONNECTIVITY_ONLINE)
+			c.waitLonger("old container exits", func() bool {
+				base.Crash(id)
+				return c.stack(step.Stack).GetMove().GetState() != pb.MoveState_MOVE_STATE_STOPPING
+			})
+		} else if err := start(request); err != nil {
 			t.Fatal(err)
 		}
 		if err := start(request); err != nil {

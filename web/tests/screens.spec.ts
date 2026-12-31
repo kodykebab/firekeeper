@@ -93,7 +93,7 @@ for (const failed of [false, true]) {
     await page.getByRole("button", { name: "Apply moves" }).click();
     expect(started).toEqual([]);
     await page.getByRole("dialog").getByRole("button", { name: "Start moves" }).click();
-    await expect(page.getByText(failed ? /Stopped at notes/ : /Moves complete/)).toBeVisible();
+    await expect(page.getByText(failed ? /Stopped at notes.*Completed 0 of 2/ : /Moves complete/)).toBeVisible();
     expect(started).toEqual(failed ? ["notes"] : ["notes", "books"]);
   });
 }
