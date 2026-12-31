@@ -8,6 +8,7 @@ Start with `fk status`. It shows each problem with its reason. `fk show STACK/WO
 | --- | --- | --- |
 | `ACTION_FAILED` | The runtime refused five times, for example because a port is in use | Fix the cause in the detail, then run `fk retry` |
 | `CRASH_LOOP` | The workload started five times in ten minutes | Read `fk logs`, fix the cause, then run `fk retry` |
+| A backup drill cannot reach another copy on rootful Podman | Docker on the same host can block forwarding between containers | Check the forwarding policy and test on a dedicated host. Preserve isolation from the host and external networks. |
 | `STOP_TIMEOUT` | The workload ignores the stop request | Wait, set `init: true`, or run `fk stop --force`, which can lose data |
 | `IMAGE_UNAVAILABLE` | The image cannot be downloaded now, for example because the internet connection is down or the registry limits the downloads | Nothing. Firekeeper tries again after at most 5 minutes. `fk retry` tries again at once. |
 | `VOLUME_NOT_READY` | The directory or its filesystem is absent, or it is read-only | Mount the right disk. Firekeeper checks again every 30 seconds. |

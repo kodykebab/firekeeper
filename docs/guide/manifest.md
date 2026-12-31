@@ -249,7 +249,7 @@ A workload is in use while a connection through Firekeeper is open, or while an 
 
 A stop by `stop_after` is a normal stop. These rules apply to it:
 
-- The app gets the stop signal and has `stop_timeout` to end. An app that ignores the signal continues to run, and the workload shows `STOP_TIMEOUT`. `init: true` helps most of these apps.
+- The app gets the stop signal and has `stop_timeout` to end. An app that ignores the signal continues to run, and the workload shows `STOP_TIMEOUT`. `init: true` helps most of these apps. On minimal Podman hosts, install `catatonit` if Podman reports that it cannot find the init binary.
 - Files that are not on a volume stay, because the container stays. `docker container prune` deletes a stopped container, and Firekeeper then creates a new one at once.
 - A workload that others depend on stops only after them. If one of them has no `stop_after`, it stays frozen.
 
