@@ -21,7 +21,16 @@ An app from the catalog is an ordinary stack. `fk export` shows its manifest, an
 
 ## Browse the built-in catalog
 
-Use `fk app list` for the versions in your installation. These apps are available in the built-in catalog.
+Use `fk app list` for the versions in your installation. Choose **Apps** to filter by name, category, memory limit or managed volumes. Expand **Requirements** to review access, storage and related apps. The memory figure adds the container limits. Allow space for your files and backups. The bundled images cover Linux amd64 and arm64. Community images need separate checks.
+
+```sh
+fk app list --category media --max-memory-mib 512
+fk app list --search music
+fk app show navidrome
+fk app install navidrome --manifest
+```
+
+In the installation dialog, choose **Preview manifest** to inspect the exact images, secret names and mounts before installing. A draft creates no secrets or workloads. Related apps install separately.
 
 | Purpose | Apps |
 | --- | --- |

@@ -42,6 +42,12 @@ message App {
   string catalog = 10;
   // The access that the app asks for beyond other apps, such as an open port. The user must agree to each one.
   repeated string rights = 11;
+  string category = 12;
+  repeated string companions = 13;
+  repeated string architectures = 14;
+  repeated string volumes = 15;
+  double cpu_limit = 16;
+  repeated string images = 17;
 }
 
 message CatalogServiceListRequest {}
