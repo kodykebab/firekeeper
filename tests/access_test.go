@@ -76,7 +76,7 @@ func TestEveryProcedureNeedsARight(t *testing.T) {
 	forViewer := map[string]bool{
 		"IdentityService/WhoAmI": true, "NodeService/Get": true, "NodeService/List": true, "StackService/Plan": true, "StackService/Get": true,
 		"StackService/List": true, "StackService/Export": true, "StackService/DraftImport": true, "WorkloadService/Get": true, "WorkloadService/List": true, "WorkloadService/ListVariables": true, "WorkloadService/DraftVariables": true, "JobService/Get": true,
-		"JobService/List": true, "JobService/GetRequest": true, "EventService/List": true, "DiscoveryService/List": true, "MetricsService/Query": true, "MetricsService/ListIdle": true, "MetricsService/ListInsights": true, "DeployService/List": true,
+		"JobService/List": true, "JobService/GetRequest": true, "EventService/List": true, "DiscoveryService/List": true, "MetricsService/Query": true, "MetricsService/ListIdle": true, "MetricsService/ListInsights": true, "MetricsService/ListResources": true, "DeployService/List": true,
 		"BackupService/ListBackups": true, "CatalogService/List": true, "CatalogService/ListUpdates": true,
 	}
 	forOperator := map[string]bool{
@@ -251,4 +251,34 @@ func TestHostileMessages(t *testing.T) {
 		}
 	}
 	c.waitForNode("arch", pb.Connectivity_CONNECTIVITY_ONLINE)
+}
+
+func TestResourcesRespectNodeScope(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	for _, name := range []string{"base", "spare"} {
+		c.addNode(name)
+		c.waitForNode(name, pb.Connectivity_CONNECTIVITY_ONLINE)
+	}
+	if _, err := c.apply(c.admin, anywhere("notes", "64Mi", "")); err != nil {
+		t.Fatal(err)
+	}
+	key := newKey(t)
+	id, err := enroll(c, key, c.invite(pb.Role_ROLE_VIEWER, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	actor := c.device(key)
+	if _, err := c.admin.identities().Grant(t.Context(), connect.NewRequest(&pb.GrantRequest{Change: change(), DeviceId: id, Grant: &pb.GrantEntry{Role: pb.Role_ROLE_VIEWER, Node: "base"}})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.admin.identities().RevokeGrant(t.Context(), connect.NewRequest(&pb.RevokeGrantRequest{Change: change(), DeviceId: id, Grant: &pb.GrantEntry{Role: pb.Role_ROLE_VIEWER}})); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := actor.metrics().ListResources(t.Context(), connect.NewRequest(&pb.ListResourcesRequest{}))
+	if err != nil || len(rows.Msg.GetNodes()) != 1 || rows.Msg.GetNodes()[0].GetNode() != "base" {
+		t.Fatalf("scoped resources: %v %v", rows, err)
+	}
+	_, err = actor.metrics().ListResources(t.Context(), connect.NewRequest(&pb.ListResourcesRequest{Stack: "notes"}))
+	wantCode(t, "a viewer comparing move destinations", err, connect.CodePermissionDenied)
 }
