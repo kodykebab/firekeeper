@@ -81,15 +81,19 @@ func eventsCommand() *cobra.Command {
 }
 
 func jobCommand() *cobra.Command {
-	return &cobra.Command{
+	var pending bool
+	command := &cobra.Command{
 		Use: "job [ID]", Short: "Show one job, or the last jobs", Args: arguments(0, 1),
 		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
 			if len(given) == 0 {
-				response, err := read(command.Context(), c.jobs.List, &pb.JobServiceListRequest{Page: &pb.Page{Limit: 20}})
+				response, err := read(command.Context(), c.jobs.List, &pb.JobServiceListRequest{Page: &pb.Page{Limit: 20}, UnfinishedOnly: pending})
 				if err != nil {
 					return err
 				}
 				return show(command, response, func() { printJobs(response.GetJobs()) })
+			}
+			if pending {
+				return fmt.Errorf("use --unfinished without a job id")
 			}
 			response, err := read(command.Context(), c.jobs.Get, &pb.JobServiceGetRequest{Id: given[0]})
 			if err != nil {
@@ -98,6 +102,8 @@ func jobCommand() *cobra.Command {
 			return show(command, response, func() { printJobs([]*pb.Job{response.GetJob()}) })
 		}),
 	}
+	command.Flags().BoolVar(&pending, "unfinished", false, "Only list the newest 20 unfinished jobs")
+	return command
 }
 
 func printJobs(jobs []*pb.Job) {

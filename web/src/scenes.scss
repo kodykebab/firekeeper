@@ -55,6 +55,13 @@
   line-height: 24px;
 }
 
+.bar dt a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 28px;
+  inline-size: 100%;
+}
+
 .bar dt {
   inline-size: 62px;
 }

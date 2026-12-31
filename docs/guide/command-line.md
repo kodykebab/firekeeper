@@ -4,11 +4,11 @@
 
 ## Dashboard
 
-`fk` without a command opens a dashboard with the apps, the nodes and the last events. It reads the cluster again every 2 seconds. Apps with a problem come first.
+`fk` without a command opens a dashboard with apps, nodes, recent events and up to 100 unfinished jobs. Cluster history needs a cluster viewer grant. Use `fk job --unfinished` for the newest 20 pending jobs or `fk job` for recent history. It reads the cluster again every 2 seconds. Apps with a problem come first.
 
 | Key | Effect |
 | --- | --- |
-| Tab, or 1 to 3 | Change between apps, nodes and events. |
+| Tab, or 1 to 4 | Change between apps, nodes, events and jobs. |
 | ↑ and ↓ | Select a row. |
 | Enter and Esc | Open the details, and go back. |
 | `l` | Follow the output of the app. |

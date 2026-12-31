@@ -24,6 +24,10 @@ Open **Resources → Overview → Usage history** or run `fk insights --explain`
 
 Coverage is limited below 72 measured hours, moderate from 72 and high from 144. When both of the last two days have at least 18 readings and coverage is moderate or high, Firekeeper adds the change in daily averages to the most recent average to project tomorrow. Missing readings never count as zero. Treat projections as a trend, especially for scheduled jobs. They never change capacity or reservations.
 
+On Overview, compare the largest available memory budget on any measured online host with the needs of a new workload. Placement still checks storage, labels and other constraints. Follow the links to review suggestions and recovery points. In Bonfire the shrine meters also open Resources or Storage.
+
+In a node or workload chart, expand **Compare earlier and later samples**. Both windows use the same number of intervals from opposite ends of the selected range. An odd middle interval stays out. Compare the counts alongside the means. A gap during sleep or a lost connection can leave one side with less evidence.
+
 ## Save more memory
 
 ```sh

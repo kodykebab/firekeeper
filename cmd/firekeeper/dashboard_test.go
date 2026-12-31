@@ -62,6 +62,24 @@ func TestLostControllerKeepsTheLastState(t *testing.T) {
 	}
 }
 
+func TestDashboardJobs(t *testing.T) {
+	d := testDashboard()
+	d.cluster.jobs = []*pb.Job{{Id: "one", Stack: "notes", Workload: "web", Kind: "deploy", State: pb.JobState_JOB_STATE_WAITING, Detail: "waiting for a host"}}
+	d, _ = updated(t, d, press("4"))
+	d, _ = updated(t, d, press("enter"))
+	if text := d.View().Content; !d.details || !strings.Contains(text, "notes/web") || !strings.Contains(text, "Waiting for a host.") {
+		t.Fatal(text)
+	}
+	d, _ = updated(t, d, cluster{at: time.Now(), jobs: []*pb.Job{{Id: "two", Stack: "second", Workload: "web"}}})
+	if d.details || !strings.Contains(d.View().Content, "second/web") {
+		t.Fatal("the vanished job must close its details")
+	}
+	d, _ = updated(t, d, cluster{at: time.Now(), scoped: true})
+	if !strings.Contains(d.View().Content, "cluster viewer") {
+		t.Fatal(d.View().Content)
+	}
+}
+
 func TestDashboardFitsTheTerminal(t *testing.T) {
 	inTerminal(t)
 	var workloads []*pb.Workload
