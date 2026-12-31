@@ -52,7 +52,8 @@ type Controller struct {
 	wakeTests chan store.Node
 	// community are the apps of the catalogs in the database.
 	community    atomic.Pointer[[]catalog.App]
-	catalogsLoad sync.Mutex // keeps an older read from replacing a newer one
+	imageChecks  chan struct{} // bound simultaneous outbound registry requests
+	catalogsLoad sync.Mutex    // keeps an older read from replacing a newer one
 	usage        usageCache
 	commits      commits
 }
@@ -89,7 +90,7 @@ func Open(configuration Configuration, tailnet Tailnet, cloudflareURL string, lo
 		return nil, errors.Join(err, database.Close())
 	}
 	controller := &Controller{
-		configuration: configuration, store: database, key: key, secrets: secrets, log: log, fleet: newFleet(),
+		imageChecks: make(chan struct{}, 4), configuration: configuration, store: database, key: key, secrets: secrets, log: log, fleet: newFleet(),
 		snapshots: snapshots, tailnet: tailnet, epoch: authority.Epoch, metrics: history,
 		publicNames: publicNames{url: cloudflareURL}, wakeNow: make(chan struct{}, 1), wakeTests: make(chan store.Node, 1),
 		commits: commits{now: make(chan struct{}, 1)},

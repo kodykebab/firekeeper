@@ -13,6 +13,8 @@ service CatalogService {
   rpc Draft(CatalogServiceDraftRequest) returns (CatalogServiceDraftResponse);
   // ListUpdates returns the apps with a newer version, and the last update of each stack.
   rpc ListUpdates(ListUpdatesRequest) returns (ListUpdatesResponse);
+  // CheckImage checks public tags for an installed container without deploying it.
+  rpc CheckImage(CheckImageRequest) returns (CheckImageResponse);
   // StartUpdate backs up the stack and starts the new version. When that fails, the old version and its data come back.
   rpc StartUpdate(StartUpdateRequest) returns (StartUpdateResponse);
   rpc ListCatalogs(ListCatalogsRequest) returns (ListCatalogsResponse);
@@ -146,6 +148,31 @@ message ListUpdatesRequest {}
 
 message ListUpdatesResponse {
   repeated AppUpdate updates = 1;
+  repeated RegistryImage images = 2;
+}
+
+message RegistryImage {
+  string stack = 1;
+  string workload = 2;
+  string current = 3;
+  string architecture = 4;
+  google.protobuf.Timestamp checked_at = 5;
+  string candidate = 6;
+  string releases = 7;
+  bool major = 8;
+  string problem = 9;
+  bool can_check = 10;
+}
+
+message CheckImageRequest {
+  Change change = 1;
+  string stack = 2;
+  string workload = 3;
+  string current = 4;
+}
+
+message CheckImageResponse {
+  RegistryImage image = 1;
 }
 
 message StartUpdateRequest {

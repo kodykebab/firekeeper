@@ -10,12 +10,13 @@ import {
   SkipToContent,
   Theme,
 } from "@carbon/react";
-import { Activity, ChartNetwork, ChartLine, DataBase, Catalog, Dashboard, DataBackup, Layers, Settings, VirtualMachine } from "@carbon/icons-react";
+import { Renew, Activity, ChartNetwork, ChartLine, DataBase, Catalog, Dashboard, DataBackup, Layers, Settings, VirtualMachine } from "@carbon/icons-react";
 import { lazy, Suspense, useSyncExternalStore } from "react";
 import { Link, Route, Routes, useLocation } from "react-router";
 
 import { bonfire } from "./appearance";
 import { ActivityScreen } from "./screens/activity";
+import { UpdatesScreen } from "./screens/updates";
 import { AppsScreen } from "./screens/apps";
 import { BackupsScreen } from "./screens/backups";
 import { DiscoveredScreen } from "./screens/discovered";
@@ -46,6 +47,7 @@ const links = [
   { to: "/nodes", title: "Nodes", icon: VirtualMachine, parts: ["/discovered"] },
   { to: "/stacks", title: "Stacks", icon: Layers, parts: ["/workloads", "/apply", "/new", "/idle"] },
   { to: "/apps", title: "Apps", icon: Catalog },
+  { to: "/updates",title:"Updates",icon:Renew },
   { to: "/topology", title: "Topology", icon: ChartNetwork },
   { to: "/resources", title: "Resources", icon: ChartLine },
   { to: "/storage", title: "Storage", icon: DataBase },
@@ -86,6 +88,7 @@ export function App() {
               <Route path="stacks" element={<StacksScreen />} />
               <Route path="stacks/:name" element={<StackScreen />} />
               <Route path="apps" element={<AppsScreen />} />
+              <Route path="updates" element={<UpdatesScreen />} />
               <Route path="apply" element={<ApplyScreen />} />
               <Route path="new" element={<NewAppScreen />} />
               <Route path="workloads/:id" element={<WorkloadScreen />} />

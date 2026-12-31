@@ -37,7 +37,14 @@ func (s catalogService) ListUpdates(ctx context.Context, _ *connect.Request[pb.L
 		if err != nil {
 			return err
 		}
+		previews, err := tx.Previews()
+		if err != nil {
+			return err
+		}
 		for _, name := range names {
+			if slices.ContainsFunc(previews, func(p store.Preview) bool { return p.Stack == name }) {
+				continue
+			}
 			stack, err := tx.Stack(name)
 			if err != nil {
 				return err
@@ -50,6 +57,14 @@ func (s catalogService) ListUpdates(ctx context.Context, _ *connect.Request[pb.L
 				return err
 			}
 			response.Updates = append(response.Updates, updates...)
+			images, err := registryImages(tx, stack)
+			if err != nil {
+				return err
+			}
+			for _, image := range images {
+				image.CanCheck = callerOf(ctx).can(store.RoleAdmin, stack.NodeID, stack.Name)
+			}
+			response.Images = append(response.Images, images...)
 		}
 		return nil
 	})

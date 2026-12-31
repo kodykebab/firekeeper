@@ -275,7 +275,7 @@ pre {
 }
 
 .rows code {
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 /* The text of a button without a border starts where the text of the cell starts. */

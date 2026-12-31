@@ -10,6 +10,52 @@ import (
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 )
 
+func appCheckCommand() *cobra.Command {
+	return &cobra.Command{Use: "check STACK [WORKLOAD]", Short: "Check public registry versions without changing workloads", Args: arguments(1, 2),
+		RunE: withClient(func(command *cobra.Command, c *client, given []string) error {
+			ctx := command.Context()
+			list, err := read(ctx, c.catalog.ListUpdates, &pb.ListUpdatesRequest{})
+			if err != nil {
+				return err
+			}
+			results := &pb.ListUpdatesResponse{}
+			for _, i := range list.Images {
+				if i.Stack != given[0] || len(given) == 2 && given[1] != i.Workload {
+					continue
+				}
+				response, err := change(ctx, c, c.catalog.CheckImage, &pb.CheckImageRequest{Stack: i.Stack, Workload: i.Workload, Current: i.Current})
+				if err != nil {
+					return err
+				}
+				results.Images = append(results.Images, response.Image)
+			}
+			if len(results.Images) == 0 {
+				return fmt.Errorf("no matching registry images")
+			}
+			return show(command, results, func() { printRegistryImages(results.Images) })
+		})}
+}
+
+func printRegistryImages(images []*pb.RegistryImage) {
+	for _, image := range images {
+		fmt.Printf("%s/%s on %s: %s\\n", image.Stack, image.Workload, image.Architecture, image.Current)
+		switch {
+		case image.Problem != "":
+			fmt.Println("  Check failed:", image.Problem)
+		case image.Candidate != "":
+			fmt.Println("  Available:", image.Candidate)
+			if image.Major {
+				fmt.Println("  Review the major version change.")
+			}
+			fmt.Println(" ", image.Releases)
+		case image.CheckedAt == nil:
+			fmt.Println("  Check with fk app check", image.Stack, image.Workload)
+		default:
+			fmt.Println("  No newer tag in this family.")
+		}
+	}
+}
+
 func appUpdatesCommand() *cobra.Command {
 	return &cobra.Command{
 		Use: "updates", Short: "List the apps that have a newer version, and the last updates", Args: arguments(0, 0),
@@ -19,8 +65,9 @@ func appUpdatesCommand() *cobra.Command {
 				return err
 			}
 			return show(command, response, func() {
+				printRegistryImages(response.Images)
 				if len(response.GetUpdates()) == 0 {
-					fmt.Println("Every app has the version of the catalog. A new version of Firekeeper brings new versions of the apps.")
+					fmt.Println("No catalog updates to show.")
 					return
 				}
 				rows := [][]string{{"STACK", "APP", "FROM", "TO", "STATE"}}

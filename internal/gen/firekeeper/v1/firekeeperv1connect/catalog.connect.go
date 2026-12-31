@@ -40,6 +40,9 @@ const (
 	// CatalogServiceListUpdatesProcedure is the fully-qualified name of the CatalogService's
 	// ListUpdates RPC.
 	CatalogServiceListUpdatesProcedure = "/firekeeper.v1.CatalogService/ListUpdates"
+	// CatalogServiceCheckImageProcedure is the fully-qualified name of the CatalogService's CheckImage
+	// RPC.
+	CatalogServiceCheckImageProcedure = "/firekeeper.v1.CatalogService/CheckImage"
 	// CatalogServiceStartUpdateProcedure is the fully-qualified name of the CatalogService's
 	// StartUpdate RPC.
 	CatalogServiceStartUpdateProcedure = "/firekeeper.v1.CatalogService/StartUpdate"
@@ -61,6 +64,8 @@ type CatalogServiceClient interface {
 	Draft(context.Context, *connect.Request[v1.CatalogServiceDraftRequest]) (*connect.Response[v1.CatalogServiceDraftResponse], error)
 	// ListUpdates returns the apps with a newer version, and the last update of each stack.
 	ListUpdates(context.Context, *connect.Request[v1.ListUpdatesRequest]) (*connect.Response[v1.ListUpdatesResponse], error)
+	// CheckImage checks public tags for an installed container without deploying it.
+	CheckImage(context.Context, *connect.Request[v1.CheckImageRequest]) (*connect.Response[v1.CheckImageResponse], error)
 	// StartUpdate backs up the stack and starts the new version. When that fails, the old version and its data come back.
 	StartUpdate(context.Context, *connect.Request[v1.StartUpdateRequest]) (*connect.Response[v1.StartUpdateResponse], error)
 	ListCatalogs(context.Context, *connect.Request[v1.ListCatalogsRequest]) (*connect.Response[v1.ListCatalogsResponse], error)
@@ -100,6 +105,12 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("ListUpdates")),
 			connect.WithClientOptions(opts...),
 		),
+		checkImage: connect.NewClient[v1.CheckImageRequest, v1.CheckImageResponse](
+			httpClient,
+			baseURL+CatalogServiceCheckImageProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("CheckImage")),
+			connect.WithClientOptions(opts...),
+		),
 		startUpdate: connect.NewClient[v1.StartUpdateRequest, v1.StartUpdateResponse](
 			httpClient,
 			baseURL+CatalogServiceStartUpdateProcedure,
@@ -132,6 +143,7 @@ type catalogServiceClient struct {
 	list          *connect.Client[v1.CatalogServiceListRequest, v1.CatalogServiceListResponse]
 	draft         *connect.Client[v1.CatalogServiceDraftRequest, v1.CatalogServiceDraftResponse]
 	listUpdates   *connect.Client[v1.ListUpdatesRequest, v1.ListUpdatesResponse]
+	checkImage    *connect.Client[v1.CheckImageRequest, v1.CheckImageResponse]
 	startUpdate   *connect.Client[v1.StartUpdateRequest, v1.StartUpdateResponse]
 	listCatalogs  *connect.Client[v1.ListCatalogsRequest, v1.ListCatalogsResponse]
 	setCatalog    *connect.Client[v1.SetCatalogRequest, v1.SetCatalogResponse]
@@ -151,6 +163,11 @@ func (c *catalogServiceClient) Draft(ctx context.Context, req *connect.Request[v
 // ListUpdates calls firekeeper.v1.CatalogService.ListUpdates.
 func (c *catalogServiceClient) ListUpdates(ctx context.Context, req *connect.Request[v1.ListUpdatesRequest]) (*connect.Response[v1.ListUpdatesResponse], error) {
 	return c.listUpdates.CallUnary(ctx, req)
+}
+
+// CheckImage calls firekeeper.v1.CatalogService.CheckImage.
+func (c *catalogServiceClient) CheckImage(ctx context.Context, req *connect.Request[v1.CheckImageRequest]) (*connect.Response[v1.CheckImageResponse], error) {
+	return c.checkImage.CallUnary(ctx, req)
 }
 
 // StartUpdate calls firekeeper.v1.CatalogService.StartUpdate.
@@ -180,6 +197,8 @@ type CatalogServiceHandler interface {
 	Draft(context.Context, *connect.Request[v1.CatalogServiceDraftRequest]) (*connect.Response[v1.CatalogServiceDraftResponse], error)
 	// ListUpdates returns the apps with a newer version, and the last update of each stack.
 	ListUpdates(context.Context, *connect.Request[v1.ListUpdatesRequest]) (*connect.Response[v1.ListUpdatesResponse], error)
+	// CheckImage checks public tags for an installed container without deploying it.
+	CheckImage(context.Context, *connect.Request[v1.CheckImageRequest]) (*connect.Response[v1.CheckImageResponse], error)
 	// StartUpdate backs up the stack and starts the new version. When that fails, the old version and its data come back.
 	StartUpdate(context.Context, *connect.Request[v1.StartUpdateRequest]) (*connect.Response[v1.StartUpdateResponse], error)
 	ListCatalogs(context.Context, *connect.Request[v1.ListCatalogsRequest]) (*connect.Response[v1.ListCatalogsResponse], error)
@@ -215,6 +234,12 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		connect.WithSchema(catalogServiceMethods.ByName("ListUpdates")),
 		connect.WithHandlerOptions(opts...),
 	)
+	catalogServiceCheckImageHandler := connect.NewUnaryHandler(
+		CatalogServiceCheckImageProcedure,
+		svc.CheckImage,
+		connect.WithSchema(catalogServiceMethods.ByName("CheckImage")),
+		connect.WithHandlerOptions(opts...),
+	)
 	catalogServiceStartUpdateHandler := connect.NewUnaryHandler(
 		CatalogServiceStartUpdateProcedure,
 		svc.StartUpdate,
@@ -247,6 +272,8 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceDraftHandler.ServeHTTP(w, r)
 		case CatalogServiceListUpdatesProcedure:
 			catalogServiceListUpdatesHandler.ServeHTTP(w, r)
+		case CatalogServiceCheckImageProcedure:
+			catalogServiceCheckImageHandler.ServeHTTP(w, r)
 		case CatalogServiceStartUpdateProcedure:
 			catalogServiceStartUpdateHandler.ServeHTTP(w, r)
 		case CatalogServiceListCatalogsProcedure:
@@ -274,6 +301,10 @@ func (UnimplementedCatalogServiceHandler) Draft(context.Context, *connect.Reques
 
 func (UnimplementedCatalogServiceHandler) ListUpdates(context.Context, *connect.Request[v1.ListUpdatesRequest]) (*connect.Response[v1.ListUpdatesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.CatalogService.ListUpdates is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) CheckImage(context.Context, *connect.Request[v1.CheckImageRequest]) (*connect.Response[v1.CheckImageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.CatalogService.CheckImage is not implemented"))
 }
 
 func (UnimplementedCatalogServiceHandler) StartUpdate(context.Context, *connect.Request[v1.StartUpdateRequest]) (*connect.Response[v1.StartUpdateResponse], error) {

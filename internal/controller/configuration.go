@@ -40,7 +40,7 @@ type Configuration struct {
 	// ReplaceDelay is how long a node is silent before its stacks can start on another one. Only tests change it.
 	ReplaceDelay time.Duration `yaml:"-"`
 	// CatalogClient downloads the catalogs of others. Only tests change it.
-	CatalogClient *http.Client `yaml:"-"`
+	CatalogClient *http.Client `yaml:"-" json:"-"`
 	// GitHub replaces the address of the API and the time between two looks at the commits. Only tests change it.
 	GitHub GitHubAPI `yaml:"-"`
 	// SleepTimes are the times around the sleep of a host. Only tests change them.

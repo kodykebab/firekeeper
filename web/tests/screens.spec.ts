@@ -141,6 +141,20 @@ test("catalog filters and previews without installing",async({page})=>{
  await page.getByText("Clear filters").click()
  await expect(page.getByText("3 of 3 apps")).toBeVisible()
 })
+test("registry checks review the installed image and show an immutable result",async({page})=>{
+ let checked=false
+ const current="docker.io/library/web:1.0"
+ await clusterIn("fresh")
+ .on(CatalogService.method.listUpdates,()=>({images:[{workload:"web",stack:"shop",architecture:"arm64",current,canCheck:true,candidate:checked?"docker.io/library/web:2.0@sha256:"+"a".repeat(64):"",major:checked}]}))
+ .on(CatalogService.method.checkImage,r=>{checked=r.stack==="shop"&&r.workload==="web"&&r.current===current;return {}})
+ .attach(page)
+ await page.goto("/updates")
+ await page.getByRole("button",{name:"Check shop/web"}).click()
+ await expect(page.getByText(/Major version/)).toBeVisible()
+ await page.getByText("Image digest").click()
+ await expect(page.getByText(/sha256/)).toBeVisible()
+ await expectUsable(page)
+})
 const text404 = (texts: string[]) => texts.some((text) => text.endsWith("does not exist"));
 
 for (const failed of [false, true]) {
