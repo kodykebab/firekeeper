@@ -1,0 +1,14 @@
+title: IT-Tools
+description: Format JSON, convert dates and use developer utilities in the browser.
+homepage: https://it-tools.tech
+version: "2024.10.22-7ca5933"
+page: { workload: it-tools, port: 80 }
+notes: "The tools run in your browser. Avoid pasting sensitive data into shared machines."
+stack:
+  workloads:
+    it-tools:
+      container:
+        image: docker.io/corentinth/it-tools:2024.10.22-7ca5933@sha256:8b8128748339583ca951af03dfe02a9a4d7363f61a216226fc28030731a5a61f
+        memory: 96Mi
+      health: { http: { port: 80, path: / } }
+      idle: { freeze_after: 15m }
