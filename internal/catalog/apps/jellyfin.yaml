@@ -1,0 +1,22 @@
+title: Jellyfin
+description: Stream movies, music and shows from a personal library.
+homepage: https://jellyfin.org
+version: "12.4"
+page: { workload: jellyfin, port: 8096 }
+notes: "Complete setup privately. Use /media for your library. Streaming uses the CPU for transcoding. Backups include the cache."
+stack:
+  volumes:
+    jellyfin-data: {}
+    jellyfin-cache: {}
+    jellyfin-media: {}
+  workloads:
+    jellyfin:
+      container:
+        image: docker.io/jellyfin/jellyfin:12.4@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+        memory: 1536Mi
+        user: "0"
+        mounts:
+          - { volume: jellyfin-data, path: /config }
+          - { volume: jellyfin-cache, path: /cache }
+          - { volume: jellyfin-media, path: /media }
+      health: { http: { port: 8096, path: /health } }

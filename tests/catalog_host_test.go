@@ -39,13 +39,25 @@ func (h *host) checkApp() {
 	}
 	draft := h.installApp(request)
 	h.waitForApp("the first start")
-	h.waitForBackup()
-
 	if len(h.stack(h.name).GetVolumes()) > 0 {
+		// The first scheduled backup can precede the first start.
+		initial := h.waitForBackup()
+		snapshot, err := h.admin.backups().StartBackup(h.Context(), connect.NewRequest(&pb.StartBackupRequest{Change: change(), Stack: h.name}))
+		if err != nil {
+			h.Fatal(err)
+		}
+		if problem := h.requestEnd(snapshot.Msg.RequestId); problem != "" {
+			h.Fatal(problem)
+		}
+		latest := h.backupState().GetBackups()[0]
+		if latest.Id == initial.Id {
+			h.Fatal("the initialized app has no new recovery point")
+		}
+
 		if problem := h.requestEnd(h.startCheck()); problem != "" {
 			h.Errorf("the check of the backup: %s", problem)
 		}
-		h.restoreApp()
+		h.restoreApp(latest.Id)
 	}
 
 	if text := strings.ReplaceAll(draft.GetManifest(), "freeze_after: 15m", "freeze_after: 10s"); text != draft.GetManifest() {
@@ -60,10 +72,10 @@ func (h *host) checkApp() {
 	}
 }
 
-func (h *host) restoreApp() {
+func (h *host) restoreApp(id string) {
 	h.Helper()
 	restore, err := h.admin.backups().RestoreBackup(h.Context(), connect.NewRequest(&pb.RestoreBackupRequest{
-		Change: change(), Stack: h.name, BackupId: h.backupState().GetBackups()[0].GetId(),
+		Change: change(), Stack: h.name, BackupId: id,
 	}))
 	if err != nil {
 		h.Fatal(err)

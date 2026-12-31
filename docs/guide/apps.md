@@ -21,15 +21,19 @@ An app from the catalog is an ordinary stack. `fk export` shows its manifest, an
 
 ## Browse the built-in catalog
 
-Use `fk app list` for the versions in your installation. In v0.5.0 the catalog includes 20 apps.
+Use `fk app list` for the versions in your installation. These apps are available in the built-in catalog.
 
 | Purpose | Apps |
 | --- | --- |
 | Notes, reading and bookmarks | Memos, FreshRSS, Miniflux, linkding |
+| Listening and streaming | Navidrome, Audiobookshelf, Jellyfin |
+| Personal files and sharing | Nextcloud, flatnotes, PrivateBin |
 | Projects and code | Gitea, Opengist, Kanboard, Vikunja |
 | Monitoring and alerts | Grafana, Uptime Kuma, changedetection.io, ntfy |
 | Databases and administration | PostgreSQL, MySQL, MariaDB, Redis (Valkey), Adminer |
 | Automation, documents and passwords | Node-RED, Stirling PDF, Vaultwarden |
+
+Set up the first administrator on a private address. Choose enough space for both your library and its backups. The media apps start with empty managed folders. Use `/music` for Navidrome, `/media` for Jellyfin and `/audiobooks` and `/podcasts` for Audiobookshelf. Jellyfin uses software transcoding.
 
 ## Add a database to your app
 

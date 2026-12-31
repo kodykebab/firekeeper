@@ -1,0 +1,17 @@
+title: Nextcloud
+description: Share files and sync them across computers and phones.
+homepage: https://nextcloud.com
+version: "35.0.4"
+page: { workload: nextcloud, port: 80 }
+notes: "Use the setup page on a private address. Choose SQLite for a small personal installation. Review the trusted domains before changing the address."
+stack:
+  volumes:
+    nextcloud-data: {}
+  workloads:
+    nextcloud:
+      container:
+        image: docker.io/library/nextcloud:35.0.4-apache@sha256:8c1f902eaa3790823facb734357a6697d606ef483a19a9db2b4999635085cfe1
+        memory: 1024Mi
+        mounts:
+          - { volume: nextcloud-data, path: /var/www/html }
+      health: { http: { port: 80, path: /status.php } }
