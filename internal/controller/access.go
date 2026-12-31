@@ -95,6 +95,7 @@ var rules = map[string]rule{
 	pbconnect.NodeServiceInviteProcedure:         {role: store.RoleAdmin},
 	pbconnect.NodeServiceApproveProcedure:        {role: store.RoleAdmin},
 	pbconnect.NodeServiceRemoveProcedure:         {role: store.RoleAdmin},
+	pbconnect.NodeServiceFinishDrainProcedure:    {role: store.RoleAdmin},
 	pbconnect.NodeServiceSetHoldProcedure:        {role: store.RoleAdmin},
 	pbconnect.NodeServiceSetBuildLimitsProcedure: {role: store.RoleAdmin},
 	pbconnect.NodeServiceSetHostSleepProcedure:   {role: store.RoleAdmin},

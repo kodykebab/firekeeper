@@ -26,25 +26,29 @@ func rebalanceCommand() *cobra.Command {
 			if err := confirm(ctx, "Start the reviewed moves in order?", yes); err != nil {
 				return err
 			}
-			for i, step := range plan.Steps {
-				fmt.Printf("Completed %d of %d. Starting %s.\n", i, len(plan.Steps), step.Stack)
-				if err := ctx.Err(); err != nil {
-					return err
-				}
-				_, err := change(ctx, c, c.metrics.StartRebalanceStep, &pb.StartRebalanceStepRequest{Strategy: plan.Strategy, Step: step, Completed: plan.Steps[:i]})
-				if err != nil {
-					return fmt.Errorf("stopped at %s, %d later moves not started. Check fk move %s before planning again: %w", step.Stack, len(plan.Steps)-i-1, step.Stack, err)
-				}
-				if err := follow(ctx, patience, "fk move "+step.Stack, func(ctx context.Context) (progress, error) { return c.moveProgress(ctx, step.Stack, step) }); err != nil {
-					return fmt.Errorf("stopped at %s, %d later moves not started. Check fk move %s: %w", step.Stack, len(plan.Steps)-i-1, step.Stack, err)
-				}
-			}
-			return nil
+			return c.runMoves(ctx, plan)
 		})}
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "confirm the moves with --apply")
 	cmd.Flags().BoolVar(&apply, "apply", false, "ask before executing the preview in order")
 	cmd.Flags().StringVar(&strategy, "strategy", "", "balanced, spread, consolidate or performance (defaults to cluster strategy)")
 	return cmd
+}
+
+func (c *client) runMoves(ctx context.Context, plan *pb.PlanRebalanceResponse) error {
+	for i, step := range plan.Steps {
+		fmt.Printf("Completed %d of %d. Starting %s.\n", i, len(plan.Steps), step.Stack)
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		_, err := change(ctx, c, c.metrics.StartRebalanceStep, &pb.StartRebalanceStepRequest{Strategy: plan.Strategy, Step: step, Completed: plan.Steps[:i]})
+		if err != nil {
+			return fmt.Errorf("stopped at %s, %d later moves not started. Check fk move %s before planning again: %w", step.Stack, len(plan.Steps)-i-1, step.Stack, err)
+		}
+		if err := follow(ctx, patience, "fk move "+step.Stack, func(ctx context.Context) (progress, error) { return c.moveProgress(ctx, step.Stack, step) }); err != nil {
+			return fmt.Errorf("stopped at %s, %d later moves not started. Check fk move %s: %w", step.Stack, len(plan.Steps)-i-1, step.Stack, err)
+		}
+	}
+	return nil
 }
 
 func printRebalance(plan *pb.PlanRebalanceResponse) {

@@ -26,9 +26,17 @@ func (s metricsService) PlanDrain(ctx context.Context, request *connect.Request[
 		if err != nil {
 			return err
 		}
+		result.NodeId = source.ID
 		result.Held = s.fleet.node(source.ID).inMaintenance()
 		result.Blockers, err = s.drainBlockers(tx, source, nodes)
-		if err != nil || result.Held {
+		if err == nil && result.Held {
+			workloads, err := tx.NodeWorkloads(source.ID)
+			if len(workloads) > 0 {
+				result.Blockers = append(result.Blockers, "the held node still owns workloads")
+			}
+			return err
+		}
+		if err != nil {
 			return err
 		}
 		from, err := s.rebalanceNode(ctx, tx, source, "drain")
@@ -166,4 +174,85 @@ func (c *Controller) drainBlockers(tx *store.Tx, node store.Node, nodes []store.
 		}
 	}
 	return reasons, nil
+}
+
+func (c *Controller) checkDrain(tx *store.Tx, node store.Node) error {
+	nodes, err := tx.Nodes()
+	if err != nil {
+		return err
+	}
+	reasons, err := c.drainBlockers(tx, node, nodes)
+	if err != nil {
+		return err
+	}
+	if len(reasons) > 0 {
+		return invalid("evacuation blocked: %s", strings.Join(reasons, ", "))
+	}
+	return nil
+}
+
+func (s nodeService) FinishDrain(ctx context.Context, request *connect.Request[pb.FinishDrainRequest]) (*connect.Response[pb.FinishDrainResponse], error) {
+	r := request.Msg
+	if len(r.Completed) > 16 || r.NodeId == "" {
+		return nil, invalid("preview the evacuation first")
+	}
+	verify := func() error {
+		var node store.Node
+		if err := s.store.Read(ctx, func(tx *store.Tx) error {
+			var err error
+			node, err = tx.Node(r.NodeId)
+			if err != nil {
+				return err
+			}
+			if node.ID != r.NodeId {
+				return invalid("the node changed")
+			}
+			if err := s.checkDrain(tx, node); err != nil {
+				return err
+			}
+			workloads, err := tx.NodeWorkloads(node.ID)
+			if err != nil {
+				return err
+			}
+			if len(workloads) > 0 {
+				return invalid("the node still owns workloads")
+			}
+			for _, step := range r.Completed {
+				m, err := completedMove(tx, step)
+				if err != nil {
+					return err
+				}
+				if m.From != node.ID || !s.fleet.node(m.To).online() {
+					return invalid("check the move of %s", step.Stack)
+				}
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+		saved, err := s.savedIntents(ctx, node)
+		if err != nil {
+			return err
+		}
+		if len(saved.Workloads) > 0 {
+			return invalid("the agent still has workloads. Check the node and preview again")
+		}
+		return nil
+	}
+	if err := verify(); err != nil {
+		return nil, err
+	}
+	if !s.fleet.node(r.NodeId).inMaintenance() {
+		if _, err := s.SetHold(ctx, connect.NewRequest(&pb.SetHoldRequest{Change: r.Change, Id: r.NodeId, Hold: true})); err != nil {
+			return nil, err
+		}
+	}
+	// A placement may have committed while the agent entered maintenance.
+	if err := verify(); err != nil {
+		return nil, err
+	}
+	if !s.fleet.node(r.NodeId).inMaintenance() {
+		return nil, invalid("the agent has not confirmed maintenance")
+	}
+	return connect.NewResponse(&pb.FinishDrainResponse{}), nil
 }

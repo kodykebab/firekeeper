@@ -136,7 +136,8 @@ function NodeActions({ node, stacks, refresh }: { node: Node; stacks: string[]; 
             {held ? "End hold" : "Hold for maintenance"}
           </Button>
         )}
-        {node.approved && node.buildLimits && node.defaultBuildLimits && (
+        {node.approved&&!held&&<Link to="/resources?tab=rebalance&strategy=spread">Preview redistribution</Link>}
+{node.approved && node.buildLimits && node.defaultBuildLimits && (
           <ChangeBuildLimits node={node} limits={node.buildLimits} defaults={node.defaultBuildLimits} refresh={refresh} />
         )}
         {node.approved && node.sleep && <HostSleepActions node={node} sleep={node.sleep} refresh={refresh} />}

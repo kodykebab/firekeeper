@@ -97,6 +97,9 @@ func (s stackService) newMove(ctx context.Context, tx *store.Tx, name, nodeName 
 	if err := callerOf(ctx).require(store.RoleAdmin, to.ID, ""); err != nil {
 		return move, stack, nil, err
 	}
+	if s.fleet.node(from.ID).inMaintenance() || s.fleet.node(to.ID).inMaintenance() {
+		return move, stack, nil, invalid("a node is in maintenance")
+	}
 	if to.ID == from.ID {
 		return move, stack, nil, invalid("the stack %s already runs on %s", name, to.Name)
 	}

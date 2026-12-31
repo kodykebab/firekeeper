@@ -47,6 +47,8 @@ const (
 	NodeServiceGetProcedure = "/firekeeper.v1.NodeService/Get"
 	// NodeServiceListProcedure is the fully-qualified name of the NodeService's List RPC.
 	NodeServiceListProcedure = "/firekeeper.v1.NodeService/List"
+	// NodeServiceFinishDrainProcedure is the fully-qualified name of the NodeService's FinishDrain RPC.
+	NodeServiceFinishDrainProcedure = "/firekeeper.v1.NodeService/FinishDrain"
 	// NodeServiceSetHoldProcedure is the fully-qualified name of the NodeService's SetHold RPC.
 	NodeServiceSetHoldProcedure = "/firekeeper.v1.NodeService/SetHold"
 	// NodeServiceSetBuildLimitsProcedure is the fully-qualified name of the NodeService's
@@ -121,6 +123,7 @@ type NodeServiceClient interface {
 	Remove(context.Context, *connect.Request[v1.NodeServiceRemoveRequest]) (*connect.Response[v1.NodeServiceRemoveResponse], error)
 	Get(context.Context, *connect.Request[v1.NodeServiceGetRequest]) (*connect.Response[v1.NodeServiceGetResponse], error)
 	List(context.Context, *connect.Request[v1.NodeServiceListRequest]) (*connect.Response[v1.NodeServiceListResponse], error)
+	FinishDrain(context.Context, *connect.Request[v1.FinishDrainRequest]) (*connect.Response[v1.FinishDrainResponse], error)
 	SetHold(context.Context, *connect.Request[v1.SetHoldRequest]) (*connect.Response[v1.SetHoldResponse], error)
 	// Changes the limits of the next builds on the node. A running build keeps its own.
 	SetBuildLimits(context.Context, *connect.Request[v1.SetBuildLimitsRequest]) (*connect.Response[v1.SetBuildLimitsResponse], error)
@@ -177,6 +180,12 @@ func NewNodeServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(nodeServiceMethods.ByName("List")),
 			connect.WithClientOptions(opts...),
 		),
+		finishDrain: connect.NewClient[v1.FinishDrainRequest, v1.FinishDrainResponse](
+			httpClient,
+			baseURL+NodeServiceFinishDrainProcedure,
+			connect.WithSchema(nodeServiceMethods.ByName("FinishDrain")),
+			connect.WithClientOptions(opts...),
+		),
 		setHold: connect.NewClient[v1.SetHoldRequest, v1.SetHoldResponse](
 			httpClient,
 			baseURL+NodeServiceSetHoldProcedure,
@@ -229,6 +238,7 @@ type nodeServiceClient struct {
 	remove         *connect.Client[v1.NodeServiceRemoveRequest, v1.NodeServiceRemoveResponse]
 	get            *connect.Client[v1.NodeServiceGetRequest, v1.NodeServiceGetResponse]
 	list           *connect.Client[v1.NodeServiceListRequest, v1.NodeServiceListResponse]
+	finishDrain    *connect.Client[v1.FinishDrainRequest, v1.FinishDrainResponse]
 	setHold        *connect.Client[v1.SetHoldRequest, v1.SetHoldResponse]
 	setBuildLimits *connect.Client[v1.SetBuildLimitsRequest, v1.SetBuildLimitsResponse]
 	setHostSleep   *connect.Client[v1.SetHostSleepRequest, v1.SetHostSleepResponse]
@@ -261,6 +271,11 @@ func (c *nodeServiceClient) Get(ctx context.Context, req *connect.Request[v1.Nod
 // List calls firekeeper.v1.NodeService.List.
 func (c *nodeServiceClient) List(ctx context.Context, req *connect.Request[v1.NodeServiceListRequest]) (*connect.Response[v1.NodeServiceListResponse], error) {
 	return c.list.CallUnary(ctx, req)
+}
+
+// FinishDrain calls firekeeper.v1.NodeService.FinishDrain.
+func (c *nodeServiceClient) FinishDrain(ctx context.Context, req *connect.Request[v1.FinishDrainRequest]) (*connect.Response[v1.FinishDrainResponse], error) {
+	return c.finishDrain.CallUnary(ctx, req)
 }
 
 // SetHold calls firekeeper.v1.NodeService.SetHold.
@@ -305,6 +320,7 @@ type NodeServiceHandler interface {
 	Remove(context.Context, *connect.Request[v1.NodeServiceRemoveRequest]) (*connect.Response[v1.NodeServiceRemoveResponse], error)
 	Get(context.Context, *connect.Request[v1.NodeServiceGetRequest]) (*connect.Response[v1.NodeServiceGetResponse], error)
 	List(context.Context, *connect.Request[v1.NodeServiceListRequest]) (*connect.Response[v1.NodeServiceListResponse], error)
+	FinishDrain(context.Context, *connect.Request[v1.FinishDrainRequest]) (*connect.Response[v1.FinishDrainResponse], error)
 	SetHold(context.Context, *connect.Request[v1.SetHoldRequest]) (*connect.Response[v1.SetHoldResponse], error)
 	// Changes the limits of the next builds on the node. A running build keeps its own.
 	SetBuildLimits(context.Context, *connect.Request[v1.SetBuildLimitsRequest]) (*connect.Response[v1.SetBuildLimitsResponse], error)
@@ -355,6 +371,12 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 		NodeServiceListProcedure,
 		svc.List,
 		connect.WithSchema(nodeServiceMethods.ByName("List")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nodeServiceFinishDrainHandler := connect.NewUnaryHandler(
+		NodeServiceFinishDrainProcedure,
+		svc.FinishDrain,
+		connect.WithSchema(nodeServiceMethods.ByName("FinishDrain")),
 		connect.WithHandlerOptions(opts...),
 	)
 	nodeServiceSetHoldHandler := connect.NewUnaryHandler(
@@ -411,6 +433,8 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 			nodeServiceGetHandler.ServeHTTP(w, r)
 		case NodeServiceListProcedure:
 			nodeServiceListHandler.ServeHTTP(w, r)
+		case NodeServiceFinishDrainProcedure:
+			nodeServiceFinishDrainHandler.ServeHTTP(w, r)
 		case NodeServiceSetHoldProcedure:
 			nodeServiceSetHoldHandler.ServeHTTP(w, r)
 		case NodeServiceSetBuildLimitsProcedure:
@@ -452,6 +476,10 @@ func (UnimplementedNodeServiceHandler) Get(context.Context, *connect.Request[v1.
 
 func (UnimplementedNodeServiceHandler) List(context.Context, *connect.Request[v1.NodeServiceListRequest]) (*connect.Response[v1.NodeServiceListResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.NodeService.List is not implemented"))
+}
+
+func (UnimplementedNodeServiceHandler) FinishDrain(context.Context, *connect.Request[v1.FinishDrainRequest]) (*connect.Response[v1.FinishDrainResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.NodeService.FinishDrain is not implemented"))
 }
 
 func (UnimplementedNodeServiceHandler) SetHold(context.Context, *connect.Request[v1.SetHoldRequest]) (*connect.Response[v1.SetHoldResponse], error) {

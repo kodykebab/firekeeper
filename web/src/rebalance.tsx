@@ -2,12 +2,14 @@ import { Button, Select, SelectItem, TextInput } from "@carbon/react";
 import { useEffect, useRef, useState } from "react";
 import { MoveState } from "./gen/firekeeper/v1/stack_pb";
 import { Notice } from "./live";
-import { change, deadline, metrics, messageOf, stacks } from "./api";
+import { change, deadline, nodes, metrics, messageOf, stacks } from "./api";
 import type { PlanRebalanceResponse } from "./gen/firekeeper/v1/node_pb";
 import { Confirm, Section, useAction } from "./parts";
 import { bytes } from "./words";
 
 export function Rebalance({ strategy, drain }: { strategy: string; drain?: { node: string; stacks: string[] } }) {
+  const [nodeId, setNodeId] = useState("");
+  const [finishing, setFinishing] = useState(false);
   const [targets, setTargets] = useState<Record<string, string>>({});
   const [blockers, setBlockers] = useState<string[]>([]);
   const [choice, setChoice] = useState(strategy);
@@ -50,14 +52,24 @@ export function Rebalance({ strategy, drain }: { strategy: string; drain?: { nod
           await new Promise((resolve) => setTimeout(resolve, 1000));
         }
       }
-      if (active.current) setProgress("Moves complete. Update your manifests with the new nodes.");
+      if (!active.current) return;
+      if (drain) {
+        current = "";
+        setFinishing(true);
+        setProgress("Checking agent and controller before maintenance");
+        await change((change) => nodes.finishDrain({ change, nodeId, completed: reviewed.steps }, deadline()));
+        setProgress("No managed workloads remain. Maintenance hold confirmed. Update your manifests with the new nodes.");
+      } else setProgress("Moves complete. Update your manifests with the new nodes.");
     } catch (error) {
       setProgress("");
       setProblem(
-        `Stopped at ${current}. ${messageOf(error)} Completed ${completed} of ${reviewed.steps.length}. Later moves have not started. Check the stack before planning again.`,
+        drain && !current
+          ? "Check the node and maintenance hold before continuing. " + messageOf(error)
+          : `Stopped at ${current}. ${messageOf(error)} Completed ${completed} of ${reviewed.steps.length}. Later moves have not started. Check the stack before planning again.`,
       );
     } finally {
       active.current = false;
+      setFinishing(false);
       setRunning(false);
       setPlan(undefined);
     }
@@ -110,6 +122,7 @@ export function Rebalance({ strategy, drain }: { strategy: string; drain?: { nod
             if (drain) {
               const destinations = Object.fromEntries(Object.entries(targets).filter(([name, value]) => value && drain.stacks.includes(name)));
               const response = await metrics.planDrain({ node: drain.node, destinations }, deadline());
+              setNodeId(response.nodeId);
               setBlockers(response.held ? ["Maintenance hold active.", ...response.blockers] : response.blockers);
               setPlan(response.plan);
             } else setPlan(await metrics.planRebalance({ strategy: choice }, deadline()));
@@ -121,7 +134,7 @@ export function Rebalance({ strategy, drain }: { strategy: string; drain?: { nod
       {action.status}
       {progress && <p role="status">{progress}</p>}
       {problem && <Notice kind="error" title="Rebalance stopped" text={problem} />}
-      {running && (
+      {running && !finishing && (
         <Button
           kind="tertiary"
           size="md"
@@ -158,11 +171,11 @@ export function Rebalance({ strategy, drain }: { strategy: string; drain?: { nod
               ))}
             </div>
           ))}
-          {!drain && !running && plan.steps.length > 0 && (
+          {!running && (drain ? nodeId && blockers.length === 0 : plan.steps.length > 0) && (
             <Confirm
-              label="Apply moves"
-              title="Apply these moves in order?"
-              confirm="Start moves"
+              label={drain ? "Evacuate node" : "Apply moves"}
+              title={drain ? "Evacuate " + drain.node + " and enter maintenance?" : "Apply these moves in order?"}
+              confirm={drain ? "Start evacuation" : "Start moves"}
               danger
               action={async () => {
                 void run(plan);
@@ -170,8 +183,9 @@ export function Rebalance({ strategy, drain }: { strategy: string; drain?: { nod
               done={() => {}}
             >
               <p>
-                Moving {plan.steps.map((s) => s.stack).join(", ")} interrupts service. Leave this page open. Leaving stops later steps. The current move
-                continues.
+                {plan.steps.length > 0 && "Moving " + plan.steps.map((s) => s.stack).join(", ") + " interrupts service. "}
+                {drain && "Firekeeper checks the empty node and asks the agent to enter maintenance. "} Leave this page open. Leaving stops later steps. A move
+                already started continues.
               </p>
             </Confirm>
           )}
