@@ -47,6 +47,9 @@ func (c *Controller) suggestMoves(ctx context.Context, tx *store.Tx, nodes []sto
 		if err != nil {
 			return nil, err
 		}
+		if need.missingPeak || len(need.unknown) > 0 {
+			continue
+		}
 		rooms = append(rooms, nodeRoom{node, need.freeBytes()})
 	}
 	slices.SortFunc(rooms, func(a, b nodeRoom) int {

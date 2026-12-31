@@ -2,7 +2,7 @@
 
 Open **Resources** or run `fk resources`. Filter by host with `fk resources --node studio`. You see nodes covered by your grants. A dash means no live sample.
 
-**Used** measures current host memory. **Available** starts from physical capacity and subtracts container limits, VM memory, observed workload commitments and a host reserve of 10% or 1 GiB, whichever is larger. A negative number means commitments exceed capacity. Missing capacity, managed limits or observed peaks leave available memory unknown. Sleeping apps keep their limits even when their memory use drops.
+**Used** measures current host memory. **Available** starts from physical capacity and subtracts container limits, VM memory, observed workload commitments and a host reserve of 10% or 1 GiB, whichever is larger. A negative number means commitments exceed capacity. Missing capacity, managed limits or observed peaks leave available memory unknown. A manifest plan warns when it omits an unmeasured workload. Move suggestions and rebalance plans skip nodes with incomplete accounting. Sleeping apps keep their limits even when their memory use drops.
 
 ## Compare hosts
 

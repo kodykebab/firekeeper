@@ -19,9 +19,9 @@ Start on [one Linux host](installation.md) with Docker or Podman. Add [more node
 
 ## Decide what runs where
 
-[Compare node capacity and current usage](resources.md) in the CLI or the Resources page.
+[Compare node capacity and current usage](resources.md) in the CLI or **Resources**. Choose a [placement strategy](resources.md#placement-rules), review [power history](resources.md#plan-for-host-sleep) and [preview a rebalance](resources.md#preview-a-rebalance) before approving moves.
 
-**Where should a new app go?** Omit `node` and run `fk diff -f stack.yaml`. Firekeeper checks which hosts can run the stack, including memory and port requirements. It favors disks with room to grow, preserves host sleep schedules and prefers to keep apps away from their backups. It then favors awake hosts and more spare memory. The [placement rules](manifest.md#automatic-choice-of-the-node) explain the order. The plan shows the choice before you apply it.
+**Where should a new app go?** Omit `node` and run `fk diff -f stack.yaml`. Firekeeper checks which hosts can run the stack, including memory and port requirements. It favors disks with room to grow, preserves host sleep schedules and prefers to keep apps away from their backups. It then considers which hosts are awake, placement preferences and the selected strategy. The [placement rules](manifest.md#automatic-choice-of-the-node) explain the order. The plan shows the choice before you apply it.
 
 **What if a server fills up?** Open **Overview** or run `fk insights`. Firekeeper forecasts disk exhaustion and suggests changes to memory, CPU and sleep settings. Under memory pressure it can recommend a [move](move.md) and show how much room the destination would have. You choose which [suggestions](insights.md) to apply.
 

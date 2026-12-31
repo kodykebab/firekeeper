@@ -38,6 +38,9 @@ func (c *Controller) checkMemory(ctx context.Context, tx *store.Tx, p *stackPlan
 	if err != nil {
 		return err
 	}
+	if need.missingPeak {
+		p.warnings = append(p.warnings, "an observed workload has no memory limit or recorded peak. Available memory is unknown and the check omits that workload")
+	}
 	for _, name := range need.unknown {
 		p.warnings = append(p.warnings, "the memory limit of "+name+" is not known, so the check left it out")
 	}
