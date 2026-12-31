@@ -1,6 +1,6 @@
 import { Button } from "@carbon/react";
 import { Link } from "react-router";
-import { events, catalog, change, deadline } from "../api";
+import { events, catalog, change, deadline, ifAllowed } from "../api";
 import { type RegistryImage } from "../gen/firekeeper/v1/catalog_pb";
 import { Loaded, useLive } from "../live";
 import { Rows, Screen, Section, useAction } from "../parts";
@@ -9,8 +9,8 @@ import { EventRows } from "./activity";
 import { Batch, Updates } from "./apps";
 
 const load = async () => {
-  const [list, recent] = await Promise.all([catalog.listUpdates({}, deadline()), events.list({ page: { limit: 100 } }, deadline())]);
-  return { updates: list.updates, images: list.images, history: recent.events.filter((e) => e.kind.startsWith("app.")) };
+  const [list, recent] = await Promise.all([catalog.listUpdates({}, deadline()), ifAllowed(events.list({ page: { limit: 100 } }, deadline()))]);
+  return { updates: list.updates, images: list.images, history: recent?.events.filter((e) => e.kind.startsWith("app.")) };
 };
 
 export function UpdatesScreen() {

@@ -102,7 +102,7 @@ export function EventRows({ events, empty }: { events?: Event[]; empty: string }
   );
 }
 
-function EventMessage({ event }: { event: Event }) {
+export function EventMessage({ event }: { event: Event }) {
   const tone = severityTones[event.severity as keyof typeof severityTones] ?? "info";
   return <State tone={tone} text={event.message} detail={event.kind} />;
 }

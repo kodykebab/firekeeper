@@ -24,6 +24,8 @@ The last line shows only the keys that fit the selected app. `fk` asks before it
 
 Choose the search icon or press Ctrl+K (Command+K on Mac) outside text fields, terminals and dialogs. Type a page, node, stack or workload name. Use the arrow keys and Enter to open a result. Escape closes search. The palette opens pages without running changes. The help icon opens the guide for the current section.
 
+The header shows unfinished jobs and unread notifications for cluster viewers. Open the job count to see progress and blockers in Activity. Clear the Jobs filter to see completed operations. The bell shows the latest 100 cluster events. Filter by severity or unread state, then mark one event or all visible events as read. This changes only read markers in the current browser origin and device. A new local port has separate storage. Notification channels keep their own filters.
+
 ## Choose the web UI
 
 `fk ui` opens Carbon by default. Carbon follows your system's light or dark theme. Bonfire uses a dark shrine to show cluster health. Both have the same controls. To choose at launch, run one of these commands.
