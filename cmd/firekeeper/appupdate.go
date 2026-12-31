@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"google.golang.org/protobuf/types/known/timestamppb"
+	"slices"
 	"time"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/spf13/cobra"
 
@@ -108,8 +110,83 @@ func appCancelCommand() *cobra.Command {
 	})}
 }
 
+type updateWindow struct{ at, until string }
+
+func (w *updateWindow) register(command *cobra.Command) {
+	command.Flags().StringVar(&w.at, "at", "", "start of the approved window in RFC3339 format")
+	command.Flags().StringVar(&w.until, "until", "", "end of the approved window in RFC3339 format")
+
+}
+
+func (w updateWindow) approve(ctx context.Context, yes bool) (*timestamppb.Timestamp, *timestamppb.Timestamp, error) {
+	at, until := w.at, w.until
+	var starts, ends *timestamppb.Timestamp
+	question := "Update now?"
+	if at != "" || until != "" {
+		begin, err := time.Parse(time.RFC3339, at)
+		end, endErr := time.Parse(time.RFC3339, until)
+		if err != nil || endErr != nil || !end.After(begin) || !end.After(time.Now()) {
+			return nil, nil, usageError("give --at and --until in RFC3339 format with a later end in the future")
+		}
+		starts, ends = timestamppb.New(begin), timestamppb.New(end)
+		question = "Approve updates from " + at + " to " + until + "?"
+	}
+
+	return starts, ends, confirm(ctx, question, yes)
+}
+
+func appBatchCommand() *cobra.Command {
+	var window updateWindow
+	var yes bool
+	cmd := &cobra.Command{Use: "batch STACK/APP STACK/APP ...", Short: "Review up to 16 updates from different stacks together", Args: arguments(2, 16), RunE: withClient(func(command *cobra.Command, c *client, args []string) error {
+		ctx := command.Context()
+		list, err := read(ctx, c.catalog.ListUpdates, &pb.ListUpdatesRequest{})
+		if err != nil {
+			return err
+		}
+		var selected []*pb.AppUpdate
+		seen := map[string]bool{}
+		for _, key := range args {
+			index := slices.IndexFunc(list.Updates, func(u *pb.AppUpdate) bool {
+				return u.Stack+"/"+u.App == key && u.State == pb.UpdateState_UPDATE_STATE_AVAILABLE
+			})
+			if index < 0 {
+				return usageError("check fk app updates for %s", key)
+			}
+			u := list.Updates[index]
+			if seen[u.Stack] || u.Major || u.WithoutBackup || len(u.NewRights) > 0 || u.ReadOnly || len(u.Images) == 0 {
+				return usageError("review %s individually. Choose one eligible update per stack", key)
+			}
+			seen[u.Stack] = true
+			selected = append(selected, u)
+			fmt.Printf("%s: %s to %s\n", key, u.From, u.To)
+			if u.BackupTarget != "" {
+				fmt.Println("  Backup:", u.BackupTarget)
+			}
+			for name, image := range u.Images {
+				fmt.Printf("  %s: %s\n", name, image)
+			}
+		}
+		starts, ends, err := window.approve(ctx, yes)
+		if err != nil {
+			return err
+		}
+		for i, u := range selected {
+			_, err := change(ctx, c, c.catalog.StartUpdate, &pb.StartUpdateRequest{Stack: u.Stack, App: u.App, To: u.To, Images: u.Images, Revision: u.Revision, Starts: starts, Ends: ends})
+			if err != nil {
+				return fmt.Errorf("%d confirmed. Check %s in fk app updates. Later requests were not sent: %w", i, args[i], err)
+			}
+			fmt.Println("Accepted", args[i])
+		}
+		return nil
+	})}
+	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask")
+	window.register(cmd)
+	return cmd
+}
+
 func appUpdateCommand() *cobra.Command {
-	var at, until string
+	var window updateWindow
 	var withoutBackup, yes, agreed, major bool
 	var waiting waitOptions
 	command := &cobra.Command{
@@ -136,18 +213,8 @@ func appUpdateCommand() *cobra.Command {
 			if err := agree(command.Context(), update.GetNewRights(), agreed, yes); err != nil {
 				return err
 			}
-			var starts, ends *timestamppb.Timestamp
-			question := "Update now?"
-			if at != "" || until != "" {
-				begin, err := time.Parse(time.RFC3339, at)
-				end, endErr := time.Parse(time.RFC3339, until)
-				if err != nil || endErr != nil || !end.After(begin) || !end.After(time.Now()) {
-					return usageError("give --at and --until in RFC3339 format with a later end in the future")
-				}
-				starts, ends = timestamppb.New(begin), timestamppb.New(end)
-				question = "Approve this update from " + at + " to " + until + "?"
-			}
-			if err := confirm(command.Context(), question, yes); err != nil {
+			starts, ends, err := window.approve(command.Context(), yes)
+			if err != nil {
 				return err
 			}
 			_, err = change(command.Context(), c, c.catalog.StartUpdate, &pb.StartUpdateRequest{
@@ -167,8 +234,7 @@ func appUpdateCommand() *cobra.Command {
 			return follow(command.Context(), waiting.limit(), "fk app updates", func(ctx context.Context) (progress, error) { return c.updateProgress(ctx, update.GetStack()) })
 		}),
 	}
-	command.Flags().StringVar(&at, "at", "", "start of the approved window in RFC3339 format")
-	command.Flags().StringVar(&until, "until", "", "end of the approved window in RFC3339 format")
+	window.register(command)
 	command.Flags().BoolVar(&major, "accept-major", false, "accept a reviewed major version change")
 	command.Flags().BoolVar(&withoutBackup, "without-backup", false, "update a stack without backups. Its data cannot come back after a failure")
 	command.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask")

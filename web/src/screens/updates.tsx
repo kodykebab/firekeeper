@@ -1,13 +1,17 @@
 import { Button } from "@carbon/react";
 import { Link } from "react-router";
-import { catalog, change, deadline } from "../api";
+import { events, catalog, change, deadline } from "../api";
 import { type RegistryImage } from "../gen/firekeeper/v1/catalog_pb";
 import { Loaded, useLive } from "../live";
 import { Rows, Screen, Section, useAction } from "../parts";
 import { localTime } from "../words";
-import { Updates } from "./apps";
+import { EventRows } from "./activity";
+import { Batch, Updates } from "./apps";
 
-const load = () => catalog.listUpdates({}, deadline());
+const load = async () => {
+  const [list, recent] = await Promise.all([catalog.listUpdates({}, deadline()), events.list({ page: { limit: 100 } }, deadline())]);
+  return { updates: list.updates, images: list.images, history: recent.events.filter((e) => e.kind.startsWith("app.")) };
+};
 
 export function UpdatesScreen() {
   const live = useLive(load);
@@ -15,9 +19,10 @@ export function UpdatesScreen() {
     <Screen title="Updates" live={live}>
       <p>Review available versions before changing a stack. GitHub builds and previews follow their deployment settings.</p>
       <Loaded live={live}>
-        {({ updates, images }) => (
+        {({ updates, images, history }) => (
           <>
             {updates.length > 0 && <Updates updates={updates} refresh={live.refresh} />}
+            <Batch updates={updates} refresh={live.refresh} />
             <Section title="Registry images">
               <p>
                 A check sends the image repository name to Docker Hub or GitHub Container Registry. It reads public tags and checks Linux architecture support.
@@ -78,6 +83,9 @@ export function UpdatesScreen() {
                   { title: "Review", cell: (i) => (i.canCheck ? <Check image={i} refresh={live.refresh} /> : "Admin only") },
                 ]}
               />
+            </Section>
+            <Section title="Recent update history" action={<Link to="/activity">All activity</Link>}>
+              <EventRows events={history} empty="No update events in the last 100 entries." />
             </Section>
           </>
         )}

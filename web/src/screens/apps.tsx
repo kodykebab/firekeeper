@@ -5,7 +5,7 @@ import { Link } from "react-router";
 
 import { Catalogs } from "../catalogs";
 import { type App, type AppUpdate, type CatalogServiceDraftResponse, UpdateState } from "../gen/firekeeper/v1/catalog_pb";
-import { backups, catalog, change, deadline, ifAllowed, nodes, secrets, stacks } from "../api";
+import { messageOf, backups, catalog, change, deadline, ifAllowed, nodes, secrets, stacks } from "../api";
 import { Loaded, Notice, useLive } from "../live";
 import { Confirm, Facts, Rows, Screen, Section, useAction } from "../parts";
 import { State, type Tone } from "../status";
@@ -262,11 +262,131 @@ function Rights({ rights, agreed, setAgreed }: { rights: string[]; agreed: strin
 
 const agreesTo = (rights: string[], agreed: string[]) => rights.every((right) => agreed.includes(right));
 
-function Update({ update, refresh }: { update: AppUpdate; refresh: () => void }) {
-  const [agreed, setAgreed] = useState<string[]>([]);
+function useWindow(id: string) {
   const [scheduled, setScheduled] = useState(false);
   const [startAt, setStartAt] = useState("");
   const [until, setUntil] = useState("");
+
+  const ready = !scheduled || (Date.parse(startAt) < Date.parse(until) && Date.parse(until) > Date.now());
+  const request = () => ({
+    starts: scheduled ? timestampFromDate(new Date(startAt)) : undefined,
+    ends: scheduled ? timestampFromDate(new Date(until)) : undefined,
+  });
+  return {
+    ready,
+    scheduled,
+    request,
+    fields: (
+      <>
+        {" "}
+        <Checkbox id={id} labelText="Schedule a maintenance window" checked={scheduled} onChange={(_, value) => setScheduled(value.checked)} />
+        {scheduled && (
+          <>
+            <label>
+              Start in local time
+              <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} />
+            </label>
+            <label>
+              End in local time
+              <input type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} />
+            </label>
+            <p>The image must start deploying in this window. Health checks and recovery can continue afterward.</p>
+          </>
+        )}
+      </>
+    ),
+  };
+}
+
+export function Batch({ updates, refresh }: { updates: AppUpdate[]; refresh: () => void }) {
+  const [selected, select] = useState<AppUpdate[]>([]);
+  const [status, setStatus] = useState("");
+  const window = useWindow("schedule-batch");
+  const eligible = updates.filter(
+    (u) => u.state === UpdateState.AVAILABLE && !u.major && !u.withoutBackup && !u.readOnly && !u.newRights.length && Object.keys(u.images).length,
+  );
+  const unchanged = selected.every((u) =>
+    eligible.some(
+      (i) => i.stack === u.stack && i.app === u.app && i.to === u.to && i.revision === u.revision && JSON.stringify(i.images) === JSON.stringify(u.images),
+    ),
+  );
+  const apply = async () => {
+    const times = window.request();
+    let confirmed = 0;
+    try {
+      for (const u of selected) {
+        await change((change) =>
+          catalog.startUpdate({ change, stack: u.stack, app: u.app, to: u.to, revision: u.revision, images: u.images, ...times }, deadline()),
+        );
+        confirmed++;
+      }
+      setStatus(confirmed + " approvals accepted. Check each stack for the outcome.");
+    } catch (error) {
+      setStatus(confirmed + " confirmed. Check " + selected[confirmed].stack + " before continuing. Later requests were not sent. " + messageOf(error));
+    }
+    select([]);
+  };
+  return (
+    <>
+      {status && <p role="status">{status}</p>}
+      {(eligible.length >= 2 || selected.length > 0) && (
+        <Section title="Review together">
+          <p>Choose one update per stack, up to 16. Review major releases, new permissions and unprotected data individually.</p>
+          {eligible.map((u) => {
+            const checked = selected.some((s) => s.stack === u.stack && s.app === u.app);
+            const disabled = !checked && (selected.length >= 16 || selected.some((s) => s.stack === u.stack));
+            return (
+              <Checkbox
+                key={u.stack + "/" + u.app}
+                id={"batch-" + u.stack + "-" + u.app}
+                checked={checked}
+                disabled={disabled}
+                labelText={u.stack + " / " + u.title + " to " + u.to}
+                onChange={(_, v) => select(v.checked ? [...selected, u] : selected.filter((s) => s.stack !== u.stack))}
+              />
+            );
+          })}
+          {!unchanged && <p>The selection changed. Clear it and review the new offers.</p>}
+          <div className="actions actions--start">
+            <Confirm
+              label="Review selected"
+              title={"Review " + selected.length + " updates"}
+              confirm={window.scheduled ? "Schedule selected" : "Approve selected"}
+              disabled={!unchanged || selected.length < 2}
+              ready={unchanged && window.ready}
+              action={apply}
+              done={refresh}
+            >
+              <p>Each stack runs independently. Firekeeper stops sending requests after the first error.</p>
+              {selected.map((u) => (
+                <div key={u.stack}>
+                  <p>
+                    <strong>{u.stack}</strong> {u.title} from {u.from} to {u.to}. {u.stateless ? "No volumes." : "Backup to " + u.backupTarget + " first."}
+                  </p>
+                  {Object.values(u.images).map((image) => (
+                    <p key={image}>
+                      <code style={{ overflowWrap: "anywhere" }}>{image}</code>
+                    </p>
+                  ))}
+                </div>
+              ))}
+              {window.fields}
+            </Confirm>
+            {selected.length > 0 && (
+              <Button kind="ghost" size="md" onClick={() => select([])}>
+                Clear selection
+              </Button>
+            )}
+          </div>
+        </Section>
+      )}
+    </>
+  );
+}
+
+function Update({ update, refresh }: { update: AppUpdate; refresh: () => void }) {
+  const [agreed, setAgreed] = useState<string[]>([]);
+  const window = useWindow("schedule-" + update.stack + "-" + update.app);
   if (!update.readOnly && update.state === UpdateState.SCHEDULED) {
     return (
       <Confirm
@@ -294,8 +414,7 @@ function Update({ update, refresh }: { update: AppUpdate; refresh: () => void })
           images: update.images,
           revision: update.revision,
           acceptMajor: update.major,
-          starts: scheduled ? timestampFromDate(new Date(startAt)) : undefined,
-          ends: scheduled ? timestampFromDate(new Date(until)) : undefined,
+          ...window.request(),
         },
         deadline(),
       ),
@@ -304,9 +423,9 @@ function Update({ update, refresh }: { update: AppUpdate; refresh: () => void })
     <Confirm
       label="Update"
       title={`Update ${update.title} in ${update.stack}`}
-      confirm={scheduled ? "Schedule update" : "Update"}
+      confirm={window.scheduled ? "Schedule update" : "Update"}
       danger={update.withoutBackup || update.major}
-      ready={agreesTo(update.newRights, agreed) && (!scheduled || (Date.parse(startAt) < Date.parse(until) && Date.parse(until) > Date.now()))}
+      ready={agreesTo(update.newRights, agreed) && window.ready}
       action={start}
       done={refresh}
     >
@@ -331,27 +450,7 @@ function Update({ update, refresh }: { update: AppUpdate; refresh: () => void })
           first.
         </p>
       )}
-      {!update.major && !update.withoutBackup && (
-        <Checkbox
-          id={"schedule-" + update.stack + "-" + update.app}
-          labelText="Schedule a maintenance window"
-          checked={scheduled}
-          onChange={(_, value) => setScheduled(value.checked)}
-        />
-      )}
-      {scheduled && (
-        <>
-          <label>
-            Start in local time
-            <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} />
-          </label>
-          <label>
-            End in local time
-            <input type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} />
-          </label>
-          <p>The image must start deploying in this window. Health checks and recovery can continue afterward.</p>
-        </>
-      )}
+      {!update.major && !update.withoutBackup && window.fields}
       <Rights rights={update.newRights} agreed={agreed} setAgreed={setAgreed} />
     </Confirm>
   );

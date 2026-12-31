@@ -115,6 +115,32 @@ func TestRegistryApproval(t *testing.T) {
 	c.waitForUpdate(pb.UpdateState_UPDATE_STATE_SUCCEEDED)
 }
 
+func TestBatchUpdates(t *testing.T) {
+	t.Parallel()
+	c := imageCluster(t)
+	if _, err := c.apply(c.admin, manifestOf("more", "arch", registryFixture)); err != nil {
+		t.Fatal(err)
+	}
+	c.waitForSummary("more", pb.Summary_SUMMARY_RUNNING)
+	line := c.commandLine(pb.Role_ROLE_ADMIN)
+	for _, stack := range []string{"shop", "more"} {
+		if out, err := line.command("app", "check", stack).CombinedOutput(); err != nil {
+			t.Fatal(err, string(out))
+		}
+	}
+	if _, err := line.command("app", "batch", "shop/@web", "shop/@web", "--yes").CombinedOutput(); err == nil {
+		t.Fatal("duplicate accepted")
+	}
+	if out, err := line.command("app", "batch", "shop/@web", "more/@web", "--yes").CombinedOutput(); err != nil {
+		t.Fatal(err, string(out))
+	}
+	for _, stack := range []string{"shop", "more"} {
+		if !strings.Contains(c.workload(stack).GetImage(), "1.10.0-alpine@sha256:") {
+			t.Fatal(c.workload(stack).GetImage())
+		}
+	}
+}
+
 func TestRegistryChangeDuringCheck(t *testing.T) {
 	t.Parallel()
 	c := newCluster(t)
