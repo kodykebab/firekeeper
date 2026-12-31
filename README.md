@@ -1,6 +1,8 @@
 # Firekeeper
 
-Run containers and virtual machines on your own Linux hosts. Describe an app in YAML, deploy from source or choose a catalog app. Manage the cluster from a terminal or browser. Agents keep workloads running when the controller is offline.
+Run apps and virtual machines on your own Linux hosts. Start with the catalog, import Compose or deploy from GitHub. Firekeeper helps you choose a server, move apps with their data and wake idle containers on demand.
+
+[Explore all features](docs/guide/features.md) · [Watch the one-minute launch video](https://kodykebab.xyz/firekeeper/media/firekeeper-launch.mp4) · [Take the two-minute tour](https://kodykebab.xyz/firekeeper/media/firekeeper-tour.mp4)
 
 [Documentation](https://kodykebab.xyz/firekeeper/) · [Releases](https://github.com/kodykebab/firekeeper/releases) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
@@ -30,7 +32,7 @@ Expect an online node, a running `hello/web` and the nginx welcome page. Run `fk
 
 ## See it work
 
-[Watch the 30-second launch video](https://kodykebab.xyz/firekeeper/media/firekeeper-launch.mp4) · [Take the two-minute tour](https://kodykebab.xyz/firekeeper/media/firekeeper-tour.mp4)
+[Follow the tour](docs/guide/demos.md) from a catalog install to encrypted backups, placement suggestions and pull request previews.
 
 **Carbon** · Review a manifest and run a web server. [Steps and video](docs/guide/demos.md#run-your-first-app)
 

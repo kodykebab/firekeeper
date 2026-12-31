@@ -19,6 +19,18 @@ fk app install memos --node homelab --host memos.local --backup nas
 
 An app from the catalog is an ordinary stack. `fk export` shows its manifest, and you can change it with `fk apply`.
 
+## Browse the built-in catalog
+
+Use `fk app list` for the versions in your installation. In v0.5.0 the catalog includes 20 apps.
+
+| Purpose | Apps |
+| --- | --- |
+| Notes, reading and bookmarks | Memos, FreshRSS, Miniflux, linkding |
+| Projects and code | Gitea, Opengist, Kanboard, Vikunja |
+| Monitoring and alerts | Grafana, Uptime Kuma, changedetection.io, ntfy |
+| Databases and administration | PostgreSQL, MySQL, MariaDB, Redis (Valkey), Adminer |
+| Automation, documents and passwords | Node-RED, Stirling PDF, Vaultwarden |
+
 ## Add a database to your app
 
 Firekeeper creates the database next to your app, makes its password and restarts the app once:
@@ -105,6 +117,8 @@ An app can ask for two more rights:
 Firekeeper refuses a whole catalog when one of its apps asks for anything else, such as a public address, an SSH server or a directory of the node.
 
 The controller downloads each catalog once a day. A new version changes nothing until you [update](#update) the app. A catalog cannot update an app that belongs to the catalog of Firekeeper. When a download fails, the older apps stay, and `fk app catalog list` shows the reason.
+
+Run `fk app catalog refresh friends` to fetch the latest list now. Use `fk app catalog rm friends` to stop following the catalog. Installed apps stay in place.
 
 ### Make a catalog
 

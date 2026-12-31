@@ -33,6 +33,25 @@ You can also open **Settings → Appearance** in either UI. Save any edits first
 
 `fk ui` remembers your choice on this computer even if the local port changes. A [remote browser](remote-access.md) keeps its own choice in a cookie for one year. Clearing the cookie restores Carbon.
 
+Use `fk ui --no-browser` to print the local link without opening a tab. Treat that link as a credential. Use `--port` to pick a local port.
+
+## Everyday commands
+
+Use the stack name for the whole app or add a workload name to target one service. The examples use the [quick start](quick-start.md#4-run-a-stack) stack.
+
+| Goal | Command |
+| --- | --- |
+| List workloads and check one in detail | `fk ps`, then `fk show hello/web` |
+| Follow a container from the last 50 lines | `fk logs hello/web --tail 50 --follow` |
+| Follow cluster activity from the last 10 events | `fk events --limit 10 --follow` |
+| Find a recent job and inspect its result | `fk job`, then `fk job ID` |
+| Stop or start a service | `fk stop hello/web` or `fk start hello/web` |
+| Restart the stack or retry a failed workload | `fk restart hello` or `fk retry hello/web` |
+| List volumes, then secret names and versions | `fk volume list` and `fk secret list` |
+| Preview a manifest and apply it | `fk diff --file hello.yaml`, then `fk apply --file hello.yaml` |
+
+Press Ctrl-C to end a stream. A restart or a stop followed by a start can replace a container. Keep data on a [volume](manifest.md#volumes).
+
 ## In a terminal
 
 `fk` marks each state with a symbol and a color:

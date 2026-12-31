@@ -26,7 +26,7 @@ Controller 0.5.0
 hello/web SUMMARY_RUNNING fresh=true
 ```
 
-In a separate Go module, add the client with `go get github.com/kodykebab/firekeeper/client@v0.5.0` once that tag is published. Import `github.com/kodykebab/firekeeper/client`. Pass the directory to `client.Open`, reuse the client, and defer `Close()`. Opening reads local files. The first call verifies the connection.
+In a separate Go module, add the client with `go get github.com/kodykebab/firekeeper/client@v0.5.0`. Import `github.com/kodykebab/firekeeper/client`. Pass the directory to `client.Open`, reuse the client, and defer `Close()`. Opening reads local files. The first call verifies the connection.
 
 ## Choose a read
 

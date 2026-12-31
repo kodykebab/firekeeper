@@ -1,6 +1,6 @@
 # Firekeeper documentation
 
-Use Firekeeper to run apps on machines you manage. A single Linux host can manage the cluster and run your first app. Add more hosts when you need them.
+Run containers and virtual machines on your own Linux hosts. [Explore the features](guide/features.md) or [take the two-minute tour](guide/demos.md).
 
 These guides follow the selected branch or tag. For a [published release](https://github.com/kodykebab/firekeeper/releases), open its source tag and read the matching `docs` directory. The main branch can include upcoming features.
 

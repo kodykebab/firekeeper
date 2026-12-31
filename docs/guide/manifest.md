@@ -30,6 +30,7 @@ Only a node that is online, or that Firekeeper let sleep, can get the stack. It 
 3. A node that does not keep the backups of the stack
 4. A host that is awake now
 5. The node with the most free memory after all limits
+6. The first node in alphabetical order when the other factors tie
 
 Firekeeper does not check which processors an image supports. It warns when your nodes have different ones.
 

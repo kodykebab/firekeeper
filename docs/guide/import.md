@@ -9,7 +9,7 @@ fk import compose.yaml --node homelab
 
 The command reads `.env` and each `env_file`, and does this:
 
-- It writes `compose.firekeeper.yaml`, which you check and then start with `fk apply`.
+- It writes `compose.firekeeper.yaml`. Choose a different file with `--output shop.yaml`. Review it with `fk diff` before running `fk apply`.
 - It lists each setting that it leaves out or changes.
 - It saves passwords and tokens as [secrets](manifest.md#secrets) when you agree. The manifest contains only their names.
 

@@ -46,6 +46,7 @@ markdown_extensions:
       permalink: true
 nav:
   - Start here: index.md
+  - What Firekeeper can do: guide/features.md
   - First steps:
       - Guided installation: guide/installation.md
       - Manual quick start: guide/quick-start.md
