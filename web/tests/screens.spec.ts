@@ -185,6 +185,20 @@ test("schedule and cancel a reviewed update",async({page})=>{
  await expect(page.getByRole("button",{name:"Update",exact:true})).toBeVisible()
  expect(scheduled).toBe(false)
 })
+test("batch review leaves major releases for individual approval",async({page})=>{
+ const list=["one","two","three"].map((stack,i)=>({stack,title:"web",app:"@web",images:{web:"web:1.5"},stateless:true,revision:1n,state:1,to:"1.5",major:i===2}))
+ const approved:string[]=[]
+ await clusterIn("fresh").on(CatalogService.method.listUpdates,()=>({updates:list})).on(CatalogService.method.startUpdate,r=>{approved.push(r.stack);return {}}).attach(page)
+ await page.goto("/updates")
+ await page.getByText("one / web to 1.5").click()
+ await page.getByText("two / web to 1.5").click()
+ await expect(page.getByText("three / web to 1.5")).toHaveCount(0)
+ await page.getByRole("button",{name:"Review selected"}).click()
+ await expectUsable(page)
+ await page.getByRole("button",{name:"Approve selected"}).click()
+ await expect(page.getByText(/2 approvals accepted/)).toBeVisible()
+ expect(approved).toEqual(["one","two"])
+})
 const text404 = (texts: string[]) => texts.some((text) => text.endsWith("does not exist"));
 
 for (const failed of [false, true]) {

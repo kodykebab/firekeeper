@@ -128,6 +128,18 @@ A stack with storage and without backups needs `--without-backup`. Its data cann
 
 `fk app updates` marks no major version of a database, because a new PostgreSQL cannot read the files of an old one. Move the data with a dump instead.
 
+### Review several updates
+
+Choose **Updates**, select the applications and choose **Review selected**. In the CLI, use the names in `fk app updates`.
+
+```sh
+fk app batch shop/@web notes/memos
+```
+
+Choose up to 16 different stacks. Review major versions, new permissions, failed attempts and unprotected data separately. Add `--at` and `--until` for a shared window. Firekeeper sends approvals in order and stops on a request error. Accepted updates run independently. Check the state of each stack before trying again.
+
+The page shows update events from the latest 100 activity entries. Use [channel filters](messages.md) for update alerts.
+
 ### Schedule a maintenance window
 
 In **Updates**, review one update and select **Schedule a maintenance window**. Enter the start and end in local time. The CLI uses timestamps with a time zone.
