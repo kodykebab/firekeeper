@@ -142,6 +142,11 @@ message AppUpdate {
   google.protobuf.Timestamp changed_at = 11;
   // The access that the app does not have yet. The user must agree to each one.
   repeated string new_rights = 12;
+  map<string,string> images = 13;
+  uint64 revision = 14;
+  bool stateless = 15;
+  string backup_target = 16;
+  bool read_only = 17;
 }
 
 message ListUpdatesRequest {}
@@ -185,6 +190,9 @@ message StartUpdateRequest {
   bool without_backup = 5;
   // The new rights that the user agreed to, as AppUpdate has them.
   repeated string agreed_rights = 6;
+  bool accept_major = 7;
+  map<string,string> images = 8;
+  uint64 revision = 9;
 }
 
 message StartUpdateResponse {}

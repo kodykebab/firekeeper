@@ -13,6 +13,24 @@ func intentWith(name, image string) model.Intent {
 	return model.Intent{Name: name, Container: &model.Container{Image: image}}
 }
 
+func TestRegistryUpdate(t *testing.T) {
+	for _, name := range []string{"postgres", "mariadb", "mysql"} {
+		if _, ok := RegistryUpdate(intentWith("db", name+":8"), "docker.io/library/"+name+":9"+digest, ""); ok {
+			t.Fatal("offered database major", name)
+		}
+	}
+	i := intentWith("web", "nginx:1.20")
+	for _, image := range []string{"docker.io/library/nginx:2.0", "docker.io/library/web:2.0" + digest, "docker.io/library/nginx:1.19" + digest} {
+		if _, ok := RegistryUpdate(i, image, ""); ok {
+			t.Fatal(image)
+		}
+	}
+	u, ok := RegistryUpdate(i, "docker.io/library/nginx:2.0"+digest, "")
+	if !ok || !u.Major || len(u.Rights) != 0 || len(u.Access) != 0 {
+		t.Fatal(u)
+	}
+}
+
 func TestUpdates(t *testing.T) {
 	tests := map[string]struct {
 		intents []model.Intent

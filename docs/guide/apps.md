@@ -110,7 +110,13 @@ fk app updates
 fk app update memos
 ```
 
-An update has these steps:
+Choose **Update** to confirm the reviewed images. A catalog offer takes priority when the same workload has a bundled update. For a registry offer, use the name with the `@` prefix from `fk app updates`. The controller rechecks the revision and pinned digest. Image-only upgrades preserve the existing configuration and permissions. Use `--accept-major` after reviewing a major release.
+
+```sh
+fk app update shop @web
+```
+
+An update of a stack with a backup target has these steps.
 
 1. Firekeeper backs up the stack. If the backup fails, nothing changes.
 2. The new version starts. It has five minutes to become healthy, because it often changes its data first.

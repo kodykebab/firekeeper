@@ -3,7 +3,9 @@ package controller
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
+	"strings"
 
 	"connectrpc.com/connect"
 
@@ -56,6 +58,9 @@ func (s catalogService) ListUpdates(ctx context.Context, _ *connect.Request[pb.L
 			if err != nil {
 				return err
 			}
+			for _, update := range updates {
+				update.ReadOnly = !callerOf(ctx).can(store.RoleAdmin, stack.NodeID, stack.Name)
+			}
 			response.Updates = append(response.Updates, updates...)
 			images, err := registryImages(tx, stack)
 			if err != nil {
@@ -73,7 +78,7 @@ func (s catalogService) ListUpdates(ctx context.Context, _ *connect.Request[pb.L
 
 // updatesOf returns the last update of the stack and the apps that have a newer version now.
 func updatesOf(tx *store.Tx, apps []catalog.App, stack store.Stack, saved []store.Update) ([]*pb.AppUpdate, error) {
-	available, err := availableUpdates(tx, apps, stack.Name)
+	available, err := availableUpdates(tx, apps, stack)
 	if err != nil {
 		return nil, err
 	}
@@ -92,14 +97,20 @@ func updatesOf(tx *store.Tx, apps []catalog.App, stack store.Stack, saved []stor
 		} else {
 			result = append(result, message)
 		}
+		message.Images = update.Images
+		message.Revision = stack.Revision
+		message.Stateless = len(stack.Volumes) == 0
+		if stack.Backup != nil {
+			message.BackupTarget = stack.Backup.Target
+		}
 		message.Title, message.Homepage, message.From, message.To = update.App.Title, update.App.Homepage, update.From, update.App.Version
 		message.Major, message.WithoutBackup, message.NewRights = update.Major, stack.Backup == nil && len(stack.Volumes) > 0, update.Rights
 	}
 	return result, nil
 }
 
-func availableUpdates(tx *store.Tx, apps []catalog.App, stack string) ([]catalog.Update, error) {
-	workloads, err := tx.Workloads(stack)
+func availableUpdates(tx *store.Tx, apps []catalog.App, stack store.Stack) ([]catalog.Update, error) {
+	workloads, err := tx.Workloads(stack.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +120,27 @@ func availableUpdates(tx *store.Tx, apps []catalog.App, stack string) ([]catalog
 			intents = append(intents, workload.Intent)
 		}
 	}
-	return catalog.Updates(apps, intents), nil
+	updates := catalog.Updates(apps, intents)
+	node, err := tx.Node(stack.NodeID)
+	if err != nil {
+		return nil, err
+	}
+	for _, i := range intents {
+		if !registryWorkload(i) || slices.ContainsFunc(updates, func(u catalog.Update) bool { return u.Images[i.Name] != "" }) {
+			continue
+		}
+		check, err := tx.ImageCheck(i.WorkloadID, i.Container.Image, node.Information.Architecture)
+		if err != nil {
+			return nil, err
+		}
+		if check.Candidate == "" || check.Problem != "" {
+			continue
+		}
+		if update, ok := catalog.RegistryUpdate(i, check.Candidate, check.Releases); ok {
+			updates = append(updates, update)
+		}
+	}
+	return updates, nil
 }
 
 func (s catalogService) StartUpdate(ctx context.Context, request *connect.Request[pb.StartUpdateRequest]) (*connect.Response[pb.StartUpdateResponse], error) {
@@ -122,6 +153,9 @@ func (s catalogService) StartUpdate(ctx context.Context, request *connect.Reques
 		stack, node, _, err := s.stack(ctx, tx, wanted.GetStack(), store.RoleAdmin)
 		if err != nil {
 			return nil, err
+		}
+		if s.fleet.node(node.ID).inMaintenance() {
+			return nil, invalid("the node is in maintenance")
 		}
 		if err := s.checkHold(node); err != nil {
 			return nil, err
@@ -149,6 +183,13 @@ func (s catalogService) StartUpdate(ctx context.Context, request *connect.Reques
 }
 
 func newUpdate(tx *store.Tx, apps []catalog.App, stack store.Stack, node store.Node, wanted *pb.StartUpdateRequest) (update store.Update, err error) {
+	previews, err := tx.Previews()
+	if err != nil {
+		return update, err
+	}
+	if slices.ContainsFunc(previews, func(p store.Preview) bool { return p.Stack == stack.Name }) {
+		return update, invalid("previews follow their repository")
+	}
 	saved, err := tx.Updates()
 	if err != nil {
 		return update, err
@@ -156,7 +197,7 @@ func newUpdate(tx *store.Tx, apps []catalog.App, stack store.Stack, node store.N
 	if slices.ContainsFunc(saved, func(other store.Update) bool { return other.Stack == stack.Name && !other.Finished() }) {
 		return update, connect.NewError(connect.CodeFailedPrecondition, errors.New("an app of the stack "+stack.Name+" is being updated already"))
 	}
-	available, err := availableUpdates(tx, apps, stack.Name)
+	available, err := availableUpdates(tx, apps, stack)
 	if err != nil {
 		return update, err
 	}
@@ -165,6 +206,15 @@ func newUpdate(tx *store.Tx, apps []catalog.App, stack store.Stack, node store.N
 		return update, invalid("the stack %s has no update for %s", stack.Name, wanted.GetApp())
 	}
 	found := available[index]
+	if found.Major && !wanted.AcceptMajor {
+		return update, invalid("review and accept the major version change first")
+	}
+	if wanted.Revision != 0 && wanted.Revision != stack.Revision {
+		return update, invalid("the stack changed. Review the update again")
+	}
+	if len(wanted.Images) > 0 && !maps.Equal(wanted.Images, found.Images) || strings.HasPrefix(found.App.Name, "@") && (len(wanted.Images) == 0 || wanted.Revision == 0) {
+		return update, invalid("the image changed. Review the exact digest first")
+	}
 	if found.App.Version != wanted.GetTo() {
 		return update, invalid("the newest version of %s is %s and not %s", found.App.Title, found.App.Version, wanted.GetTo())
 	}

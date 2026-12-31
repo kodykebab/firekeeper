@@ -155,6 +155,20 @@ test("registry checks review the installed image and show an immutable result",a
  await expect(page.getByText(/sha256/)).toBeVisible()
  await expectUsable(page)
 })
+test("image update sends the reviewed pin and stack revision",async({page})=>{
+ let pin=""
+ const image="docker.io/library/web:2.0@sha256:"+"a".repeat(64)
+ await clusterIn("fresh").on(CatalogService.method.listUpdates,()=>({updates:[{stack:"shop",app:"@web",title:"web",from:"1.8",to:"2.0",revision:3n,major:true,images:{web:image},stateless:true,state:1}]})).on(CatalogService.method.startUpdate,r=>{if(r.revision===3n&&r.acceptMajor)pin=r.images.web;return {}}).attach(page)
+ await page.goto("/updates")
+ await page.getByRole("button",{name:"Update",exact:true}).click()
+ const dialog=page.getByRole("dialog")
+ await expect(dialog.getByText(image)).toBeVisible()
+ await expectUsable(page)
+ await dialog.getByRole("button",{name:"Update",exact:true}).click()
+ await expect(dialog).toHaveCount(0)
+ expect(pin).toBe(image)
+})
+
 const text404 = (texts: string[]) => texts.some((text) => text.endsWith("does not exist"));
 
 for (const failed of [false, true]) {

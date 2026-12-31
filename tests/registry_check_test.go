@@ -82,6 +82,39 @@ func TestRegistryCheck(t *testing.T) {
 	}
 }
 
+func TestRegistryApproval(t *testing.T) {
+	t.Parallel()
+	c := imageCluster(t)
+	checked, err := c.admin.catalog().CheckImage(t.Context(), connect.NewRequest(&pb.CheckImageRequest{Change: change(), Stack: "shop", Workload: "web", Current: registryFixture}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	offer := c.update()
+	if offer.App != "@web" || !offer.Stateless || offer.Images["web"] != checked.Msg.Image.Candidate {
+		t.Fatal(offer)
+	}
+	start := func(revision uint64, image string) error {
+		_, err := c.admin.catalog().StartUpdate(t.Context(), connect.NewRequest(&pb.StartUpdateRequest{Change: change(), Stack: "shop", App: offer.App, To: offer.To, Revision: revision, Images: map[string]string{"web": image}}))
+		return err
+	}
+	if err := start(offer.Revision, registryFixture); err == nil {
+		t.Fatal("accepted another digest")
+	}
+	if err := start(offer.Revision+1, offer.Images["web"]); err == nil {
+		t.Fatal("accepted another revision")
+	}
+	line := c.commandLine(pb.Role_ROLE_ADMIN)
+	if out, err := line.command("app", "update", "shop", "@web", "--yes").CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	if got := c.installedImage(); got.Current != offer.Images["web"] || got.Candidate != "" {
+		t.Fatal(got)
+	}
+	c.stop()
+	c.startController()
+	c.waitForUpdate(pb.UpdateState_UPDATE_STATE_SUCCEEDED)
+}
+
 func TestRegistryChangeDuringCheck(t *testing.T) {
 	t.Parallel()
 	c := newCluster(t)
