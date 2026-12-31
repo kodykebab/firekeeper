@@ -52,7 +52,8 @@ func (u nodeUsage) storageView(mounts []*pb.MountedFilesystem, now time.Time) []
 		}
 		same := true
 		for _, sample := range samples {
-			if int64(sample.total) != m.TotalBytes {
+			// Metric frames keep seven significant digits. Allow one part per million.
+			if math.Abs(sample.total-float64(m.TotalBytes)) > float64(m.TotalBytes)*1e-6 {
 				same = false
 				break
 			}
