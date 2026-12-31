@@ -208,19 +208,20 @@ a.cds--header__name.cds--header__name {
 
 @media (min-width: 66rem) {
   .cds--header.cds--header {
-    block-size: 64px;
-    padding-inline: 32px;
+    block-size: 48px;
+    padding-inline: 18px;
   }
 
   .cds--content.cds--content {
-    padding: 88px 40px 64px;
+    padding: 116px 40px 64px;
   }
 
   .cds--side-nav.cds--side-nav {
-    background: none;
-    block-size: 64px;
-    inline-size: auto;
-    inset: 0 32px auto auto;
+    background: rgb(13 11 12 / 95%);
+    border-block-end: 1px solid #4d331d;
+    block-size: 46px;
+    inline-size: 100%;
+    inset: 48px 0 auto;
     max-inline-size: none;
     position: fixed;
     transform: none;
@@ -229,16 +230,29 @@ a.cds--header__name.cds--header__name {
 
   .cds--side-nav__items.cds--side-nav__items {
     display: flex;
+    justify-content: center;
     overflow: visible;
     padding: 0;
+  }
+
+  .navigation-group {
+    font-size: 0;
+    padding: 0;
+    margin: 12px 6px;
+    border-inline-start: 1px solid #695139;
+    &:first-child { display: none; }
+  }
+
+  .cds--side-nav__link.cds--side-nav__link > .cds--side-nav__link-text {
+    font-size: clamp(16px, 1.45vw, 19px);
   }
 
   .cds--side-nav__link.cds--side-nav__link {
     align-items: center;
     background: none;
-    block-size: 64px;
-    outline-offset: -8px;
-    padding-inline: 14px;
+    block-size: 44px;
+    outline-offset: -4px;
+    padding-inline: clamp(7px, .86vw, 16px);
   }
 
   .cds--side-nav__link.cds--side-nav__link::before,
