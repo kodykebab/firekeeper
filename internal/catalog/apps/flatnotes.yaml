@@ -1,0 +1,22 @@
+title: flatnotes
+description: Write and search Markdown notes in a browser.
+homepage: https://github.com/dullage/flatnotes
+version: "5.5.5"
+page: { workload: flatnotes, port: 8080 }
+notes: "Sign in as admin."
+stack:
+  volumes:
+    flatnotes-data: {}
+  workloads:
+    flatnotes:
+      container:
+        image: docker.io/dullage/flatnotes:v5.5.5@sha256:ca4b40ee7491aabf6b52bbb20ab140145cb96981d4b3fe96ab1e797ac6cd93e5
+        memory: 256Mi
+        env:
+          FLATNOTES_AUTH_TYPE: password
+          FLATNOTES_USERNAME: admin
+          FLATNOTES_PASSWORD: { secret: flatnotes-password }
+          FLATNOTES_SECRET_KEY: { secret: flatnotes-key }
+        mounts:
+          - { volume: flatnotes-data, path: /data }
+      health: { http: { port: 8080, path: / } }

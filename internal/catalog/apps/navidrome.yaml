@@ -1,0 +1,20 @@
+title: Navidrome
+description: Stream your music collection to a browser or a Subsonic client.
+homepage: https://navidrome.org
+version: "0.66.0"
+page: { workload: navidrome, port: 4533 }
+notes: "Create the first admin account before sharing access. Import music into /music."
+stack:
+  volumes:
+    navidrome-data: {}
+    navidrome-music: {}
+  workloads:
+    navidrome:
+      container:
+        image: docker.io/deluan/navidrome:0.66.0@sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f
+        memory: 384Mi
+        user: "0"
+        mounts:
+          - { volume: navidrome-data, path: /data }
+          - { volume: navidrome-music, path: /music }
+      health: { http: { port: 4533, path: /ping } }

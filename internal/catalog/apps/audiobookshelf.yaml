@@ -1,0 +1,24 @@
+title: Audiobookshelf
+description: Organize audiobooks and podcasts and keep your place across devices.
+homepage: https://audiobookshelf.org
+version: "3.0.1"
+page: { workload: audiobookshelf, port: 80 }
+notes: "Set the admin password first. Choose /audiobooks and /podcasts for your libraries."
+stack:
+  volumes:
+    audiobookshelf-data: {}
+    audiobookshelf-metadata: {}
+    audiobookshelf-audiobooks: {}
+    audiobookshelf-podcasts: {}
+  workloads:
+    audiobookshelf:
+      container:
+        image: docker.io/advplyr/audiobookshelf:3.0.1@sha256:75bb72d40f0bc36791f24c3a1aef95cd4ddab3e1e39ad5eab9ea4fca91a9ef69
+        memory: 768Mi
+        user: "0"
+        mounts:
+          - { volume: audiobookshelf-data, path: /config }
+          - { volume: audiobookshelf-metadata, path: /metadata }
+          - { volume: audiobookshelf-audiobooks, path: /audiobooks }
+          - { volume: audiobookshelf-podcasts, path: /podcasts }
+      health: { http: { port: 80, path: / } }

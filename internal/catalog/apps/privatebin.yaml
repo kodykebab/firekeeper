@@ -1,0 +1,17 @@
+title: PrivateBin
+description: Share short encrypted notes with an expiration time.
+homepage: https://privatebin.info
+version: "2.1.1"
+page: { workload: privatebin, port: 8080 }
+notes: "Use HTTPS for browser cryptography. Keep access private to limit who can post."
+stack:
+  volumes:
+    privatebin-data: {}
+  workloads:
+    privatebin:
+      container:
+        image: docker.io/privatebin/nginx-fpm-alpine:2.1.1@sha256:a5be065b001c7c1c17d3fbc1dda69f4eb2563068f6ac58196f1d1115d442e0e2
+        memory: 128Mi
+        mounts:
+          - { volume: privatebin-data, path: /srv/data }
+      health: { http: { port: 8080, path: / } }
