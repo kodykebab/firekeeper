@@ -179,7 +179,7 @@ func (r *replacer) newNode(ctx context.Context, tx *store.Tx, stack store.Stack,
 		if err := r.rank(ctx, tx, &option); err != nil {
 			return store.Node{}, err
 		}
-		if option.diskProblem, err = r.diskProblem(ctx, node); err != nil {
+		if option.diskProblem, err = r.diskProblem(ctx, node, plan.rules); err != nil {
 			return store.Node{}, err
 		}
 		if best == nil || option.compare(*best) < 0 {

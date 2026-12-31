@@ -269,7 +269,7 @@ func (c *Controller) rebalanceChoice(ctx context.Context, tx *store.Tx, stack mo
 		return nil, err
 	}
 	// A name may be reused after removing a stack or replacing a node.
-	version, err := json.Marshal([]any{strategy, from.ID, to.ID, from.Labels, to.Labels, from.Information.Architecture, to.Information.Architecture, to.Information.VolumeFilesystem, option.matches, from.count, to.count, saved.Placement, move.Workloads[0].WorkloadID})
+	version, err := json.Marshal([]any{strategy, from.ID, to.ID, from.Labels, to.Labels, from.Information.Architecture, to.Information.Architecture, move.Volumes, option.matches, from.count, to.count, saved.Placement, move.Workloads[0].WorkloadID})
 	if err != nil {
 		return nil, err
 	}
@@ -309,7 +309,11 @@ func (c *Controller) rebalanceCopy(ctx context.Context, tx *store.Tx, stack stor
 			return 0, err
 		}
 		disks := forecastDisks(usage.disks)
-		directory := diskOf(to.Information.VolumeDirectory, disks)
+		_, loc := storageLocation(to.Node, stack.Placement)
+		directory := loc.Mount
+		if directory == "" {
+			directory = diskOf(loc.Directory, disks)
+		}
 		for _, disk := range disks {
 			samples := usage.disks[disk.directory]
 			if disk.directory == directory && time.Since(samples[len(samples)-1].at) < 3*usageAge && disk.free-float64(to.copied)-float64(size) >= max(leastFreeBytes, leastFreeShare*disk.total) {

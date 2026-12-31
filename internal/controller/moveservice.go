@@ -159,12 +159,16 @@ func newPlaces(stack store.Stack, to store.Node) (volumes []model.Volume, err er
 	if stack.Backup == nil {
 		return nil, invalid("the data moves through a backup, and the stack %s has none. Add `backup` to its manifest first", stack.Name)
 	}
-	if to.Information.VolumeDirectory == "" {
+	name, loc := storageLocation(to, stack.Placement)
+	if loc.Directory == "" && name != "default" {
+		return nil, invalid("the node %s has no available storage location %s", to.Name, name)
+	}
+	if loc.Directory == "" {
 		return nil, invalid("the node %s cannot create volumes, because its agent is too old or its disk has no UUID", to.Name)
 	}
 	for _, volume := range stack.Volumes {
 		volumes = append(volumes, model.Volume{
-			Name: volume.Name, Directory: path.Join(to.Information.VolumeDirectory, stack.Name, volume.Name), FilesystemUUID: to.Information.VolumeFilesystem, Managed: true,
+			Name: volume.Name, Directory: path.Join(loc.Directory, stack.Name, volume.Name), FilesystemUUID: loc.Filesystem, Managed: true,
 		})
 	}
 	return volumes, nil

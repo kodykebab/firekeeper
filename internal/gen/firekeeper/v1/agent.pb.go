@@ -839,9 +839,10 @@ type Register struct {
 	VolumeDirectory  string `protobuf:"bytes,15,opt,name=volume_directory,json=volumeDirectory,proto3" json:"volume_directory,omitempty"`
 	VolumeFilesystem string `protobuf:"bytes,16,opt,name=volume_filesystem,json=volumeFilesystem,proto3" json:"volume_filesystem,omitempty"`
 	// This node has libvirt.
-	CreatesVms           bool `protobuf:"varint,17,opt,name=creates_vms,json=createsVms,proto3" json:"creates_vms,omitempty"`
-	SupportsOpenTests    bool `protobuf:"varint,18,opt,name=supports_open_tests,json=supportsOpenTests,proto3" json:"supports_open_tests,omitempty"`
-	SupportsBeforeDeploy bool `protobuf:"varint,19,opt,name=supports_before_deploy,json=supportsBeforeDeploy,proto3" json:"supports_before_deploy,omitempty"`
+	CreatesVms           bool               `protobuf:"varint,17,opt,name=creates_vms,json=createsVms,proto3" json:"creates_vms,omitempty"`
+	SupportsOpenTests    bool               `protobuf:"varint,18,opt,name=supports_open_tests,json=supportsOpenTests,proto3" json:"supports_open_tests,omitempty"`
+	SupportsBeforeDeploy bool               `protobuf:"varint,19,opt,name=supports_before_deploy,json=supportsBeforeDeploy,proto3" json:"supports_before_deploy,omitempty"`
+	Locations            []*StorageLocation `protobuf:"bytes,20,rep,name=locations,proto3" json:"locations,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -1007,6 +1008,13 @@ func (x *Register) GetSupportsBeforeDeploy() bool {
 		return x.SupportsBeforeDeploy
 	}
 	return false
+}
+
+func (x *Register) GetLocations() []*StorageLocation {
+	if x != nil {
+		return x.Locations
+	}
+	return nil
 }
 
 // NetworkCard is where a Wake-on-LAN packet for a host must arrive.
@@ -3961,7 +3969,7 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	" \x01(\v2\x1a.firekeeper.v1.ObservedSetH\x00R\vobservedSetB\t\n" +
 	"\amessage\"/\n" +
 	"\x13ControllerAddresses\x12\x18\n" +
-	"\atailnet\x18\x01 \x03(\tR\atailnet\"\xa9\x06\n" +
+	"\atailnet\x18\x01 \x03(\tR\atailnet\"\xe7\x06\n" +
 	"\bRegister\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\x12\x17\n" +
 	"\aboot_id\x18\x02 \x01(\tR\x06bootId\x12\x1d\n" +
@@ -3984,7 +3992,8 @@ const file_firekeeper_v1_agent_proto_rawDesc = "" +
 	"\vcreates_vms\x18\x11 \x01(\bR\n" +
 	"createsVms\x12.\n" +
 	"\x13supports_open_tests\x18\x12 \x01(\bR\x11supportsOpenTests\x124\n" +
-	"\x16supports_before_deploy\x18\x13 \x01(\bR\x14supportsBeforeDeploy\"A\n" +
+	"\x16supports_before_deploy\x18\x13 \x01(\bR\x14supportsBeforeDeploy\x12<\n" +
+	"\tlocations\x18\x14 \x03(\v2\x1e.firekeeper.v1.StorageLocationR\tlocations\"A\n" +
 	"\vNetworkCard\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\fR\aaddress\x12\x18\n" +
 	"\anetwork\x18\x02 \x01(\tR\anetwork\"d\n" +
@@ -4303,14 +4312,15 @@ var file_firekeeper_v1_agent_proto_goTypes = []any{
 	nil,                           // 54: firekeeper.v1.OpenBuild.EnvironmentEntry
 	nil,                           // 55: firekeeper.v1.BuildTests.EnvironmentEntry
 	nil,                           // 56: firekeeper.v1.SavedIntents.SecretVersionsEntry
-	(*durationpb.Duration)(nil),   // 57: google.protobuf.Duration
-	(*WorkloadStatus)(nil),        // 58: firekeeper.v1.WorkloadStatus
-	(*timestamppb.Timestamp)(nil), // 59: google.protobuf.Timestamp
-	(*Discovered)(nil),            // 60: firekeeper.v1.Discovered
-	(*StorageDevice)(nil),         // 61: firekeeper.v1.StorageDevice
-	(*MountedFilesystem)(nil),     // 62: firekeeper.v1.MountedFilesystem
-	(Resolution)(0),               // 63: firekeeper.v1.Resolution
-	(*BuildLimits)(nil),           // 64: firekeeper.v1.BuildLimits
+	(*StorageLocation)(nil),       // 57: firekeeper.v1.StorageLocation
+	(*durationpb.Duration)(nil),   // 58: google.protobuf.Duration
+	(*WorkloadStatus)(nil),        // 59: firekeeper.v1.WorkloadStatus
+	(*timestamppb.Timestamp)(nil), // 60: google.protobuf.Timestamp
+	(*Discovered)(nil),            // 61: firekeeper.v1.Discovered
+	(*StorageDevice)(nil),         // 62: firekeeper.v1.StorageDevice
+	(*MountedFilesystem)(nil),     // 63: firekeeper.v1.MountedFilesystem
+	(Resolution)(0),               // 64: firekeeper.v1.Resolution
+	(*BuildLimits)(nil),           // 65: firekeeper.v1.BuildLimits
 }
 var file_firekeeper_v1_agent_proto_depIdxs = []int32{
 	0,  // 0: firekeeper.v1.EnrollResponse.authority:type_name -> firekeeper.v1.Authority
@@ -4347,64 +4357,65 @@ var file_firekeeper_v1_agent_proto_depIdxs = []int32{
 	0,  // 31: firekeeper.v1.Register.authority:type_name -> firekeeper.v1.Authority
 	8,  // 32: firekeeper.v1.Register.workloads:type_name -> firekeeper.v1.KnownWorkload
 	7,  // 33: firekeeper.v1.Register.network_card:type_name -> firekeeper.v1.NetworkCard
-	0,  // 34: firekeeper.v1.Accepted.authority:type_name -> firekeeper.v1.Authority
-	0,  // 35: firekeeper.v1.NodeIntent.authority:type_name -> firekeeper.v1.Authority
-	11, // 36: firekeeper.v1.NodeIntent.workloads:type_name -> firekeeper.v1.WorkloadIntent
-	12, // 37: firekeeper.v1.NodeIntent.secrets:type_name -> firekeeper.v1.SecretValue
-	57, // 38: firekeeper.v1.Report.sample_age:type_name -> google.protobuf.Duration
-	58, // 39: firekeeper.v1.Report.workloads:type_name -> firekeeper.v1.WorkloadStatus
-	59, // 40: firekeeper.v1.Report.snapshot_at:type_name -> google.protobuf.Timestamp
-	20, // 41: firekeeper.v1.Report.tunnels:type_name -> firekeeper.v1.Tunnel
-	57, // 42: firekeeper.v1.SleepPolicy.after:type_name -> google.protobuf.Duration
-	7,  // 43: firekeeper.v1.SendWakePacket.network_card:type_name -> firekeeper.v1.NetworkCard
-	59, // 44: firekeeper.v1.SleepAnnounced.at:type_name -> google.protobuf.Timestamp
-	57, // 45: firekeeper.v1.Inventory.sample_age:type_name -> google.protobuf.Duration
-	60, // 46: firekeeper.v1.Inventory.workloads:type_name -> firekeeper.v1.Discovered
-	61, // 47: firekeeper.v1.Inventory.devices:type_name -> firekeeper.v1.StorageDevice
-	62, // 48: firekeeper.v1.Inventory.mounts:type_name -> firekeeper.v1.MountedFilesystem
-	26, // 49: firekeeper.v1.Inventory.directories:type_name -> firekeeper.v1.DirectoryUsage
-	57, // 50: firekeeper.v1.DirectoryUsage.sample_age:type_name -> google.protobuf.Duration
-	29, // 51: firekeeper.v1.Metrics.samples:type_name -> firekeeper.v1.MetricSample
-	30, // 52: firekeeper.v1.Metrics.sleeps:type_name -> firekeeper.v1.SleepPeriod
-	28, // 53: firekeeper.v1.Metrics.wakes:type_name -> firekeeper.v1.WorkloadWake
-	57, // 54: firekeeper.v1.WorkloadWake.age:type_name -> google.protobuf.Duration
-	57, // 55: firekeeper.v1.WorkloadWake.took:type_name -> google.protobuf.Duration
-	57, // 56: firekeeper.v1.MetricSample.age:type_name -> google.protobuf.Duration
-	63, // 57: firekeeper.v1.MetricSample.resolution:type_name -> firekeeper.v1.Resolution
-	57, // 58: firekeeper.v1.SleepPeriod.from_age:type_name -> google.protobuf.Duration
-	57, // 59: firekeeper.v1.SleepPeriod.to_age:type_name -> google.protobuf.Duration
-	33, // 60: firekeeper.v1.OpenStream.read_backup:type_name -> firekeeper.v1.ReadBackup
-	57, // 61: firekeeper.v1.KeepAwake.duration:type_name -> google.protobuf.Duration
-	40, // 62: firekeeper.v1.Routing.targets:type_name -> firekeeper.v1.RouteTarget
-	38, // 63: firekeeper.v1.Routing.links:type_name -> firekeeper.v1.LinkTarget
-	39, // 64: firekeeper.v1.Routing.link_sources:type_name -> firekeeper.v1.LinkSource
-	7,  // 65: firekeeper.v1.LinkTarget.network_card:type_name -> firekeeper.v1.NetworkCard
-	7,  // 66: firekeeper.v1.RouteTarget.network_card:type_name -> firekeeper.v1.NetworkCard
-	64, // 67: firekeeper.v1.OpenBuild.limits:type_name -> firekeeper.v1.BuildLimits
-	54, // 68: firekeeper.v1.OpenBuild.environment:type_name -> firekeeper.v1.OpenBuild.EnvironmentEntry
-	42, // 69: firekeeper.v1.OpenBuild.tests:type_name -> firekeeper.v1.BuildTests
-	55, // 70: firekeeper.v1.BuildTests.environment:type_name -> firekeeper.v1.BuildTests.EnvironmentEntry
-	11, // 71: firekeeper.v1.BuildTests.databases:type_name -> firekeeper.v1.WorkloadIntent
-	12, // 72: firekeeper.v1.BuildTests.secrets:type_name -> firekeeper.v1.SecretValue
-	11, // 73: firekeeper.v1.SavedIntents.workloads:type_name -> firekeeper.v1.WorkloadIntent
-	56, // 74: firekeeper.v1.SavedIntents.secret_versions:type_name -> firekeeper.v1.SavedIntents.SecretVersionsEntry
-	59, // 75: firekeeper.v1.SnapshotAvailable.at:type_name -> google.protobuf.Timestamp
-	59, // 76: firekeeper.v1.FetchSnapshotRequest.at:type_name -> google.protobuf.Timestamp
-	1,  // 77: firekeeper.v1.AgentService.Enroll:input_type -> firekeeper.v1.EnrollRequest
-	3,  // 78: firekeeper.v1.AgentService.Session:input_type -> firekeeper.v1.SessionRequest
-	46, // 79: firekeeper.v1.AgentService.SendStream:input_type -> firekeeper.v1.SendStreamRequest
-	43, // 80: firekeeper.v1.AgentService.Build:input_type -> firekeeper.v1.BuildRequest
-	51, // 81: firekeeper.v1.AgentService.FetchSnapshot:input_type -> firekeeper.v1.FetchSnapshotRequest
-	2,  // 82: firekeeper.v1.AgentService.Enroll:output_type -> firekeeper.v1.EnrollResponse
-	4,  // 83: firekeeper.v1.AgentService.Session:output_type -> firekeeper.v1.SessionResponse
-	47, // 84: firekeeper.v1.AgentService.SendStream:output_type -> firekeeper.v1.SendStreamResponse
-	44, // 85: firekeeper.v1.AgentService.Build:output_type -> firekeeper.v1.BuildResponse
-	52, // 86: firekeeper.v1.AgentService.FetchSnapshot:output_type -> firekeeper.v1.FetchSnapshotResponse
-	82, // [82:87] is the sub-list for method output_type
-	77, // [77:82] is the sub-list for method input_type
-	77, // [77:77] is the sub-list for extension type_name
-	77, // [77:77] is the sub-list for extension extendee
-	0,  // [0:77] is the sub-list for field type_name
+	57, // 34: firekeeper.v1.Register.locations:type_name -> firekeeper.v1.StorageLocation
+	0,  // 35: firekeeper.v1.Accepted.authority:type_name -> firekeeper.v1.Authority
+	0,  // 36: firekeeper.v1.NodeIntent.authority:type_name -> firekeeper.v1.Authority
+	11, // 37: firekeeper.v1.NodeIntent.workloads:type_name -> firekeeper.v1.WorkloadIntent
+	12, // 38: firekeeper.v1.NodeIntent.secrets:type_name -> firekeeper.v1.SecretValue
+	58, // 39: firekeeper.v1.Report.sample_age:type_name -> google.protobuf.Duration
+	59, // 40: firekeeper.v1.Report.workloads:type_name -> firekeeper.v1.WorkloadStatus
+	60, // 41: firekeeper.v1.Report.snapshot_at:type_name -> google.protobuf.Timestamp
+	20, // 42: firekeeper.v1.Report.tunnels:type_name -> firekeeper.v1.Tunnel
+	58, // 43: firekeeper.v1.SleepPolicy.after:type_name -> google.protobuf.Duration
+	7,  // 44: firekeeper.v1.SendWakePacket.network_card:type_name -> firekeeper.v1.NetworkCard
+	60, // 45: firekeeper.v1.SleepAnnounced.at:type_name -> google.protobuf.Timestamp
+	58, // 46: firekeeper.v1.Inventory.sample_age:type_name -> google.protobuf.Duration
+	61, // 47: firekeeper.v1.Inventory.workloads:type_name -> firekeeper.v1.Discovered
+	62, // 48: firekeeper.v1.Inventory.devices:type_name -> firekeeper.v1.StorageDevice
+	63, // 49: firekeeper.v1.Inventory.mounts:type_name -> firekeeper.v1.MountedFilesystem
+	26, // 50: firekeeper.v1.Inventory.directories:type_name -> firekeeper.v1.DirectoryUsage
+	58, // 51: firekeeper.v1.DirectoryUsage.sample_age:type_name -> google.protobuf.Duration
+	29, // 52: firekeeper.v1.Metrics.samples:type_name -> firekeeper.v1.MetricSample
+	30, // 53: firekeeper.v1.Metrics.sleeps:type_name -> firekeeper.v1.SleepPeriod
+	28, // 54: firekeeper.v1.Metrics.wakes:type_name -> firekeeper.v1.WorkloadWake
+	58, // 55: firekeeper.v1.WorkloadWake.age:type_name -> google.protobuf.Duration
+	58, // 56: firekeeper.v1.WorkloadWake.took:type_name -> google.protobuf.Duration
+	58, // 57: firekeeper.v1.MetricSample.age:type_name -> google.protobuf.Duration
+	64, // 58: firekeeper.v1.MetricSample.resolution:type_name -> firekeeper.v1.Resolution
+	58, // 59: firekeeper.v1.SleepPeriod.from_age:type_name -> google.protobuf.Duration
+	58, // 60: firekeeper.v1.SleepPeriod.to_age:type_name -> google.protobuf.Duration
+	33, // 61: firekeeper.v1.OpenStream.read_backup:type_name -> firekeeper.v1.ReadBackup
+	58, // 62: firekeeper.v1.KeepAwake.duration:type_name -> google.protobuf.Duration
+	40, // 63: firekeeper.v1.Routing.targets:type_name -> firekeeper.v1.RouteTarget
+	38, // 64: firekeeper.v1.Routing.links:type_name -> firekeeper.v1.LinkTarget
+	39, // 65: firekeeper.v1.Routing.link_sources:type_name -> firekeeper.v1.LinkSource
+	7,  // 66: firekeeper.v1.LinkTarget.network_card:type_name -> firekeeper.v1.NetworkCard
+	7,  // 67: firekeeper.v1.RouteTarget.network_card:type_name -> firekeeper.v1.NetworkCard
+	65, // 68: firekeeper.v1.OpenBuild.limits:type_name -> firekeeper.v1.BuildLimits
+	54, // 69: firekeeper.v1.OpenBuild.environment:type_name -> firekeeper.v1.OpenBuild.EnvironmentEntry
+	42, // 70: firekeeper.v1.OpenBuild.tests:type_name -> firekeeper.v1.BuildTests
+	55, // 71: firekeeper.v1.BuildTests.environment:type_name -> firekeeper.v1.BuildTests.EnvironmentEntry
+	11, // 72: firekeeper.v1.BuildTests.databases:type_name -> firekeeper.v1.WorkloadIntent
+	12, // 73: firekeeper.v1.BuildTests.secrets:type_name -> firekeeper.v1.SecretValue
+	11, // 74: firekeeper.v1.SavedIntents.workloads:type_name -> firekeeper.v1.WorkloadIntent
+	56, // 75: firekeeper.v1.SavedIntents.secret_versions:type_name -> firekeeper.v1.SavedIntents.SecretVersionsEntry
+	60, // 76: firekeeper.v1.SnapshotAvailable.at:type_name -> google.protobuf.Timestamp
+	60, // 77: firekeeper.v1.FetchSnapshotRequest.at:type_name -> google.protobuf.Timestamp
+	1,  // 78: firekeeper.v1.AgentService.Enroll:input_type -> firekeeper.v1.EnrollRequest
+	3,  // 79: firekeeper.v1.AgentService.Session:input_type -> firekeeper.v1.SessionRequest
+	46, // 80: firekeeper.v1.AgentService.SendStream:input_type -> firekeeper.v1.SendStreamRequest
+	43, // 81: firekeeper.v1.AgentService.Build:input_type -> firekeeper.v1.BuildRequest
+	51, // 82: firekeeper.v1.AgentService.FetchSnapshot:input_type -> firekeeper.v1.FetchSnapshotRequest
+	2,  // 83: firekeeper.v1.AgentService.Enroll:output_type -> firekeeper.v1.EnrollResponse
+	4,  // 84: firekeeper.v1.AgentService.Session:output_type -> firekeeper.v1.SessionResponse
+	47, // 85: firekeeper.v1.AgentService.SendStream:output_type -> firekeeper.v1.SendStreamResponse
+	44, // 86: firekeeper.v1.AgentService.Build:output_type -> firekeeper.v1.BuildResponse
+	52, // 87: firekeeper.v1.AgentService.FetchSnapshot:output_type -> firekeeper.v1.FetchSnapshotResponse
+	83, // [83:88] is the sub-list for method output_type
+	78, // [78:83] is the sub-list for method input_type
+	78, // [78:78] is the sub-list for extension type_name
+	78, // [78:78] is the sub-list for extension extendee
+	0,  // [0:78] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_agent_proto_init() }

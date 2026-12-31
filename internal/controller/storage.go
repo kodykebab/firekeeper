@@ -28,7 +28,7 @@ func (s metricsService) ListStorage(ctx context.Context, _ *connect.Request[pb.L
 			continue
 		}
 		found, fresh := s.inventoryOf(node.ID)
-		row := &pb.NodeStorage{Volumes: owners[node.ID], Node: node.Name, VolumeDirectory: node.Information.VolumeDirectory, Fresh: fresh}
+		row := &pb.NodeStorage{Locations: storageLocations(node), Volumes: owners[node.ID], Node: node.Name, VolumeDirectory: node.Information.VolumeDirectory, Fresh: fresh}
 		result.Nodes = append(result.Nodes, row)
 		if !fresh {
 			row.Totals = storageTotals(row.Volumes)

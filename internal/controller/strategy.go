@@ -61,6 +61,11 @@ func (c *Controller) rank(ctx context.Context, tx *store.Tx, option *candidate) 
 			return err
 		}
 	}
+	if rules.Storage != "" {
+		if _, loc := storageLocation(node, rules); loc.Class == rules.Storage {
+			option.matches++
+		}
+	}
 	for key, value := range rules.Prefer {
 		if node.Labels[key] == value {
 			option.matches++

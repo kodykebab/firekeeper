@@ -20,6 +20,24 @@ func storageCommand() *cobra.Command {
 			}
 			for _, node := range result.Nodes {
 				fmt.Printf("%s   Volume directory: %s\n", node.Node, orDash(node.VolumeDirectory))
+				if len(node.Locations) > 0 {
+					locations := [][]string{{"LOCATION", "CLASS", "DIRECTORY", "MOUNT", "FREE"}}
+					for _, loc := range node.Locations {
+						free := "-"
+						for _, m := range node.Mounts {
+							if loc.Mount == m.Directory && m.TotalBytes > 0 {
+								free = storageAmount(&m.FreeBytes)
+								if m.ReadOnly {
+									free = "read-only"
+								} else if m.DaysLeft != nil && m.GetDaysLeft() <= 7 {
+									free += " (consider another disk)"
+								}
+							}
+						}
+						locations = append(locations, []string{loc.Name, orDash(loc.StorageClass), loc.Directory, orDash(loc.Mount), free})
+					}
+					table(locations...)
+				}
 				showVolumes(node)
 				if !node.Fresh {
 					fmt.Println("No current inventory.")

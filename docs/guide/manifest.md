@@ -42,7 +42,7 @@ Workloads that you remove from the manifest continue to run, and the stack keeps
 
 ## Volumes
 
-`data: {}` is enough. The agent then creates the directory `STACK/VOLUME` in `/var/lib/firekeeper-volumes` on the node. The key `volumes` in `/etc/firekeeper/agent.yaml` names another place, which must belong to the user `firekeeper`. A new stack with the same names finds the old data again.
+`data: {}` is enough. The agent then creates the directory `STACK/VOLUME` in `/var/lib/firekeeper-volumes` on the node. The key `volumes` in `/etc/firekeeper/agent.yaml` names another place, which must belong to the user `firekeeper`. A new stack with the same names and location finds the old data again. [Name additional locations or prefer a storage class](storage.md#name-a-location).
 
 To choose the directory yourself, set both keys:
 

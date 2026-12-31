@@ -58,6 +58,12 @@ func (c *Controller) placeStack(ctx context.Context, tx *store.Tx, wanted manife
 		return stackPlan{}, invalid("no node can run the stack %s. %s", wanted.Name, strings.Join(problems, ". "))
 	}
 	best.plan.placement = best.strategy + " strategy, " + best.reason()
+	if wanted.Placement.Storage != "" || wanted.Placement.Location != "" {
+		name, loc := storageLocation(best.plan.node, wanted.Placement)
+		if loc.Directory != "" {
+			best.plan.placement += ", storage location " + name + " in " + loc.Directory
+		}
+	}
 	for _, other := range eligible {
 		if other.plan.node.ID != best.plan.node.ID {
 			problems = append(problems, other.plan.node.Name+": "+other.reason()+"; "+best.advantage(other))
@@ -105,7 +111,7 @@ func (c *Controller) tryNode(ctx context.Context, tx *store.Tx, wanted manifest.
 		return candidate{}, err
 	}
 	option := candidate{plan: plan, asleep: asleep, staysAwake: node.Sleep.After == 0 || !slices.ContainsFunc(wanted.Workloads, func(workload manifest.Workload) bool { return needsAwakeHost(workload.Intent) })}
-	if option.diskProblem, err = c.diskProblem(ctx, node); err != nil {
+	if option.diskProblem, err = c.diskProblem(ctx, node, plan.rules); err != nil {
 		return candidate{}, err
 	}
 	if err := c.rank(ctx, tx, &option); err != nil {

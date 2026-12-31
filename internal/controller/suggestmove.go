@@ -157,7 +157,7 @@ func (c *Controller) roomAfterMove(ctx context.Context, tx *store.Tx, stack mova
 	if stack.Backup != nil && len(stack.Backup.Exclude) > 0 {
 		return 0, invalid("a volume of the stack would not move")
 	}
-	problem, err := c.diskProblem(ctx, to)
+	problem, err := c.diskProblem(ctx, to, stack.Stack.Placement)
 	if err != nil {
 		return 0, err
 	}

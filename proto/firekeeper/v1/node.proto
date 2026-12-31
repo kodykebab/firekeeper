@@ -484,6 +484,15 @@ message NodeStorage {
   repeated VolumeUsage volumes = 6;
   bool truncated_directories = 7;
   repeated StorageTotal totals = 8;
+  repeated StorageLocation locations = 9;
+}
+
+message StorageLocation {
+  string name = 1;
+  string directory = 2;
+  string filesystem = 3;
+  string storage_class = 4;
+  string mount = 5;
 }
 
 message StorageTotal {
