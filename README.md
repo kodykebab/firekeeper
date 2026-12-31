@@ -2,7 +2,7 @@
 
 Run containers and virtual machines on your own Linux hosts. Describe an app in YAML, deploy from source or choose a catalog app. Manage the cluster from a terminal or browser. Agents keep workloads running when the controller is offline.
 
-[Documentation](docs/index.md) · [Releases](https://github.com/kodykebab/firekeeper/releases) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+[Documentation](https://kodykebab.xyz/firekeeper/) · [Releases](https://github.com/kodykebab/firekeeper/releases) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 ## Install
 

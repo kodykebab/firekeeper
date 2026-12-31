@@ -28,12 +28,10 @@ goreleaser release --snapshot --clean --skip=sign,docker
 
 ## Documentation
 
-Use Python 3.12 or later in a virtual environment. Build the site from the same Markdown that appears on GitHub.
+Use Python 3.12 or later. The build creates a virtual environment and checks links. Changes to the documentation or its build on `main` publish to [GitHub Pages](https://kodykebab.xyz/firekeeper/). Pull requests produce a preview artifact in CI.
 
 ```sh
-python3 -m venv .tmp/docs
-.tmp/docs/bin/pip install mkdocs-material==9.8.3
-.tmp/docs/bin/mkdocs build
+sh packaging/docs.sh
 .tmp/docs/bin/mkdocs serve -a 127.0.0.1:8000
 ```
 
