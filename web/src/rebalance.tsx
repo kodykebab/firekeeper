@@ -26,6 +26,7 @@ export function Rebalance({ strategy }: { strategy: string }) {
     active.current = true;
     setRunning(true);
     let current = "";
+    let completed = 0;
     try {
       for (const [i, step] of reviewed.steps.entries()) {
         if (!active.current) return;
@@ -40,6 +41,7 @@ export function Rebalance({ strategy }: { strategy: string }) {
           if (move.state === MoveState.FAILED) throw new Error(move.error || "Move failed.");
           if (move.state === MoveState.SUCCEEDED) {
             if (stack.node !== step.to || stack.revision !== step.revision + 2n) throw new Error("Stack changed.");
+            completed++;
             break;
           }
           if (Date.now() > end) throw new Error("The move is still running.");
@@ -49,7 +51,7 @@ export function Rebalance({ strategy }: { strategy: string }) {
       if (active.current) setProgress("Moves complete. Update your manifests with the new nodes.");
     } catch (error) {
       setProgress("");
-      setProblem(`Stopped at ${current}. ${messageOf(error)} Check the stack before planning again.`);
+      setProblem(`Stopped at ${current}. ${messageOf(error)} Completed ${completed} of ${reviewed.steps.length}. Later moves have not started. Check the stack before planning again.`);
     } finally {
       active.current = false;
       setRunning(false);
