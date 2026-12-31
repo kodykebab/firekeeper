@@ -7,7 +7,7 @@ import { bonfire } from "../appearance";
 import { Connectivity, Summary } from "../gen/firekeeper/v1/common_pb";
 import type { Insight } from "../gen/firekeeper/v1/node_pb";
 import type { Deploy } from "../gen/firekeeper/v1/deploy_pb";
-import { backups, clusterAdmin, deadline, deploys, metrics, nodes, stacks } from "../api";
+import { backups, clusterAdmin, deadline, deploys, metrics, nodes, stacks, ifAllowed } from "../api";
 import book from "../art/book.webp";
 import coiledSword from "../art/coiled-sword.webp";
 import flask from "../art/flask.webp";
@@ -17,7 +17,7 @@ import { Loaded, useLive } from "../live";
 import { Rows, Screen, Section } from "../parts";
 import { Problems, problemsOf } from "../problems";
 import { NodeState } from "../status";
-import { localTime } from "../words";
+import { bytes, localTime } from "../words";
 import { DeploymentSource, DeploymentState } from "./deploys";
 import { InviteNode } from "./nodes";
 import { StackHealth } from "./stacks";
@@ -94,6 +94,10 @@ export function OverviewScreen() {
                   </div>
                 )}
               </div>
+{data.nodes.length>0&&!old&&<Capacity recommendations={data.insights.length} unprotected={data.backups.filter(s=>s.node&&s.volumes.length&&(!s.target||!s.backups.some(b=>b.target===s.target))).length}/>}
+{!data.stacks.length&&data.admin&&!old&&<div className="board"><Section title="First deployment">
+<p>{online?"Choose a catalog app or review a manifest before deploying.":"Invite and approve a node, then check that it is online."}</p>
+<div className="actions">{online&&<Link to="/apps">Explore the catalog</Link>}<Link to="/backups">Prepare backup storage</Link><a rel="noreferrer" target="_blank" href="https://kodykebab.xyz/firekeeper/guide/quick-start/">Quick start guide</a></div></Section></div>}
               <div className="boards">
                 <div className="board">
                   <Section title="Nodes">
@@ -161,6 +165,24 @@ function Newest({ deploys }: { deploys: Deploy[] }) {
       />
     </Section>
   );
+}
+
+function Capacity({recommendations,unprotected}:{recommendations:number,unprotected:number}){
+const live=useLive(()=>ifAllowed(metrics.listResources({},deadline())).then(r=>r?.nodes??[]))
+const online=live.data?.filter(n=>n.online)??[]
+const available=online.map(n=>n.availableBytes).filter((n):n is bigint=>n!==undefined)
+const best=available.reduce<bigint|undefined>((max,v)=>max===undefined||v>max?v:max,undefined)
+return <div className="board">
+<section aria-label="Cluster priorities" className="priorities">
+<Link to="/resources">
+<strong>{live.error!==undefined?"Unavailable":!live.data?"Loading…":best===undefined?"Unknown":bytes(best)}</strong>
+<span>Most memory available on one online host</span>
+<small>{available.length} of {online.length} online hosts measured</small>
+</Link>
+<Link to="/resources?tab=overview"><strong>{recommendations}</strong><span>Suggestions to review</span><small>Check usage history</small></Link>
+<Link to="/recovery"><strong>{unprotected}</strong><span>Stacks missing a policy or point</span><small>Review protection</small></Link>
+</section>
+</div>
 }
 
 export function Suggestions({ insights, admin }: { insights: Insight[]; admin: boolean }) {

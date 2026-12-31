@@ -83,8 +83,33 @@ export function Chart({ title, lines, maximum }: ChartProps) {
         <span>{time(points[0])}</span>
         <span>{time(points[last])}</span>
       </div>
+      <Comparison lines={lines} />
       <PointTable title={title} lines={lines} />
     </figure>
+  );
+}
+
+function Comparison({ lines }: { lines: Line[] }) {
+  const size = Math.floor(lines[0].series.points.length / 2);
+  if (size < 2) return null;
+  return (
+    <details>
+      <summary>Compare earlier and later samples</summary>
+      <p>Mean of the first and last {size} intervals. Missing readings stay out of the mean.</p>
+      {lines.map(({ name, series }) => {
+        const mean = (points: Point[]) => {
+          const values = points.flatMap((p) => (p.value === undefined ? [] : [p.value]));
+          return values.length
+            ? amount(values.reduce((a, b) => a + b, 0) / values.length, series.unit) + " (" + values.length + "/" + size + ")"
+            : "no samples";
+        };
+        return (
+          <p key={name}>
+            {name} · Earlier {mean(series.points.slice(0, size))} · Later {mean(series.points.slice(-size))}
+          </p>
+        );
+      })}
+    </details>
   );
 }
 

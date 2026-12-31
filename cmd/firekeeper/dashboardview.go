@@ -66,11 +66,24 @@ func (d dashboard) health() string {
 		}
 	}
 	nodes, apps := mark(good, "all nodes connected"), mark(good, "all apps work")
+	if len(d.cluster.nodes) == 0 {
+		nodes = mark(quiet, "no visible nodes")
+	}
+	if len(d.cluster.workloads) == 0 {
+		apps = mark(quiet, "no visible apps")
+	}
 	if lost := len(d.cluster.nodes) - online; lost > 0 {
 		nodes = mark(bad, fmt.Sprintf("%d of %d nodes lost", lost, len(d.cluster.nodes)))
 	}
 	if failing > 0 {
 		apps = mark(bad, fmt.Sprintf("%d of %d apps have a problem", failing, len(d.cluster.workloads)))
+	}
+	if pending := len(d.cluster.jobs); pending > 0 {
+		count := fmt.Sprint(pending)
+		if pending == 100 {
+			count = "100+"
+		}
+		return mark(active, count+" pending") + "   " + nodes + "   " + apps
 	}
 	return nodes + "   " + apps
 }
@@ -79,8 +92,13 @@ func (d dashboard) body(height int) []string {
 	switch {
 	case d.cluster.at.IsZero():
 		return []string{paint(active, d.spinner.View()) + " Connecting"}
+	case d.cluster.scoped && (d.section == eventSection || d.section == jobSection):
+		return []string{"Cluster history requires a cluster viewer grant."}
 	case d.row() < 0:
-		return []string{[sectionCount]string{"No apps yet. Deploy one with " + paint(strong, "fk deploy") + " or " + paint(strong, "fk apply") + ".", "No nodes yet. Add one with " + paint(strong, "fk node invite") + ".", "No events yet."}[d.section]}
+		return []string{[sectionCount]string{"No apps yet. Deploy one with " + paint(strong, "fk deploy") + " or " + paint(strong, "fk apply") + ".", "No nodes yet. Add one with " + paint(strong, "fk node invite") + ".", "No events yet.", "No unfinished jobs. Use fk job for recent history."}[d.section]}
+	case d.details && d.section == jobSection:
+		j := d.cluster.jobs[d.row()]
+		return lines(factText([][]string{{"Job", j.Id}, {"Workload", j.Stack + "/" + j.Workload}, {"Kind", j.Kind}, {"State", word(j.State, "JOB_STATE_")}, {"Reason", sentence(j.Reason, j.Detail)}, {"Created", localTime(j.CreatedAt)}, {"By", j.Actor}}, d.width))
 	case d.details && d.section == appSection:
 		return d.workloadPage()
 	case d.details:
@@ -100,6 +118,11 @@ func (d dashboard) list(height int) []string {
 		rows = workloadRows(d.cluster.workloads)
 	case nodeSection:
 		rows = nodeRows(d.cluster.nodes)
+	case jobSection:
+		rows = [][]string{{"WORKLOAD", "STATE", "JOB", "REASON"}}
+		for _, j := range d.cluster.jobs {
+			rows = append(rows, []string{j.Stack + "/" + j.Workload, mark(jobTones[j.State], word(j.State, "JOB_STATE_")), j.Kind, sentence(j.Reason, j.Detail)})
+		}
 	case eventSection:
 		rows = [][]string{{"TIME", "PLACE", "EVENT"}}
 		for _, event := range d.cluster.events {

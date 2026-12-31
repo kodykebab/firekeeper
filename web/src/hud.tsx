@@ -53,7 +53,7 @@ export function Hud({ nodes, well }: { nodes: string[]; well: boolean }) {
 function Bar({ name, share, text }: { name: string; share: number; text: string }) {
   return (
     <div className={`bar bar--${name.toLowerCase()}`}>
-      <dt>{name}</dt>
+      <dt><Link to={name === "Disk" ? "/storage" : "/resources"}>{name}</Link></dt>
       <dd className="bar__track" aria-hidden="true">
         <span style={{ inlineSize: `${Math.min(100, share * 100)}%` }} />
       </dd>

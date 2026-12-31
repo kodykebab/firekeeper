@@ -447,6 +447,8 @@ test("the chart gives its values to the keyboard", async ({ page }) => {
   await clusterIn("fresh").attach(page);
   await page.goto("/nodes/arch?tab=metrics");
   const chart = page.getByRole("figure").filter({ hasText: "Memory used" });
+  await chart.getByText("Compare earlier and later samples").click();
+  await expect(chart.getByText(/Earlier .*\(51\/60\).*Later .*\(44\/60\)/)).toBeVisible();
   await chart.getByRole("application").focus();
   await page.keyboard.press("ArrowLeft");
   await expect(chart.locator("[aria-live]")).toHaveText(/ \d+\.\d GiB$/);

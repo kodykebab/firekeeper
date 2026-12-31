@@ -10,6 +10,7 @@ import (
 
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
+	"connectrpc.com/connect"
 
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 )
@@ -26,10 +27,11 @@ const (
 	appSection section = iota
 	nodeSection
 	eventSection
+	jobSection
 	sectionCount
 )
 
-var sectionTitles = [sectionCount]string{"Apps", "Nodes", "Events"}
+var sectionTitles = [sectionCount]string{"Apps", "Nodes", "Events", "Jobs"}
 
 // dashboard is the full-screen view of the cluster. The controller owns everything in it, and the dashboard only reads it again.
 type dashboard struct {
@@ -57,6 +59,8 @@ type cluster struct {
 	nodes     []*pb.Node
 	workloads []*pb.Workload
 	events    []*pb.Event
+	jobs      []*pb.Job
+	scoped    bool
 	change    progress
 	at        time.Time
 	err       error
@@ -85,10 +89,18 @@ func (d dashboard) load() tea.Msg {
 		return cluster{err: err}
 	}
 	events, err := read(d.ctx, d.client.events.List, &pb.EventServiceListRequest{Page: &pb.Page{Limit: dashboardEvents}})
-	if err != nil {
+	scoped := connect.CodeOf(err) == connect.CodePermissionDenied
+	if err != nil && !scoped {
 		return cluster{err: err}
 	}
-	now := cluster{nodes: nodes.GetNodes(), workloads: workloads.GetWorkloads(), events: events.GetEvents(), at: time.Now()}
+	now := cluster{nodes: nodes.GetNodes(), workloads: workloads.GetWorkloads(), events: events.GetEvents(), at: time.Now(), scoped: scoped}
+	if !scoped {
+		pending, err := read(d.ctx, d.client.jobs.List, &pb.JobServiceListRequest{Page: &pb.Page{Limit: 100}, UnfinishedOnly: true})
+		if err != nil {
+			return cluster{err: err}
+		}
+		now.jobs = pending.Jobs
+	}
 	if len(d.changes) > 0 {
 		if now.change, err = d.client.watchJobs(d.ctx, d.changes, true); err != nil {
 			return cluster{err: err}
@@ -120,6 +132,9 @@ func (d dashboard) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 			d.cluster.err = message.err
 		} else {
 			d.cluster = message
+			if d.details && d.section == jobSection && !slices.Contains(d.names(), d.selected[jobSection]) {
+				d.details = false
+			}
 			if len(d.changes) > 0 && len(message.change.steps) == len(d.changes) {
 				d.change = message.change
 			}
@@ -172,11 +187,14 @@ func (d dashboard) press(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		d.details = false
 	case "enter":
 		d.details = d.section != eventSection && d.row() >= 0
+		if d.details && d.section == jobSection {
+			d.selected[jobSection] = d.cluster.jobs[d.row()].Id
+		}
 	case "tab", "right":
 		d.section, d.details = (d.section+1)%sectionCount, false
 	case "shift+tab", "left":
 		d.section, d.details = (d.section+sectionCount-1)%sectionCount, false
-	case "1", "2", "3":
+	case "1", "2", "3", "4":
 		d.section, d.details = section(key.String()[0]-'1'), false
 	case "up", "k":
 		d.move(-1)
@@ -203,6 +221,10 @@ func (d dashboard) names() []string {
 	case nodeSection:
 		for _, node := range d.cluster.nodes {
 			names = append(names, node.GetName())
+		}
+	case jobSection:
+		for _, job := range d.cluster.jobs {
+			names = append(names, job.Id)
 		}
 	case eventSection:
 		for _, event := range d.cluster.events {

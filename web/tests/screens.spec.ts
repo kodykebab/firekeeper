@@ -10,7 +10,7 @@ import { expectUsable } from "./usable";
 const screens: { path: string; title: string; says: Record<Condition, string[]> }[] = [
   {
     path: "/", title: "Overview",
-    says: { fresh: ["Nothing needs you", "arch", "is full in about 12 days", "container.memory: 160Mi", "Newest deployments"], stale: ["1 thing needs you", "Unreachable", "heard 47 min ago", "Check its power and its network"], blocked: ["6 things need you", "Crash loop", "Read the logs", "Another machine used the key", "Choose which version to keep", "The image keeps data in /data", "Waits for approval", "Backups of notes"], empty: ["Nothing runs yet", "No nodes yet", "No stacks yet"] },
+    says: { fresh: ["Nothing needs you","Most memory available", "5.0 GiB", "Review protection", "arch", "is full in about 12 days", "container.memory: 160Mi", "Newest deployments"], stale: ["1 thing needs you", "Unreachable", "heard 47 min ago", "Check its power and its network"], blocked: ["6 things need you", "Crash loop", "Read the logs", "Another machine used the key", "Choose which version to keep", "The image keeps data in /data", "Waits for approval", "Backups of notes"], empty: ["First deployment","Quick start guide","Nothing runs yet", "No nodes yet", "No stacks yet"] },
   },
   { path: "/nodes", title: "Nodes", says: { fresh: ["Online"], stale: ["Unreachable"], blocked: ["Online, not ready", "Waits for approval"], empty: ["No nodes yet"] } },
   {
