@@ -2,8 +2,10 @@ package main
 
 import (
 	"fmt"
-	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
+
 	"github.com/spf13/cobra"
+
+	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 )
 
 func storageCommand() *cobra.Command {
@@ -18,6 +20,7 @@ func storageCommand() *cobra.Command {
 			}
 			for _, node := range result.Nodes {
 				fmt.Printf("%s   Volume directory: %s\n", node.Node, orDash(node.VolumeDirectory))
+				showVolumes(node)
 				if !node.Fresh {
 					fmt.Println("No current inventory.")
 					continue
@@ -38,12 +41,7 @@ func storageCommand() *cobra.Command {
 					if m.TotalBytes > 0 {
 						free = amount(float64(m.FreeBytes), "bytes")
 					}
-					if n := m.GetGrowthBytesPerDay(); m.GrowthBytesPerDay != nil {
-						growth = amount(float64(n), "bytes")
-						if n < 0 {
-							growth = "-" + amount(-float64(n), "bytes")
-						}
-					}
+					growth = storageAmount(m.GrowthBytesPerDay)
 					if m.DaysLeft != nil {
 						days = fmt.Sprintf("%d d", m.GetDaysLeft())
 					}
@@ -64,4 +62,49 @@ func storageSize(n int64) string {
 		return "-"
 	}
 	return amount(float64(n), "bytes")
+}
+
+func storageAmount(n *int64) string {
+	if n == nil {
+		return "-"
+	}
+	if *n < 0 {
+		return "-" + amount(-float64(*n), "bytes")
+	}
+	return amount(float64(*n), "bytes")
+}
+
+func showVolumes(node *pb.NodeStorage) {
+	if node.TruncatedDirectories {
+		fmt.Println("Only the first 128 managed directories have usage readings.")
+	}
+	if len(node.Totals) > 0 {
+		totals := [][]string{{"STACK", "APP", "ALLOCATED"}}
+		for _, t := range node.Totals {
+			size := storageAmount(&t.AllocatedBytes)
+			if t.Incomplete {
+				if t.AllocatedBytes == 0 {
+					size = "unknown"
+				} else {
+					size = "at least " + size
+				}
+			}
+			totals = append(totals, []string{t.Stack, orDash(t.Workload), size})
+		}
+		table(totals...)
+	}
+	if len(node.Volumes) == 0 {
+		return
+	}
+	rows := [][]string{{"VOLUME", "LOCATION", "ORIGIN", "ALLOCATED", "MEASURED", "GROWTH/DAY", "BACKUP", "PROTECTION"}}
+	for _, v := range node.Volumes {
+		status := v.Protection
+		if v.SameFilesystem {
+			status += " (same filesystem)"
+		} else if v.SameHost {
+			status += " (same host)"
+		}
+		rows = append(rows, []string{v.Stack + "/" + v.Volume, v.Directory, v.Origin, storageAmount(v.AllocatedBytes), localTime(v.MeasuredAt), storageAmount(v.GrowthBytesPerDay), orDash(v.Target), orDash(status)})
+	}
+	table(rows...)
 }

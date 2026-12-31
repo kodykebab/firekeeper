@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 )
 
@@ -20,6 +21,11 @@ const (
 
 // Encode returns the frame as compressed JSON.
 func (f Frame) Encode() ([]byte, error) {
+	// Optional usage history must not crowd regular metrics out of a minute or hour.
+	if len(f) > maximumTargets || len(f[Directories]) > maximumNames {
+		f = maps.Clone(f)
+		delete(f, Directories)
+	}
 	var buffer bytes.Buffer
 	writer, err := flate.NewWriter(&buffer, flate.DefaultCompression)
 	if err != nil {
@@ -29,6 +35,11 @@ func (f Frame) Encode() ([]byte, error) {
 		return nil, err
 	}
 	if buffer.Len() > maximumEncoded {
+		if _, ok := f[Directories]; ok {
+			f = maps.Clone(f)
+			delete(f, Directories)
+			return f.Encode()
+		}
 		return nil, fmt.Errorf("the metrics need %d KiB, and the limit is %d KiB", buffer.Len()>>10, maximumEncoded>>10)
 	}
 	return buffer.Bytes(), nil

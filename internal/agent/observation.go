@@ -53,6 +53,10 @@ func (s *session) sendInventory() error {
 		return nil
 	}
 	message := &pb.Inventory{Challenge: s.challenge, SampleAge: durationpb.New(model.Age(inventory.SampledAt)), FailedRuntimes: inventory.Failed}
+	message.TruncatedDirectories = inventory.TruncatedDirectories
+	for _, d := range inventory.Directories {
+		message.Directories = append(message.Directories, &pb.DirectoryUsage{Directory: d.Directory, AllocatedBytes: d.Bytes, SampleAge: wire.AgeOf(d.At.Round(0))})
+	}
 	for _, d := range inventory.Devices {
 		message.Devices = append(message.Devices, &pb.StorageDevice{Name: d.Name, Medium: d.Medium, State: d.State, CapacityBytes: d.CapacityBytes})
 	}

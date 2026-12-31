@@ -22,6 +22,21 @@ func TestFramesSurviveTheTrip(t *testing.T) {
 	}
 }
 
+func TestVolumeHistoryDoesNotDisplaceHostMetrics(t *testing.T) {
+	frame := Frame{Directories: {"key": Value(1)}}
+	for i := range maximumTargets {
+		frame[string(rune('a'+i))] = Set{"memory.used": Value(100)}
+	}
+	content, err := frame.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Decode(content)
+	if err != nil || len(got) != maximumTargets || got[Directories] != nil || frame[Directories] == nil {
+		t.Fatalf("targets %d, %v", len(got), err)
+	}
+}
+
 func TestDecodeRefusesHostileFrames(t *testing.T) {
 	var bomb bytes.Buffer
 	writer, _ := flate.NewWriter(&bomb, flate.BestCompression)

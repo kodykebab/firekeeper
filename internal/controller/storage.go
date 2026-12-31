@@ -12,8 +12,12 @@ import (
 
 func (s metricsService) ListStorage(ctx context.Context, _ *connect.Request[pb.ListStorageRequest]) (*connect.Response[pb.ListStorageResponse], error) {
 	var nodes []store.Node
+	var owners map[string][]*pb.VolumeUsage
 	if err := s.store.Read(ctx, func(tx *store.Tx) (err error) {
 		nodes, err = tx.Nodes()
+		if err == nil {
+			owners, err = s.volumeOwners(ctx, tx)
+		}
 		return err
 	}); err != nil {
 		return nil, err
@@ -24,9 +28,10 @@ func (s metricsService) ListStorage(ctx context.Context, _ *connect.Request[pb.L
 			continue
 		}
 		found, fresh := s.inventoryOf(node.ID)
-		row := &pb.NodeStorage{Node: node.Name, VolumeDirectory: node.Information.VolumeDirectory, Fresh: fresh}
+		row := &pb.NodeStorage{Volumes: owners[node.ID], Node: node.Name, VolumeDirectory: node.Information.VolumeDirectory, Fresh: fresh}
 		result.Nodes = append(result.Nodes, row)
 		if !fresh {
+			row.Totals = storageTotals(row.Volumes)
 			continue
 		}
 		row.Devices = found.devices
@@ -36,6 +41,8 @@ func (s metricsService) ListStorage(ctx context.Context, _ *connect.Request[pb.L
 			return nil, err
 		}
 		row.Mounts = usage.storageView(found.mounts, now)
+		usage.measureVolumes(row, found, now)
+		row.Totals = storageTotals(row.Volumes)
 	}
 	return connect.NewResponse(result), nil
 }

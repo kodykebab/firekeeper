@@ -32,12 +32,14 @@ type discoveries struct {
 }
 
 type discovery struct {
-	devices   []*pb.StorageDevice
-	mounts    []*pb.MountedFilesystem
-	workloads []model.Discovered
-	failed    []string
-	at        time.Time
-	session   *session
+	directories          []*pb.DirectoryUsage
+	truncatedDirectories bool
+	devices              []*pb.StorageDevice
+	mounts               []*pb.MountedFilesystem
+	workloads            []model.Discovered
+	failed               []string
+	at                   time.Time
+	session              *session
 }
 
 func (d *discoveries) put(nodeID string, found discovery) {
@@ -64,14 +66,14 @@ func observedID(nodeID string, workload model.Discovered) string {
 
 // inventory takes the list of workloads that Firekeeper does not manage.
 func (s *agentSession) inventory(ctx context.Context, message *pb.Inventory) error {
-	if len(message.GetDevices()) > 64 || len(message.GetMounts()) > 16 || len(message.GetWorkloads()) > maximumDiscovered || len(message.GetFailedRuntimes()) > maximumDiscovered {
+	if len(message.GetDirectories()) > 128 || len(message.GetDevices()) > 64 || len(message.GetMounts()) > 16 || len(message.GetWorkloads()) > maximumDiscovered || len(message.GetFailedRuntimes()) > maximumDiscovered {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("the inventory is too long"))
 	}
 	at, valid := s.fleet.sampledAt(s.live, message.GetChallenge(), message.GetSampleAge().AsDuration())
 	if !valid || time.Since(at) >= discoveryAge {
 		return nil
 	}
-	found := discovery{devices: message.GetDevices(), mounts: message.GetMounts(), failed: message.GetFailedRuntimes(), at: at, session: s.live}
+	found := discovery{directories: message.GetDirectories(), truncatedDirectories: message.GetTruncatedDirectories(), devices: message.GetDevices(), mounts: message.GetMounts(), failed: message.GetFailedRuntimes(), at: at, session: s.live}
 	for _, workload := range message.GetWorkloads() {
 		found.workloads = append(found.workloads, wire.ToDiscovered(workload))
 	}
