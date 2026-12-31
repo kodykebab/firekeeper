@@ -20,6 +20,10 @@
 
 The last line shows only the keys that fit the selected app. `fk` asks before it stops or restarts an app.
 
+## Navigate the cluster
+
+Choose the search icon or press Ctrl+K (Command+K on Mac) outside text fields, terminals and dialogs. Type a page, node, stack or workload name. Use the arrow keys and Enter to open a result. Escape closes search. The palette opens pages without running changes. The help icon opens the guide for the current section.
+
 ## Choose the web UI
 
 `fk ui` opens Carbon by default. Carbon follows your system's light or dark theme. Bonfire uses a dark shrine to show cluster health. Both have the same controls. To choose at launch, run one of these commands.

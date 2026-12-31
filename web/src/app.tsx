@@ -1,17 +1,22 @@
+import { Content, Header, HeaderContainer, HeaderMenuButton, HeaderName, SideNav, SideNavItems, SideNavLink, SkipToContent, Theme } from "@carbon/react";
 import {
-  Content,
-  Header,
-  HeaderContainer,
-  HeaderMenuButton,
-  HeaderName,
-  SideNav,
-  SideNavItems,
-  SideNavLink,
-  SkipToContent,
-  Theme,
-} from "@carbon/react";
-import { Renew, Reset, Activity, ChartNetwork, ChartLine, DataBase, Catalog, Dashboard, DataBackup, Layers, Settings, VirtualMachine } from "@carbon/icons-react";
-import { lazy, Suspense, useSyncExternalStore } from "react";
+  Search,
+  Help,
+  Renew,
+  Reset,
+  Activity,
+  ChartNetwork,
+  ChartLine,
+  DataBase,
+  Catalog,
+  Dashboard,
+  DataBackup,
+  Layers,
+  Settings,
+  VirtualMachine,
+} from "@carbon/icons-react";
+import { Palette } from "./palette";
+import { Fragment, useRef, useState, useEffect, lazy, Suspense, useSyncExternalStore } from "react";
 import { Link, Route, Routes, useLocation } from "react-router";
 
 import { bonfire } from "./appearance";
@@ -43,46 +48,122 @@ import { Screen } from "./parts";
 const ApplyScreen = lazy(() => import("./screens/apply"));
 const Tweaks = import.meta.env.DEV ? lazy(() => import("./tweaks")) : null;
 
-const links = [
-  { to: "/", title: "Overview", icon: Dashboard },
-  { to: "/nodes", title: "Nodes", icon: VirtualMachine, parts: ["/discovered"] },
-  { to: "/stacks", title: "Stacks", icon: Layers, parts: ["/workloads", "/apply", "/new", "/idle"] },
-  { to: "/apps", title: "Apps", icon: Catalog },
-  { to: "/updates",title:"Updates",icon:Renew },
-  { to: "/topology", title: "Topology", icon: ChartNetwork },
-  { to: "/resources", title: "Resources", icon: ChartLine },
-  { to: "/storage", title: "Storage", icon: DataBase },
-  { to: "/recovery", title: "Recovery", icon: Reset },
-  { to: "/backups", title: "Backups", icon: DataBackup },
-  { to: "/activity", title: "Activity", icon: Activity },
-  { to: "/settings", title: "Settings", icon: Settings },
+const sections = [
+  {
+    name: "Cluster",
+    links: [
+      { to: "/", title: "Overview", icon: Dashboard, guide: "quick-start" },
+      { to: "/topology", title: "Topology", icon: ChartNetwork, guide: "topology" },
+      { to: "/nodes", title: "Nodes", icon: VirtualMachine, parts: ["/discovered"], guide: "maintenance" },
+      { to: "/resources", title: "Resources", icon: ChartLine, guide: "resources" },
+    ],
+  },
+  {
+    name: "Applications",
+    links: [
+      { to: "/stacks", title: "Stacks", icon: Layers, parts: ["/workloads", "/apply", "/new", "/idle"], guide: "manifest" },
+      { to: "/apps", title: "Apps", icon: Catalog, guide: "apps" },
+      { to: "/updates", title: "Updates", icon: Renew, guide: "apps" },
+    ],
+  },
+  {
+    name: "Data",
+    links: [
+      { to: "/storage", title: "Storage", icon: DataBase, guide: "storage" },
+      { to: "/backups", title: "Backups", icon: DataBackup, guide: "backup" },
+      { to: "/recovery", title: "Recovery", icon: Reset, guide: "backup" },
+    ],
+  },
+  {
+    name: "System",
+    links: [
+      { to: "/activity", title: "Activity", icon: Activity, guide: "troubleshooting" },
+      { to: "/settings", title: "Settings", icon: Settings, guide: "security" },
+    ],
+  },
 ];
+const pages = sections.flatMap((section) => section.links.map((link) => ({ ...link, group: section.name })));
+function activePage(path: string) {
+  return pages.find((page) => path === page.to || path.startsWith(page.to + "/") || ("parts" in page && page.parts?.some((part) => path.startsWith(part))));
+}
+
+function Shell() {
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  const search = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.shiftKey || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "k") return;
+      if (document.querySelector('[role="dialog"]') || (e.target instanceof Element && e.target.closest("textarea,input,[contenteditable=true],.xterm")))
+        return;
+      e.preventDefault();
+      setOpen(true);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  return (
+    <>
+      <HeaderContainer
+        render={({ isSideNavExpanded, onClickSideNavExpand }) => (
+          <>
+            <Header aria-label="Firekeeper">
+              <SkipToContent />
+              <HeaderMenuButton aria-label={isSideNavExpanded ? "Close menu" : "Open menu"} onClick={onClickSideNavExpand} isActive={isSideNavExpanded} />
+              <HeaderName as={Link} to="/" prefix="">
+                Firekeeper
+              </HeaderName>
+              <div className="tools">
+                <button
+                  ref={search}
+                  type="button"
+                  aria-label="Search Firekeeper Ctrl / ⌘ K"
+                  aria-keyshortcuts="Control+K Meta+K"
+                  title="Search Firekeeper"
+                  onClick={() => {
+                    if (isSideNavExpanded) onClickSideNavExpand();
+                    setOpen(true);
+                  }}
+                >
+                  <Search size={20} />
+                  <kbd>Ctrl / ⌘ K</kbd>
+                </button>
+                <a
+                  aria-label="Open guide for this page"
+                  title="Open guide for this page"
+                  rel="noreferrer"
+                  target="_blank"
+                  href={"https://kodykebab.xyz/firekeeper/guide/" + (activePage(pathname)?.guide ?? "features") + "/"}
+                >
+                  <Help size={20} />
+                </a>
+              </div>
+            </Header>
+            <Navigation open={isSideNavExpanded} close={() => isSideNavExpanded && onClickSideNavExpand()} />
+          </>
+        )}
+      />
+      {open && (
+        <Palette
+          pages={pages}
+          close={(restoreFocus) => {
+            setOpen(false);
+            if (restoreFocus) requestAnimationFrame(() => search.current?.focus());
+          }}
+        />
+      )}
+    </>
+  );
+}
 
 export function App() {
   const dark = useDarkTheme();
   return (
     <Theme theme={bonfire || dark ? "g100" : "white"} className="theme">
       <Gate>
-        <HeaderContainer
-          render={({ isSideNavExpanded, onClickSideNavExpand }) => (
-            <>
-              <Header aria-label="Firekeeper">
-                <SkipToContent />
-                <HeaderMenuButton
-                  aria-label={isSideNavExpanded ? "Close menu" : "Open menu"}
-                  onClick={onClickSideNavExpand}
-                  isActive={isSideNavExpanded}
-                />
-                <HeaderName as={Link} to="/" prefix="">
-                  Firekeeper
-                </HeaderName>
-              </Header>
-              <Navigation open={isSideNavExpanded} close={() => isSideNavExpanded && onClickSideNavExpand()} />
-            </>
-          )}
-        />
+        <Shell />
         <Content id="main-content">
-          <Suspense fallback={null}>
+          <Suspense fallback={<p role="status">Loading editor…</p>}>
             <Routes>
               <Route index element={<OverviewScreen />} />
               <Route path="nodes" element={<NodesScreen />} />
@@ -124,12 +205,15 @@ function Navigation({ open, close }: { open: boolean; close: () => void }) {
   return (
     <SideNav aria-label="Main" expanded={open} onOverlayClick={close} onSideNavBlur={close}>
       <SideNavItems>
-        {links.map(({ to, title, icon, parts = [] }) => {
-          const active = to === "/" ? pathname === "/" : [to, ...parts].some((start) => pathname.startsWith(start));
+        {pages.map(({ to, title, icon, group }, index) => {
+          const active = activePage(pathname)?.to === to;
           return (
-            <SideNavLink key={to} as={Link} to={to} renderIcon={icon} isActive={active} aria-current={active ? "page" : undefined} onClick={close}>
-              {title}
-            </SideNavLink>
+            <Fragment key={to}>
+              {pages[index - 1]?.group !== group && <li className="navigation-group">{group}</li>}
+              <SideNavLink as={Link} to={to} renderIcon={icon} isActive={active} aria-current={active ? "page" : undefined} onClick={close}>
+                {title}
+              </SideNavLink>
+            </Fragment>
           );
         })}
       </SideNavItems>

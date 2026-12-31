@@ -309,6 +309,26 @@ test("a stack warns about the old copy on a lost node", async ({ page }) => {
   await expectUsable(page);
 });
 
+test("the palette searches visible cluster objects and opens the right page",async({page})=>{
+ await clusterIn("fresh").attach(page)
+ await page.goto("/")
+ await expect(page.getByRole("heading",{level:1})).toHaveText("Overview")
+ await page.keyboard.press("Control+k")
+ const input=page.getByRole("combobox",{name:"Find a page, node, stack or workload"})
+ await expect(input).toBeFocused()
+ await input.fill("notes/web")
+ await expect(page.getByRole("option",{name:/notes\/web/})).toBeVisible()
+ await expectUsable(page)
+ await input.press("Enter")
+ await expect(page).toHaveURL(/workloads\/w-web/)
+ await page.getByRole("button",{name:"Search Firekeeper"}).click()
+ await input.fill("xyz-absent")
+ await expect(page.getByRole("status").filter({hasText:"No results"})).toBeVisible()
+ await input.press("Escape")
+ await expect(page.getByRole("button",{name:"Search Firekeeper"})).toBeFocused()
+ await expect(page.getByRole("link",{name:"Open guide for this page"})).toHaveAttribute("href",/guide\/manifest\//)
+})
+
 test("the menu on a phone covers the page and does not squeeze it", async ({ page, isMobile }) => {
   test.skip(!isMobile, "the menu is always open on a large screen");
   await clusterIn("fresh").attach(page);
