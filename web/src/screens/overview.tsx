@@ -97,7 +97,7 @@ export function OverviewScreen() {
 {data.nodes.length>0&&!old&&<Capacity recommendations={data.insights.length} unprotected={data.backups.filter(s=>s.node&&s.volumes.length&&(!s.target||!s.backups.some(b=>b.target===s.target))).length}/>}
 {!data.stacks.length&&data.admin&&!old&&<div className="board"><Section title="First deployment">
 <p>{online?"Choose a catalog app or review a manifest before deploying.":"Invite and approve a node, then check that it is online."}</p>
-<div className="actions">{online&&<Link to="/apps">Explore the catalog</Link>}<Link to="/backups">Prepare backup storage</Link><a rel="noreferrer" target="_blank" href="https://kodykebab.xyz/firekeeper/guide/quick-start/">Quick start guide</a></div></Section></div>}
+<div className="actions">{online&&<Link to="/apps">Explore the catalog</Link>}<Link to="/backups">Prepare backup storage</Link><a rel="noreferrer" target="_blank" href="https://kodykebab.xyz/firekeeper/guide/quick-start.html">Quick start guide</a></div></Section></div>}
               <div className="boards">
                 <div className="board">
                   <Section title="Nodes">

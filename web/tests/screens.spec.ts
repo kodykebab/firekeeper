@@ -63,6 +63,9 @@ for (const { path, title, says } of screens) {
       await page.goto(path);
       const main = page.getByRole("main");
       for (const text of says[condition]) await expect(main.getByText(text).first()).toBeVisible();
+      if (path === "/" && condition === "empty") {
+        await expect(main.getByRole("link", { name: "Quick start guide" })).toHaveAttribute("href", /guide\/quick-start\.html$/);
+      }
       if (!text404(says[condition])) {
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
         await expect(main.getByText(/^Updated /)).toBeVisible();
@@ -326,7 +329,7 @@ test("the palette searches visible cluster objects and opens the right page",asy
  await expect(page.getByRole("status").filter({hasText:"No results"})).toBeVisible()
  await input.press("Escape")
  await expect(page.getByRole("button",{name:"Search Firekeeper"})).toBeFocused()
- await expect(page.getByRole("link",{name:"Open guide for this page"})).toHaveAttribute("href",/guide\/manifest\//)
+ await expect(page.getByRole("link",{name:"Open guide for this page"})).toHaveAttribute("href",/guide\/manifest\.html$/)
 })
 
 test("the menu on a phone covers the page and does not squeeze it", async ({ page, isMobile }) => {

@@ -135,7 +135,7 @@ function Shell() {
                   title="Open guide for this page"
                   rel="noreferrer"
                   target="_blank"
-                  href={"https://kodykebab.xyz/firekeeper/guide/" + (activePage(pathname)?.guide ?? "features") + "/"}
+                  href={"https://kodykebab.xyz/firekeeper/guide/" + (activePage(pathname)?.guide ?? "features") + ".html"}
                 >
                   <Help size={20} />
                 </a>
