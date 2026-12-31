@@ -69,6 +69,19 @@ for (const { path, title, says } of screens) {
 
 const text404 = (texts: string[]) => texts.some((text) => text.endsWith("does not exist"));
 
+test("rebalance preview resets when the strategy changes",async ({page})=>{
+  await clusterIn("fresh").on(MetricsService.method.planRebalance,r=>({strategy:r.strategy,steps:[{stack:"notes",from:"studio",to:"base",benefit:"Reduce pressure",sourceBeforeBytes:1n<<30n,sourceAfterBytes:2n<<30n,destinationBeforeBytes:4n<<30n,destinationAfterBytes:3n<<30n,copyBytes:256n<<20n,warnings:["Port changes address"]}],skipped:["db: missing backup"]})).attach(page)
+  await page.goto("/resources")
+  await page.getByRole("button",{name:"Preview moves"}).click()
+  await expect(page.getByText("1. notes from studio to base")).toBeVisible()
+  await expect(page.getByText(/Estimated copy: 256 MiB/)).toBeVisible()
+  await page.getByText("Skipped (1)").click()
+  await expect(page.getByText("db: missing backup")).toBeVisible()
+  await expectUsable(page)
+  await page.getByLabel("Plan strategy").selectOption("spread")
+  await expect(page.getByText("1. notes from studio to base")).toHaveCount(0)
+})
+
 test("placement strategy and labels are separate changes", async ({page})=>{
  const seen:string[]=[]
  await clusterIn("fresh").on(MetricsService.method.setPlacement,r=>{seen.push([r.strategy,r.node,r.label,r.value].join("/")); return {}}).attach(page)

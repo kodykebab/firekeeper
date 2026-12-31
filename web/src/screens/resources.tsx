@@ -7,6 +7,7 @@ import { deadline, metrics, change, clusterAdmin } from "../api";
 import { Loaded, useLive } from "../live";
 import { Rows, Screen, Section, useAction } from "../parts";
 import { bytes } from "../words";
+import { Rebalance } from "../rebalance";
 import { Suggestions } from "./overview";
 
 export function ResourcesScreen() {
@@ -83,6 +84,7 @@ export function ResourcesScreen() {
               ))}
               {admin && <PlacementSettings key={strategy} strategy={strategy} nodes={nodes} refresh={live.refresh} />}
             </Section>
+            {admin && <Rebalance key={strategy} strategy={strategy} />}
             {insights.length > 0 && <Suggestions insights={insights} />}
             <Section title="Usage history">
               <p>
