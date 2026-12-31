@@ -284,7 +284,13 @@ func (c *Controller) rebalanceCopy(ctx context.Context, tx *store.Tx, stack stor
 			continue
 		}
 		status := repo.Status
-		if status.Running != "" || status.Error != "" || len(status.Backups) == 0 || status.Backups[0].SizeBytes <= 0 {
+		if status.Running != "" {
+			return 0, invalid("the backup repository is busy. Wait for the current operation to finish")
+		}
+		if status.Error != "" {
+			return 0, invalid("the last backup operation failed. Check backups first")
+		}
+		if len(status.Backups) == 0 || status.Backups[0].SizeBytes <= 0 {
 			break
 		}
 		size := status.Backups[0].SizeBytes

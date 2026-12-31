@@ -63,6 +63,6 @@ One preview considers up to 512 source and destination combinations and lists up
 
 Run `fk rebalance --strategy spread --apply` to preview and confirm, or select **Apply moves** on the preview. Read the destination, available memory and warnings first. A cluster admin must approve the changes. A preview alone never starts them. For noninteractive use, `--apply --yes` accepts the freshly calculated moves.
 
-Keep the command running or stay on the page. The client requests one move at a time. The controller checks the stack revision, hosts, placement, previous results, estimates and free memory again. A changed plan, failed move, lost connection or 30-minute wait stops later steps. **Stop after this move** leaves the current move running.
+Wait for an active backup check to finish before planning a move with data. Keep the command running or stay on the page. The client requests one move at a time. The controller checks the stack revision, hosts, placement, previous results, estimates and free memory again. A changed plan, failed move, lost connection or 30-minute wait stops later steps. **Stop after this move** leaves the current move running.
 
 The controller keeps the current move through a restart. Inspect it with `fk move notes` or open the stack. A repeated request with the same ID returns the saved result. After an interruption, review the result and preview a new plan. Completed moves stay in place. Update your manifests with the new node names. See [moving a stack](move.md) for handling old data.
