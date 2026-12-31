@@ -71,6 +71,21 @@ func TestInsights(t *testing.T) {
 	if found := c.insights(c.deviceWith(pb.Role_ROLE_VIEWER)); len(found) != 2 {
 		t.Errorf("a viewer sees %v", found)
 	}
+	draft := &pb.ReviewInsightRequest{Stack: "notes", Workload: "web", Kind: pb.InsightKind_INSIGHT_KIND_MORE_MEMORY}
+	review, err := c.admin.metrics().ReviewInsight(t.Context(), connect.NewRequest(draft))
+	if err != nil || review.Msg.GetRevision() != c.stack("notes").GetRevision() || !strings.Contains(review.Msg.GetManifest(), "128Mi") {
+		t.Fatalf("wrong draft: %v %v", review, err)
+	}
+	_, err = c.deviceWith(pb.Role_ROLE_VIEWER).metrics().ReviewInsight(t.Context(), connect.NewRequest(draft))
+	wantCode(t, "review requires admin", err, connect.CodePermissionDenied)
+	line := c.commandLine(pb.Role_ROLE_ADMIN)
+	if out, err := line.command("insights", "review", "notes/web", "memory", "--apply", "--yes").CombinedOutput(); err != nil || !strings.Contains(string(out), "128Mi") {
+		t.Fatalf("review: %v %s", err, out)
+	}
+	if _, err := c.admin.metrics().ReviewInsight(t.Context(), connect.NewRequest(draft)); err == nil {
+		t.Fatal("reviewed stale data")
+	}
+
 }
 
 func TestInsightSettings(t *testing.T) {

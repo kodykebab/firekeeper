@@ -34,6 +34,7 @@ type suggestion struct {
 	text string
 	// change is what the manifest needs, or empty.
 	change string
+	edit   func(*model.Intent)
 }
 
 // ListInsights suggests changes and makes none.
@@ -148,17 +149,17 @@ func suggestLimits(intent model.Intent, hours []hourOfUse, changedAt time.Time, 
 	switch {
 	case kills > 0:
 		found = append(found, suggestion{pb.InsightKind_INSIGHT_KIND_MORE_MEMORY,
-			fmt.Sprintf("The system ended a process because %d MiB of memory are too little.", limit/mebibyte), fmt.Sprintf("container.memory: %dMi", 2*limit/mebibyte)})
+			fmt.Sprintf("The system ended a process because %d MiB of memory are too little.", limit/mebibyte), fmt.Sprintf("container.memory: %dMi", 2*limit/mebibyte), func(i *model.Intent) { i.Container.MemoryBytes = 2 * limit }})
 	case measured >= recordedHours && enough <= limit/2:
 		text := fmt.Sprintf("%s of its %d MiB of memory in %d hours. With a %d%% margin and rounding, this frees %d MiB of reservations.", reason, limit/mebibyte, measured, margin, (limit-enough)/mebibyte)
 		if int64(peak) > enough {
 			text += fmt.Sprintf(" At its peak, it needed %d MiB, so the system can end it then.", int64(peak)/mebibyte)
 		}
-		found = append(found, suggestion{pb.InsightKind_INSIGHT_KIND_LESS_MEMORY, text, fmt.Sprintf("container.memory: %dMi", enough/mebibyte)})
+		found = append(found, suggestion{pb.InsightKind_INSIGHT_KIND_LESS_MEMORY, text, fmt.Sprintf("container.memory: %dMi", enough/mebibyte), func(i *model.Intent) { i.Container.MemoryBytes = enough }})
 	}
 	if processors := intent.Container.CPUs; processors > 0 && cpuHours >= recordedHours && throttled*20 >= cpuHours {
 		found = append(found, suggestion{pb.InsightKind_INSIGHT_KIND_MORE_PROCESSOR,
-			fmt.Sprintf("Its limit of %g CPUs slowed it down in %d of %d hours.", processors, throttled, cpuHours), fmt.Sprintf("container.cpus: %g", 2*processors)})
+			fmt.Sprintf("Its limit of %g CPUs slowed it down in %d of %d hours.", processors, throttled, cpuHours), fmt.Sprintf("container.cpus: %g", 2*processors), func(i *model.Intent) { i.Container.CPUs = 2 * processors }})
 	}
 	return found
 }
@@ -171,7 +172,7 @@ func suggestIdle(intent model.Intent, idle metricstore.Idle, unchanged time.Dura
 	}
 	if len(idle.Wakes) == 0 && intent.StopAfter == 0 && recorded >= unusedPeriod*3/4 && idle.Awake < recorded/50 {
 		return []suggestion{{pb.InsightKind_INSIGHT_KIND_UNUSED,
-			fmt.Sprintf("Nobody used it in %d days. It sleeps, but keeps its memory.", int(recorded.Hours()/24)), "idle.stop_after: 1h"}}
+			fmt.Sprintf("Nobody used it in %d days. It sleeps, but keeps its memory.", int(recorded.Hours()/24)), "idle.stop_after: 1h", func(i *model.Intent) { i.StopAfter = model.Duration(time.Hour) }}}
 	}
 	if wakesPerDay := float64(len(idle.Wakes)) / (recorded.Hours() / 24); wakesPerDay >= manyWakesPerDay && idle.Percentile(95) >= slowWake {
 		key, after := "idle.freeze_after", intent.FreezeAfter
@@ -180,7 +181,14 @@ func suggestIdle(intent model.Intent, idle metricstore.Idle, unchanged time.Dura
 		}
 		return []suggestion{{pb.InsightKind_INSIGHT_KIND_LONGER_AWAKE,
 			fmt.Sprintf("It woke %.0f times a day, and a visitor waited up to %.1f seconds.", wakesPerDay, idle.Percentile(95).Seconds()),
-			fmt.Sprintf("%s: %s", key, minutes(2*time.Duration(after)))}}
+			fmt.Sprintf("%s: %s", key, minutes(2*time.Duration(after))), func(i *model.Intent) {
+				value := model.Duration((2*time.Duration(after) + time.Minute - 1) / time.Minute * time.Minute)
+				if i.StopAfter != 0 {
+					i.StopAfter = value
+				} else {
+					i.FreezeAfter = value
+				}
+			}}}
 	}
 	return nil
 }
@@ -234,4 +242,47 @@ func suggestDisks(disks map[string][]freeSpace) []suggestion {
 		}
 	}
 	return found
+}
+
+// ReviewInsight prepares a draft from the current stack and the same observations as ListInsights.
+func (s metricsService) ReviewInsight(ctx context.Context, request *connect.Request[pb.ReviewInsightRequest]) (*connect.Response[pb.ReviewInsightResponse], error) {
+	r := request.Msg
+	response := &pb.ReviewInsightResponse{}
+	err := s.store.Read(ctx, func(tx *store.Tx) error {
+		stack, node, workloads, err := s.stack(ctx, tx, r.Stack, store.RoleAdmin)
+		if err != nil {
+			return err
+		}
+		saving, margin, err := tx.SavingSuggestions()
+		if err != nil {
+			return err
+		}
+		for index := range workloads {
+			intent := &workloads[index].Intent
+			if intent.Name != r.Workload || !intent.IsService() {
+				continue
+			}
+			changed, err := tx.ChangedAt(*intent)
+			if err != nil {
+				return err
+			}
+			now := time.Now()
+			usage, err := s.usageOf(ctx, node.ID, now)
+			if err != nil {
+				return err
+			}
+			suggestions := append(suggestLimits(*intent, usage.workloads[intent.WorkloadID], changed, saving, margin), suggestIdle(*intent, usage.idle[intent.WorkloadID], now.Sub(changed))...)
+			for _, one := range suggestions {
+				if one.kind != r.Kind {
+					continue
+				}
+				one.edit(intent)
+				response.Revision, response.Reason, response.Setting = stack.Revision, one.text, one.change
+				response.Manifest, err = exportStack(stack, node, workloads)
+				return err
+			}
+		}
+		return invalid("this suggestion no longer applies. Refresh insights")
+	})
+	return connect.NewResponse(response), err
 }

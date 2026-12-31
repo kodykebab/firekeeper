@@ -1,14 +1,61 @@
 import { Button, Select, SelectItem } from "@carbon/react";
-import { useState } from "react";
-import { deadline, metrics } from "./api";
+import { useEffect, useRef, useState } from "react";
+import { MoveState } from "./gen/firekeeper/v1/stack_pb";
+import { Notice } from "./live";
+import { change, deadline, metrics, messageOf, stacks } from "./api";
 import type { PlanRebalanceResponse } from "./gen/firekeeper/v1/node_pb";
-import { Section, useAction } from "./parts";
+import { Confirm, Section, useAction } from "./parts";
 import { bytes } from "./words";
 
 export function Rebalance({ strategy }: { strategy: string }) {
   const [choice, setChoice] = useState(strategy);
   const [plan, setPlan] = useState<PlanRebalanceResponse>();
   const action = useAction(() => {});
+  const [progress, setProgress] = useState("");
+  const [problem, setProblem] = useState("");
+  const [running, setRunning] = useState(false);
+  const active = useRef(false);
+  useEffect(
+    () => () => {
+      active.current = false;
+    },
+    [],
+  );
+  const run = async (reviewed: PlanRebalanceResponse) => {
+    if (active.current) return;
+    active.current = true;
+    setRunning(true);
+    let current = "";
+    try {
+      for (const [i, step] of reviewed.steps.entries()) {
+        if (!active.current) return;
+        current = step.stack;
+        setProgress(`Moving ${current} (${i + 1} of ${reviewed.steps.length})`);
+        await change((id) => metrics.startRebalanceStep({ change: id, strategy: reviewed.strategy, step, completed: reviewed.steps.slice(0, i) }, deadline()));
+        const end = Date.now() + 30 * 60 * 1000;
+        while (active.current) {
+          const { stack } = await stacks.get({ name: current }, deadline());
+          const move = stack?.move;
+          if (!stack || !move || move.from !== step.from || move.to !== step.to) throw new Error("Move changed.");
+          if (move.state === MoveState.FAILED) throw new Error(move.error || "Move failed.");
+          if (move.state === MoveState.SUCCEEDED) {
+            if (stack.node !== step.to || stack.revision !== step.revision + 2n) throw new Error("Stack changed.");
+            break;
+          }
+          if (Date.now() > end) throw new Error("The move is still running.");
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+      }
+      if (active.current) setProgress("Moves complete. Update your manifests with the new nodes.");
+    } catch (error) {
+      setProgress("");
+      setProblem(`Stopped at ${current}. ${messageOf(error)} Check the stack before planning again.`);
+    } finally {
+      active.current = false;
+      setRunning(false);
+      setPlan(undefined);
+    }
+  };
   return (
     <Section title="Rebalance">
       <p>Preview moves in order. Each move interrupts service. Previewing makes no changes.</p>
@@ -16,7 +63,7 @@ export function Rebalance({ strategy }: { strategy: string }) {
         id="plan-strategy"
         labelText="Plan strategy"
         value={choice}
-        disabled={action.running}
+        disabled={action.running || running}
         onChange={(e) => {
           setChoice(e.target.value);
           setPlan(undefined);
@@ -28,9 +75,11 @@ export function Rebalance({ strategy }: { strategy: string }) {
       </Select>
       <Button
         size="md"
-        disabled={action.running}
+        disabled={action.running || running}
         onClick={() =>
           action.run("Planning", async () => {
+            setProgress("");
+            setProblem("");
             setPlan(undefined);
             setPlan(await metrics.planRebalance({ strategy: choice }, deadline()));
           })
@@ -39,6 +88,21 @@ export function Rebalance({ strategy }: { strategy: string }) {
         Preview moves
       </Button>
       {action.status}
+      {progress && <p role="status">{progress}</p>}
+      {problem && <Notice kind="error" title="Rebalance stopped" text={problem} />}
+      {running && (
+        <Button
+          kind="tertiary"
+          size="md"
+          onClick={() => {
+            active.current = false;
+            setProgress("Sequence stopped. Check the current move on its stack page.");
+            setPlan(undefined);
+          }}
+        >
+          Stop after this move
+        </Button>
+      )}
       {plan && (
         <>
           {plan.steps.length === 0 && <p>No eligible moves.</p>}
@@ -60,6 +124,23 @@ export function Rebalance({ strategy }: { strategy: string }) {
               ))}
             </div>
           ))}
+          {!running && plan.steps.length > 0 && (
+            <Confirm
+              label="Apply moves"
+              title="Apply these moves in order?"
+              confirm="Start moves"
+              danger
+              action={async () => {
+                void run(plan);
+              }}
+              done={() => {}}
+            >
+              <p>
+                Moving {plan.steps.map((s) => s.stack).join(", ")} interrupts service. Leave this page open. Leaving stops later steps. The current move
+                continues.
+              </p>
+            </Confirm>
+          )}
           {plan.skipped.length > 0 && (
             <details>
               <summary>Skipped ({plan.skipped.length})</summary>

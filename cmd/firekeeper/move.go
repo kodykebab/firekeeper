@@ -43,7 +43,7 @@ func moveCommand() *cobra.Command {
 				fmt.Printf("The move runs. Follow it with: fk move %s\n", given[0])
 				return nil
 			}
-			return follow(command.Context(), waiting.limit(), "fk move "+given[0], func(ctx context.Context) (progress, error) { return c.moveProgress(ctx, given[0]) })
+			return follow(command.Context(), waiting.limit(), "fk move "+given[0], func(ctx context.Context) (progress, error) { return c.moveProgress(ctx, given[0], nil) })
 		}),
 	}
 	command.Flags().StringVar(&node, "to", "", "name of the new node")
@@ -64,12 +64,15 @@ func (c *client) showMove(command *cobra.Command, stack string) error {
 	return show(command, move, func() { fmt.Println(moveText(move)) })
 }
 
-func (c *client) moveProgress(ctx context.Context, stack string) (progress, error) {
+func (c *client) moveProgress(ctx context.Context, stack string, reviewed *pb.RebalanceStep) (progress, error) {
 	response, err := read(ctx, c.stacks.Get, &pb.StackServiceGetRequest{Name: stack})
 	if err != nil {
 		return progress{}, err
 	}
 	move := response.GetStack().GetMove()
+	if reviewed != nil && (move.GetFrom() != reviewed.From || move.GetTo() != reviewed.To || move.GetState() == pb.MoveState_MOVE_STATE_SUCCEEDED && (response.GetStack().GetRevision() != reviewed.Revision+2 || response.GetStack().GetNode() != reviewed.To)) {
+		return progress{}, fmt.Errorf("the move of %s changed. Check fk move %s", stack, stack)
+	}
 	result := progress{
 		steps: []step{{name: stack, tone: active, text: moveText(move), report: moveText(move)}},
 		late:  exitError{exitUnfinished, fmt.Errorf("the move continues. `fk move %s` shows its state", stack)},

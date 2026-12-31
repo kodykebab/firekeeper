@@ -89,3 +89,87 @@ func TestRebalanceConstraints(t *testing.T) {
 		t.Fatalf("second move would consume the reserve: %v, %v", plan, err)
 	}
 }
+
+func TestRebalanceApply(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	for _, node := range []string{"base", "spare"} {
+		c.addNode(node)
+		c.waitForNode(node, pb.Connectivity_CONNECTIVITY_ONLINE)
+	}
+	for _, name := range []string{"alpha", "beta", "gamma", "delta"} {
+		if _, err := c.apply(c.admin, anywhere(name, "1Gi", "node: base\n")); err != nil {
+			t.Fatal(err)
+		}
+		c.waitForSummary(name, pb.Summary_SUMMARY_RUNNING)
+	}
+	preview := func() []*pb.RebalanceStep {
+		t.Helper()
+		p, err := c.admin.metrics().PlanRebalance(t.Context(), connect.NewRequest(&pb.PlanRebalanceRequest{Strategy: "spread"}))
+		if err != nil || len(p.Msg.Steps) != 2 {
+			t.Fatalf("%v %v", p, err)
+		}
+		return p.Msg.Steps
+	}
+	steps := preview()
+	start := func(r *pb.StartRebalanceStepRequest) error {
+		_, err := c.admin.metrics().StartRebalanceStep(t.Context(), connect.NewRequest(r))
+		return err
+	}
+	req := func(n int) *pb.StartRebalanceStepRequest {
+		return &pb.StartRebalanceStepRequest{Change: change(), Strategy: "spread", Step: steps[n], Completed: steps[:n]}
+	}
+	if err := start(req(1)); err == nil {
+		t.Fatal("accepted out of order")
+	}
+	if _, err := c.admin.metrics().SetPlacement(t.Context(), connect.NewRequest(&pb.SetPlacementRequest{Change: change(), Node: "spare", Label: "drive", Value: "flash"})); err != nil {
+		t.Fatal(err)
+	}
+	if err := start(req(0)); err == nil {
+		t.Fatal("accepted changed labels")
+	}
+	steps = preview()
+	for n, step := range steps {
+		request := req(n)
+		if err := start(request); err != nil {
+			t.Fatal(err)
+		}
+		if err := start(request); err != nil {
+			t.Fatal("lost reply", err)
+		}
+		c.waitLonger("reviewed move completes", func() bool { return c.stack(step.Stack).GetMove().GetState() == pb.MoveState_MOVE_STATE_SUCCEEDED })
+		if c.stack(step.Stack).GetNode() != "spare" {
+			t.Fatal("wrong destination")
+		}
+		if err := start(req(n)); err == nil {
+			t.Fatal("stale step moved twice")
+		}
+	}
+}
+
+func TestRebalanceCommand(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	for _, name := range []string{"base", "spare"} {
+		c.addNode(name)
+		c.waitForNode(name, pb.Connectivity_CONNECTIVITY_ONLINE)
+	}
+	for _, name := range []string{"alpha", "beta"} {
+		if _, err := c.apply(c.admin, anywhere(name, "1Gi", "node: base\n")); err != nil {
+			t.Fatal(err)
+		}
+		c.waitForSummary(name, pb.Summary_SUMMARY_RUNNING)
+	}
+	line := c.commandLine(pb.Role_ROLE_ADMIN)
+	for _, args := range [][]string{{"resources"}, {"placement", "explain", "alpha"}, {"insights", "--explain"}, {"rebalance", "--strategy", "spread", "--yes"}} {
+		if out, err := line.command(args...).CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v %s", args, err, out)
+		}
+	}
+	if c.stack("alpha").GetMove() != nil {
+		t.Fatal("preview started a move")
+	}
+	if out, err := line.command("rebalance", "--strategy", "spread", "--apply", "--yes").CombinedOutput(); err != nil || c.stack("alpha").GetNode() != "spare" {
+		t.Fatalf("apply: %v %s", err, out)
+	}
+}

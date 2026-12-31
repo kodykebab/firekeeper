@@ -75,6 +75,12 @@ const (
 	// DiscoveryServiceDraftTakeoverProcedure is the fully-qualified name of the DiscoveryService's
 	// DraftTakeover RPC.
 	DiscoveryServiceDraftTakeoverProcedure = "/firekeeper.v1.DiscoveryService/DraftTakeover"
+	// MetricsServiceReviewInsightProcedure is the fully-qualified name of the MetricsService's
+	// ReviewInsight RPC.
+	MetricsServiceReviewInsightProcedure = "/firekeeper.v1.MetricsService/ReviewInsight"
+	// MetricsServiceStartRebalanceStepProcedure is the fully-qualified name of the MetricsService's
+	// StartRebalanceStep RPC.
+	MetricsServiceStartRebalanceStepProcedure = "/firekeeper.v1.MetricsService/StartRebalanceStep"
 	// MetricsServicePlanRebalanceProcedure is the fully-qualified name of the MetricsService's
 	// PlanRebalance RPC.
 	MetricsServicePlanRebalanceProcedure = "/firekeeper.v1.MetricsService/PlanRebalance"
@@ -619,6 +625,8 @@ func (UnimplementedDiscoveryServiceHandler) DraftTakeover(context.Context, *conn
 
 // MetricsServiceClient is a client for the firekeeper.v1.MetricsService service.
 type MetricsServiceClient interface {
+	ReviewInsight(context.Context, *connect.Request[v1.ReviewInsightRequest]) (*connect.Response[v1.ReviewInsightResponse], error)
+	StartRebalanceStep(context.Context, *connect.Request[v1.StartRebalanceStepRequest]) (*connect.Response[v1.StartRebalanceStepResponse], error)
 	PlanRebalance(context.Context, *connect.Request[v1.PlanRebalanceRequest]) (*connect.Response[v1.PlanRebalanceResponse], error)
 	SetPlacement(context.Context, *connect.Request[v1.SetPlacementRequest]) (*connect.Response[v1.SetPlacementResponse], error)
 	ListResources(context.Context, *connect.Request[v1.ListResourcesRequest]) (*connect.Response[v1.ListResourcesResponse], error)
@@ -643,6 +651,18 @@ func NewMetricsServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 	baseURL = strings.TrimRight(baseURL, "/")
 	metricsServiceMethods := v1.File_firekeeper_v1_node_proto.Services().ByName("MetricsService").Methods()
 	return &metricsServiceClient{
+		reviewInsight: connect.NewClient[v1.ReviewInsightRequest, v1.ReviewInsightResponse](
+			httpClient,
+			baseURL+MetricsServiceReviewInsightProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ReviewInsight")),
+			connect.WithClientOptions(opts...),
+		),
+		startRebalanceStep: connect.NewClient[v1.StartRebalanceStepRequest, v1.StartRebalanceStepResponse](
+			httpClient,
+			baseURL+MetricsServiceStartRebalanceStepProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("StartRebalanceStep")),
+			connect.WithClientOptions(opts...),
+		),
 		planRebalance: connect.NewClient[v1.PlanRebalanceRequest, v1.PlanRebalanceResponse](
 			httpClient,
 			baseURL+MetricsServicePlanRebalanceProcedure,
@@ -696,6 +716,8 @@ func NewMetricsServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // metricsServiceClient implements MetricsServiceClient.
 type metricsServiceClient struct {
+	reviewInsight        *connect.Client[v1.ReviewInsightRequest, v1.ReviewInsightResponse]
+	startRebalanceStep   *connect.Client[v1.StartRebalanceStepRequest, v1.StartRebalanceStepResponse]
 	planRebalance        *connect.Client[v1.PlanRebalanceRequest, v1.PlanRebalanceResponse]
 	setPlacement         *connect.Client[v1.SetPlacementRequest, v1.SetPlacementResponse]
 	listResources        *connect.Client[v1.ListResourcesRequest, v1.ListResourcesResponse]
@@ -704,6 +726,16 @@ type metricsServiceClient struct {
 	listInsights         *connect.Client[v1.ListInsightsRequest, v1.ListInsightsResponse]
 	getMemorySuggestions *connect.Client[v1.GetMemorySuggestionsRequest, v1.GetMemorySuggestionsResponse]
 	setMemorySuggestions *connect.Client[v1.SetMemorySuggestionsRequest, v1.SetMemorySuggestionsResponse]
+}
+
+// ReviewInsight calls firekeeper.v1.MetricsService.ReviewInsight.
+func (c *metricsServiceClient) ReviewInsight(ctx context.Context, req *connect.Request[v1.ReviewInsightRequest]) (*connect.Response[v1.ReviewInsightResponse], error) {
+	return c.reviewInsight.CallUnary(ctx, req)
+}
+
+// StartRebalanceStep calls firekeeper.v1.MetricsService.StartRebalanceStep.
+func (c *metricsServiceClient) StartRebalanceStep(ctx context.Context, req *connect.Request[v1.StartRebalanceStepRequest]) (*connect.Response[v1.StartRebalanceStepResponse], error) {
+	return c.startRebalanceStep.CallUnary(ctx, req)
 }
 
 // PlanRebalance calls firekeeper.v1.MetricsService.PlanRebalance.
@@ -748,6 +780,8 @@ func (c *metricsServiceClient) SetMemorySuggestions(ctx context.Context, req *co
 
 // MetricsServiceHandler is an implementation of the firekeeper.v1.MetricsService service.
 type MetricsServiceHandler interface {
+	ReviewInsight(context.Context, *connect.Request[v1.ReviewInsightRequest]) (*connect.Response[v1.ReviewInsightResponse], error)
+	StartRebalanceStep(context.Context, *connect.Request[v1.StartRebalanceStepRequest]) (*connect.Response[v1.StartRebalanceStepResponse], error)
 	PlanRebalance(context.Context, *connect.Request[v1.PlanRebalanceRequest]) (*connect.Response[v1.PlanRebalanceResponse], error)
 	SetPlacement(context.Context, *connect.Request[v1.SetPlacementRequest]) (*connect.Response[v1.SetPlacementResponse], error)
 	ListResources(context.Context, *connect.Request[v1.ListResourcesRequest]) (*connect.Response[v1.ListResourcesResponse], error)
@@ -768,6 +802,18 @@ type MetricsServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	metricsServiceMethods := v1.File_firekeeper_v1_node_proto.Services().ByName("MetricsService").Methods()
+	metricsServiceReviewInsightHandler := connect.NewUnaryHandler(
+		MetricsServiceReviewInsightProcedure,
+		svc.ReviewInsight,
+		connect.WithSchema(metricsServiceMethods.ByName("ReviewInsight")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceStartRebalanceStepHandler := connect.NewUnaryHandler(
+		MetricsServiceStartRebalanceStepProcedure,
+		svc.StartRebalanceStep,
+		connect.WithSchema(metricsServiceMethods.ByName("StartRebalanceStep")),
+		connect.WithHandlerOptions(opts...),
+	)
 	metricsServicePlanRebalanceHandler := connect.NewUnaryHandler(
 		MetricsServicePlanRebalanceProcedure,
 		svc.PlanRebalance,
@@ -818,6 +864,10 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 	)
 	return "/firekeeper.v1.MetricsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case MetricsServiceReviewInsightProcedure:
+			metricsServiceReviewInsightHandler.ServeHTTP(w, r)
+		case MetricsServiceStartRebalanceStepProcedure:
+			metricsServiceStartRebalanceStepHandler.ServeHTTP(w, r)
 		case MetricsServicePlanRebalanceProcedure:
 			metricsServicePlanRebalanceHandler.ServeHTTP(w, r)
 		case MetricsServiceSetPlacementProcedure:
@@ -842,6 +892,14 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 
 // UnimplementedMetricsServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedMetricsServiceHandler struct{}
+
+func (UnimplementedMetricsServiceHandler) ReviewInsight(context.Context, *connect.Request[v1.ReviewInsightRequest]) (*connect.Response[v1.ReviewInsightResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.MetricsService.ReviewInsight is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) StartRebalanceStep(context.Context, *connect.Request[v1.StartRebalanceStepRequest]) (*connect.Response[v1.StartRebalanceStepResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.MetricsService.StartRebalanceStep is not implemented"))
+}
 
 func (UnimplementedMetricsServiceHandler) PlanRebalance(context.Context, *connect.Request[v1.PlanRebalanceRequest]) (*connect.Response[v1.PlanRebalanceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("firekeeper.v1.MetricsService.PlanRebalance is not implemented"))

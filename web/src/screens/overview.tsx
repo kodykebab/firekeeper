@@ -133,7 +133,7 @@ export function OverviewScreen() {
               )}
               {data.insights.length > 0 && (
                 <div className="board">
-                  <Suggestions insights={data.insights} />
+                  <Suggestions insights={data.insights} admin={data.admin} />
                 </div>
               )}
             </>
@@ -163,7 +163,7 @@ function Newest({ deploys }: { deploys: Deploy[] }) {
   );
 }
 
-export function Suggestions({ insights }: { insights: Insight[] }) {
+export function Suggestions({ insights, admin }: { insights: Insight[]; admin: boolean }) {
   return (
     <Section title="Suggestions">
       <Rows
@@ -184,7 +184,26 @@ export function Suggestions({ insights }: { insights: Insight[] }) {
               ),
           },
           { title: "Why", cell: (insight) => insight.text },
-          { title: "Change", cell: (insight) => (insight.change ? <code>{insight.change}</code> : "-") },
+          {
+            title: "Change",
+            cell: (insight) =>
+              insight.change ? (
+                <>
+                  <code>{insight.change}</code>
+                  {admin && insight.stack && (
+                    <p>
+                      {insight.workload ? (
+                        <Link to={`/apply?stack=${insight.stack}&workload=${insight.workload}&suggestion=${insight.kind}`}>Review suggestion</Link>
+                      ) : (
+                        <Link to={`/resources?stack=${insight.stack}`}>Compare hosts</Link>
+                      )}
+                    </p>
+                  )}
+                </>
+              ) : (
+                "-"
+              ),
+          },
         ]}
       />
     </Section>

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { MetricsService } from "../src/gen/firekeeper/v1/node_pb";
-import { StackService } from "../src/gen/firekeeper/v1/stack_pb";
+import { MoveState, StackService } from "../src/gen/firekeeper/v1/stack_pb";
 import { clusterIn, type Condition } from "./controller";
 import { expectUsable } from "./usable";
 
@@ -68,6 +68,65 @@ for (const { path, title, says } of screens) {
 }
 
 const text404 = (texts: string[]) => texts.some((text) => text.endsWith("does not exist"));
+
+for (const failed of [false, true]) {
+  test(`rebalance starts the next move only after success (failure=${failed})`, async ({ page }) => {
+    const started: string[] = [];
+    const steps = ["notes", "books"].map((stack) => ({ stack, from: "a", to: "b", revision: 1n, benefit: "Reduce pressure" }));
+    await clusterIn("fresh")
+      .on(MetricsService.method.planRebalance, () => ({ strategy: "spread", steps }))
+      .on(MetricsService.method.startRebalanceStep, (r) => {
+        started.push(r.step!.stack);
+        return {};
+      })
+      .on(StackService.method.get, ({ name }) => ({
+        stack: {
+          name,
+          node: "b",
+          revision: 3n,
+          move: { from: "a", to: "b", state: failed ? MoveState.FAILED : MoveState.SUCCEEDED, error: failed ? "Backup failed" : "" },
+        },
+      }))
+      .attach(page);
+    await page.goto("/resources");
+    await page.getByRole("button", { name: "Preview moves" }).click();
+    await page.getByRole("button", { name: "Apply moves" }).click();
+    expect(started).toEqual([]);
+    await page.getByRole("dialog").getByRole("button", { name: "Start moves" }).click();
+    await expect(page.getByText(failed ? /Stopped at notes/ : /Moves complete/)).toBeVisible();
+    expect(started).toEqual(failed ? ["notes"] : ["notes", "books"]);
+  });
+}
+
+for (const stale of [false, true]) {
+  test(`suggestion review checks the draft revision (stale=${stale})`, async ({ page }) => {
+    const applied: string[] = [];
+    await clusterIn("fresh")
+      .on(MetricsService.method.reviewInsight, () => ({
+        manifest: "reviewed",
+        reason: "Low usage",
+        setting: "container.memory: 160Mi",
+        revision: stale ? 2n : 3n,
+      }))
+      .on(StackService.method.apply, (r) => {
+        applied.push(r.manifest);
+        return { jobIds: ["job"] };
+      })
+      .attach(page);
+    await page.goto("/resources");
+    await page.getByRole("link", { name: "Review suggestion" }).click();
+    if (stale) {
+      await expect(page.getByText(/Stack changed/)).toBeVisible();
+      await expect(page.getByRole("button", { name: "Apply suggestion" })).toHaveCount(0);
+      expect(applied).toEqual([]);
+      return;
+    }
+    await expect(page.getByText(/Low usage/)).toBeVisible();
+    await page.getByRole("button", { name: "Apply suggestion" }).click();
+    await expect(page.getByRole("link", { name: "Follow the jobs" })).toBeVisible();
+    expect(applied).toEqual(["reviewed"]);
+  });
+}
 
 test("rebalance preview resets when the strategy changes",async ({page})=>{
   await clusterIn("fresh").on(MetricsService.method.planRebalance,r=>({strategy:r.strategy,steps:[{stack:"notes",from:"studio",to:"base",benefit:"Reduce pressure",sourceBeforeBytes:1n<<30n,sourceAfterBytes:2n<<30n,destinationBeforeBytes:4n<<30n,destinationAfterBytes:3n<<30n,copyBytes:256n<<20n,warnings:["Port changes address"]}],skipped:["db: missing backup"]})).attach(page)
