@@ -1,4 +1,5 @@
 site_name: Firekeeper
+site_url: https://kodykebab.xyz/firekeeper/
 site_description: Install, operate and recover apps on your own Linux hosts.
 repo_url: https://github.com/kodykebab/firekeeper
 repo_name: kodykebab/firekeeper
