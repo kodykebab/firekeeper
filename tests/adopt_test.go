@@ -96,3 +96,63 @@ func TestAdopt(t *testing.T) {
 		t.Error(violations)
 	}
 }
+
+// A new container can reuse a discovery ID while a person reads the plan.
+func TestTakeoverReview(t *testing.T) {
+	t.Parallel()
+	c := newCluster(t)
+	runtime, client := newForeignRuntime(t)
+	_, stop := c.addNode("first", func(options *agent.Options) { options.Observed = []*observe.Runtime{client} })
+	c.waitFor("the Compose project", func() bool { return c.discovered().GetProjectVersion() != "" })
+	member := c.discovered()
+	viewer := c.deviceWith(pb.Role_ROLE_VIEWER)
+	list, err := viewer.discovery().List(t.Context(), connect.NewRequest(&pb.DiscoveryServiceListRequest{}))
+	if err != nil || len(list.Msg.Workloads) != 1 || list.Msg.Workloads[0].CanAdminister || !member.CanAdminister {
+		t.Fatalf("wrong discovery permissions: %v %v", list, err)
+	}
+	request := &pb.DraftTakeoverRequest{Ids: []string{member.Id}, TakeoverVersion: member.ProjectVersion}
+	_, err = viewer.discovery().DraftTakeover(t.Context(), connect.NewRequest(request))
+	wantCode(t, "review as viewer", err, connect.CodePermissionDenied)
+	draft, err := c.admin.discovery().DraftTakeover(t.Context(), connect.NewRequest(request))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan := &pb.PlanRequest{Manifest: draft.Msg.Manifest, TakeoverVersion: member.ProjectVersion}
+	review, err := c.admin.stacks().Plan(t.Context(), connect.NewRequest(plan))
+	if err != nil || review.Msg.TakeoverVersion != member.ProjectVersion {
+		t.Fatalf("review: %v %v", review, err)
+	}
+	replacement := strings.Repeat("a2", 32)
+	edited := &pb.PlanRequest{Manifest: strings.Replace(plan.Manifest, foreignID, replacement, 1), TakeoverVersion: plan.TakeoverVersion}
+	_, err = c.admin.stacks().Plan(t.Context(), connect.NewRequest(edited))
+	wantCode(t, "edited ID", err, connect.CodeInvalidArgument)
+	edited.Manifest = strings.Replace(plan.Manifest, "restart: always", "restart: unless-stopped", 1)
+	_, err = c.admin.stacks().Plan(t.Context(), connect.NewRequest(edited))
+	wantCode(t, "edited restart policy", err, connect.CodeInvalidArgument)
+	runtime.mutex.Lock()
+	runtime.runtimeID = replacement
+	runtime.mutex.Unlock()
+	runtime.set("running")
+	c.waitFor("the replacement", func() bool { return c.discovered().GetRuntimeId() == replacement })
+	current := c.discovered()
+	if current.Id != member.Id || current.TakeoverVersion == member.TakeoverVersion {
+		t.Fatal("replacement did not invalidate the review")
+	}
+	_, err = c.admin.discovery().DraftTakeover(t.Context(), connect.NewRequest(request))
+	wantCode(t, "redraft after replacement", err, connect.CodeInvalidArgument)
+	_, err = c.admin.stacks().Plan(t.Context(), connect.NewRequest(plan))
+	wantCode(t, "replan after replacement", err, connect.CodeInvalidArgument)
+	apply := &pb.ApplyRequest{Manifest: plan.Manifest, TakeoverVersion: plan.TakeoverVersion, Change: change()}
+	_, err = c.admin.stacks().Apply(t.Context(), connect.NewRequest(apply))
+	wantCode(t, "apply after replacement", err, connect.CodeInvalidArgument)
+	stop()
+	c.waitFor("stale inventory", func() bool { return !c.discovered().GetFresh() })
+	if c.discovered().GetProjectVersion() != "" {
+		t.Fatal("offline project is eligible")
+	}
+	_, err = c.draftTakeover(c.admin, "", member.Id)
+	wantCode(t, "legacy draft after disconnect", err, connect.CodeInvalidArgument)
+	if changes := runtime.changes(); len(changes) > 0 {
+		t.Errorf("review changed the runtime: %v", changes)
+	}
+}

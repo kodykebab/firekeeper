@@ -179,6 +179,7 @@ func (h *host) addTarget() {
 func (h *host) adoptProject(project string) {
 	h.Helper()
 	var ids []string
+	var version string
 	h.waitFor("the containers of "+project, func() bool {
 		response, err := h.admin.discovery().List(h.Context(), connect.NewRequest(&pb.DiscoveryServiceListRequest{}))
 		if err != nil {
@@ -186,17 +187,29 @@ func (h *host) adoptProject(project string) {
 		}
 		ids = nil
 		for _, found := range response.Msg.GetWorkloads() {
-			if found.GetComposeProject() == project && found.GetTakeoverProblem() == "" {
+			if found.GetComposeProject() == project {
+				if found.ProjectVersion == "" {
+					h.Fatalf("project unavailable: %s", found.ProjectProblem)
+				}
+				if len(ids) > 0 && version != found.ProjectVersion {
+					h.Fatal("the project has inconsistent versions")
+				}
+				version = found.ProjectVersion
 				ids = append(ids, found.GetId())
 			}
 		}
 		return len(ids) == 2
 	})
-	text, err := h.draftTakeover(h.admin, project, ids...)
+	draft, err := h.admin.discovery().DraftTakeover(h.Context(), connect.NewRequest(&pb.DraftTakeoverRequest{Ids: ids, Stack: project, TakeoverVersion: version}))
 	if err != nil {
 		h.Fatal(err)
 	}
-	if _, err := h.apply(h.admin, text); err != nil {
+	plan, err := h.admin.stacks().Plan(h.Context(), connect.NewRequest(&pb.PlanRequest{Manifest: draft.Msg.Manifest, TakeoverVersion: version}))
+	if err != nil {
+		h.Fatal(err)
+	}
+	request := &pb.ApplyRequest{Change: change(), Manifest: draft.Msg.Manifest, TakeoverVersion: plan.Msg.TakeoverVersion, Revisions: map[string]uint64{project: plan.Msg.Stacks[0].Revision}}
+	if _, err := h.admin.stacks().Apply(h.Context(), connect.NewRequest(request)); err != nil {
 		h.Fatal(err)
 	}
 }

@@ -175,7 +175,7 @@ func (c *client) install(ctx context.Context, draft *pb.CatalogServiceDraftRespo
 			return errors.Join(err, c.forget(ctx, made))
 		}
 	}
-	err := c.apply(ctx, draft.GetManifest(), false, yes, waiting)
+	err := c.apply(ctx, draft.GetManifest(), false, yes, waiting, "")
 	// After an unknown result, the controller may use the secrets, so the user must see them.
 	if code := exitCode(err); err != nil && code != exitUnfinished && code != exitUnknown {
 		return errors.Join(err, c.forget(ctx, made))

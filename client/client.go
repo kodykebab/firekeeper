@@ -105,3 +105,16 @@ func (c *Client) Deployments(ctx context.Context, workloadID string) (*Deploymen
 	}
 	return reply.Msg, nil
 }
+
+// Discovery is the DiscoveryService.List response.
+type Discovery = pb.DiscoveryServiceListResponse
+
+// Discover lists unmanaged workloads on one node or all visible nodes.
+func (c *Client) Discover(ctx context.Context, node string) (*Discovery, error) {
+	service := rpc.NewDiscoveryServiceClient(c.connection, remote.URL)
+	reply, err := service.List(ctx, connect.NewRequest(&pb.DiscoveryServiceListRequest{Node: node}))
+	if err != nil {
+		return nil, err
+	}
+	return reply.Msg, nil
+}

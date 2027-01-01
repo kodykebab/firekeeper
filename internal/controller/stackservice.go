@@ -21,7 +21,7 @@ func (s stackService) Plan(ctx context.Context, request *connect.Request[pb.Plan
 	if err != nil {
 		return nil, err
 	}
-	response := &pb.PlanResponse{}
+	response := &pb.PlanResponse{TakeoverVersion: request.Msg.GetTakeoverVersion()}
 	// Each stack counts for the next one, as in an apply.
 	err = s.store.Try(ctx, func(tx *store.Tx) error {
 		if err := s.addDatabases(ctx, tx, stacks, request.Msg.GetDatabases()); err != nil {
@@ -33,6 +33,9 @@ func (s stackService) Plan(ctx context.Context, request *connect.Request[pb.Plan
 				return err
 			}
 			if err := callerOf(ctx).require(store.RoleViewer, plan.node.ID, plan.name); err != nil {
+				return err
+			}
+			if err := s.checkReview(ctx, tx, plan, request.Msg.GetTakeoverVersion(), len(stacks)); err != nil {
 				return err
 			}
 			response.Stacks = append(response.Stacks, plan.message())
@@ -65,6 +68,9 @@ func (s stackService) Apply(ctx context.Context, request *connect.Request[pb.App
 				return nil, err
 			}
 			if err := s.allowApply(ctx, tx, plan); err != nil {
+				return nil, err
+			}
+			if err := s.checkReview(ctx, tx, plan, request.Msg.GetTakeoverVersion(), len(stacks)); err != nil {
 				return nil, err
 			}
 			if plan.revision != request.Msg.GetRevisions()[plan.name] {

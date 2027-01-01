@@ -14,6 +14,7 @@ import (
 	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
 	"github.com/kodykebab/firekeeper/internal/model"
+	"github.com/kodykebab/firekeeper/internal/wire"
 )
 
 const maximumWorkloadName = 32
@@ -24,7 +25,7 @@ var noNameCharacters = regexp.MustCompile(`[^a-z0-9]+`)
 func (s discoveryService) DraftTakeover(ctx context.Context, request *connect.Request[pb.DraftTakeoverRequest]) (*connect.Response[pb.DraftTakeoverResponse], error) {
 	response := &pb.DraftTakeoverResponse{}
 	err := s.store.Read(ctx, func(tx *store.Tx) error {
-		node, containers, err := s.takeoverTargets(ctx, tx, request.Msg.GetIds())
+		node, containers, err := s.takeoverTargets(ctx, tx, request.Msg.GetIds(), request.Msg.GetTakeoverVersion())
 		if err != nil {
 			return err
 		}
@@ -53,29 +54,42 @@ func (s discoveryService) DraftTakeover(ctx context.Context, request *connect.Re
 }
 
 // takeoverTargets returns the discovered containers, which must be on one node.
-func (s discoveryService) takeoverTargets(ctx context.Context, tx *store.Tx, ids []string) (node store.Node, containers []model.Discovered, err error) {
-	if len(ids) == 0 {
-		return node, nil, invalid("name at least one discovered container")
+func (s discoveryService) takeoverTargets(ctx context.Context, tx *store.Tx, ids []string, version string) (node store.Node, containers []model.Discovered, err error) {
+	if len(ids) == 0 || len(ids) > maximumDiscovered {
+		return node, nil, invalid("name between one and %d discovered containers", maximumDiscovered)
+	}
+	node, _, _, err = s.findDiscovered(tx, ids[0])
+	if err != nil {
+		return node, nil, err
+	}
+	if err := callerOf(ctx).require(store.RoleAdmin, node.ID, ""); err != nil {
+		return node, nil, err
+	}
+	found, fresh := s.inventoryOf(node.ID)
+	views, err := found.discoveredView(tx, node, fresh, true)
+	if err != nil {
+		return node, nil, err
+	}
+	if version != "" {
+		views = reviewedContainers(views, version)
+		if len(views) != len(ids) {
+			return node, nil, invalid("the selection changed or is incomplete. Review the discovered containers again")
+		}
+	}
+	byID := map[string]*pb.Discovered{}
+	for _, view := range views {
+		byID[view.Id] = view
 	}
 	for _, id := range ids {
-		home, workload, _, err := s.findDiscovered(tx, id)
-		if err != nil {
-			return node, nil, err
+		view := byID[id]
+		if view == nil {
+			return node, nil, invalid("choose distinct containers from the same node and review the selection again")
 		}
-		if err := callerOf(ctx).require(store.RoleAdmin, home.ID, ""); err != nil {
-			return node, nil, err
+		if view.TakeoverProblem != "" {
+			return node, nil, invalid("Firekeeper cannot manage %s: %s", view.Name, view.TakeoverProblem)
 		}
-		switch {
-		case node.ID != "" && node.ID != home.ID:
-			return node, nil, invalid("the containers are on different nodes, and a stack runs on one")
-		case workload.Kind == model.DiscoveredVM:
-			return node, nil, invalid("%s is a VM. Write its UUID in a manifest, as the manifest reference shows", workload.Name)
-		case workload.RuntimeID == "":
-			return node, nil, invalid("the agent of %s is too old for this. Run: fk upgrade", home.Name)
-		case workload.TakeoverProblem != "":
-			return node, nil, invalid("Firekeeper cannot manage %s: %s", workload.Name, workload.TakeoverProblem)
-		}
-		node, containers = home, append(containers, workload)
+		containers = append(containers, wire.ToDiscovered(view))
+		delete(byID, id)
 	}
 	return node, containers, nil
 }

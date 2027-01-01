@@ -426,21 +426,30 @@ test("a found workload can be observed", async ({ page }) => {
   await expect.poll(() => controller.sent("Observe").map((request) => request.id)).toEqual(["arch/docker/immich-server"]);
 });
 
+test("a blocked project still allows deliberate individual management", async ({ page }) => {
+  await clusterIn("blocked").attach(page);
+  await page.goto("/discovered");
+  await expect(page.getByText("Project unavailable")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Review project/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Manage backup" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Manage immich-server" })).toHaveAttribute("href", "/apply?adopt=arch%2Fdocker%2Fimmich-server&review=server-only");
+});
+
 test("the containers of a project become one stack", async ({ page }) => {
   const manifest = "apiVersion: firekeeper/v1\nkind: Stack\nname: immich\nnode: arch\n";
   const controller = clusterIn("fresh")
     .on(DiscoveryService.method.draftTakeover, () => ({ manifest }))
-    .on(StackService.method.plan, () => ({ stacks: [{ stack: "immich", node: "arch", warnings: ["Firekeeper switches off the restart policy always of server"], workloads: [{ name: "server", change: PlannedChange.CREATE }] }] }));
+    .on(StackService.method.plan, ({ takeoverVersion }) => ({ takeoverVersion, stacks: [{ stack: "immich", node: "arch", warnings: ["Firekeeper switches off the restart policy always of server"], workloads: [{ name: "server", change: PlannedChange.CREATE }] }] }));
   await controller.attach(page);
   await page.goto("/discovered");
   await expect(page.getByRole("link", { name: "Manage immich-server" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Manage backup" })).toHaveCount(0);
-  await page.getByRole("link", { name: "Manage 2 of 3 in immich" }).click();
+  await expect(page.getByText("Depends on db")).toBeVisible();
+  await page.getByRole("link", { name: "Review project immich" }).click();
   await expect(page.getByRole("heading", { name: "Manage existing containers" })).toBeVisible();
   await page.getByRole("button", { name: "Show plan" }).click();
   await expect(page.getByText("switches off the restart policy")).toBeVisible();
   await expect(page.getByRole("button", { name: "Apply this plan" })).toBeVisible();
-  expect(controller.sent("DraftTakeover").map((request) => request.ids)).toEqual([["arch/docker/immich-server", "arch/docker/immich-db"]]);
+  expect(controller.sent("DraftTakeover")[0]).toMatchObject({ ids: ["arch/docker/immich-server", "arch/docker/immich-db"], takeoverVersion: "whole-project" });
 });
 
 test("the chart gives its values to the keyboard", async ({ page }) => {

@@ -228,6 +228,9 @@ func change[Request, Response any](ctx context.Context, c *client, method call[R
 			return response, errors.Join(err, os.Remove(path))
 		}
 	}
+	if apply, ok := message.(*pb.ApplyRequest); ok && apply.GetTakeoverVersion() != "" {
+		return nil, exitError{exitUnknown, fmt.Errorf("takeover not confirmed: %w\nCheck fk job and refresh fk discover before another attempt", err)}
+	}
 	return nil, exitError{exitUnknown, fmt.Errorf("the result is not known: %w\nRun the same command again to see the result. It cannot apply twice", err)}
 }
 

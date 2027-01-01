@@ -28,7 +28,7 @@ const list = `[
  {"Id":"a3","Names":["/other"],"Image":"y","State":"exited","Labels":{"io.firekeeper.authority":"another"}}]`
 
 const details = `{"Id":"a1","Name":"/shop-db-1","State":{"Status":"running","Pid":7,"StartedAt":"2026-01-02T03:04:05Z"},
- "Config":{"Image":"postgres:17","Env":["PASSWORD=env-secret","EMPTY="],"Cmd":["--key=command-secret"],"Labels":{"com.docker.compose.project":"shop","token":"label-secret"}},
+ "Config":{"Image":"postgres:17","Env":["PASSWORD=env-secret","EMPTY="],"Cmd":["--key=command-secret"],"Labels":{"com.docker.compose.project":"shop","com.docker.compose.service":"db","com.docker.compose.depends_on":"cache:service_started:true,auth:service_healthy:false","token":"label-secret"}},
  "HostConfig":{"Memory":1048576,"NetworkMode":"shop_default","RestartPolicy":{"Name":"always"}},
  "Mounts":[{"Type":"volume","Name":"shop_data","Source":"/var/lib/x","Destination":"/data","RW":true}],
  "NetworkSettings":{"Ports":{"5432/tcp":[{"HostIp":"127.0.0.1","HostPort":"5432"}]},"Networks":{"shop_default":{}}}}`
@@ -92,7 +92,7 @@ func TestDiscoveredContainerHasNoSecret(t *testing.T) {
 	got := workloads[0].Discovered
 	want := model.Discovered{
 		Key: model.DiscoveryKey(runtime.name, "shop-db-1"), Kind: "CONTAINER", Runtime: runtime.name, Name: "shop-db-1", State: model.ObservedRunning, RawState: "running",
-		StartedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), Image: "postgres:17", ComposeProject: "shop", Ports: []string{"127.0.0.1:5432->5432/tcp"},
+		StartedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), Image: "postgres:17", ComposeProject: "shop", ComposeService: "db", DependsOn: []string{"auth", "cache"}, Ports: []string{"127.0.0.1:5432->5432/tcp"},
 		Mounts: []string{"shop_data:/data"}, Networks: []string{"shop_default"}, RestartPolicy: "always", RuntimeID: "a1", EnvironmentNames: []string{"EMPTY", "PASSWORD"}, MemoryLimitBytes: 1 << 20,
 	}
 	if !reflect.DeepEqual(got, want) {

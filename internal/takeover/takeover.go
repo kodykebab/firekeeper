@@ -26,7 +26,7 @@ func Problem(details container.InspectResponse) string {
 	case labels[LabelAuthority] != "":
 		return "Firekeeper created this container"
 	case labels[labelSystemdUnit] != "":
-		return "the systemd service " + labels[labelSystemdUnit] + " starts and stops it"
+		return "a systemd service starts and stops it"
 	case labels[labelSwarmService] != "" || labels[labelKubernetes] != "":
 		return "a cluster of another tool starts and stops it"
 	case details.HostConfig.AutoRemove:

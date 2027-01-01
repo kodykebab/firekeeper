@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -22,10 +23,8 @@ import (
 )
 
 const (
-	labelAuthority      = takeover.LabelAuthority
-	labelHelper         = "io.firekeeper.helper"
-	labelComposeProject = "com.docker.compose.project"
-	labelPodmanCompose  = "io.podman.compose.project"
+	labelAuthority = takeover.LabelAuthority
+	labelHelper    = "io.firekeeper.helper"
 )
 
 var errReadOnly = errors.New("this client only reads")
@@ -133,10 +132,9 @@ func (r *Runtime) describe(item container.Summary, details container.InspectResp
 		}
 	}
 	if details.Config != nil {
-		result.ComposeProject = details.Config.Labels[labelComposeProject]
-		if result.ComposeProject == "" {
-			result.ComposeProject = details.Config.Labels[labelPodmanCompose]
-		}
+		project, service, dependencies, _ := takeover.Compose(details.Config.Labels)
+		result.ComposeProject, result.ComposeService = project, service
+		result.DependsOn = slices.Sorted(maps.Keys(dependencies))
 		for _, variable := range details.Config.Env {
 			name, _, _ := strings.Cut(variable, "=")
 			result.EnvironmentNames = append(result.EnvironmentNames, name)
@@ -149,6 +147,8 @@ func (r *Runtime) describe(item container.Summary, details container.InspectResp
 	}
 	if details.Config != nil && details.HostConfig != nil {
 		result.TakeoverProblem = takeover.Problem(details)
+	} else {
+		result.TakeoverProblem = "the runtime did not report the container settings"
 	}
 	if !r.managed {
 		result.TakeoverProblem = "it runs in another runtime than the one that the agent uses"

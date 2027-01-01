@@ -23,15 +23,33 @@ fk logs ID --follow
 
 Press Ctrl-C to leave the log stream. Choose **Stop observing** or run `fk unobserve ID` to stop monitoring the workload. Neither action stops the container.
 
-## 2. Take them over
+## 2. Review one project
 
-Name the IDs from the list. The containers of one compose project belong in one stack:
+Run `fk discover ID` to check the runtime, service, dependencies, mounts and any reason the container or project cannot move under management. In **Discovered**, expand a name to see the same details. Only a node or cluster administrator can observe or manage containers.
+
+Choose **Review project** or give the ID of one member to the CLI.
+
+```sh
+fk adopt --project 1f0c5a7be210
+```
+
+The review covers the discovered containers with the same project on one node and runtime. Compare them with your Compose file. Firekeeper cannot see services that never had a container. Dependencies come from Compose labels. Review them again during conversion.
+
+A failed runtime, stale member, missing dependency, incomplete service labels, blocked container or inventory at the 256-workload limit can prevent a project review. Wait for a fresh scan, check the runtime or upgrade an older agent. You can keep observing without changing anything.
+
+## 3. Take them over
+
+For **Manage** on a single container, use its ID without `--project`. You can also select several IDs explicitly. Other containers stay unmanaged.
 
 ```sh
 fk adopt 1f0c5a7be210 93b2d4e81c07
 ```
 
 The command shows its plan and asks before it changes something. The stack gets the name of the compose project, or of the container. `--stack` sets another one, which can exist already.
+
+Managing in place needs no data copy or planned outage. It keeps the images, mounts and networks. The controller checks the reviewed project or single container again when it drafts, plans and saves. If a member changes, start with discovery again. An exported manifest or explicit list of IDs is a manual selection without the whole-project check.
+
+Wait for the jobs to finish and check the app before starting the next project. If a request times out, check **Activity** or `fk job`, then refresh discovery and check `fk status`. A lost reply can mean the controller already saved the stack. Do not start conversion on an unconfirmed result.
 
 Firekeeper switches off the restart policy of each container, because two programs that restart it would fight. From then on, the agent starts the container after a crash and after a restart of the host.
 

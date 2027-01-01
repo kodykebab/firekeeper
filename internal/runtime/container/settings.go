@@ -22,13 +22,10 @@ import (
 
 	"github.com/kodykebab/firekeeper/internal/model"
 	"github.com/kodykebab/firekeeper/internal/runtime"
+	"github.com/kodykebab/firekeeper/internal/takeover"
 )
 
 const (
-	labelComposeService = "com.docker.compose.service"
-	labelComposeProject = "com.docker.compose.project"
-	labelComposeDepends = "com.docker.compose.depends_on"
-	labelPodmanProject  = "io.podman.compose.project"
 	// changesTimeout covers a runtime that compares many files.
 	changesTimeout = 5 * time.Second
 	// maximumFile is the size of a secret, which takes the place of a mounted file.
@@ -191,10 +188,11 @@ func (r *settingsReader) readHealth() {
 
 func (r *settingsReader) readNames() {
 	labels, name := r.details.Config.Labels, strings.TrimPrefix(r.details.Name, "/")
-	service := labels[labelComposeService]
-	if r.result.Project = labels[labelComposeProject]; r.result.Project == "" {
-		r.result.Project = labels[labelPodmanProject]
+	project, service, dependencies, valid := takeover.Compose(labels)
+	if !valid {
+		r.problem("the compose labels contain an invalid name or unsupported dependency")
 	}
+	r.result.Project, r.result.DependsOn = project, dependencies
 	if service != "" {
 		r.result.Names = append(r.result.Names, service)
 	}
@@ -206,20 +204,7 @@ func (r *settingsReader) readNames() {
 	if service == "" || !generated("-") && !generated("_") {
 		r.result.Names = append(r.result.Names, name)
 	}
-	// The label looks like "db:service_healthy:false,cache:service_started:true".
-	for part := range strings.SplitSeq(labels[labelComposeDepends], ",") {
-		needed, rest, _ := strings.Cut(part, ":")
-		if needed == "" {
-			continue
-		}
-		if r.result.DependsOn == nil {
-			r.result.DependsOn = map[string]model.Condition{}
-		}
-		r.result.DependsOn[needed] = model.ConditionStarted
-		if strings.HasPrefix(rest, "service_healthy") {
-			r.result.DependsOn[needed] = model.ConditionHealthy
-		}
-	}
+
 }
 
 func (r *settingsReader) readPorts() {
