@@ -126,7 +126,7 @@ func applyCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return c.apply(command.Context(), text, pull, yes, waiting)
+			return c.apply(command.Context(), text, pull, yes, waiting, "")
 		}),
 	}
 	command.Flags().StringVarP(&file, "file", "f", "", "manifest file")
@@ -136,10 +136,13 @@ func applyCommand() *cobra.Command {
 	return command
 }
 
-func (c *client) apply(ctx context.Context, text string, pull, yes bool, waiting waitOptions) error {
-	plan, err := read(ctx, c.stacks.Plan, &pb.PlanRequest{Manifest: text, Pull: pull})
+func (c *client) apply(ctx context.Context, text string, pull, yes bool, waiting waitOptions, version string) error {
+	plan, err := read(ctx, c.stacks.Plan, &pb.PlanRequest{Manifest: text, Pull: pull, TakeoverVersion: version})
 	if err != nil {
 		return err
+	}
+	if plan.GetTakeoverVersion() != version {
+		return usageError("the controller did not verify the takeover. Review discovery again")
 	}
 	changes := printPlan(plan)
 	if changes {
@@ -160,7 +163,7 @@ func (c *client) apply(ctx context.Context, text string, pull, yes bool, waiting
 
 // save applies a manifest when nothing changed since its plan. It returns the jobs.
 func (c *client) save(ctx context.Context, plan *pb.PlanResponse, text string, pull bool, databases ...*pb.NewDatabase) ([]string, error) {
-	request := &pb.ApplyRequest{Manifest: text, Pull: pull, Databases: databases, Revisions: map[string]uint64{}, Nodes: map[string]string{}}
+	request := &pb.ApplyRequest{TakeoverVersion: plan.GetTakeoverVersion(), Manifest: text, Pull: pull, Databases: databases, Revisions: map[string]uint64{}, Nodes: map[string]string{}}
 	for _, stack := range plan.GetStacks() {
 		request.Revisions[stack.GetStack()], request.Nodes[stack.GetStack()] = stack.GetRevision(), stack.GetNode()
 	}

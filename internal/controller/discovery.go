@@ -143,16 +143,33 @@ func (c *Controller) inventoryOf(id string) (discovery, bool) {
 
 // discoveredView returns the discovered workloads of a node, and the observed ones that the
 // last inventory does not contain.
-func (c *Controller) discoveredView(tx *store.Tx, node store.Node) ([]*pb.Discovered, error) {
+func (found discovery) discoveredView(tx *store.Tx, node store.Node, fresh, admin bool) ([]*pb.Discovered, error) {
 	saved, err := tx.Observed(node.ID)
 	if err != nil {
 		return nil, err
 	}
-	found, fresh := c.inventoryOf(node.ID)
 	var views []*pb.Discovered
 	add := func(workload model.Discovered, at time.Time, observed, fresh bool) {
 		view := wire.FromDiscovered(workload)
 		view.Id, view.Node, view.Observed, view.Fresh, view.Age = observedID(node.ID, workload), node.Name, observed, fresh, wire.AgeOf(at)
+		view.CanAdminister = admin
+		switch {
+		case workload.Kind == model.DiscoveredVM:
+			view.TakeoverProblem = "use the VM UUID in a manifest"
+		case slices.Contains(found.failed, workload.Runtime):
+			view.Fresh = false
+			view.TakeoverProblem = "the runtime did not answer. Refresh after it reconnects"
+		case !fresh:
+			view.TakeoverProblem = "the inventory is stale. Wait for a fresh scan"
+		case workload.State == model.ObservedMissing:
+			view.TakeoverProblem = "the container is missing"
+		case workload.RuntimeID == "":
+			view.TakeoverProblem = "upgrade the agent to report container IDs"
+		case workload.Runtime == "":
+			view.TakeoverProblem = "the agent did not report the runtime"
+		case workload.TakeoverProblem == "" && workload.State != model.ObservedRunning && workload.State != model.ObservedStopped && workload.State != model.ObservedCreated:
+			view.TakeoverProblem = "wait for a running or stopped container"
+		}
 		views = append(views, view)
 	}
 	isObserved := map[string]bool{}
@@ -165,11 +182,15 @@ func (c *Controller) discoveredView(tx *store.Tx, node store.Node) ([]*pb.Discov
 	}
 	for _, observed := range saved {
 		if isObserved[observed.Workload.Key] {
-			_, current := found.find(observed.Workload)
-			add(observed.Workload, observed.SeenAt, true, fresh && current)
+			workload, current := found.find(observed.Workload)
+			if !fresh {
+				workload = observed.Workload
+			}
+			add(workload, observed.SeenAt, true, fresh && current)
 		}
 	}
 	slices.SortStableFunc(views, func(a, b *pb.Discovered) int { return strings.Compare(a.GetName(), b.GetName()) })
+	reviewTakeovers(views, len(found.workloads) >= maximumDiscovered)
 	return views, nil
 }
 

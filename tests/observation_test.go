@@ -42,10 +42,11 @@ var foreignID = strings.Repeat("a1", 32)
 
 // foreignRuntime is a container runtime with one container that another tool made.
 type foreignRuntime struct {
-	mutex    sync.Mutex
-	state    string
-	requests []string
-	changed  chan struct{}
+	mutex     sync.Mutex
+	state     string
+	runtimeID string
+	requests  []string
+	changed   chan struct{}
 }
 
 func (f *foreignRuntime) set(state string) {
@@ -66,15 +67,15 @@ func (f *foreignRuntime) changes() []string {
 func (f *foreignRuntime) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	f.mutex.Lock()
 	f.requests = append(f.requests, request.Method+" "+request.URL.Path)
-	state := f.state
+	state, id := f.state, f.runtimeID
 	f.mutex.Unlock()
 	writer.Header().Set("Api-Version", "1.44")
 	switch path := request.URL.Path; {
 	case strings.HasSuffix(path, "/containers/json"):
-		io.WriteString(writer, `[{"Id":"`+foreignID+`","Names":["/shop-db-1"],"Image":"postgres:17","State":"`+state+`","Labels":{"token":"hidden-label"}}]`)
+		io.WriteString(writer, `[{"Id":"`+id+`","Names":["/shop-db-1"],"Image":"postgres:17","State":"`+state+`","Labels":{"token":"hidden-label"}}]`)
 	case strings.HasSuffix(path, "/json"):
-		io.WriteString(writer, `{"Id":"`+foreignID+`","Name":"/shop-db-1","State":{"Status":"`+state+`","Pid":999999,"StartedAt":"2026-01-02T03:04:05Z"},
-			"Config":{"Env":["PASSWORD=hidden-value"],"Cmd":["--key=hidden-command"],"Labels":{"com.docker.compose.project":"shop","token":"hidden-label"}},"HostConfig":{"RestartPolicy":{"Name":"always"}}}`)
+		io.WriteString(writer, `{"Id":"`+id+`","Name":"/shop-db-1","State":{"Status":"`+state+`","Pid":999999,"StartedAt":"2026-01-02T03:04:05Z"},
+			"Config":{"Env":["PASSWORD=hidden-value"],"Cmd":["--key=hidden-command"],"Labels":{"com.docker.compose.project":"shop","com.docker.compose.service":"db","token":"hidden-label"}},"HostConfig":{"RestartPolicy":{"Name":"always"}}}`)
 	case strings.HasSuffix(path, "/logs"):
 		line := "ready\n"
 		header := make([]byte, 8)
@@ -106,7 +107,7 @@ func newForeignRuntime(t *testing.T) (*foreignRuntime, *observe.Runtime) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	foreign := &foreignRuntime{state: "running", changed: make(chan struct{})}
+	foreign := &foreignRuntime{runtimeID: foreignID, state: "running", changed: make(chan struct{})}
 	server := &http.Server{Handler: foreign}
 	go server.Serve(listener)
 	client, err := observe.NewRuntime("unix://"+listener.Addr().String(), true)

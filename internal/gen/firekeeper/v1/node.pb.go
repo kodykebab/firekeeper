@@ -1993,7 +1993,15 @@ type Discovered struct {
 	// The ID of a container in its runtime.
 	RuntimeId string `protobuf:"bytes,21,opt,name=runtime_id,json=runtimeId,proto3" json:"runtime_id,omitempty"`
 	// Why Firekeeper cannot manage the container as it is.
-	TakeoverProblem string `protobuf:"bytes,22,opt,name=takeover_problem,json=takeoverProblem,proto3" json:"takeover_problem,omitempty"`
+	TakeoverProblem string   `protobuf:"bytes,22,opt,name=takeover_problem,json=takeoverProblem,proto3" json:"takeover_problem,omitempty"`
+	ComposeService  string   `protobuf:"bytes,23,opt,name=compose_service,json=composeService,proto3" json:"compose_service,omitempty"`
+	DependsOn       []string `protobuf:"bytes,24,rep,name=depends_on,json=dependsOn,proto3" json:"depends_on,omitempty"`
+	// The controller supplies these fields only in List.
+	CanAdminister  bool   `protobuf:"varint,25,opt,name=can_administer,json=canAdminister,proto3" json:"can_administer,omitempty"`
+	ProjectProblem string `protobuf:"bytes,26,opt,name=project_problem,json=projectProblem,proto3" json:"project_problem,omitempty"`
+	// Empty when the container or project cannot be taken over.
+	TakeoverVersion string `protobuf:"bytes,27,opt,name=takeover_version,json=takeoverVersion,proto3" json:"takeover_version,omitempty"`
+	ProjectVersion  string `protobuf:"bytes,28,opt,name=project_version,json=projectVersion,proto3" json:"project_version,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -2182,14 +2190,58 @@ func (x *Discovered) GetTakeoverProblem() string {
 	return ""
 }
 
+func (x *Discovered) GetComposeService() string {
+	if x != nil {
+		return x.ComposeService
+	}
+	return ""
+}
+
+func (x *Discovered) GetDependsOn() []string {
+	if x != nil {
+		return x.DependsOn
+	}
+	return nil
+}
+
+func (x *Discovered) GetCanAdminister() bool {
+	if x != nil {
+		return x.CanAdminister
+	}
+	return false
+}
+
+func (x *Discovered) GetProjectProblem() string {
+	if x != nil {
+		return x.ProjectProblem
+	}
+	return ""
+}
+
+func (x *Discovered) GetTakeoverVersion() string {
+	if x != nil {
+		return x.TakeoverVersion
+	}
+	return ""
+}
+
+func (x *Discovered) GetProjectVersion() string {
+	if x != nil {
+		return x.ProjectVersion
+	}
+	return ""
+}
+
 type DraftTakeoverRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The IDs of discovered containers on one node.
 	Ids []string `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
 	// The stack can exist already. Empty selects the compose project or the name of the container.
-	Stack         string `protobuf:"bytes,2,opt,name=stack,proto3" json:"stack,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Stack string `protobuf:"bytes,2,opt,name=stack,proto3" json:"stack,omitempty"`
+	// The individual or whole project version from List.
+	TakeoverVersion string `protobuf:"bytes,3,opt,name=takeover_version,json=takeoverVersion,proto3" json:"takeover_version,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *DraftTakeoverRequest) Reset() {
@@ -2232,6 +2284,13 @@ func (x *DraftTakeoverRequest) GetIds() []string {
 func (x *DraftTakeoverRequest) GetStack() string {
 	if x != nil {
 		return x.Stack
+	}
+	return ""
+}
+
+func (x *DraftTakeoverRequest) GetTakeoverVersion() string {
+	if x != nil {
+		return x.TakeoverVersion
 	}
 	return ""
 }
@@ -5622,7 +5681,7 @@ const file_firekeeper_v1_node_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\x0e2\x15.firekeeper.v1.WinnerR\x05value:\x028\x01\"y\n" +
 	"\x0fRecoverResponse\x12;\n" +
 	"\vdifferences\x18\x01 \x03(\v2\x19.firekeeper.v1.DifferenceR\vdifferences\x12)\n" +
-	"\x10outdated_secrets\x18\x02 \x03(\tR\x0foutdatedSecrets\"\xfc\x05\n" +
+	"\x10outdated_secrets\x18\x02 \x03(\tR\x0foutdatedSecrets\"\xe8\a\n" +
 	"\n" +
 	"Discovered\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -5649,10 +5708,18 @@ const file_firekeeper_v1_node_proto_rawDesc = "" +
 	"\x03age\x18\x14 \x01(\v2\x19.google.protobuf.DurationR\x03age\x12\x1d\n" +
 	"\n" +
 	"runtime_id\x18\x15 \x01(\tR\truntimeId\x12)\n" +
-	"\x10takeover_problem\x18\x16 \x01(\tR\x0ftakeoverProblem\">\n" +
+	"\x10takeover_problem\x18\x16 \x01(\tR\x0ftakeoverProblem\x12'\n" +
+	"\x0fcompose_service\x18\x17 \x01(\tR\x0ecomposeService\x12\x1d\n" +
+	"\n" +
+	"depends_on\x18\x18 \x03(\tR\tdependsOn\x12%\n" +
+	"\x0ecan_administer\x18\x19 \x01(\bR\rcanAdminister\x12'\n" +
+	"\x0fproject_problem\x18\x1a \x01(\tR\x0eprojectProblem\x12)\n" +
+	"\x10takeover_version\x18\x1b \x01(\tR\x0ftakeoverVersion\x12'\n" +
+	"\x0fproject_version\x18\x1c \x01(\tR\x0eprojectVersion\"i\n" +
 	"\x14DraftTakeoverRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids\x12\x14\n" +
-	"\x05stack\x18\x02 \x01(\tR\x05stack\"3\n" +
+	"\x05stack\x18\x02 \x01(\tR\x05stack\x12)\n" +
+	"\x10takeover_version\x18\x03 \x01(\tR\x0ftakeoverVersion\"3\n" +
 	"\x15DraftTakeoverResponse\x12\x1a\n" +
 	"\bmanifest\x18\x01 \x01(\tR\bmanifest\"1\n" +
 	"\x1bDiscoveryServiceListRequest\x12\x12\n" +

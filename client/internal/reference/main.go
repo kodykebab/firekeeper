@@ -15,7 +15,7 @@ import (
 
 func main() {
 	var out strings.Builder
-	out.WriteString("# Read API reference\n\nGenerated from the protobuf schemas. See [authentication and examples](api.md) before making a call. All five methods are unary Connect requests over HTTP/2.\n\n")
+	out.WriteString("# Read API reference\n\nGenerated from the protobuf schemas. See [authentication and examples](api.md) before making a call. All methods are unary Connect requests over HTTP/2.\n\n")
 	out.WriteString("| Procedure | Request | Response |\n| --- | --- | --- |\n")
 	types := map[protoreflect.Name]string{}
 	var describe func(protoreflect.Descriptor) string
@@ -65,7 +65,7 @@ func main() {
 		return link
 	}
 	for _, path := range []string{
-		rpc.IdentityServiceWhoAmIProcedure, rpc.NodeServiceListProcedure, rpc.StackServiceListProcedure, rpc.WorkloadServiceListProcedure, rpc.DeployServiceListProcedure,
+		rpc.IdentityServiceWhoAmIProcedure, rpc.NodeServiceListProcedure, rpc.StackServiceListProcedure, rpc.WorkloadServiceListProcedure, rpc.DeployServiceListProcedure, rpc.DiscoveryServiceListProcedure,
 	} {
 		name := strings.ReplaceAll(strings.TrimPrefix(path, "/"), "/", ".")
 		d, err := protoregistry.GlobalFiles.FindDescriptorByName(protoreflect.FullName(name))

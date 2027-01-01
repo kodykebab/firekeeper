@@ -1,0 +1,34 @@
+.discovery {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  overflow-wrap: anywhere;
+
+  .rows td,
+  .state__detail {
+    overflow-wrap: anywhere;
+  }
+
+  summary {
+    list-style-position: outside;
+    margin-inline-start: 1.1em;
+  }
+
+  .facts > div {
+    display: block;
+  }
+
+  .facts dd {
+    text-align: start;
+  }
+
+  @media (min-width: 42rem) {
+    .rows {
+      table-layout: fixed;
+    }
+
+    .rows th:first-child {
+      inline-size: 32%;
+    }
+  }
+}

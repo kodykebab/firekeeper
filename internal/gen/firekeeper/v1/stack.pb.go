@@ -578,9 +578,11 @@ type PlanRequest struct {
 	// Resolve the image tags again.
 	Pull bool `protobuf:"varint,2,opt,name=pull,proto3" json:"pull,omitempty"`
 	// They join the stacks of the manifest. Only an admin of the cluster can add one, because it needs new secrets.
-	Databases     []*NewDatabase `protobuf:"bytes,3,rep,name=databases,proto3" json:"databases,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Databases []*NewDatabase `protobuf:"bytes,3,rep,name=databases,proto3" json:"databases,omitempty"`
+	// For guided adoption, the reviewed container or project version.
+	TakeoverVersion string `protobuf:"bytes,4,opt,name=takeover_version,json=takeoverVersion,proto3" json:"takeover_version,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *PlanRequest) Reset() {
@@ -634,11 +636,20 @@ func (x *PlanRequest) GetDatabases() []*NewDatabase {
 	return nil
 }
 
+func (x *PlanRequest) GetTakeoverVersion() string {
+	if x != nil {
+		return x.TakeoverVersion
+	}
+	return ""
+}
+
 type PlanResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Stacks        []*StackPlan           `protobuf:"bytes,1,rep,name=stacks,proto3" json:"stacks,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Stacks []*StackPlan           `protobuf:"bytes,1,rep,name=stacks,proto3" json:"stacks,omitempty"`
+	// For guided adoption, the reviewed container or project version.
+	TakeoverVersion string `protobuf:"bytes,2,opt,name=takeover_version,json=takeoverVersion,proto3" json:"takeover_version,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *PlanResponse) Reset() {
@@ -678,6 +689,13 @@ func (x *PlanResponse) GetStacks() []*StackPlan {
 	return nil
 }
 
+func (x *PlanResponse) GetTakeoverVersion() string {
+	if x != nil {
+		return x.TakeoverVersion
+	}
+	return ""
+}
+
 type ApplyRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Change   *Change                `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
@@ -688,9 +706,11 @@ type ApplyRequest struct {
 	// The node of each stack in this plan. It counts only when the manifest names no node.
 	Nodes map[string]string `protobuf:"bytes,5,rep,name=nodes,proto3" json:"nodes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// The same ones as in the plan.
-	Databases     []*NewDatabase `protobuf:"bytes,6,rep,name=databases,proto3" json:"databases,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Databases []*NewDatabase `protobuf:"bytes,6,rep,name=databases,proto3" json:"databases,omitempty"`
+	// For guided adoption, the reviewed container or project version.
+	TakeoverVersion string `protobuf:"bytes,7,opt,name=takeover_version,json=takeoverVersion,proto3" json:"takeover_version,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ApplyRequest) Reset() {
@@ -763,6 +783,13 @@ func (x *ApplyRequest) GetDatabases() []*NewDatabase {
 		return x.Databases
 	}
 	return nil
+}
+
+func (x *ApplyRequest) GetTakeoverVersion() string {
+	if x != nil {
+		return x.TakeoverVersion
+	}
+	return ""
 }
 
 type ApplyResponse struct {
@@ -2517,20 +2544,23 @@ const file_firekeeper_v1_stack_proto_rawDesc = "" +
 	"\x05stack\x18\x01 \x01(\tR\x05stack\x12\x1a\n" +
 	"\bworkload\x18\x02 \x01(\tR\bworkload\x123\n" +
 	"\bdatabase\x18\x03 \x01(\x0e2\x17.firekeeper.v1.DatabaseR\bdatabase\x12#\n" +
-	"\rbackup_target\x18\x04 \x01(\tR\fbackupTarget\"w\n" +
+	"\rbackup_target\x18\x04 \x01(\tR\fbackupTarget\"\xa2\x01\n" +
 	"\vPlanRequest\x12\x1a\n" +
 	"\bmanifest\x18\x01 \x01(\tR\bmanifest\x12\x12\n" +
 	"\x04pull\x18\x02 \x01(\bR\x04pull\x128\n" +
-	"\tdatabases\x18\x03 \x03(\v2\x1a.firekeeper.v1.NewDatabaseR\tdatabases\"@\n" +
+	"\tdatabases\x18\x03 \x03(\v2\x1a.firekeeper.v1.NewDatabaseR\tdatabases\x12)\n" +
+	"\x10takeover_version\x18\x04 \x01(\tR\x0ftakeoverVersion\"k\n" +
 	"\fPlanResponse\x120\n" +
-	"\x06stacks\x18\x01 \x03(\v2\x18.firekeeper.v1.StackPlanR\x06stacks\"\xa7\x03\n" +
+	"\x06stacks\x18\x01 \x03(\v2\x18.firekeeper.v1.StackPlanR\x06stacks\x12)\n" +
+	"\x10takeover_version\x18\x02 \x01(\tR\x0ftakeoverVersion\"\xd2\x03\n" +
 	"\fApplyRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x1a\n" +
 	"\bmanifest\x18\x02 \x01(\tR\bmanifest\x12\x12\n" +
 	"\x04pull\x18\x03 \x01(\bR\x04pull\x12H\n" +
 	"\trevisions\x18\x04 \x03(\v2*.firekeeper.v1.ApplyRequest.RevisionsEntryR\trevisions\x12<\n" +
 	"\x05nodes\x18\x05 \x03(\v2&.firekeeper.v1.ApplyRequest.NodesEntryR\x05nodes\x128\n" +
-	"\tdatabases\x18\x06 \x03(\v2\x1a.firekeeper.v1.NewDatabaseR\tdatabases\x1a<\n" +
+	"\tdatabases\x18\x06 \x03(\v2\x1a.firekeeper.v1.NewDatabaseR\tdatabases\x12)\n" +
+	"\x10takeover_version\x18\a \x01(\tR\x0ftakeoverVersion\x1a<\n" +
 	"\x0eRevisionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\x1a8\n" +

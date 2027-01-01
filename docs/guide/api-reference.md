@@ -1,6 +1,6 @@
 # Read API reference
 
-Generated from the protobuf schemas. See [authentication and examples](api.md) before making a call. All five methods are unary Connect requests over HTTP/2.
+Generated from the protobuf schemas. See [authentication and examples](api.md) before making a call. All methods are unary Connect requests over HTTP/2.
 
 | Procedure | Request | Response |
 | --- | --- | --- |
@@ -9,6 +9,7 @@ Generated from the protobuf schemas. See [authentication and examples](api.md) b
 | `/firekeeper.v1.StackService/List` | [StackServiceListRequest](#stackservicelistrequest) | [StackServiceListResponse](#stackservicelistresponse) |
 | `/firekeeper.v1.WorkloadService/List` | [WorkloadServiceListRequest](#workloadservicelistrequest) | [WorkloadServiceListResponse](#workloadservicelistresponse) |
 | `/firekeeper.v1.DeployService/List` | [DeployServiceListRequest](#deployservicelistrequest) | [DeployServiceListResponse](#deployservicelistresponse) |
+| `/firekeeper.v1.DiscoveryService/List` | [DiscoveryServiceListRequest](#discoveryservicelistrequest) | [DiscoveryServiceListResponse](#discoveryservicelistresponse) |
 
 ## BuildLimits
 
@@ -146,6 +147,59 @@ Generated from the protobuf schemas. See [authentication and examples](api.md) b
 | `fingerprint` | string |
 | `created_at` | google.protobuf.Timestamp |
 | `grants` | repeated [GrantEntry](#grantentry) |
+
+## Discovered
+
+| Field | Type |
+| --- | --- |
+| `id` | string |
+| `node` | string |
+| `kind` | [WorkloadKind](#workloadkind) |
+| `name` | string |
+| `state` | [ObservedState](#observedstate) |
+| `image` | string |
+| `compose_project` | string |
+| `vagrant_directory` | string |
+| `ports` | repeated string |
+| `mounts` | repeated string |
+| `networks` | repeated string |
+| `restart_policy` | string |
+| `environment_names` | repeated string |
+| `observed` | bool |
+| `runtime` | string |
+| `fresh` | bool |
+| `memory_limit_bytes` | int64 |
+| `raw_state` | string |
+| `started_at` | google.protobuf.Timestamp |
+| `age` | google.protobuf.Duration |
+| `runtime_id` | string |
+| `takeover_problem` | string |
+| `compose_service` | string |
+| `depends_on` | repeated string |
+| `can_administer` | bool |
+| `project_problem` | string |
+| `takeover_version` | string |
+| `project_version` | string |
+
+## DiscoveryServiceListRequest
+
+| Field | Type |
+| --- | --- |
+| `node` | string |
+
+## DiscoveryServiceListResponse
+
+| Field | Type |
+| --- | --- |
+| `workloads` | repeated [Discovered](#discovered) |
+| `failed_runtimes` | repeated [FailedRuntime](#failedruntime) |
+
+## FailedRuntime
+
+| Field | Type |
+| --- | --- |
+| `node` | string |
+| `runtime` | string |
 
 ## GrantEntry
 

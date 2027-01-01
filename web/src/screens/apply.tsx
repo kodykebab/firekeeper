@@ -36,7 +36,7 @@ export default function ApplyScreen() {
   const workload = params.get("workload");
   const kind = Number(params.get("suggestion"));
   if (stack && workload && kind) return <ReviewSuggestion key={params.toString()} stack={stack} workload={workload} kind={kind} />;
-  return <ManifestScreen />;
+  return <ManifestScreen key={params.toString()} />;
 }
 
 function ReviewSuggestion({ stack, workload, kind }: { stack: string; workload: string; kind: number }) {
@@ -106,22 +106,33 @@ function ManifestScreen() {
   const [parameters] = useSearchParams();
   const compose = (useLocation().state as { compose?: ComposeSource } | null)?.compose;
   const stack = parameters.get("stack");
-  const adopted = parameters.getAll("adopt").join(" ");
+  const adopted = parameters.has("adopt");
+  const takeoverVersion = adopted ? parameters.get("review") || "" : "";
   const [start, setStart] = useState<string>();
   const [loadError, setLoadError] = useState("");
   const [notes, setNotes] = useState<string[]>([]);
   useEffect(() => {
-    setStart(stack || adopted ? undefined : example);
-    setNotes([]);
-    const load = () => (adopted ? discovery.draftTakeover({ ids: adopted.split(" ") }, deadline()) : stacks.export({ name: stack! }, deadline()));
-    if (stack || adopted) load().then((reply) => setStart(reply.manifest), (error) => setLoadError(messageOf(error)));
-  }, [stack, adopted]);
+    if (adopted && !takeoverVersion) {
+      setLoadError("This link has no inventory review. Select the containers again in Discovered.");
+      return;
+    }
+    if (!adopted && !stack) {
+      setStart(example);
+      return;
+    }
+    const load = adopted
+      ? discovery.draftTakeover({ ids: parameters.getAll("adopt"), takeoverVersion }, deadline())
+      : stacks.export({ name: stack! }, deadline());
+    load.then(({ manifest }) => {
+      if (adopted && !manifest.trim()) setLoadError("No containers in this draft. Check the current inventory.");
+      else setStart(manifest);
+    }, (error) => setLoadError(messageOf(error)));
+  }, [stack, adopted, parameters, takeoverVersion]);
   return (
     <Screen
       title={adopted ? "Manage existing containers" : stack ? `Edit ${stack}` : "Apply manifest"}
       action={
-        !adopted &&
-        !stack && (
+        adopted ? <Link to="/discovered">Review inventory</Link> : !stack && (
           <ImportCompose
             source={compose}
             done={({ manifest, notes }) => {
@@ -132,7 +143,7 @@ function ManifestScreen() {
         )
       }
     >
-      {adopted && <p>Firekeeper controls these containers as they are and creates no new ones. You can change the names. When you remove the stack, the containers stay.</p>}
+      {adopted && start === undefined && !loadError && <p role="status">Checking the selected containers…</p>}
       {loadError && <Notice kind="error" title="Cannot load the manifest" text={loadError} />}
       {notes.length > 0 && (
         <Section title="What differs from the compose file">
@@ -143,48 +154,73 @@ function ManifestScreen() {
           </ul>
         </Section>
       )}
-      {start !== undefined && <PlanAndApply key={start} start={start} />}
+      {start !== undefined && <PlanAndApply key={start} start={start} takeoverVersion={takeoverVersion} />}
     </Screen>
   );
 }
 
-function PlanAndApply({ start }: { start: string }) {
+function PlanAndApply({ start, takeoverVersion }: { start: string; takeoverVersion: string }) {
   const [text, setText] = useState(start);
   const [pull, setPull] = useState(false);
   const [plan, setPlan] = useState<Plan>();
   const [result, setResult] = useState<ApplyResponse>();
-  const { run, running, status } = useAction(() => {});
+  const [submittedStack, setSubmittedStack] = useState("");
+  const { run, running, status, error } = useAction(() => {});
   const current = plan?.text === text && plan.pull === pull ? plan : undefined;
   const changes = current?.stacks.some((stack) => stack.changesBackup || stack.changesLinks || stack.changesPreviews || stack.changesPlacement || stack.changesReplacement || stack.workloads.some(changesSomething));
   const makePlan = () =>
     run("Plan", async () => {
       setResult(undefined);
-      setPlan({ stacks: (await stacks.plan({ manifest: text, pull }, deadline())).stacks, text, pull });
+      setPlan(undefined);
+      const reply = await stacks.plan({ manifest: text, pull, takeoverVersion }, deadline());
+      if (takeoverVersion && (reply.takeoverVersion !== takeoverVersion || reply.stacks.length !== 1))
+        throw new Error("The controller could not verify this selection. Review the inventory again.");
+      setPlan({ stacks: reply.stacks, text, pull });
     });
   const apply = (current: Plan) =>
     run("Apply", async () => {
       const revisions = Object.fromEntries(current.stacks.map((stack) => [stack.stack, stack.revision]));
       const nodes = Object.fromEntries(current.stacks.map((stack) => [stack.stack, stack.node]));
-      setResult(await change((id) => stacks.apply({ change: id, manifest: current.text, pull: current.pull, revisions, nodes }, deadline())));
+      if (takeoverVersion) setSubmittedStack(current.stacks[0].stack);
+      setResult(await change((id) => stacks.apply({ change: id, manifest: current.text, pull: current.pull, revisions, nodes, takeoverVersion }, deadline())));
       setPlan(undefined);
     });
+  if (submittedStack) {
+    if (error) return (
+      <div className="stack">
+        <Notice kind="error" title="Takeover not confirmed" text={error} />
+        <p><Link to="/activity">Check the jobs</Link>, then review the inventory again.</p>
+      </div>
+    );
+    if (!result) return status;
+    return (
+      <div className="stack">
+        <Applied result={result} />
+        <p>Wait for all jobs to succeed, then check the latest health of <Link to={`/stacks/${submittedStack}`}>{submittedStack}</Link>.</p>
+        <p>Before conversion, check storage access and choose a <Link to="/backups">backup target</Link> for writable volumes.</p>
+      </div>
+    );
+  }
+  const submit = current && changes && (
+    <Button size="md" disabled={running} onClick={() => apply(current)}>
+      Apply this plan
+    </Button>
+  );
   return (
     <>
+      {takeoverVersion && <p>Check the names and restart policies. Firekeeper creates workload records and keeps the selected containers in place.</p>}
       <Editor start={start} change={setText} />
-      <Checkbox id="pull" labelText="Look for newer images of the same tags" checked={pull} onChange={(_, { checked }) => setPull(checked)} />
+      {!takeoverVersion && <Checkbox id="pull" labelText="Look for newer images of the same tags" checked={pull} onChange={(_, { checked }) => setPull(checked)} />}
       <div className="actions actions--start">
         <Button size="md" kind={changes ? "tertiary" : "primary"} disabled={running || !text.trim()} onClick={makePlan}>
           Show plan
         </Button>
-        {current && changes && (
-          <Button size="md" disabled={running} onClick={() => apply(current)}>
-            Apply this plan
-          </Button>
-        )}
+        {!takeoverVersion && submit}
       </div>
       {status}
       {plan && !current && <Notice kind="info" title="The manifest changed" text="Show the plan again before you apply it." />}
       {current?.stacks.map((stack) => <StackPlanView key={stack.stack} plan={stack} />)}
+      {takeoverVersion && submit && <div className="actions">{submit}</div>}
       {result && <Applied result={result} />}
     </>
   );

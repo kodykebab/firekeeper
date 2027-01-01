@@ -296,27 +296,28 @@ export function clusterIn(condition: Condition): FakeController {
     .on(WorkloadService.method.restart, () => ({ jobIds: ["j-4"] }))
     .on(JobService.method.list, ({unfinishedOnly}) => ({ jobs: unfinishedOnly ? jobs.filter(job=>!("finishedAt" in job)) :jobs }))
     .on(EventService.method.list, () => ({ events }))
-    .on(DiscoveryService.method.list, () => ({
-      workloads: empty
-        ? []
-        : [
-            {
-              id: "arch/docker/immich-server", node: "arch", kind: WorkloadKind.CONTAINER, name: "immich-server", state: ObservedState.RUNNING,
-              image: "ghcr.io/immich-app/immich-server:v2", composeProject: "immich", runtime: "docker", fresh: !stale, observed: !blocked,
-              age: durationFromMs(stale ? 9 * minute : 12_000), startedAt: ago(3_000 * minute), ports: ["2283/tcp"], environmentNames: ["DB_PASSWORD"], memoryLimitBytes: 2n << 30n, runtimeId: "a1", restartPolicy: "always",
-            },
-            {
-              id: "arch/docker/immich-db", node: "arch", kind: WorkloadKind.CONTAINER, name: "immich-db", state: ObservedState.RUNNING,
-              image: "postgres:17", composeProject: "immich", runtime: "docker", fresh: !stale, age: durationFromMs(stale ? 9 * minute : 12_000), runtimeId: "a2",
-            },
-            {
-              id: "arch/docker/backup", node: "arch", kind: WorkloadKind.CONTAINER, name: "backup", state: ObservedState.RUNNING, image: "backup:1", composeProject: "immich",
-              runtime: "docker", fresh: !stale, age: durationFromMs(stale ? 9 * minute : 12_000), runtimeId: "a3", takeoverProblem: "the runtime deletes it when it stops",
-            },
-            { id: "arch/libvirt/win11", node: "arch", kind: WorkloadKind.VM, name: "win11", state: ObservedState.STOPPED, runtime: "libvirt", fresh: !stale, age: durationFromMs(stale ? 9 * minute : 12_000) },
-          ],
-      failedRuntimes: blocked ? [{ node: "arch", runtime: "podman (alex)" }] : [],
-    }))
+    .on(DiscoveryService.method.list, () => {
+      const project = {
+        node: "arch", kind: WorkloadKind.CONTAINER, state: ObservedState.RUNNING, composeProject: "immich",
+        runtime: "docker", fresh: !stale, age: durationFromMs(stale ? 9 * minute : 12_000), canAdminister: true,
+        projectVersion: stale || blocked ? "" : "whole-project",
+        projectProblem: stale ? "Wait for a new inventory." : blocked ? "The runtime deletes backup when it stops." : "",
+        takeoverProblem: stale ? "Wait for a new inventory." : "",
+      };
+      return {
+        workloads: empty ? [] : [
+          {
+            ...project, id: "arch/docker/immich-server", name: "immich-server", composeService: "server", dependsOn: ["db"],
+            image: "ghcr.io/immich-app/immich-server:v2", observed: !blocked, startedAt: ago(3_000 * minute), ports: ["2283/tcp"],
+            environmentNames: ["DB_PASSWORD"], memoryLimitBytes: 2n << 30n, runtimeId: "a1", restartPolicy: "always", takeoverVersion: stale ? "" : "server-only",
+          },
+          { ...project, id: "arch/docker/immich-db", name: "immich-db", composeService: "db", image: "postgres:17", runtimeId: "a2", takeoverVersion: stale ? "" : "db-only" },
+          ...(blocked ? [{ ...project, id: "arch/docker/backup", name: "backup", composeService: "backup", image: "backup:1", runtimeId: "a3", takeoverProblem: "The runtime deletes it when it stops." }] : []),
+          { id: "arch/libvirt/win11", node: "arch", kind: WorkloadKind.VM, name: "win11", state: ObservedState.STOPPED, runtime: "libvirt", fresh: !stale, age: project.age, canAdminister: true, takeoverProblem: "use the VM UUID in a manifest" },
+        ],
+        failedRuntimes: blocked ? [{ node: "arch", runtime: "podman (alex)" }] : [],
+      };
+    })
     .on(MetricsService.method.query, ({ metrics, workloadId }) => ({ series: empty ? [] : metrics.map((metric) => seriesOf(metric, workloadId)) }))
     .on(MetricsService.method.listTopology, ({view})=>empty?{}:{
  items:[{id:"host/arch",name:"arch",kind:"host",state:stale?"unreachable":"online",detail:blocked?"Low memory":"",memoryBytes:8n<<30n,cpuPercent:view==="health"?21:undefined}, {id:"stack/notes",kind:"stack",name:"notes",stack:"notes"},{id:"workload/notes/web",name:"notes/web",kind:"container",stack:"notes",workloadId:"w-web",state:stale?"unknown":"running"},...["music","photos","books","telemetry","files"].map(name=>({name,kind:"stack",stack:name,id:"stack/"+name}))],

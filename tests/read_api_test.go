@@ -58,6 +58,9 @@ func TestReadAPI(t *testing.T) {
 	if err != nil || len(nodes.GetNodes()) != 1 {
 		t.Fatalf("nodes: %v, %v", nodes, err)
 	}
+	if _, err := reader.Discover(ctx, "first"); err != nil {
+		t.Fatal(err)
+	}
 	photos := c.workload("photos")
 	if _, err := reader.Deployments(ctx, photos.GetId()); err != nil {
 		t.Fatal(err)
@@ -83,6 +86,8 @@ func TestReadAPI(t *testing.T) {
 			t.Fatalf("workloads for %q: %v, %v", stack, workloads, err)
 		}
 	}
+	_, err = reader.Discover(ctx, "first")
+	wantCode(t, "discovery with a stack grant", err, connect.CodePermissionDenied)
 	_, err = reader.Deployments(ctx, photos.GetId())
 	wantCode(t, "hidden workload", err, connect.CodePermissionDenied)
 	// A reserved listener accepts TCP but never completes the handshake.

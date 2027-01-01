@@ -21,12 +21,13 @@ func (s discoveryService) List(ctx context.Context, request *connect.Request[pb.
 			return err
 		}
 		for _, node := range nodes {
-			views, err := s.discoveredView(tx, node)
+			found, fresh := s.inventoryOf(node.ID)
+			views, err := found.discoveredView(tx, node, fresh, callerOf(ctx).can(store.RoleAdmin, node.ID, ""))
 			if err != nil {
 				return err
 			}
 			response.Workloads = append(response.Workloads, views...)
-			for _, runtime := range s.discoveries.of(node.ID).failed {
+			for _, runtime := range found.failed {
 				response.FailedRuntimes = append(response.FailedRuntimes, &pb.FailedRuntime{Node: node.Name, Runtime: runtime})
 			}
 		}

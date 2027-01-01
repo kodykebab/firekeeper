@@ -65,7 +65,12 @@ func printDetails(workload *pb.Discovered) {
 		[]string{"Origin", origin(workload)}, []string{"Ports", list(workload.GetPorts())}, []string{"Mounts", list(workload.GetMounts())},
 		[]string{"Networks", list(workload.GetNetworks())}, []string{"Restart", workload.GetRestartPolicy()}, []string{"Memory limit", limit},
 		[]string{"Environment", list(workload.GetEnvironmentNames())},
+		[]string{"Service", workload.GetComposeService()}, []string{"Depends on", list(workload.GetDependsOn())},
+		[]string{"Cannot manage", workload.GetTakeoverProblem()}, []string{"Project blocked", workload.GetProjectProblem()},
 	)
+	if workload.GetProjectVersion() != "" && workload.GetCanAdminister() {
+		fmt.Println("Review the whole project with fk adopt --project", workload.GetId())
+	}
 }
 
 func discoveredState(workload *pb.Discovered) string {

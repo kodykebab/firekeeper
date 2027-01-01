@@ -66,7 +66,7 @@ func TestReadNames(t *testing.T) {
 	for name, want := range map[string][]string{"/shop-web-1": {"web"}, "/shop_web_2": {"web"}, "/frontend": {"web", "frontend"}} {
 		reader := readerOf(func(details *container.InspectResponse) {
 			details.Name = name
-			details.Config.Labels = map[string]string{labelComposeProject: "shop", labelComposeService: "web", labelComposeDepends: "db:service_healthy:false,cache:service_started:true"}
+			details.Config.Labels = map[string]string{"com.docker.compose.project": "shop", "com.docker.compose.service": "web", "com.docker.compose.depends_on": "db:service_healthy:false,cache:service_started:true"}
 		})
 		reader.readNames()
 		needs := map[string]model.Condition{"db": model.ConditionHealthy, "cache": model.ConditionStarted}

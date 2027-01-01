@@ -96,10 +96,14 @@ message PlanRequest {
   bool pull = 2;
   // They join the stacks of the manifest. Only an admin of the cluster can add one, because it needs new secrets.
   repeated NewDatabase databases = 3;
+  // For guided adoption, the reviewed container or project version.
+  string takeover_version = 4;
 }
 
 message PlanResponse {
   repeated StackPlan stacks = 1;
+  // For guided adoption, the reviewed container or project version.
+  string takeover_version = 2;
 }
 
 message ApplyRequest {
@@ -112,6 +116,8 @@ message ApplyRequest {
   map<string, string> nodes = 5;
   // The same ones as in the plan.
   repeated NewDatabase databases = 6;
+  // For guided adoption, the reviewed container or project version.
+  string takeover_version = 7;
 }
 
 message ApplyResponse {

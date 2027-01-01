@@ -19,6 +19,8 @@ type Discovered struct {
 	StartedAt        time.Time     `json:"started_at,omitzero"`
 	Image            string        `json:"image,omitempty"`
 	ComposeProject   string        `json:"compose_project,omitempty"`
+	ComposeService   string        `json:"compose_service,omitempty"`
+	DependsOn        []string      `json:"depends_on,omitempty"`
 	VagrantDirectory string        `json:"vagrant_directory,omitempty"`
 	Ports            []string      `json:"ports,omitempty"`
 	Mounts           []string      `json:"mounts,omitempty"` // for a VM, its disks

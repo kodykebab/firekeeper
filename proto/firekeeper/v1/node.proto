@@ -271,6 +271,14 @@ message Discovered {
   string runtime_id = 21;
   // Why Firekeeper cannot manage the container as it is.
   string takeover_problem = 22;
+  string compose_service = 23;
+  repeated string depends_on = 24;
+  // The controller supplies these fields only in List.
+  bool can_administer = 25;
+  string project_problem = 26;
+  // Empty when the container or project cannot be taken over.
+  string takeover_version = 27;
+  string project_version = 28;
 }
 
 message DraftTakeoverRequest {
@@ -278,6 +286,8 @@ message DraftTakeoverRequest {
   repeated string ids = 1;
   // The stack can exist already. Empty selects the compose project or the name of the container.
   string stack = 2;
+  // The individual or whole project version from List.
+  string takeover_version = 3;
 }
 
 message DraftTakeoverResponse {
