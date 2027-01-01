@@ -2,7 +2,7 @@
 
 Run apps and virtual machines on your own Linux hosts. Choose from 40 [catalog apps](docs/guide/apps.md), import Compose or deploy from GitHub. [Map your cluster](docs/guide/topology.md), [compare capacity](docs/guide/resources.md), [evacuate a host](docs/guide/maintenance.md) and [check your backups](docs/guide/backup.md#review-protection).
 
-[Explore all features](docs/guide/features.md) · [Watch the one-minute launch video](https://kodykebab.xyz/firekeeper/media/firekeeper-launch.mp4) · [Take the two-minute tour](https://kodykebab.xyz/firekeeper/media/firekeeper-tour.mp4)
+[Watch the v0.6.0 launch film (1 min)](https://kodykebab.xyz/firekeeper/media/firekeeper-launch.mp4) · [Take the Carbon tour (2 min)](https://kodykebab.xyz/firekeeper/media/firekeeper-tour.mp4) · [Explore all features](docs/guide/features.md)
 
 [Documentation](https://kodykebab.xyz/firekeeper/) · [Releases](https://github.com/kodykebab/firekeeper/releases) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
@@ -28,18 +28,14 @@ fk status
 curl http://localhost:8080
 ```
 
-Expect an online node, a running `hello/web` and the nginx welcome page. Run `fk ui` on your enrolled computer to open the browser. Switch between Carbon and Bonfire under **Settings → Appearance**. Remove the sample with `fk rm hello`.
+Expect an online node, a running `hello/web` and the nginx welcome page. Run `fk ui` on your enrolled computer to open the browser. Remove the sample with `fk rm hello`.
 
 ## See it work
 
-[Follow the tour](docs/guide/demos.md) from a catalog install to encrypted backups, placement suggestions and pull request previews.
+[Follow the Carbon tour](docs/guide/demos.md) to see how Firekeeper places a trail journal, checks its backup and moves it twice without losing an entry.
 
-**Carbon** · Review a manifest and run a web server. [Steps and video](docs/guide/demos.md#run-your-first-app)
+[Run your first app](docs/guide/demos.md#run-your-first-app) from a manifest and check the response.
 
 ![Carbon shows the plan, the running hello stack and its nginx response](docs/media/first-app.gif)
-
-**Bonfire** · Inspect a failed build and check the previous version. [Steps and video](docs/guide/demos.md#investigate-a-failed-build)
-
-![Bonfire shows a failed build, the failing command and the shop still serving version 1](docs/media/failed-build.gif)
 
 [Deploy your app](docs/guide/deploy.md) · [Private API](docs/guide/api.md) · [Back up data](docs/guide/backup.md) · [Troubleshooting](docs/guide/troubleshooting.md) · [Apache 2.0](LICENSE)

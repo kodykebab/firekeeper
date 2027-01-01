@@ -1,6 +1,6 @@
 # Firekeeper documentation
 
-Run containers and virtual machines on your own Linux hosts. [Explore the features](guide/features.md) or [take the two-minute tour](guide/demos.md).
+Run containers and virtual machines on your own Linux hosts. [Watch the one-minute launch film](media/firekeeper-launch.mp4), [take the two-minute Carbon tour](media/firekeeper-tour.mp4) or [explore the features](guide/features.md).
 
 These guides follow the selected branch or tag. For a [published release](https://github.com/kodykebab/firekeeper/releases), open its source tag and read the matching `docs` directory. The main branch can include upcoming features.
 
@@ -9,7 +9,7 @@ These guides follow the selected branch or tag. For a [published release](https:
 | Goal | Guide |
 | --- | --- |
 | Run a web server on a fresh host | [Guided installation](guide/installation.md) or [manual quick start](guide/quick-start.md) |
-| See the workflow first | [Carbon and Bonfire walkthroughs](guide/demos.md) |
+| See the workflow first | [Follow the Carbon tour by timestamp](guide/demos.md#carbon-tour) |
 | Understand what runs where | [Controller, agents, stacks and workloads](guide/concepts.md) |
 | Update an existing cluster | [Upgrade and export old build logs](guide/upgrade.md) |
 
