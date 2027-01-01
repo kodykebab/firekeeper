@@ -2,6 +2,48 @@
 
 A workflow writes this file. [Make a release](docs/releasing.md) explains how.
 
+## v0.6.0
+
+Read the [upgrade guide](https://github.com/kodykebab/firekeeper/blob/main/docs/guide/upgrade.md) before you upgrade from v0.5.0.
+
+### New
+
+- **resources:** compare node capacity and explain placement
+- **placement:** choose a strategy and match node labels
+- **insights:** explain usage trends and tune memory margins
+- **resources:** simulate stack moves before rebalancing
+- **resources:** check linked services and backup hosts before a move
+- **resources:** review suggestions and apply moves in order
+- **resources:** explain host sleep and consolidation opportunities
+- **storage:** show device state, mounts and growth forecasts
+- **storage:** measure managed volumes and show backup coverage
+- **storage:** choose named locations for new managed volumes
+- **topology:** explore cluster connections and resource health
+- **maintenance:** preview node evacuation and destination overrides
+- **maintenance:** verify evacuation before holding a node
+- **catalog:** bundle media libraries and personal file apps
+- **catalog:** add personal services and monitoring tools
+- **catalog:** add development and automation tools
+- **catalog:** filter apps and review installation requirements
+- **updates:** check compatible public image releases
+- **updates:** apply reviewed images through the backup workflow
+- **updates:** schedule and cancel reviewed maintenance windows
+- **updates:** route release and outcome messages to channels
+- **updates:** review multiple stacks and show recent outcomes
+- **recovery:** report protection and run isolated drills
+- **recovery:** plan host loss and guide alternate restores
+- **web:** group navigation and search the cluster by keyboard
+- **web:** keep job progress and unread events across pages
+- **dashboard:** track active jobs and compare resource use
+
+### Fixed
+
+- **resources:** distinguish busy backups during a volume move
+- **resources:** flag missing memory data before suggesting moves
+- **storage:** account for rounding in historical capacity readings
+- **web:** open the published html guides from the dashboard and search
+- **placement:** use live mount capacity when planning a volume move
+
 ## v0.5.0
 
 Read the [upgrade guide](https://github.com/kodykebab/firekeeper/blob/main/docs/guide/upgrade.md) before you upgrade from v0.4.0.
