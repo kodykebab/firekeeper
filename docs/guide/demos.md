@@ -1,19 +1,28 @@
 # Web walkthroughs
 
-[Watch the one-minute launch video](../media/firekeeper-launch.mp4) with music or [take the two-minute tour](../media/firekeeper-tour.mp4) with silent, on-screen instructions. The tour follows two apps across two Debian nodes running rootless Podman with Firekeeper v0.5.0.
+[Watch the v0.6.0 launch film](../media/firekeeper-launch.mp4) for a one-minute overview of app placement, storage, backups and remote access. The film includes music.
+
+<video controls playsinline preload="metadata" width="100%" aria-label="Firekeeper v0.6.0 launch film" src="../media/firekeeper-launch.mp4"></video>
+
+## Carbon tour
+
+[Take the two-minute tour](../media/firekeeper-tour.mp4) to follow Trailbook, a trail journal running on rootless Podman. The tour uses Firekeeper v0.6.0 with the IBM Carbon interface and silent, on-screen instructions.
+
+<video controls playsinline preload="metadata" width="100%" aria-label="Trailbook in Firekeeper Carbon" src="../media/firekeeper-tour.mp4"></video>
 
 | Time | Follow along |
 | --- | --- |
-| 0:04 | Run `fk ui` to see both nodes in Carbon. |
-| 0:09 | [Install Memos](apps.md) on `homelab`. Give it a [route](routes.md) at `notes.local` and a backup target. Write a note. |
-| 0:24 | [Check the backup](backup.md#3-check-that-a-backup-works), then [move the stack](move.md) to `studio`. Open the same address to find the note. |
-| 0:40 | Review a [manifest](deploy.md#start-from-a-manifest) for a recipe site. Leave out `node` to see [which server Firekeeper picks](manifest.md#automatic-choice-of-the-node), then deploy the site. |
-| 0:57 | Visit the [idle site](manifest.md#idle-workloads) and check the wake time. Review a [memory suggestion](insights.md) before moving the site. |
-| 1:14 | Explore [pull request previews](deploy.md#preview-a-pull-request), [GitHub checks](deploy.md#wait-for-github) and [migrations](deploy.md#run-a-command-before-switching-versions). |
-| 1:20 | [Switch to Bonfire](command-line.md#choose-the-web-ui). Watch the shrine, open the failed deployment, search its log and deploy a correction. |
-| 1:47 | Compare [private access over Tailscale](remote-access.md) with [publishing an app through Cloudflare](routes.md#with-your-own-domain-through-cloudflare). Choose [alerts for each channel](messages.md). |
-
-The shorter clips below use separate sample apps.
+| 0:04 | Open Carbon with `fk ui` and check which hosts are online. |
+| 0:10 | [Browse the catalog](apps.md#browse-the-built-in-catalog) or start from a [manifest](manifest.md) like Trailbook. |
+| 0:16 | [Compare hosts](resources.md#compare-hosts) and see how a preferred label and [fast storage](storage.md#choose-storage-for-a-stack) affect placement. |
+| 0:22 | Find the journal volume and its [backup target](storage.md#check-protection). |
+| 0:28 | [Search for the stack](command-line.md#navigate-the-cluster). Open [Topology](topology.md) and trace the links to its host, container, volume and backup. |
+| 0:40 | [Run a backup drill](backup.md#review-protection) in isolation, then [plan for a lost host](backup.md#move-an-app-after-the-loss-of-a-host). |
+| 0:53 | Review the new image and [schedule an update](apps.md#schedule-a-maintenance-window). Firekeeper backs up the journal before switching versions. |
+| 1:11 | [Move the stack](move.md) and its volume to a second host. |
+| 1:17 | [Evacuate that host for maintenance](maintenance.md#evacuate-and-return-a-node). Preview the move to a third host, approve it and check the maintenance hold. |
+| 1:35 | Open the journal on the third host and compare its contents with the original. |
+| 1:52 | Open [Recovery](backup.md#review-protection) to verify that the latest backup passed its drill. |
 
 ## Run your first app
 
@@ -26,8 +35,6 @@ The shorter clips below use separate sample apps.
 5. When finished, run `fk rm hello` and confirm removal.
 
 ## Investigate a failed build
-
-[View the filtered log](../media/build-log.png) · [Watch Bonfire (MP4)](../media/failed-build.mp4) · [Open the GIF](../media/failed-build.gif)
 
 1. Open **Overview** and follow **Review deployment** for the affected app. The example uses a disposable shop whose Dockerfile contains a failing `RUN false` step.
 2. Compare **Failed** with **Current version**. Choose **Show log** beside the failed attempt.

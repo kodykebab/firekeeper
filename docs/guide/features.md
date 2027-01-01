@@ -4,7 +4,7 @@ Use [search and notifications](command-line.md#navigate-the-cluster) in Carbon o
 
 Start on [one Linux host](installation.md) with Docker or Podman. Add [more nodes](quick-start.md#3-add-the-host) as your apps grow. Each agent keeps its workloads running from saved instructions when the controller goes offline.
 
-[Watch the one-minute overview](../media/firekeeper-launch.mp4) or [follow a notebook and recipe site across two servers](demos.md).
+[Watch the one-minute launch film](../media/firekeeper-launch.mp4) or [follow a trail journal across three hosts in Carbon](demos.md#carbon-tour).
 
 ## Bring an app
 
