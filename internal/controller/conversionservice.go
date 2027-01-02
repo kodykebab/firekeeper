@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/kodykebab/firekeeper/internal/controller/store"
 	pb "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1"
@@ -59,6 +60,17 @@ func (s stackService) PlanConversion(ctx context.Context, request *connect.Reque
 		}
 		response.Manifest, response.Revision, response.Notes, response.Warnings = plan.manifest, plan.revision, plan.draft.notes, plan.warnings
 		response.NewSecrets, response.BackedUp = plan.newSecrets, plan.backedUp
+		response.StartTimeout = durationpb.New(startTimeout)
+		if len(plan.backedUp) > 0 {
+			response.BackupTarget = plan.Backup.Target
+			response.FreezeLimit = durationpb.New(time.Duration(plan.Backup.FreezeLimit))
+			response.BackupSourceBytes = plan.backupSourceBytes()
+		}
+		for _, intent := range plan.New {
+			if intent.Desired == model.DesiredRunning && intent.Health == nil {
+				response.UncheckedWorkloads = append(response.UncheckedWorkloads, intent.Name)
+			}
+		}
 		return nil
 	})
 	return connect.NewResponse(response), err
@@ -191,7 +203,7 @@ func (c *Controller) containerSettings(ctx context.Context, node store.Node, wor
 		return settings, err
 	}
 	// An older agent sends the log instead, and it must not be shown here.
-	if json.Unmarshal(content, &settings) != nil || settings.ID == "" {
+	if json.Unmarshal(content, &settings) != nil || settings.ID == "" || !settings.WritableMountsChecked {
 		return model.ContainerSettings{}, invalid("the agent of %s is too old for this. Run: fk upgrade", node.Name)
 	}
 	return settings, nil

@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 
@@ -51,6 +52,10 @@ func (s stackService) newConversion(ctx context.Context, tx *store.Tx, name, tar
 		}
 		if !intent.TakesOver() {
 			continue
+		}
+		live, fresh, _ := s.fleet.observed(node.ID, intent.WorkloadID)
+		if !fresh || live.status.ObservedGeneration != intent.Generation || !live.status.Converged || live.status.Blocked || live.status.Health == model.HealthUnhealthy {
+			return plan, invalid("wait for a fresh, settled state and check the health of %s/%s before conversion", name, intent.Name)
 		}
 		if _, found := settings[takeoverID(intent)]; !found {
 			return plan, invalid("the containers of %s changed at the same time. Try again", name)
@@ -142,7 +147,11 @@ func (s stackService) checkConversion(ctx context.Context, tx *store.Tx, plan *c
 		if index < 0 || wanted.Workloads[index].Intent.Container == nil || wanted.Workloads[index].Intent.Container.Image != drafted.Intent.Container.Image {
 			return invalid("%s/%s must keep the image %s until the new container works. Its old one could not read the data of another version", plan.Stack, drafted.Intent.Name, drafted.Intent.Container.Image)
 		}
-		wanted.Workloads[index].Intent.Replaces = drafted.Intent.Replaces
+		intent := &wanted.Workloads[index].Intent
+		intent.Replaces = drafted.Intent.Replaces
+		if !plan.draft.keepsWritableMounts(*intent) {
+			return invalid("%s/%s must keep the source and path of every writable mount during conversion. Change storage separately", plan.Stack, intent.Name)
+		}
 	}
 	plan.newSecrets = plan.draft.newSecrets(wanted)
 	if wanted, err = prepare(wanted, plan.newSecrets); err != nil {
@@ -182,6 +191,30 @@ func (p *conversionPlan) take(planned stackPlan) error {
 		}
 	}
 	return nil
+}
+
+// Count each selected directory once. An edited plan may name storage the agent never measured.
+func (p *conversionPlan) backupSourceBytes() *int64 {
+	sizes := map[string]int64{}
+	for _, settings := range p.draft.settings {
+		for _, mount := range settings.Mounts {
+			if dir := mount.Volume.Place(); dir != "" && mount.AllocatedBytes != nil && *mount.AllocatedBytes >= 0 {
+				sizes[dir] = max(sizes[dir], *mount.AllocatedBytes)
+			}
+		}
+	}
+	var total int64
+	for _, volume := range p.Volumes {
+		if !slices.Contains(p.backedUp, volume.Name) {
+			continue
+		}
+		size, ok := sizes[volume.Place()]
+		if !ok || size > math.MaxInt64-total {
+			return nil
+		}
+		total += size
+	}
+	return &total
 }
 
 func (p *conversionPlan) writes(volume string) bool {

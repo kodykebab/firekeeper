@@ -227,6 +227,31 @@ func (d *conversionDraft) volume(workload, project string, mounted model.OldMoun
 	return wanted.Name
 }
 
+// Compare by container path and storage identity. A manifest may rename a volume.
+func (d *conversionDraft) keepsWritableMounts(intent model.Intent) bool {
+	original := map[string]model.Volume{}
+	for _, mount := range d.settings[intent.Replaces].Mounts {
+		if !mount.ReadOnly {
+			original[mount.Path] = mount.Volume
+		}
+	}
+	for _, mount := range intent.Container.Mounts {
+		if mount.ReadOnly {
+			continue
+		}
+		volume, ok := original[mount.Path]
+		if !ok {
+			return false
+		}
+		volume.Name = mount.Volume
+		if !slices.Contains(intent.Volumes, volume) {
+			return false
+		}
+		delete(original, mount.Path)
+	}
+	return len(original) == 0
+}
+
 // newSecrets returns the ones that do not exist yet and that the stack uses.
 func (d *conversionDraft) newSecrets(stack manifest.Stack) []string {
 	var names []string

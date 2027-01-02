@@ -5,6 +5,7 @@ package firekeeper.v1;
 option go_package = "github.com/kodykebab/firekeeper/internal/gen/firekeeper/v1;firekeeperv1";
 
 import "firekeeper/v1/common.proto";
+import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 
 service StackService {
@@ -272,6 +273,13 @@ message PlanConversionResponse {
   repeated string new_secrets = 6;
   // The names of the volumes in the backup. The start makes no backup when this is empty.
   repeated string backed_up = 7;
+  // Allocated source bytes across the selected volumes, absent if any size is unknown.
+  optional int64 backup_source_bytes = 8;
+  string backup_target = 9;
+  google.protobuf.Duration freeze_limit = 10;
+  google.protobuf.Duration start_timeout = 11;
+  // Running services whose new container has no health check.
+  repeated string unchecked_workloads = 12;
 }
 
 message StartConversionRequest {

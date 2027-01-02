@@ -244,10 +244,14 @@ func (r *settingsReader) readMounts() {
 	for _, present := range r.details.Mounts {
 		found := model.OldMount{Path: path.Clean(present.Destination), ReadOnly: !present.RW}
 		switch {
+		case present.RW && (present.Type == mount.TypeTmpfs || present.Type == mount.TypeBind && slices.Contains(hostFiles, present.Source)):
+			r.problem("conversion cannot preserve the writable mount at %s", found.Path)
+			continue
 		case present.Type == mount.TypeTmpfs:
 			continue // noteRest names it
 		case present.Type == mount.TypeVolume && present.Name != "":
 			found.Volume.Existing = present.Name
+			found.RuntimeDirectory = present.Source
 		case present.Type != mount.TypeBind:
 			r.problem("Firekeeper has no mount of the type %s, which it uses at %s", present.Type, found.Path)
 			continue
@@ -280,6 +284,8 @@ func (r *settingsReader) readBind(source string, target *model.OldMount) (proble
 	case information.IsDir():
 		target.Volume.Directory = filepath.Clean(source)
 		return ""
+	case !target.ReadOnly:
+		return "conversion cannot preserve the writable mount at " + target.Path + ". Mount a directory or make the file read-only first"
 	case !information.Mode().IsRegular():
 		return "it uses " + source + " of the host"
 	case information.Size() == 0 || information.Size() > maximumFile:
@@ -289,10 +295,6 @@ func (r *settingsReader) readBind(source string, target *model.OldMount) (proble
 		return "the user of the agent cannot read " + source
 	}
 	r.note("it gets a copy of the file %s as a secret. Later changes of the file do not reach it", source)
-	if !target.ReadOnly {
-		r.note("it cannot write to %s any more", target.Path)
-	}
-	target.ReadOnly = true
 	return ""
 }
 
