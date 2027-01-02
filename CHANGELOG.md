@@ -2,6 +2,18 @@
 
 A workflow writes this file. [Make a release](docs/releasing.md) explains how.
 
+## v0.7.0
+
+Read the [upgrade guide](https://github.com/kodykebab/firekeeper/blob/main/docs/guide/upgrade.md) before you upgrade from v0.6.0.
+
+### New
+
+- **discovery:** review a compose project before taking it over
+
+### Fixed
+
+- **conversion:** keep writable mounts on their original storage
+
 ## v0.6.0
 
 Read the [upgrade guide](https://github.com/kodykebab/firekeeper/blob/main/docs/guide/upgrade.md) before you upgrade from v0.5.0.
