@@ -115,6 +115,9 @@ func TestHostConvert(t *testing.T) {
 	}
 
 	// The other container finds the database by its new name.
+	if !strings.Contains(h.socket, "podman") && (plan.BackupSourceBytes == nil || plan.GetBackupSourceBytes() <= 0) {
+		t.Error("missing size for the local docker volume")
+	}
 	good := strings.Replace(plan.GetManifest(), "http://db/", "http://database/", 1)
 	h.startConversion(good, plan.GetRevision())
 	h.waitForState(pb.ConversionState_CONVERSION_STATE_SUCCEEDED)

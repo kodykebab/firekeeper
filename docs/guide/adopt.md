@@ -63,15 +63,27 @@ A normal stack has a manifest with every setting, so Firekeeper can back it up, 
 fk convert shop
 ```
 
-The command shows the new manifest, what the new containers do differently, and the values that become [secrets](manifest.md#secrets). It asks before it changes something. The page of the stack in the web UI has the same action.
+A cluster administrator can choose **Convert containers** on the stack page or use the CLI. Review the new manifest, changes in behavior and the names of the [secrets](manifest.md#secrets) that Firekeeper will create. Use `fk convert shop --manifest` for a read-only plan.
 
-1. Firekeeper backs up the volumes. The old containers still run.
+Check the following before you confirm.
+
+- **Storage.** Check every writable mount against the original. The agent checks bind directories and looks up named volumes. The plan lists the volumes to back up and their allocated source space when every size is available. An inaccessible mount point or a slow scan can leave the size unknown. Check free space at the target. Compression, sparse files and repository overhead affect the space needed.
+- **Time.** Allow for the backup, graceful shutdown and startup checks. Writers can pause during backup. The plan shows the freeze limit and the startup timeout. These limits do not predict total downtime. A lost connection can delay confirmation.
+- **Health.** Wait for a fresh result from the current containers. Check which new services lack a health check and decide how to test them.
+
+After confirmation, Firekeeper follows these steps.
+
+1. Firekeeper backs up the selected volumes, if any. The old containers still run.
 2. The old containers stop.
 3. New containers start, with the same image and the same data.
 
 The old containers start again when the backup fails, when one of them does not stop, or when a new one does not become healthy. The data is not copied back, so what the new containers wrote stays.
 
 Firekeeper changes the whole stack at once, and nobody else can change it in the meantime. A stack that writes to a volume needs a [backup target](backup.md). With more than one, choose it with `--backup`.
+
+### Follow the result
+
+Run `fk convert shop --status` to see the last conversion and current workload states without starting another change. In the web UI, return to the stack. After an interruption, check the result before retrying. A successful conversion records what happened at the switch. Check current health and test the app before converting another stack.
 
 ### Check the plan
 
@@ -90,7 +102,7 @@ fk convert shop --manifest > shop.yaml
 fk convert shop -f shop.yaml
 ```
 
-You can leave out a large volume with `backup.exclude`, or allow more time with `backup.freeze_limit`, because the containers are frozen during the copy. The images must stay the same. Update them after the change.
+You can leave out a large volume with `backup.exclude`, or allow more time with `backup.freeze_limit`, because the containers are frozen during the copy. Keep the same images and writable mounts. Firekeeper checks the plan and reads the mounts again before starting. The runtime volume name or the directory and filesystem UUID must match at each container path. You can rename the volume in the manifest if it still uses the same storage. Make storage changes separately.
 
 ### Go back
 
@@ -102,7 +114,7 @@ fk convert shop --undo
 
 They continue with the present data. This is not possible after an update of an app, because the old version could not read the new data.
 
-When everything works, save the new manifest with `fk export shop`, and delete the old containers with `docker rm` or `podman rm`. Delete or rename the old compose file too, because `docker compose up` would create its containers again. If somebody starts an old container, the new one stops with the reason `REPLACED_RUNS`, so that two containers never write to the same data.
+Save the new manifest with `fk export shop`. Keep the old containers while you need undo. Preserve any files outside the mounted volumes before you retire them. Disable the old Compose deployment so it cannot start another writer. If somebody starts an old container, the new one stops with the reason `REPLACED_RUNS`, so that two containers never write to the same data.
 
 Do not run `docker compose down --volumes`. The new containers still use these volumes.
 
@@ -115,7 +127,9 @@ The plan names each reason. These are the most common ones:
 - The user of the agent cannot open a directory. Give it the right to pass each closed directory on the way, for example with `sudo setfacl -m u:firekeeper:x /srv/private`.
 - The stack has a VM. Put the containers into a stack of their own.
 
-A mounted file with at most 64 KiB becomes a secret. The container then has a copy, and a change of the file on the host does not reach it.
+Upgrade the agent before conversion. Older agents cannot confirm all writable mounts. A writable file or temporary filesystem that cannot keep its original mount blocks conversion.
+
+A read-only mounted file with at most 64 KiB becomes a secret. The container then has a copy, and a change of the file on the host does not reach it.
 
 ## Give them back
 

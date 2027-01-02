@@ -68,7 +68,7 @@ export function StackScreen() {
               title="Details"
               action={
                 <>
-                  <ConvertStack stack={stack} refresh={live.refresh} />
+                  {!live.error && <ConvertStack stack={stack} refresh={live.refresh} />}
                   <MoveStack stack={stack} refresh={live.refresh} />
                   <RemoveStack stack={stack} />
                 </>
@@ -81,7 +81,7 @@ export function StackScreen() {
                   ["Revision", String(stack.revision)],
                   ["Preview of", stack.previewOf && <Link to={`/stacks/${stack.previewOf}`}>{stack.previewOf}</Link>],
                   ["Old data", !!stack.move?.oldDirectories.length && `${stack.move.oldDirectories.join(", ")} on ${stack.move.from}`],
-                  ["Old containers", !!stack.conversion?.oldContainers.length && `${stack.conversion.oldContainers.join(", ")} (stopped). Delete them when the new ones work.`],
+                  ["Old containers", !!stack.conversion?.oldContainers.length && `${stack.conversion.oldContainers.join(", ")} (stopped). Keep them for undo.`],
                 ]}
               />
             </Section>

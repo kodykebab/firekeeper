@@ -77,6 +77,14 @@ func (c *Controller) advanceConversion(tx *store.Tx, conversion *store.Conversio
 		}
 		return nil
 	case store.ConversionStart:
+		// Saved observations can outlive the session or become stale during the startup window.
+		for index, workload := range workloads {
+			live, fresh, _ := c.fleet.observed(node.ID, workload.Intent.WorkloadID)
+			if !fresh || live.status.ObservedGeneration != workload.Intent.Generation {
+				return nil
+			}
+			workloads[index].Status = live.status
+		}
 		return afterNewStart(tx, conversion, node, workloads)
 	}
 	if !settled {

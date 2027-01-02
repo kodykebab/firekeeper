@@ -291,3 +291,123 @@ func withoutPart(manifest, key string) string {
 	}
 	return strings.Join(kept, "")
 }
+
+func TestConversionStorageReview(t *testing.T) {
+	t.Parallel()
+	c := newConvertible(t)
+	plan, err := c.plan("")
+	if err != nil || plan.GetBackupTarget() != "disk" || plan.BackupSourceBytes != nil || plan.GetFreezeLimit().AsDuration() <= 0 || plan.GetStartTimeout().AsDuration() <= 0 {
+		t.Fatalf("review of a runtime volume: %v %v", plan, err)
+	}
+	c.describe(func(settings *model.ContainerSettings) {
+		settings.Mounts[1].Volume = model.Volume{Directory: c.data}
+		settings.Mounts = append(settings.Mounts, model.OldMount{Path: "/mirror", Volume: model.Volume{Directory: c.data}})
+	})
+	plan, err = c.plan("")
+	if err != nil || len(plan.GetBackedUp()) != 1 || plan.BackupSourceBytes == nil || plan.GetBackupSourceBytes() <= 0 {
+		t.Fatalf("review of a shared directory: %v %v", plan, err)
+	}
+	c.describe(func(settings *model.ContainerSettings) { settings.Mounts[1].Volume.Existing = "missing" })
+	unavailable, err := c.plan("")
+	if err != nil || unavailable.GetManifest() != "" || !strings.Contains(strings.Join(unavailable.GetProblems(), " "), "missing") {
+		t.Fatalf("missing volume: %v %v", unavailable, err)
+	}
+	_, err = c.admin.stacks().StartConversion(c.Context(), connect.NewRequest(&pb.StartConversionRequest{Change: change(), Stack: "shop", Manifest: plan.Manifest, Revision: plan.Revision}))
+	wantCode(t, "a volume disappeared before start", err, connect.CodeInvalidArgument)
+	c.wantOldOne()
+}
+
+// A running container without a health check must still be fresh at the end of the startup window.
+func TestConversionWaitsForFreshStart(t *testing.T) {
+	t.Parallel()
+	c := newConvertible(t)
+	exported, err := c.admin.stacks().Export(t.Context(), connect.NewRequest(&pb.ExportRequest{Name: "shop"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var text strings.Builder
+	skip := false
+	for line := range strings.Lines(exported.Msg.Manifest) {
+		if !strings.HasPrefix(line, "      ") {
+			skip = strings.HasPrefix(line, "    health:")
+		}
+		if !skip {
+			text.WriteString(line)
+		}
+	}
+	if _, err := c.apply(c.admin, text.String()); err != nil {
+		t.Fatal(err)
+	}
+	c.waitForSummary("shop", pb.Summary_SUMMARY_RUNNING)
+	plan, err := c.plan("")
+	if err != nil || !slices.Equal(plan.GetUncheckedWorkloads(), []string{"db"}) {
+		t.Fatalf("no health check: %v %v", plan, err)
+	}
+	c.convert()
+	c.waitForConversion(pb.ConversionState_CONVERSION_STATE_STARTING)
+	c.waitForSummary("shop", pb.Summary_SUMMARY_RUNNING)
+	c.arch.stop()
+	c.waitFor("the sample becomes stale", func() bool { return !c.workload("shop").GetFresh() })
+	select {
+	case <-time.After(23 * time.Second):
+	case <-t.Context().Done():
+		t.Fatal(t.Context().Err())
+	}
+	if state := c.stack("shop").GetConversion().GetState(); state != pb.ConversionState_CONVERSION_STATE_STARTING {
+		t.Fatalf("disconnected agent confirmed conversion: %s", state)
+	}
+	c.start(c.arch)
+	c.waitForConversion(pb.ConversionState_CONVERSION_STATE_SUCCEEDED)
+}
+
+func TestConversionKeepsWritableMounts(t *testing.T) {
+	t.Parallel()
+	c := newConvertible(t)
+	c.arch.containers.AddVolume("other_data", t.TempDir())
+	draft := func() *pb.PlanConversionResponse {
+		t.Helper()
+		plan, err := c.plan("")
+		if err != nil || plan.GetManifest() == "" {
+			t.Fatal(plan, err)
+		}
+		return plan
+	}
+	reject := func(reason string, plan *pb.PlanConversionResponse, text string) {
+		t.Helper()
+		_, err := c.plan(text)
+		wantCode(t, reason+" at plan", err, connect.CodeInvalidArgument)
+		if err == nil || !strings.Contains(err.Error(), "writable mount") {
+			t.Fatalf("%s: %v", reason, err)
+		}
+		_, err = c.admin.stacks().StartConversion(c.Context(), connect.NewRequest(&pb.StartConversionRequest{Change: change(), Stack: "shop", Manifest: text, Revision: plan.Revision}))
+		wantCode(t, reason+" at start", err, connect.CodeInvalidArgument)
+		if err == nil || !strings.Contains(err.Error(), "writable mount") {
+			t.Fatalf("%s: %v", reason, err)
+		}
+		if c.stack("shop").GetRevision() != plan.Revision || c.stack("shop").GetConversion() != nil {
+			t.Fatalf("%s saved a change", reason)
+		}
+	}
+	plan := draft()
+	text := plan.Manifest
+	reject("redirected runtime volume", plan, strings.Replace(text, "existing: shop_data", "existing: other_data", 1))
+	reject("removed mount", plan, strings.Replace(text, "        - volume: data\n          path: /var/lib/data\n", "", 1))
+	reject("different path", plan, strings.Replace(text, "path: /var/lib/data", "path: /different", 1))
+	reject("made read only", plan, strings.Replace(text, "path: /var/lib/data", "path: /var/lib/data\n          read_only: true", 1))
+	reject("new writable mount", plan, strings.Replace(text, "mounts:\n", "mounts:\n        - {volume: data, path: /extra}\n", 1))
+	renamed := strings.NewReplacer("\n  data:\n", "\n  files:\n", "volume: data\n", "volume: files\n").Replace(text)
+	if result, err := c.plan(renamed); err != nil || !slices.Equal(result.GetBackedUp(), []string{"files"}) {
+		t.Fatalf("logical rename: %v %v", result, err)
+	}
+	excluded := strings.Replace(text, "backup:\n", "backup:\n  exclude: [data]\n", 1)
+	if result, err := c.plan(excluded); err != nil || len(result.GetBackedUp()) != 0 || !strings.Contains(strings.Join(result.GetWarnings(), " "), "no backup") {
+		t.Fatalf("explicit exclusion: %v %v", result, err)
+	}
+	c.describe(func(settings *model.ContainerSettings) { settings.Mounts[1].Volume.Existing = "other_data" })
+	reject("stale draft", plan, text)
+	c.describe(func(settings *model.ContainerSettings) { settings.Mounts[1].Volume = model.Volume{Directory: c.data} })
+	bind := draft()
+	reject("redirected directory", bind, strings.Replace(bind.Manifest, c.data, t.TempDir(), 1))
+	reject("different filesystem", bind, strings.Replace(bind.Manifest, testFilesystem, "dd4f0ca1-986b-4dae-afc7-14937302fd00", 1))
+	c.wantOldOne()
+}

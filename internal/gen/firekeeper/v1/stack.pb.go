@@ -9,6 +9,7 @@ package firekeeperv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	durationpb "google.golang.org/protobuf/types/known/durationpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
@@ -1734,9 +1735,16 @@ type PlanConversionResponse struct {
 	// The names of the secrets that the start creates from the settings of the old containers.
 	NewSecrets []string `protobuf:"bytes,6,rep,name=new_secrets,json=newSecrets,proto3" json:"new_secrets,omitempty"`
 	// The names of the volumes in the backup. The start makes no backup when this is empty.
-	BackedUp      []string `protobuf:"bytes,7,rep,name=backed_up,json=backedUp,proto3" json:"backed_up,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	BackedUp []string `protobuf:"bytes,7,rep,name=backed_up,json=backedUp,proto3" json:"backed_up,omitempty"`
+	// Allocated source bytes across the selected volumes, absent if any size is unknown.
+	BackupSourceBytes *int64               `protobuf:"varint,8,opt,name=backup_source_bytes,json=backupSourceBytes,proto3,oneof" json:"backup_source_bytes,omitempty"`
+	BackupTarget      string               `protobuf:"bytes,9,opt,name=backup_target,json=backupTarget,proto3" json:"backup_target,omitempty"`
+	FreezeLimit       *durationpb.Duration `protobuf:"bytes,10,opt,name=freeze_limit,json=freezeLimit,proto3" json:"freeze_limit,omitempty"`
+	StartTimeout      *durationpb.Duration `protobuf:"bytes,11,opt,name=start_timeout,json=startTimeout,proto3" json:"start_timeout,omitempty"`
+	// Running services whose new container has no health check.
+	UncheckedWorkloads []string `protobuf:"bytes,12,rep,name=unchecked_workloads,json=uncheckedWorkloads,proto3" json:"unchecked_workloads,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *PlanConversionResponse) Reset() {
@@ -1814,6 +1822,41 @@ func (x *PlanConversionResponse) GetNewSecrets() []string {
 func (x *PlanConversionResponse) GetBackedUp() []string {
 	if x != nil {
 		return x.BackedUp
+	}
+	return nil
+}
+
+func (x *PlanConversionResponse) GetBackupSourceBytes() int64 {
+	if x != nil && x.BackupSourceBytes != nil {
+		return *x.BackupSourceBytes
+	}
+	return 0
+}
+
+func (x *PlanConversionResponse) GetBackupTarget() string {
+	if x != nil {
+		return x.BackupTarget
+	}
+	return ""
+}
+
+func (x *PlanConversionResponse) GetFreezeLimit() *durationpb.Duration {
+	if x != nil {
+		return x.FreezeLimit
+	}
+	return nil
+}
+
+func (x *PlanConversionResponse) GetStartTimeout() *durationpb.Duration {
+	if x != nil {
+		return x.StartTimeout
+	}
+	return nil
+}
+
+func (x *PlanConversionResponse) GetUncheckedWorkloads() []string {
+	if x != nil {
+		return x.UncheckedWorkloads
 	}
 	return nil
 }
@@ -2516,7 +2559,7 @@ var File_firekeeper_v1_stack_proto protoreflect.FileDescriptor
 
 const file_firekeeper_v1_stack_proto_rawDesc = "" +
 	"\n" +
-	"\x19firekeeper/v1/stack.proto\x12\rfirekeeper.v1\x1a\x1afirekeeper/v1/common.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xdc\x02\n" +
+	"\x19firekeeper/v1/stack.proto\x12\rfirekeeper.v1\x1a\x1afirekeeper/v1/common.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xdc\x02\n" +
 	"\x0fPlannedWorkload\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x124\n" +
 	"\x06change\x18\x02 \x01(\x0e2\x1c.firekeeper.v1.PlannedChangeR\x06change\x12-\n" +
@@ -2644,7 +2687,7 @@ const file_firekeeper_v1_stack_proto_rawDesc = "" +
 	"\x15PlanConversionRequest\x12\x14\n" +
 	"\x05stack\x18\x01 \x01(\tR\x05stack\x12#\n" +
 	"\rbackup_target\x18\x02 \x01(\tR\fbackupTarget\x12\x1a\n" +
-	"\bmanifest\x18\x03 \x01(\tR\bmanifest\"\xdc\x01\n" +
+	"\bmanifest\x18\x03 \x01(\tR\bmanifest\"\xfd\x03\n" +
 	"\x16PlanConversionResponse\x12\x1a\n" +
 	"\bmanifest\x18\x01 \x01(\tR\bmanifest\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x04R\brevision\x12\x1a\n" +
@@ -2653,7 +2696,14 @@ const file_firekeeper_v1_stack_proto_rawDesc = "" +
 	"\bwarnings\x18\x05 \x03(\tR\bwarnings\x12\x1f\n" +
 	"\vnew_secrets\x18\x06 \x03(\tR\n" +
 	"newSecrets\x12\x1b\n" +
-	"\tbacked_up\x18\a \x03(\tR\bbackedUp\"\x95\x01\n" +
+	"\tbacked_up\x18\a \x03(\tR\bbackedUp\x123\n" +
+	"\x13backup_source_bytes\x18\b \x01(\x03H\x00R\x11backupSourceBytes\x88\x01\x01\x12#\n" +
+	"\rbackup_target\x18\t \x01(\tR\fbackupTarget\x12<\n" +
+	"\ffreeze_limit\x18\n" +
+	" \x01(\v2\x19.google.protobuf.DurationR\vfreezeLimit\x12>\n" +
+	"\rstart_timeout\x18\v \x01(\v2\x19.google.protobuf.DurationR\fstartTimeout\x12/\n" +
+	"\x13unchecked_workloads\x18\f \x03(\tR\x12uncheckedWorkloadsB\x16\n" +
+	"\x14_backup_source_bytes\"\x95\x01\n" +
 	"\x16StartConversionRequest\x12-\n" +
 	"\x06change\x18\x01 \x01(\v2\x15.firekeeper.v1.ChangeR\x06change\x12\x14\n" +
 	"\x05stack\x18\x02 \x01(\tR\x05stack\x12\x1a\n" +
@@ -2800,6 +2850,7 @@ var file_firekeeper_v1_stack_proto_goTypes = []any{
 	(*Change)(nil),                   // 41: firekeeper.v1.Change
 	(*Workload)(nil),                 // 42: firekeeper.v1.Workload
 	(*timestamppb.Timestamp)(nil),    // 43: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),      // 44: google.protobuf.Duration
 }
 var file_firekeeper_v1_stack_proto_depIdxs = []int32{
 	0,  // 0: firekeeper.v1.PlannedWorkload.change:type_name -> firekeeper.v1.PlannedChange
@@ -2825,40 +2876,42 @@ var file_firekeeper_v1_stack_proto_depIdxs = []int32{
 	41, // 20: firekeeper.v1.StartMoveRequest.change:type_name -> firekeeper.v1.Change
 	3,  // 21: firekeeper.v1.Conversion.state:type_name -> firekeeper.v1.ConversionState
 	43, // 22: firekeeper.v1.Conversion.changed_at:type_name -> google.protobuf.Timestamp
-	41, // 23: firekeeper.v1.StartConversionRequest.change:type_name -> firekeeper.v1.Change
-	41, // 24: firekeeper.v1.UndoConversionRequest.change:type_name -> firekeeper.v1.Change
-	13, // 25: firekeeper.v1.StackServiceGetResponse.stack:type_name -> firekeeper.v1.Stack
-	13, // 26: firekeeper.v1.StackServiceListResponse.stacks:type_name -> firekeeper.v1.Stack
-	39, // 27: firekeeper.v1.DraftImportResponse.secrets:type_name -> firekeeper.v1.DraftImportResponse.SecretsEntry
-	7,  // 28: firekeeper.v1.StackService.Plan:input_type -> firekeeper.v1.PlanRequest
-	9,  // 29: firekeeper.v1.StackService.Apply:input_type -> firekeeper.v1.ApplyRequest
-	11, // 30: firekeeper.v1.StackService.Remove:input_type -> firekeeper.v1.RemoveRequest
-	29, // 31: firekeeper.v1.StackService.Get:input_type -> firekeeper.v1.StackServiceGetRequest
-	31, // 32: firekeeper.v1.StackService.List:input_type -> firekeeper.v1.StackServiceListRequest
-	33, // 33: firekeeper.v1.StackService.Export:input_type -> firekeeper.v1.ExportRequest
-	35, // 34: firekeeper.v1.StackService.DraftImport:input_type -> firekeeper.v1.DraftImportRequest
-	17, // 35: firekeeper.v1.StackService.PlanMove:input_type -> firekeeper.v1.PlanMoveRequest
-	19, // 36: firekeeper.v1.StackService.StartMove:input_type -> firekeeper.v1.StartMoveRequest
-	22, // 37: firekeeper.v1.StackService.PlanConversion:input_type -> firekeeper.v1.PlanConversionRequest
-	24, // 38: firekeeper.v1.StackService.StartConversion:input_type -> firekeeper.v1.StartConversionRequest
-	26, // 39: firekeeper.v1.StackService.UndoConversion:input_type -> firekeeper.v1.UndoConversionRequest
-	8,  // 40: firekeeper.v1.StackService.Plan:output_type -> firekeeper.v1.PlanResponse
-	10, // 41: firekeeper.v1.StackService.Apply:output_type -> firekeeper.v1.ApplyResponse
-	12, // 42: firekeeper.v1.StackService.Remove:output_type -> firekeeper.v1.RemoveResponse
-	30, // 43: firekeeper.v1.StackService.Get:output_type -> firekeeper.v1.StackServiceGetResponse
-	32, // 44: firekeeper.v1.StackService.List:output_type -> firekeeper.v1.StackServiceListResponse
-	34, // 45: firekeeper.v1.StackService.Export:output_type -> firekeeper.v1.ExportResponse
-	36, // 46: firekeeper.v1.StackService.DraftImport:output_type -> firekeeper.v1.DraftImportResponse
-	18, // 47: firekeeper.v1.StackService.PlanMove:output_type -> firekeeper.v1.PlanMoveResponse
-	20, // 48: firekeeper.v1.StackService.StartMove:output_type -> firekeeper.v1.StartMoveResponse
-	23, // 49: firekeeper.v1.StackService.PlanConversion:output_type -> firekeeper.v1.PlanConversionResponse
-	25, // 50: firekeeper.v1.StackService.StartConversion:output_type -> firekeeper.v1.StartConversionResponse
-	27, // 51: firekeeper.v1.StackService.UndoConversion:output_type -> firekeeper.v1.UndoConversionResponse
-	40, // [40:52] is the sub-list for method output_type
-	28, // [28:40] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	44, // 23: firekeeper.v1.PlanConversionResponse.freeze_limit:type_name -> google.protobuf.Duration
+	44, // 24: firekeeper.v1.PlanConversionResponse.start_timeout:type_name -> google.protobuf.Duration
+	41, // 25: firekeeper.v1.StartConversionRequest.change:type_name -> firekeeper.v1.Change
+	41, // 26: firekeeper.v1.UndoConversionRequest.change:type_name -> firekeeper.v1.Change
+	13, // 27: firekeeper.v1.StackServiceGetResponse.stack:type_name -> firekeeper.v1.Stack
+	13, // 28: firekeeper.v1.StackServiceListResponse.stacks:type_name -> firekeeper.v1.Stack
+	39, // 29: firekeeper.v1.DraftImportResponse.secrets:type_name -> firekeeper.v1.DraftImportResponse.SecretsEntry
+	7,  // 30: firekeeper.v1.StackService.Plan:input_type -> firekeeper.v1.PlanRequest
+	9,  // 31: firekeeper.v1.StackService.Apply:input_type -> firekeeper.v1.ApplyRequest
+	11, // 32: firekeeper.v1.StackService.Remove:input_type -> firekeeper.v1.RemoveRequest
+	29, // 33: firekeeper.v1.StackService.Get:input_type -> firekeeper.v1.StackServiceGetRequest
+	31, // 34: firekeeper.v1.StackService.List:input_type -> firekeeper.v1.StackServiceListRequest
+	33, // 35: firekeeper.v1.StackService.Export:input_type -> firekeeper.v1.ExportRequest
+	35, // 36: firekeeper.v1.StackService.DraftImport:input_type -> firekeeper.v1.DraftImportRequest
+	17, // 37: firekeeper.v1.StackService.PlanMove:input_type -> firekeeper.v1.PlanMoveRequest
+	19, // 38: firekeeper.v1.StackService.StartMove:input_type -> firekeeper.v1.StartMoveRequest
+	22, // 39: firekeeper.v1.StackService.PlanConversion:input_type -> firekeeper.v1.PlanConversionRequest
+	24, // 40: firekeeper.v1.StackService.StartConversion:input_type -> firekeeper.v1.StartConversionRequest
+	26, // 41: firekeeper.v1.StackService.UndoConversion:input_type -> firekeeper.v1.UndoConversionRequest
+	8,  // 42: firekeeper.v1.StackService.Plan:output_type -> firekeeper.v1.PlanResponse
+	10, // 43: firekeeper.v1.StackService.Apply:output_type -> firekeeper.v1.ApplyResponse
+	12, // 44: firekeeper.v1.StackService.Remove:output_type -> firekeeper.v1.RemoveResponse
+	30, // 45: firekeeper.v1.StackService.Get:output_type -> firekeeper.v1.StackServiceGetResponse
+	32, // 46: firekeeper.v1.StackService.List:output_type -> firekeeper.v1.StackServiceListResponse
+	34, // 47: firekeeper.v1.StackService.Export:output_type -> firekeeper.v1.ExportResponse
+	36, // 48: firekeeper.v1.StackService.DraftImport:output_type -> firekeeper.v1.DraftImportResponse
+	18, // 49: firekeeper.v1.StackService.PlanMove:output_type -> firekeeper.v1.PlanMoveResponse
+	20, // 50: firekeeper.v1.StackService.StartMove:output_type -> firekeeper.v1.StartMoveResponse
+	23, // 51: firekeeper.v1.StackService.PlanConversion:output_type -> firekeeper.v1.PlanConversionResponse
+	25, // 52: firekeeper.v1.StackService.StartConversion:output_type -> firekeeper.v1.StartConversionResponse
+	27, // 53: firekeeper.v1.StackService.UndoConversion:output_type -> firekeeper.v1.UndoConversionResponse
+	42, // [42:54] is the sub-list for method output_type
+	30, // [30:42] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_firekeeper_v1_stack_proto_init() }
@@ -2867,6 +2920,7 @@ func file_firekeeper_v1_stack_proto_init() {
 		return
 	}
 	file_firekeeper_v1_common_proto_init()
+	file_firekeeper_v1_stack_proto_msgTypes[19].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

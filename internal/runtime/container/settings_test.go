@@ -2,6 +2,8 @@ package container
 
 import (
 	"net/netip"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -121,5 +123,25 @@ func TestLostFiles(t *testing.T) {
 	got := lostFiles(changes, []model.OldMount{{Path: "/data"}, {Path: "/srv/films"}})
 	if want := []string{"/etc/app/key", "/etc/app.conf", "/var/lib/app/db"}; !slices.Equal(got, want) {
 		t.Errorf("the lost files are %q, want %q", got, want)
+	}
+}
+
+func TestWritableFileCannotBecomeASecret(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "config")
+	if err := os.WriteFile(file, []byte("private"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, write := range []bool{true, false} {
+		reader := readerOf(func(details *container.InspectResponse) {
+			details.Mounts = []container.MountPoint{{Source: file, Destination: "/config", Type: mount.TypeBind, RW: write}}
+		})
+		reader.readMounts()
+		if write {
+			if len(reader.result.Mounts) != 0 || len(reader.result.Problems) != 1 {
+				t.Error("converted a writable file")
+			}
+		} else if len(reader.result.Problems) != 0 || len(reader.result.Mounts) != 1 || !reader.result.Mounts[0].ReadOnly {
+			t.Error("refused a read-only file")
+		}
 	}
 }

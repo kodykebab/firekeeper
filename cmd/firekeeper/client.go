@@ -228,6 +228,10 @@ func change[Request, Response any](ctx context.Context, c *client, method call[R
 			return response, errors.Join(err, os.Remove(path))
 		}
 	}
+	switch message.(type) {
+	case *pb.StartConversionRequest, *pb.UndoConversionRequest:
+		return nil, exitError{exitUnknown, fmt.Errorf("conversion not confirmed: %w\nCheck fk convert STACK --status before another attempt", err)}
+	}
 	if apply, ok := message.(*pb.ApplyRequest); ok && apply.GetTakeoverVersion() != "" {
 		return nil, exitError{exitUnknown, fmt.Errorf("takeover not confirmed: %w\nCheck fk job and refresh fk discover before another attempt", err)}
 	}

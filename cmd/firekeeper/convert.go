@@ -15,7 +15,7 @@ import (
 
 func convertCommand() *cobra.Command {
 	var target, file string
-	var draft, undo, yes bool
+	var draft, undo, status, yes bool
 	var waiting waitOptions
 	command := &cobra.Command{
 		Use: "convert STACK", Short: "Put normal containers in the place of the existing ones that a stack took over", Args: arguments(1, 1),
@@ -29,6 +29,21 @@ func convertCommand() *cobra.Command {
 				return err
 			}
 			stack := response.GetStack()
+			if status {
+				if stack.GetConversion() == nil {
+					return show(command, stack, func() { fmt.Println("No conversion recorded.") })
+				}
+				return show(command, stack, func() {
+					fmt.Println(conversionText(stack.GetConversion()))
+					for _, workload := range stack.GetWorkloads() {
+						state := word(workload.GetSummary(), "SUMMARY_")
+						if !workload.GetFresh() {
+							state = "unknown"
+						}
+						fmt.Printf("  %s  %s\n", workload.GetName(), state)
+					}
+				})
+			}
 			if undo {
 				return c.undoConversion(command.Context(), stack, yes, waiting)
 			}
@@ -57,7 +72,7 @@ func convertCommand() *cobra.Command {
 			}
 			fmt.Println(plan.GetManifest())
 			printPlannedConversion(os.Stdout, plan)
-			if err := confirm(command.Context(), "The containers stop for a short time. Convert now?", yes); err != nil {
+			if err := confirm(command.Context(), "Conversion stops the old containers. Undo keeps any data written by the new containers. Convert now?", yes); err != nil {
 				return err
 			}
 			start := &pb.StartConversionRequest{Stack: given[0], Manifest: plan.GetManifest(), Revision: plan.GetRevision()}
@@ -70,10 +85,12 @@ func convertCommand() *cobra.Command {
 	command.Flags().StringVar(&target, "backup", "", "name of the backup target (default: the only one)")
 	command.Flags().BoolVar(&draft, "manifest", false, "print the new manifest and change nothing")
 	command.Flags().StringVarP(&file, "file", "f", "", "use this changed manifest")
+	command.Flags().BoolVar(&status, "status", false, "show the last conversion and current workload states without starting a change")
 	command.Flags().BoolVar(&undo, "undo", false, "start the old containers again, with the present data")
 	command.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask")
-	command.MarkFlagsMutuallyExclusive("undo", "manifest")
-	command.MarkFlagsMutuallyExclusive("undo", "file")
+	command.MarkFlagsMutuallyExclusive("undo", "manifest", "status")
+	command.MarkFlagsMutuallyExclusive("undo", "file", "status")
+	command.MarkFlagsMutuallyExclusive("status", "backup")
 	waiting.register(command)
 	return command
 }
@@ -88,8 +105,28 @@ func printPlannedConversion(output *os.File, plan *pb.PlanConversionResponse) {
 	if names := plan.GetNewSecrets(); len(names) > 0 {
 		fmt.Fprintf(output, "  new secrets: %s\n", strings.Join(names, ", "))
 	}
+	if plan.StartTimeout != nil {
+		fmt.Fprintf(output, "  Startup checks allow %s after the switch. Backup and shutdown take additional time.\n", plan.StartTimeout.AsDuration())
+	}
+	if names := plan.GetUncheckedWorkloads(); len(names) > 0 {
+		fmt.Fprintf(output, "  Check these apps manually after startup. No health check for %s.\n", strings.Join(names, ", "))
+	}
 	if len(plan.GetBackedUp()) == 0 {
 		fmt.Fprintln(output, "  there is no backup before the change")
+		return
+	}
+	fmt.Fprintf(output, "  Back up %s", strings.Join(plan.GetBackedUp(), ", "))
+	if plan.BackupTarget != "" {
+		fmt.Fprintf(output, " to %s", plan.BackupTarget)
+	}
+	fmt.Fprintln(output)
+	if plan.FreezeLimit != nil {
+		fmt.Fprintf(output, "  Writers can pause for up to %s during backup.\n", plan.FreezeLimit.AsDuration())
+	}
+	if plan.BackupSourceBytes != nil {
+		fmt.Fprintf(output, "  Allocated source space is %s. Backup size may differ.\n", amount(float64(plan.GetBackupSourceBytes()), "bytes"))
+	} else {
+		fmt.Fprintln(output, "  Source size is unknown. Check free space on the backup target before continuing.")
 	}
 }
 
@@ -113,10 +150,10 @@ func (c *client) undoConversion(ctx context.Context, stack *pb.Stack, yes bool, 
 
 func (c *client) followConversion(ctx context.Context, stack string, wanted pb.ConversionState, waiting waitOptions) error {
 	if !waiting.waits() {
-		fmt.Printf("The change runs. Follow it with: fk convert %s\n", stack)
+		fmt.Printf("The change runs. Follow it with: fk convert %s --status\n", stack)
 		return nil
 	}
-	return follow(ctx, waiting.limit(), "fk convert "+stack, func(ctx context.Context) (progress, error) {
+	return follow(ctx, waiting.limit(), "fk convert "+stack+" --status", func(ctx context.Context) (progress, error) {
 		response, err := read(ctx, c.stacks.Get, &pb.StackServiceGetRequest{Name: stack})
 		if err != nil {
 			return progress{}, err
@@ -124,7 +161,7 @@ func (c *client) followConversion(ctx context.Context, stack string, wanted pb.C
 		conversion := response.GetStack().GetConversion()
 		result := progress{
 			steps: []step{{name: stack, tone: active, text: conversionText(conversion), report: conversionText(conversion)}},
-			late:  exitError{exitUnfinished, fmt.Errorf("the change continues. `fk convert %s` shows its state", stack)},
+			late:  exitError{exitUnfinished, fmt.Errorf("the change continues. `fk convert %s --status` shows its state", stack)},
 		}
 		switch conversion.GetState() {
 		case wanted:
@@ -149,11 +186,14 @@ func conversionText(conversion *pb.Conversion) string {
 	case pb.ConversionState_CONVERSION_STATE_FAILED:
 		return "The change failed. " + conversion.GetError()
 	case pb.ConversionState_CONVERSION_STATE_UNDONE:
-		return "The old containers are back."
+		return "Conversion undone. Check the current state of the old containers."
+	case pb.ConversionState_CONVERSION_STATE_SUCCEEDED:
+	default:
+		return "Conversion state unknown. Refresh before continuing."
 	}
-	text := "The new containers run. Save the new manifest with fk export."
+	text := "Conversion succeeded. Check current health with fk status and test the app. Save the new manifest with fk export."
 	if names := conversion.GetOldContainers(); len(names) > 0 {
-		text += "\nThe old containers are stopped and still exist: " + strings.Join(names, ", ") + ". Delete them when everything works. Until then, fk convert --undo brings them back."
+		text += "\nThe old containers are stopped: " + strings.Join(names, ", ") + ". Keep them for undo."
 	}
 	return text
 }
